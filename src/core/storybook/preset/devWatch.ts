@@ -21,6 +21,7 @@
 // run's start (`../../plugin/createPlugin.ts`).
 import { isFeatureFile } from "../../feature/featureFile.ts";
 import type { FileChange } from "../../feature/plans.ts";
+import { errorText } from "../../utils/errorText.ts";
 import { featuresMapId } from "./featuresModule.ts";
 import type { DevServer } from "./locate.ts";
 import type { projectOf } from "./project.ts";
@@ -66,7 +67,7 @@ export const watchDevServer = ({
   // The links' change has no caller to fail either (the plans tell it as they link): its error logged.
   project.onLinkedFeaturesChanged(() =>
     followFeaturesMap().catch((error: unknown) => {
-      server.config.logger.error(String(error));
+      server.config.logger.error(errorText(error));
     }),
   );
 
@@ -89,7 +90,7 @@ export const watchDevServer = ({
     server.watcher.on(type, (file) => {
       // An event's handler has no caller to fail: its error logged.
       fileChanged(type, file).catch((error: unknown) => {
-        server.config.logger.error(String(error));
+        server.config.logger.error(errorText(error));
       });
     });
   }

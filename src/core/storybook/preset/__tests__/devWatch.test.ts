@@ -137,7 +137,9 @@ test("the links changed and the features map failed: its error logged, nothing r
     mapFailure: new Error("the map broke"),
   });
   await expect(listeners.linkedFeaturesChanged?.()).resolves.toBeUndefined();
-  expect(error).toHaveBeenCalledWith("Error: the map broke");
+  expect(error).toHaveBeenCalledWith(
+    expect.stringMatching(/^Error: the map broke\n {4}at /),
+  );
 });
 
 test("a feature file's event: the features map made again after the plans were told, reloaded if it's another (its own hot update tells the docs blocks), nothing else", async () => {
@@ -191,5 +193,7 @@ test("the plans fail: the error logged", async () => {
   const { watcher, error } = devWatch({ failure: new Error("no options") });
   watcher.emit("add", "/p/steps/more.ts");
   await settled();
-  expect(error).toHaveBeenCalledWith("Error: no options");
+  expect(error).toHaveBeenCalledWith(
+    expect.stringMatching(/^Error: no options\n {4}at /),
+  );
 });

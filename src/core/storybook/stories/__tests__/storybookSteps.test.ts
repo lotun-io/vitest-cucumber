@@ -90,16 +90,26 @@ describe("Storybook steps, from the support code", () => {
     expect(match('the red "Primary" story')).toEqual([]);
   });
 
-  test("an expression cucumber refuses: an error, cucumber's reason, at its definition", () => {
+  test("an expression cucumber refuses: an error worded as the runtime's, cucumber's reason, at its definition", () => {
     const { errors } = stepsOf([
-      `Given("the extra ({storybook:story}) story", () => {});`,
+      [
+        `Given("the extra ({storybook:story}) story", () => {});`,
+        `import { When as Act } from "@cucumber/cucumber";`,
+        `Act("the other ({storybook:story}) story", () => {});`,
+      ].join("\n"),
       "src/steps.ts",
     ]);
     expect(errors).toEqual([
       {
         message:
-          'the Storybook step "the extra ({storybook:story}) story" isn\'t a valid cucumber expression (An optional may not contain a parameter type.)',
+          "Given can't be defined (An optional may not contain a parameter type.)",
         at: ["src/steps.ts:1"],
+      },
+      // Under another name: the method it is.
+      {
+        message:
+          "When can't be defined (An optional may not contain a parameter type.)",
+        at: ["src/steps.ts:3"],
       },
     ]);
   });
@@ -135,7 +145,11 @@ describe("Storybook steps, from the support code", () => {
       ");",
     ].join("\n");
     expect(scanSupportCode(code, "/p/steps.ts")).toEqual([
-      { at: "/p/steps.ts:3", source: "the {storybook:story} story" },
+      {
+        at: "/p/steps.ts:3",
+        method: "Given",
+        source: "the {storybook:story} story",
+      },
     ]);
   });
 
@@ -149,12 +163,21 @@ describe("Storybook steps, from the support code", () => {
       ");",
     ].join("\n");
     expect(scanSupportCode(code, "/p/steps.ts")).toEqual([
-      { at: "/p/steps.ts:1", source: "the {storybook:story} story" },
+      {
+        at: "/p/steps.ts:1",
+        method: "Given",
+        source: "the {storybook:story} story",
+      },
       {
         at: "/p/steps.ts:2",
+        method: "When",
         source: "the unmounted {storybook:storyUnmounted} story",
       },
-      { at: "/p/steps.ts:3", source: "the stories of {storybook:storiesFile}" },
+      {
+        at: "/p/steps.ts:3",
+        method: "Then",
+        source: "the stories of {storybook:storiesFile}",
+      },
     ]);
   });
 
@@ -167,7 +190,11 @@ describe("Storybook steps, from the support code", () => {
       `Given("the {storybook:story} story", (_story: string) => {});`,
     ].join("\n");
     expect(scanSupportCode(code, "/p/steps.ts")).toEqual([
-      { at: "/p/steps.ts:5", source: "the {storybook:story} story" },
+      {
+        at: "/p/steps.ts:5",
+        method: "Given",
+        source: "the {storybook:story} story",
+      },
     ]);
     // One step: a story step matches it alone, not ambiguous.
     const { match, errors } = stepsOf([code, "/p/steps.ts"]);
@@ -237,14 +264,24 @@ describe("Storybook steps, from the support code", () => {
         "Given(\n  `the\n{storybook:story} story`,\n  () => {},\n);",
         "/p/a.ts",
       ),
-    ).toEqual([{ at: "/p/a.ts:1", source: "the\n{storybook:story} story" }]);
+    ).toEqual([
+      {
+        at: "/p/a.ts:1",
+        method: "Given",
+        source: "the\n{storybook:story} story",
+      },
+    ]);
     expect(
       scanSupportCode(
         "Given(`the {storybook:story} ${x}`, () => {});",
         "/p/a.ts",
       ),
     ).toEqual([
-      { at: "/p/a.ts:1", unreadable: "`the {storybook:story} ${x}`" },
+      {
+        at: "/p/a.ts:1",
+        method: "Given",
+        unreadable: "`the {storybook:story} ${x}`",
+      },
     ]);
   });
 
@@ -262,13 +299,27 @@ describe("Storybook steps, from the support code", () => {
       `other("the {storybook:story} story", () => {});`,
     ].join("\n");
     expect(scanSupportCode(code, "/p/steps.ts")).toEqual([
-      { at: "/p/steps.ts:4", source: "the {storybook:story} story" },
+      // Each by the method it names: the runtime's error names it so.
+      {
+        at: "/p/steps.ts:4",
+        method: "Given",
+        source: "the {storybook:story} story",
+      },
       {
         at: "/p/steps.ts:5",
+        method: "When",
         source: "the unmounted {storybook:storyUnmounted} story",
       },
-      { at: "/p/steps.ts:6", source: "the stories of {storybook:storiesFile}" },
-      { at: "/p/steps.ts:7", source: "the {storybook:story} outcome" },
+      {
+        at: "/p/steps.ts:6",
+        method: "defineStep",
+        source: "the stories of {storybook:storiesFile}",
+      },
+      {
+        at: "/p/steps.ts:7",
+        method: "Then",
+        source: "the {storybook:story} outcome",
+      },
     ]);
   });
 
@@ -280,6 +331,7 @@ describe("Storybook steps, from the support code", () => {
     expect(scanSupportCode(code, "/p/steps.ts")).toEqual([
       {
         at: "/p/steps.ts:2",
+        method: "Given",
         source: String.raw`the {storybook:story} story, \{color}`,
       },
     ]);
@@ -308,11 +360,14 @@ describe("Storybook steps, from the support code", () => {
       ],
     ] as const) {
       const [found] = scanSupportCode(code, "/p/a.ts");
-      expect(found?.at, code).toBe(`/p/a.ts:${String(line)}`);
-      expect(found?.unparsable, code).toContain(message);
+      if (!found || !("unparsable" in found)) {
+        throw new Error(`parsed: ${code}`);
+      }
+      expect(found.at, code).toBe(`/p/a.ts:${String(line)}`);
+      expect(found.unparsable, code).toContain(message);
       expect(stepsOf([code, "/p/a.ts"]).errors, code).toEqual([
         {
-          message: `the support file can't be parsed (${found?.unparsable ?? ""})`,
+          message: `the support file can't be parsed (${found.unparsable})`,
           at: [`/p/a.ts:${String(line)}`],
         },
       ]);

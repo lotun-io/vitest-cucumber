@@ -9,14 +9,12 @@
 // `storybook dev`: definition locations (`./locate.ts`), and the dev server's watcher
 // (`./devWatch.ts`: the features made again as a file changes their stories module).
 // A feature that can't be used has its error on its plan, and its module gives it (`../../feature/plans.ts`).
-import path from "node:path";
 import type { Plugin } from "vitest/config";
 import type {
   LocateRequest,
   LocateResponse,
 } from "../../../types/storybook.ts";
 import { locatedEvent, locateEvent } from "../../../utils/previewLocate.ts";
-import { slash } from "../../../utils/slash.ts";
 import {
   previewWorker,
   workerEnvironment,
@@ -26,6 +24,7 @@ import {
   resolvePageCucumber,
   runtimeDependencies,
 } from "../../browser/pageModules.ts";
+import { supportEntriesOf } from "../../browser/supportEntries.ts";
 import { isFeatureFile } from "../../feature/featureFile.ts";
 import {
   featureFileOf,
@@ -62,11 +61,11 @@ export const storybookPreviewPlugin = (options: PresetOptions): Plugin => {
     // The runtime's packages, pre-bundled at startup (as browser mode's: `../../browserPlugin.ts`; the
     // preview throws the original errors and sends no messages: no Vitest serialization), and the
     // support files for Vite's scanner, which Storybook gives the stories (a feature file among
-    // them, which it can't read): whole paths, Storybook's Vite root being its own to choose.
+    // them, which it can't read): the support module's own list (`../../browser/supportEntries.ts`).
     // Cucumber's worker variables in every module's `import.meta.env` (Vite writes a define of
     // `import.meta.env.<name>` into each, in `storybook dev` and a build): outside Vitest, each
     // module has an `import.meta.env` of its own, so the platform's can't reach the support code.
-    config: () => ({
+    config: async () => ({
       define: Object.fromEntries(
         Object.entries(workerEnvironment(previewWorker)).map(
           ([name, value]) => [`import.meta.env.${name}`, JSON.stringify(value)],
@@ -75,11 +74,7 @@ export const storybookPreviewPlugin = (options: PresetOptions): Plugin => {
       optimizeDeps: {
         include: runtimeDependencies,
         exclude: pageExcluded,
-        entries: project.supportGlobs.map((glob) =>
-          path.isAbsolute(glob)
-            ? slash(glob)
-            : path.posix.join(slash(root), slash(glob)),
-        ),
+        entries: await supportEntriesOf(project.plans.supportFiles()),
       },
     }),
     // `storybook dev`: the page's definition calls located with the served modules' source maps,

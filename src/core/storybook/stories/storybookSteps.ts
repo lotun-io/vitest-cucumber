@@ -43,15 +43,14 @@ import {
 type At = string;
 
 /**
- * A Storybook step's expression, as found in a support file: its value, or its text if it can't be
- * read; or why the file can't be parsed (`at`: where).
+ * A Storybook step's expression, as found in a support file: its definition's method (`Given`, …,
+ * whatever local name the file calls it by), its value, or its text if it can't be read; or why the
+ * file can't be parsed (`at`: where).
  */
-interface FoundExpression {
-  at: At;
-  source?: string;
-  unreadable?: string;
-  unparsable?: string;
-}
+type FoundExpression =
+  | { at: At; method: string; source: string }
+  | { at: At; method: string; unreadable: string }
+  | { at: At; unparsable: string };
 
 /** What a step's text links: a story (and whether it's unmounted), a stories file. */
 export interface StepLink {
@@ -95,13 +94,13 @@ const localName = (pattern: BindingPattern) => {
 /**
  * A Storybook step's expression in call `call`, if it's a step definition's (`Given(`, a local
  * name of one in `names`, also as `cucumber.Given(`) whose first argument is a string or a
- * template literal with one of the plugin's placeholders: its value, or its text if it has a
- * substitution (`${`).
+ * template literal with one of the plugin's placeholders: its method, its value, or its text if
+ * it has a substitution (`${`).
  */
 const expressionOf = (
   call: CallExpression,
   code: string,
-  names: Set<string>,
+  names: Map<string, string>,
 ) => {
   const { callee } = call;
   const member = callee.type === "MemberExpression" && !callee.computed;
@@ -110,9 +109,16 @@ const expressionOf = (
       ? callee.property
       : callee;
   const [literal] = call.arguments;
+  const method =
+    name.type !== "Identifier"
+      ? undefined
+      : member
+        ? definitions.has(name.name)
+          ? name.name
+          : undefined
+        : names.get(name.name);
   if (
-    name.type !== "Identifier" ||
-    !(member ? definitions : names).has(name.name) ||
+    method === undefined ||
     (literal?.type !== "Literal" && literal?.type !== "TemplateLiteral")
   ) {
     return undefined;
@@ -131,11 +137,11 @@ const expressionOf = (
   if (typeof value === "string") {
     // Its placeholder a parameter, not text (`\{storybook:story}`: cucumber's escape).
     return hasStorybookPlaceholder(value)
-      ? { start: name.start, source: value }
+      ? { start: name.start, method, source: value }
       : undefined;
   }
   return literal.type === "TemplateLiteral"
-    ? { start: name.start, unreadable: text }
+    ? { start: name.start, method, unreadable: text }
     : undefined;
 };
 
@@ -158,11 +164,12 @@ export const scanSupportCode = (code: string, file: string) => {
       },
     ] satisfies FoundExpression[];
   }
-  const names = new Set(definitions);
+  /** The names the file calls a definition by: each one's method. */
+  const names = new Map([...definitions].map((method) => [method, method]));
   /** A local name for a definition: kept as the file names it. */
   const alias = (imported: string | undefined, local: string | undefined) => {
     if (imported !== undefined && definitions.has(imported) && local) {
-      names.add(local);
+      names.set(local, imported);
     }
   };
   const calls: CallExpression[] = [];
@@ -211,21 +218,23 @@ export const storybookStepsOf = (scans: Scan[]) => {
     kind: keyof typeof storybookPlaceholders;
     index: number;
   }[] = [];
-  for (const { at, source, unreadable, unparsable } of scans.flat()) {
-    if (unparsable !== undefined) {
+  for (const found of scans.flat()) {
+    const { at } = found;
+    if ("unparsable" in found) {
       errors.push({
-        message: `the support file can't be parsed (${unparsable})`,
+        message: `the support file can't be parsed (${found.unparsable})`,
         at: [at],
       });
       continue;
     }
-    if (source === undefined) {
+    if ("unreadable" in found) {
       errors.push({
-        message: `the Storybook step ${unreadable ?? ""} can't be read, write its expression as a plain string`,
+        message: `the Storybook step ${found.unreadable} can't be read, write its expression as a plain string`,
         at: [at],
       });
       continue;
     }
+    const { method, source } = found;
     const names = parameterNamesOf(source);
     const used = names.filter((name) => kinds.has(name));
     if (used.length > 1) {
@@ -254,7 +263,8 @@ export const storybookStepsOf = (scans: Scan[]) => {
       );
     } catch (error) {
       errors.push({
-        message: `the Storybook step "${source}" isn't a valid cucumber expression (${cucumberExpressionReason(error)})`,
+        // Cucumber's refusal, worded as the runtime's (`../../../worker/runner/supportCode.ts`).
+        message: `${method} can't be defined (${cucumberExpressionReason(error)})`,
         at: [at],
       });
       continue;
@@ -270,9 +280,12 @@ export const storybookStepsOf = (scans: Scan[]) => {
     /** Every Storybook step's expression as written, in order: what links are made from. */
     expressions: scans
       .flat()
-      .map(
-        ({ source, unreadable, unparsable }) =>
-          source ?? unreadable ?? unparsable ?? "",
+      .map((found) =>
+        "source" in found
+          ? found.source
+          : "unreadable" in found
+            ? found.unreadable
+            : found.unparsable,
       ),
     errors,
     /** The Storybook steps `text` matches, each with what it links. */
