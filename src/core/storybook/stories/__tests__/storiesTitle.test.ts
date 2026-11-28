@@ -34,6 +34,30 @@ test("Storybook's automatic title of a stories file: its path from the folder of
   expect(asked.stories).toBe(1);
 });
 
+test("Storybook's `stories` failing to be read: each title asked meanwhile fails with it, the next ask reads them again", async () => {
+  let asked = 0;
+  const autoTitleOf = createAutoTitleOf(() => {
+    asked += 1;
+    return asked === 1
+      ? Promise.reject(new Error("main.ts's stories failed"))
+      : Promise.resolve({
+          from: path.join(project, ".storybook"),
+          entries: ["../src/**/*.stories.ts"],
+        });
+  });
+  const failed = [
+    autoTitleOf(file("src/A.stories.ts")),
+    autoTitleOf(file("src/B.stories.ts")),
+  ];
+  for (const title of failed) {
+    await expect(title).rejects.toThrow("main.ts's stories failed");
+  }
+  expect(asked).toBe(1);
+  expect(await autoTitleOf(file("src/A.stories.ts"))).toBe("A");
+  expect(await autoTitleOf(file("src/B.stories.ts"))).toBe("B");
+  expect(asked).toBe(2);
+});
+
 test("from Storybook's options, as both hosts have them: its `stories` (its presets'), written from its config folder, asked at the first title", async () => {
   const asked: string[] = [];
   const options = {

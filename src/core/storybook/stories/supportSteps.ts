@@ -1,6 +1,6 @@
 // Storybook: the support files' Storybook steps (`./storybookSteps.ts`), each file read and
-// scanned for them, its scan kept by its text (`../../utils/fileCache.ts`: only a changed file is
-// scanned again).
+// scanned for them, its scan kept by its text in the caller's cache (`scansByText`: a project's
+// plans keep one, `./storybookPlans.ts`; only a changed file is scanned again).
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { locatedError } from "../../../utils/errors.ts";
@@ -9,16 +9,18 @@ import { fileCache } from "../../utils/fileCache.ts";
 import { fileErrorReason } from "../../utils/fileErrorReason.ts";
 import { scanSupportCode, storybookStepsOf } from "./storybookSteps.ts";
 
-/** Each support file's scan, by its text (its places by the file's full path). */
-const scans = fileCache<ReturnType<typeof scanSupportCode>>();
+/** A cache of support files' scans, each kept by its file's text (its places by its full path). */
+export const scansByText = () =>
+  fileCache<ReturnType<typeof scanSupportCode>>();
 
 /**
- * The Storybook steps of `supportFiles` (each one read; scanned unless unchanged), each at its
- * place from the project's `root`.
+ * The Storybook steps of `supportFiles` (each one read; scanned unless `scans` has its text),
+ * each at its place from the project's `root`.
  */
 export const storybookStepsOfFiles = async (
   supportFiles: string[],
   root: string,
+  scans = scansByText(),
 ) =>
   storybookStepsOf(
     await Promise.all(
@@ -42,8 +44,3 @@ export const storybookStepsOfFiles = async (
       }),
     ),
   );
-
-/** Drops what's kept of deleted support file `file`. */
-export const dropSupportFile = (file: string) => {
-  scans.drop(file);
-};

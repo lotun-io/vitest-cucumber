@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, expect, test } from "vitest";
@@ -110,9 +116,10 @@ test("storybookPlanOf: a feature on its stories file: its plan from the parts as
   };
   expect(await storybook.storybookPlanOf(id)).toMatchObject(broken);
   expect(counted.linkedChanges).toBe(1);
-  // Repaired, nothing said, then the cache cleared (a run's start): read again; the links stay.
+  // Repaired, nothing said: a read that failed isn't kept, read again at the next ask; the
+  // links stay, and a cleared cache (a run's start) reads it again too.
   stories("src/Login.stories.ts", ["LogIn"]);
-  expect(await storybook.storybookPlanOf(id)).toMatchObject(broken);
+  expect(await storybook.storybookPlanOf(id)).toEqual(plan);
   plans.cache.clear();
   expect(storybook.links.features()).toEqual([id]);
   expect(await storybook.storybookPlanOf(id)).toEqual(plan);
@@ -467,6 +474,36 @@ test("a feature moved to another stories file, its label the same: the others on
   expect(await planErrorOf(one)).toBeUndefined();
 });
 
+test("a feature moved onto a stories file where another has its label: that one to make again, refused there; a comment in a stories file: nothing", async () => {
+  const arriving = file(
+    "arrive/Arriving.feature",
+    linked("Cart", "./Here.stories.ts"),
+  );
+  const resident = file(
+    "arrive/Resident.feature",
+    linked("Cart", "./There.stories.ts"),
+  );
+  stories("arrive/Here.stories.ts", ["S"]);
+  const there = stories("arrive/There.stories.ts", ["S"]);
+  const { storybook, fileChanged } = project();
+  const planErrorOf = async (feature: string) => {
+    const plan = await storybook.storybookPlanOf(feature);
+    return "error" in plan ? plan.error.message : undefined;
+  };
+  expect(await planErrorOf(arriving)).toBeUndefined();
+  expect(await planErrorOf(resident)).toBeUndefined();
+  // Moved onto the resident's stories file: the resident, made again, is refused too.
+  file("arrive/Arriving.feature", linked("Cart", "./There.stories.ts"));
+  expect(await fileChanged("change", arriving)).toEqual({
+    ...nothing,
+    staleFeatures: [resident],
+  });
+  expect(await planErrorOf(resident)).toContain("already has a feature named");
+  // A comment in the stories file, its stories the same: nothing.
+  writeFileSync(there, `${readFileSync(there, "utf8")}// a comment\n`);
+  expect(await fileChanged("change", there)).toEqual(nothing);
+});
+
 test("its tests' Vitest tags: their pickles' but Storybook's built-in ones (`@tag(dev)`, `@tag(!test)`), its stories' all of them", async () => {
   const id = file(
     "tags/Tagged.feature",
@@ -538,5 +575,60 @@ test("the Storybook steps' scan errors: every Storybook feature stopped by them,
   } finally {
     rmSync(unparsable);
     rmSync(refused);
+  }
+});
+
+test("the Storybook steps only moved (a line above them): the features whose plan failed are the host's to make again, their errors at the new places; the others not", async () => {
+  const failing = file(
+    "moved/Card.feature",
+    linked(
+      "Card",
+      "./Card.stories.ts",
+      '  Scenario: s\n    Given the "default" card\n',
+    ),
+  );
+  const passing = file(
+    "moved/Menu.feature",
+    linked("Menu", "./Menu.stories.ts"),
+  );
+  stories("moved/Card.stories.ts", []);
+  stories("moved/Menu.stories.ts", []);
+  // Two Storybook steps a step's text matches: the feature's error lists both.
+  const twice = [
+    `Given("the {storybook:story} card", () => {});`,
+    `Given("the {storybook:storyUnmounted} card", () => {});`,
+  ].join("\n");
+  const cards = file("support/cards.ts", `${twice}\n`);
+  try {
+    const { storybook, fileChanged } = project();
+    const errorOf = async (id: string) => {
+      const plan = await storybook.storybookPlanOf(id);
+      return "error" in plan ? plan.error.message : undefined;
+    };
+    expect(await errorOf(failing)).toContain(
+      "matches 2 Storybook steps, word them so it matches one\n    support/cards.ts:1\n    support/cards.ts:2\n",
+    );
+    expect(await errorOf(passing)).toBeUndefined();
+    file("support/cards.ts", `// The cards' steps.\n${twice}\n`);
+    expect(await fileChanged("change", cards)).toEqual({
+      ...nothing,
+      staleFeatures: [failing],
+    });
+    expect(await errorOf(failing)).toContain(
+      "\n    support/cards.ts:2\n    support/cards.ts:3\n",
+    );
+    // Saved as it is: nothing.
+    expect(await fileChanged("change", cards)).toEqual(nothing);
+    // Fixed (one step left, in its place): its expressions others, every Storybook feature.
+    file(
+      "support/cards.ts",
+      `// The cards' steps.\n${twice.split("\n")[0] ?? ""}\n`,
+    );
+    expect((await fileChanged("change", cards)).staleFeatures).toEqual(
+      expect.arrayContaining([failing, passing]),
+    );
+    expect(await errorOf(failing)).toBeUndefined();
+  } finally {
+    rmSync(cards);
   }
 });

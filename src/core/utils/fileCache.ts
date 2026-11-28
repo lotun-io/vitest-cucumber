@@ -3,8 +3,9 @@
 // text is another. Texts are compared by their SHA-256 hash, so the cache keeps a hash and not
 // the text. For the work on a file that only its text decides (`../feature/plans.ts`: a feature
 // file's tags and its parse; `../storybook/stories/supportSteps.ts`, a support file's Storybook
-// steps; `../storybook/stories/storiesFile.ts`, a stories file's stories), so it's never wrong
-// and never dropped but with its file. One entry per file. Main only (`node:crypto`).
+// steps; `../storybook/stories/storiesFile.ts`, a stories file's stories; each a project's plans'
+// own, `cache.keep`), so it's never wrong and never dropped but with its file (and as its plans
+// are disposed). One entry per file. Main only (`node:crypto`).
 import { createHash } from "node:crypto";
 
 /** The hash of `text`. */

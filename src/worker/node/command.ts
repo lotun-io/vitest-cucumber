@@ -95,6 +95,10 @@ export const commandTo = (provided: () => Provided): Command => {
   ) =>
     new Promise<Actions[Action][1]>((resolve, reject) => {
       const id = nextId++;
+      const { token, project } = provided();
+      // Its line first: options JSON can't write (a `bigint`, a cycle) fail the command as it's
+      // sent, nothing left waiting and the connection not kept alive (nor opened) for it.
+      const line = `${JSON.stringify({ id, token, project, action, options })}\n`;
       const opened = connection();
       waiting.set(id, {
         resolve: resolve as (result: unknown) => void,
@@ -102,16 +106,7 @@ export const commandTo = (provided: () => Provided): Command => {
       });
       // Kept alive while an answer is awaited.
       opened.ref();
-      const { token, project } = provided();
-      opened.write(
-        `${JSON.stringify({
-          id,
-          token,
-          project,
-          action,
-          options,
-        })}\n`,
-      );
+      opened.write(line);
     });
 };
 

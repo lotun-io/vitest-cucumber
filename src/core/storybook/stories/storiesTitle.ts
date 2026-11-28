@@ -29,13 +29,21 @@ const withoutPrefix = (entry: StoriesEntry): StoriesEntry =>
         ...(entry.files !== undefined && { files: entry.files }),
       };
 
-/** Storybook's automatic titles by `stories`, read at the first ask. */
+/**
+ * Storybook's automatic titles by `stories`, read at the first ask; a read that fails is each
+ * waiting ask's error, and the next ask reads them again.
+ */
 export const createAutoTitleOf = (
   stories: () => Promise<StoriesPatterns>,
 ): AutoTitleOf => {
   let patterns: Promise<StoriesPatterns> | undefined;
   return async (file) => {
-    const { from, entries } = await (patterns ??= stories());
+    const { from, entries } = await (patterns ??= stories().catch(
+      (error: unknown) => {
+        patterns = undefined;
+        throw error;
+      },
+    ));
     return getStoryTitle({
       storyFilePath: file,
       // Storybook's name for the folder its `stories` are written from.

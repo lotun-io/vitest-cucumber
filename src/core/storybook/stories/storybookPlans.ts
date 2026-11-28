@@ -14,17 +14,20 @@
 // `clear()` for both): the Storybook steps (the support files' text) and each stories file's
 // stories. A plan is put together at each ask.
 // Kept across `clear()`: which feature runs on which stories file, both ways (`links`,
-// `./storiesLinks.ts`: a watcher's events are looked up in them, and the host's features map
-// is written from them, `onLinkedFeaturesChanged` as they change).
+// `./storiesLinks.ts`: the host's features map is written from them, `onLinkedFeaturesChanged` as
+// they change), and what each feature's last plan read (`reads`, `./planReads.ts`: the Storybook
+// steps, where they are if it failed, its stories file's stories, the others' labels, who's on
+// its stories file).
 //
 // A file event of a watching host (`onFileChange`: the one call a host makes, the feature plans
-// told first here, so their answers are fresh): each part that may be another is made again and
-// compared with the one last made (`changed`), so a file saved as it was, or only touched,
-// changes nothing. What it gives back is what's left for the host to do: the feature plans'
-// answer (whether the support files' list is another), the feature files to take as changed
-// (their stories module is made from their stories file and the Storybook steps too, which
-// nothing else follows: `onFileChange`). What shows a feature's text (`storybook dev`'s
-// features map) is its host's to follow: it's made again and compared there
+// told first here, so their answers are fresh): each part the file may change that a plan read is
+// made again and compared with what was made before (`changed`), and the features whose plans
+// read one that's another are what it gives back for the host to make again (their stories module
+// is made from their stories file, the Storybook steps and the others' labels too, which nothing
+// else follows), with the feature plans' answer (whether the support files' list is another). So
+// a file saved as it was, only touched, or edited where no plan reads it (a comment in a stories
+// file, a plain step that moves no Storybook step), changes nothing. What shows a feature's text
+// (`storybook dev`'s features map) is its host's to follow: it's made again and compared there
 // (`../preset/featuresModule.ts`).
 // One ask doesn't wait for the host: Storybook's indexer's, which its own watcher may bring
 // before the file's event, so its feature file is taken as changed first.
@@ -32,9 +35,10 @@
 // Two feature files on one stories file with the same label (`Feature: Login`) would share their
 // title and ids in Storybook: refused (the user's call, 2026-11-20), the feature's link error
 // naming the other, checked against the features on its stories file linked so far (Storybook's
-// index links every one; a run of some files sees theirs). A feature's label is kept as its plan
-// was made with: at an event, another label, or a feature deleted, has the others on its stories
-// file made again (the error is theirs to drop, or to have).
+// index links every one; a run of some files sees theirs). A feature's label is kept as the
+// others' plans read it: another at its event, the feature deleted, or on another stories file,
+// the others that read it, or are on its stories file, old and new, are made again (the error is
+// theirs to drop, or to have).
 import type { GherkinDocument } from "@cucumber/messages";
 import { existsSync } from "node:fs";
 import { sanitize } from "storybook/internal/csf";
@@ -56,15 +60,16 @@ import {
   type MakeTitle,
 } from "./indexEntries.ts";
 import type { SameLabel } from "./linkedFeature.ts";
+import { createPlanReads, readKey } from "./planReads.ts";
 import {
-  dropStoriesFile,
   readStoriesFile,
+  storiesByText,
   type StoriesOf,
 } from "./storiesFile.ts";
 import { createStoriesLinks } from "./storiesLinks.ts";
 import type { AutoTitleOf } from "./storiesTitle.ts";
 import { storybookPlanFrom } from "./storybookPlan.ts";
-import { dropSupportFile, storybookStepsOfFiles } from "./supportSteps.ts";
+import { scansByText, storybookStepsOfFiles } from "./supportSteps.ts";
 
 /** What a project's support code is loaded with: every feature file's the same. */
 export interface StorybookSupportPlan {
@@ -136,17 +141,38 @@ export const createStorybookPlans = ({
 }) => {
   type StoriesFile = Awaited<ReturnType<typeof readStoriesFile>>;
 
+  // What a file's text alone decides (`../../utils/fileCache.ts`): not cleared.
+  /** Each support file's scan for the Storybook steps, by its text. */
+  const scans = plans.cache.keep(scansByText());
+  /** Each stories file's stories, by its text. */
+  const storiesRead = plans.cache.keep(storiesByText());
+
   // The parts, as read from disk.
   /** The Storybook steps of the support files (each file read). */
   const steps = plans.cache.single({
-    make: async () => storybookStepsOfFiles(await plans.supportFiles(), root()),
+    make: async () =>
+      storybookStepsOfFiles(await plans.supportFiles(), root(), scans),
     same: (a, b) => a.expressions.join("\n") === b.expressions.join("\n"),
   });
+  /**
+   * Where the Storybook steps are (`file:line`, theirs and the scan's errors'), compared apart
+   * from their expressions: steps that only moved change only a failed plan's error.
+   */
+  const stepPlaces = plans.cache.single({
+    make: async () => (await steps()).places,
+    same: (a, b) => a.join("\n") === b.join("\n"),
+  });
+  /** Each stories file read: another only if its stories are (a comment edited: the same). */
   const stories = plans.cache.of<StoriesFile>({
-    same: (a, b) => a.content === b.content,
+    same: (a, b) => JSON.stringify(a.stories) === JSON.stringify(b.stories),
   });
   /** Which feature file runs on which stories file, both ways (their paths with `/`). */
   const links = plans.cache.keep(createStoriesLinks(onLinkedFeaturesChanged));
+  /**
+   * What each Storybook feature file's last plan was made from (`./planReads.ts`: with `/`),
+   * which a file's event looks up. Kept across `clear()`, as what their hosts hold is.
+   */
+  const reads = plans.cache.keep(createPlanReads());
   /**
    * Each Storybook feature file's label (`Feature: <name>`), as it was first read: kept until the
    * file's own event (`onFileChange`, which compares it) or the cache's clearing.
@@ -178,8 +204,12 @@ export const createStorybookPlans = ({
   const sameLabelOf = async (
     feature: string,
     label: string,
+    read: Set<string>,
   ): Promise<SameLabel[]> => {
     const others = othersOf(feature);
+    for (const other of others) {
+      read.add(readKey.label(other));
+    }
     const theirs = await Promise.all(
       others.map((other) =>
         labels(other, readLabel(other)).catch(() => undefined),
@@ -198,19 +228,20 @@ export const createStorybookPlans = ({
 
   /** Stories file `file`'s stories, as Storybook reads them. */
   const storiesOf = async (file: string): Promise<StoriesOf> =>
-    (await stories(slash(file), () => readStoriesFile(slash(file)))).stories;
+    (
+      await stories(slash(file), () =>
+        readStoriesFile(slash(file), storiesRead),
+      )
+    ).stories;
 
-  /**
-   * Feature file `file`'s Storybook plan, put together: its Vitest plan, linked by the support
-   * files' Storybook steps (its stories file noted), its stories module.
-   */
   /**
    * Feature file `file` linked: its Vitest plan, the Storybook steps, its links; the stories file
    * it names noted (none if its plan fails), whether it exists or not: an event of that file
-   * concerns it.
+   * concerns it. What it read is added to `read`.
    */
   const linkOf = async (
     file: string,
+    read: Set<string> = new Set(),
   ): Promise<
     | { plan: FailedPlan }
     | {
@@ -225,6 +256,9 @@ export const createStorybookPlans = ({
       return { plan };
     }
     const by = await steps();
+    read.add(readKey.steps);
+    // Made with these steps: a later event compares their places with these.
+    await stepPlaces();
     const linked = featureLinksOf({
       feature: file,
       uri: plan.uri,
@@ -232,42 +266,55 @@ export const createStorybookPlans = ({
       steps: by,
       ...plan.gherkin,
     });
-    links.link(
-      slash(file),
-      linked.named === undefined ? undefined : slash(linked.named),
-    );
+    const named = linked.named === undefined ? undefined : slash(linked.named);
+    links.link(slash(file), named);
+    if (named !== undefined) {
+      read.add(readKey.stories(named));
+      read.add(readKey.on(named));
+    }
     return { plan, by, linked };
   };
 
+  /** Feature file `file`'s Storybook plan, what it read added to `read`. */
   const makeStorybookPlan = async (
     file: string,
+    read: Set<string>,
   ): Promise<StorybookPlan | FailedPlan> => {
-    const made = await linkOf(file);
+    const made = await linkOf(file, read);
     if (!("linked" in made)) {
       return made.plan;
     }
     const { plan, by, linked } = made;
     const own = labelOf(plan.gherkin.document, file);
     const { label } = own;
-    // Kept for the others on its stories file. One that failed (the file broken) stays until the
-    // file's event replaces it, which then makes the others stale (a failed label is another):
-    // this plan is made from its own text, whichever comes first (Storybook's indexer may ask
-    // before the plugin's watcher tells it).
+    // Kept for the others on its stories file. One that failed (the file broken) isn't kept, but
+    // the file's event still compares with it, so the others are made stale (a failed label is
+    // another): this plan is made from its own text, whichever comes first (Storybook's indexer
+    // may ask before the plugin's watcher tells it).
     await labels(slash(file), async () => own).catch(() => undefined);
     return storybookPlanFrom({
       feature: file,
       plan,
       linked,
       label,
-      sameLabel: await sameLabelOf(slash(file), label),
+      sameLabel: await sameLabelOf(slash(file), label, read),
       stepErrors: by.errors,
       root: root(),
       storiesOf,
       autoTitleOf,
     });
   };
-  const storybookOf = (file: string) =>
-    makeStorybookPlan(file).catch(failedPlan);
+  /** Feature file `file`'s Storybook plan, what it was made from recorded (`reads`). */
+  const storybookOf = async (file: string) => {
+    const read = new Set<string>();
+    const plan = await makeStorybookPlan(file, read).catch(failedPlan);
+    // A failed plan's error may show where the Storybook steps are.
+    if ("error" in plan) {
+      read.add(readKey.places);
+    }
+    reads.record(slash(file), read);
+    return plan;
+  };
 
   return {
     /** Feature file `file` made for Storybook: its stories module, or what stops it. */
@@ -319,15 +366,16 @@ export const createStorybookPlans = ({
     },
     /**
      * The host's watcher reports `file` added, changed or deleted (`type`): the feature plans
-     * are told first, here (`supportFilesChanged` is their answer). By what the file is:
-     * - a feature file: deleted, it's forgotten, the others on its stories file in `staleFeatures`;
-     *   else the others on its stories file are in `staleFeatures` if its label is another (a
-     *   same label is refused).
-     * - a stories file a feature names (whether it exists or not): changed with another text,
-     *   added or deleted, the features naming it are in `staleFeatures`.
+     * are told first, here (`supportFilesChanged` is their answer). What it may have changed of
+     * what plans read is read again and compared (`changed`), and `staleFeatures` has the
+     * features whose plans read a part that's another (`reads`, `./planReads.ts`):
+     * - a feature file: its label (`label:`), and the stories files it's on, the one it named and
+     *   the one it names now, if they differ or it's deleted (`on:`; deleted, it's forgotten). Its
+     *   own module is its host's.
+     * - a stories file a plan read (whether it exists or not): its stories (`stories:`).
      * - a support file (whatever its event: an editor may save one as a delete, then an add),
-     *   or the support files' list another: the Storybook steps are read again; their
-     *   expressions others, every Storybook feature file is in `staleFeatures`.
+     *   or the support files' list another: the Storybook steps' expressions (`steps`) and where
+     *   they are (`places`).
      */
     onFileChange: async (
       type: FileChange,
@@ -335,52 +383,62 @@ export const createStorybookPlans = ({
     ): Promise<StorybookFileChanged> => {
       const { supportFilesChanged } = await plans.onFileChange(type, file);
       const id = slash(file);
+      /** The keys of what plans read that this event changed. */
+      const changed: string[] = [];
       if (isFeatureFile(id)) {
-        const others = othersOf(id);
+        const before = links.storiesFileOf(id);
         if (type === "unlink") {
           links.unlink(id);
           labels.drop(id);
-          return { supportFilesChanged, staleFeatures: others };
+          reads.forget(id);
+          changed.push(readKey.label(id));
+        } else {
+          if (await labels.changed(id, readLabel(id))) {
+            changed.push(readKey.label(id));
+          }
+          // Linked again now, from its new text: where it is, for the others' plans.
+          await linkOf(file).catch(() => undefined);
         }
-        const labelChanged = await labels.changed(id, readLabel(id));
-        // Linked again now, from its new text: one that names another stories file leaves the
-        // others on its old one (a same label refused there is theirs to drop), and their plans,
-        // made again, see it where it is now, whichever is made first.
-        const before = links.storiesFileOf(id);
-        await linkOf(file).catch(() => undefined);
-        const moved = links.storiesFileOf(id) !== before;
-        return {
-          supportFilesChanged,
-          staleFeatures: labelChanged || moved ? others : [],
-        };
-      }
-      // A stories file a feature names (whether it exists or not): read again as it changes.
-      // Any other file: what's kept of it (a stories file no feature names now) dropped.
-      const named = links.featuresOf(id).length > 0;
-      let storiesChanged = named;
-      if (named && type === "change") {
-        storiesChanged = await stories.changed(id, () => readStoriesFile(id));
+        const after = links.storiesFileOf(id);
+        if (after !== before) {
+          for (const storiesFile of [before, after]) {
+            if (storiesFile !== undefined) {
+              changed.push(readKey.on(storiesFile));
+            }
+          }
+        }
       } else {
-        stories.drop(id);
+        // A stories file a plan read: read again (deleted: another, a failure).
+        if (reads.isRead(readKey.stories(id))) {
+          if (
+            await stories.changed(id, () => readStoriesFile(id, storiesRead))
+          ) {
+            changed.push(readKey.stories(id));
+          }
+        } else {
+          stories.drop(id);
+        }
+        if (type === "unlink") {
+          storiesRead.drop(id);
+          scans.drop(id);
+        }
+        if (supportFilesChanged || (await plans.supportFiles()).includes(id)) {
+          if (await steps.changed()) {
+            changed.push(readKey.steps);
+          }
+          // Compared whatever the expressions: what the next event compares with.
+          if (await stepPlaces.changed()) {
+            changed.push(readKey.places);
+          }
+        }
       }
-      if (type === "unlink") {
-        dropStoriesFile(id);
-        dropSupportFile(id);
-      }
-      const stepsChanged =
-        (supportFilesChanged || (await plans.supportFiles()).includes(id)) &&
-        (await steps.changed());
-      // Out of date (a feature's module is made from its stories file and the Storybook steps
-      // too, which Vite, Vitest and Storybook don't know): every Storybook feature if the steps'
-      // expressions are others (any may link another way), else the features naming the file.
-      const stale = stepsChanged
-        ? links.features()
-        : storiesChanged
-          ? links.featuresOf(id)
-          : [];
+      const stale = reads
+        .readersOf(changed)
+        .filter((feature) => feature !== id);
       // Deleted since: forgotten, its host's own to drop.
       for (const feature of stale.filter((feature) => !existsSync(feature))) {
         links.unlink(feature);
+        reads.forget(feature);
       }
       return { supportFilesChanged, staleFeatures: stale.filter(links.has) };
     },

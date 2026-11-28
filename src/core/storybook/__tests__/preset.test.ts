@@ -471,7 +471,7 @@ describe("`storybook dev`: the dev server's watcher", () => {
     }
   });
 
-  test("a feature's stories file really changed: the feature's modules reloaded, nothing on disk; the stories file touched, or saved as it was: nothing", async () => {
+  test("a feature's stories file changed where its stories are: the feature's modules reloaded, nothing on disk; the stories file touched, saved as it was, or a comment edited: nothing", async () => {
     const plugin = await previewPlugin();
     const feature = path.join(project, "src/Login.feature");
     // The feature's stories module made (its stories file recorded).
@@ -496,10 +496,18 @@ describe("`storybook dev`: the dev server's watcher", () => {
     watcher.emit("change", storiesFile);
     await settled();
     expect(reloadModule).not.toHaveBeenCalled();
-    // Really edited.
+    // A comment edited, its stories the same: nothing.
     const stories = readFileSync(storiesFile, "utf8");
     writeFileSync(storiesFile, `${stories}\n// edited\n`);
     try {
+      watcher.emit("change", storiesFile);
+      await settled();
+      expect(reloadModule).not.toHaveBeenCalled();
+      // Its title another: the feature's modules.
+      writeFileSync(
+        storiesFile,
+        stories.replace('"Cucumber/Login"', '"Cucumber/Sign in"'),
+      );
       watcher.emit("change", storiesFile);
       await settled();
       expect(reloadModule.mock.calls).toEqual([[{ id: featureId }]]);

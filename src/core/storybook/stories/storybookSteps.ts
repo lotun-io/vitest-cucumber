@@ -287,6 +287,11 @@ export const storybookStepsOf = (scans: Scan[]) => {
             ? found.unreadable
             : found.unparsable,
       ),
+    /**
+     * Where each one is, in order (`file:line`: a Storybook step's, a support file's that can't be
+     * parsed): only a feature's error shows them.
+     */
+    places: scans.flat().map(({ at }) => at),
     errors,
     /** The Storybook steps `text` matches, each with what it links. */
     match: (text: string): StepLink[] =>

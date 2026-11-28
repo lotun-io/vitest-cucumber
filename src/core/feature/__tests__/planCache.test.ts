@@ -58,14 +58,19 @@ test("changed() compares with the value last made, cleared since or not; a dropp
   expect(await texts.changed("a", made("three"))).toBe(false);
 });
 
-test("a value that fails: its error its askers', none unhandled; another than any other for changed()", async () => {
+test("a value that fails: its error its askers', none unhandled, not kept (the next ask makes it again); another than any other for changed()", async () => {
   const cache = createPlanCache().of<string>();
   const failing = () => Promise.reject(new Error("no"));
   await expect(cache("a", failing)).rejects.toThrow("no");
   // Failed before, made now; made before, failing now.
   expect(await cache.changed("a", made("one"))).toBe(true);
   expect(await cache.changed("a", failing)).toBe(true);
-  await expect(cache("a", made("unused"))).rejects.toThrow("no");
+  // Made again at the next ask, and kept.
+  expect(await cache("a", made("again"))).toBe("again");
+  expect(await cache("a", made("unused"))).toBe("again");
+  // What changed() compares with is still the failure (what was made then was made with it).
+  expect(await cache.changed("a", made("again"))).toBe(true);
+  expect(await cache.changed("a", made("again"))).toBe(false);
 });
 
 test("keep(): out of clear(), emptied by dispose(), with every cache", async () => {

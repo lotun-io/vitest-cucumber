@@ -6,9 +6,12 @@ import { commandTo } from "../command.ts";
 let answer = (line: string) => line;
 let server: Server;
 let port = 0;
+/** The connections the server took. */
+let connections = 0;
 
 beforeAll(async () => {
   server = createServer((socket) => {
+    connections += 1;
     socket.setEncoding("utf8");
     // A connection the worker closed (its answer wasn't JSON).
     socket.on("error", () => undefined);
@@ -65,4 +68,17 @@ test("an answer that isn't JSON: the waiting command fails with the plugin's bug
   });
   answer = answering("again");
   await expect(send("locate" as never, {} as never)).resolves.toBe("again");
+});
+
+test("options JSON can't write: the command fails as it's sent, no connection opened for it (nothing kept waiting); the next command works", async () => {
+  const send = commandTo(() => ({ port, token: "t", project: "p" }));
+  const before = connections;
+  await expect(
+    send("locate" as never, { big: 1n } as never),
+  ).rejects.toBeInstanceOf(TypeError);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(connections).toBe(before);
+  answer = answering("sent");
+  await expect(send("locate" as never, {} as never)).resolves.toBe("sent");
+  expect(connections).toBe(before + 1);
 });

@@ -1,8 +1,8 @@
 // Storybook: a stories file's stories, read as Storybook reads them (`loadCsf`,
 // `storybook/internal/csf-tools`, loaded only in Storybook projects: CSF 3; CSF factories are seen
-// and refused where a feature links to them, `./linkedFeature.ts`), kept by the file's text
-// (`../../utils/fileCache.ts`: its features, often several, each ask for them, and `loadCsf`
-// parses it with Babel).
+// and refused where a feature links to them, `./linkedFeature.ts`), kept by the file's text in the
+// caller's cache (`storiesByText`: a project's plans keep one, `./storybookPlans.ts`; its
+// features, often several, each ask for them, and `loadCsf` parses it with Babel).
 import { readFile } from "node:fs/promises";
 import { loadCsf } from "storybook/internal/csf-tools";
 import { Tag } from "storybook/preview-api";
@@ -23,21 +23,26 @@ export interface StoriesOf {
 /** The title a stories file without a literal one is read with (Storybook's automatic one is the caller's). */
 const untitled = "vitest-cucumber-untitled";
 
-/** Each stories file's stories, by its text. */
-const stories = fileCache<StoriesOf>();
+/** A cache of stories files' stories, each kept by its file's text. */
+export const storiesByText = () => fileCache<StoriesOf>();
 
-/** Stories file `file` as it is on disk: its text, and its stories as Storybook's CSF parser reads them (`loadCsf`). */
-export const readStoriesFile = async (file: string) => {
+/**
+ * Stories file `file` as it is on disk: its text, and its stories as Storybook's CSF parser reads
+ * them (`loadCsf`), from `cache` while the text is the same (none: read).
+ */
+export const readStoriesFile = async (
+  file: string,
+  cache?: ReturnType<typeof storiesByText>,
+) => {
   const content = await readFile(file, "utf8");
+  const read = () => storiesOfCsf(content, file, Tag.PLAY_FN);
   return {
     content,
-    stories: stories(file, content, () =>
-      storiesOfCsf(content, file, Tag.PLAY_FN),
-    ),
+    stories: cache ? cache(file, content, read) : read(),
   };
 };
 
-/** Stories file `file`'s stories. */
+/** Stories file `file`'s stories, read. */
 export const storiesOfFile = async (file: string): Promise<StoriesOf> =>
   (await readStoriesFile(file)).stories;
 
@@ -68,9 +73,4 @@ const storiesOfCsf = (
       ]),
     ),
   };
-};
-
-/** Drops what's kept of deleted stories file `file`. */
-export const dropStoriesFile = (file: string) => {
-  stories.drop(file);
 };
