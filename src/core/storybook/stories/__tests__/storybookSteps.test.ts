@@ -57,6 +57,25 @@ describe("Storybook steps, from the support code", () => {
     ]);
   });
 
+  test("a placeholder after other parameters: its own value, not the first parameter's", () => {
+    const code = [
+      `Given("at {int} px, the {storybook:story} story", (width, story) => {});`,
+      `Given("{word} and {int}: the stories of {storybook:storiesFile}", () => {});`,
+    ].join("\n");
+    const { match, errors } = stepsOf([code, "/p/steps.js"]);
+    expect(errors).toEqual([]);
+    expect(match('at 320 px, the "Primary" story')).toEqual([
+      { at: "/p/steps.js:1", exportName: "Primary", unmounted: false },
+    ]);
+    expect(match('mobile and 2: the stories of "src/a.stories.ts"')).toEqual([
+      {
+        at: "/p/steps.js:2",
+        storiesFile: "src/a.stories.ts",
+        unmounted: false,
+      },
+    ]);
+  });
+
   test("a step two Storybook steps match: both (ambiguous)", () => {
     const { match } = stepsOf([
       [

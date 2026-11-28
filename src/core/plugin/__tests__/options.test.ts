@@ -90,7 +90,10 @@ test("a `language` Gherkin doesn't have: the plugin's error", () => {
       '[@lotun/vitest-cucumber] the "language" option "klingon" isn\'t a Gherkin language, use one of Gherkin\'s language codes',
   });
   // An object's own members aren't languages.
-  expect(thrownFor({ import: [], language: "toString" })).toBeDefined();
+  expect(thrownFor({ import: [], language: "toString" })).toMatchObject({
+    message:
+      '[@lotun/vitest-cucumber] the "language" option "toString" isn\'t a Gherkin language, use one of Gherkin\'s language codes',
+  });
   expect(thrownFor({ import: [], language: "en-pirate" })).toBeUndefined();
 });
 

@@ -505,3 +505,38 @@ test("a feature fixed before the plugin's watcher tells it (Storybook's indexer 
     await storybook.storybookIndexPlanOf(id, () => "T"),
   ).not.toHaveProperty("error");
 });
+
+test("the Storybook steps' scan errors: every Storybook feature stopped by them, under its links' error, each at its place", async () => {
+  const ids = [
+    file("scan/Form.feature", linked("Form", "./Form.stories.ts")),
+    file("scan/Menu.feature", linked("Menu", "./Menu.stories.ts")),
+  ];
+  stories("scan/Form.stories.ts", ["A"]);
+  stories("scan/Menu.stories.ts", ["A"]);
+  const unparsable = file(
+    "support/unparsable.ts",
+    `Given("a step", () => {});\n/* never closed\n`,
+  );
+  const refused = file(
+    "support/refused.ts",
+    `import { When as Step } from "@cucumber/cucumber";\nStep("the {storybook:story} story (", () => {});\n`,
+  );
+  try {
+    const { storybook } = project();
+    for (const id of ids) {
+      const plan = await storybook.storybookPlanOf(id);
+      expect("error" in plan && plan.error.message).toBe(
+        [
+          "[@lotun/vitest-cucumber] feature file can't be linked to stories",
+          "  - When can't be defined (The '(' does not have a matching ')'.)",
+          "    support/refused.ts:2",
+          "  - the support file can't be parsed (Unterminated multiline comment)",
+          "    support/unparsable.ts:2",
+        ].join("\n"),
+      );
+    }
+  } finally {
+    rmSync(unparsable);
+    rmSync(refused);
+  }
+});

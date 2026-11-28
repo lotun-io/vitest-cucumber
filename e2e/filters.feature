@@ -177,6 +177,12 @@ Feature: Vitest picks the scenarios
       """
     Then it passes
     And it runs no scenarios
+    And Vitest reports the tests:
+      | NAME                                   | STATE   |
+      | A > first                              | skipped |
+      | A > second                             | skipped |
+      | A > outlines > example <n> > example 1 | skipped |
+      | A > outlines > example <n> > example 2 | skipped |
     And the output doesn't contain:
       """
       is not defined in the configuration

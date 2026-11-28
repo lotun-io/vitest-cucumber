@@ -2,7 +2,7 @@
 
 A React + Vite Storybook project where feature files are stories. Storybook's `stories` lists the
 feature files: each is a stories file of its own, a story for each scenario and Outline row, on the
-stories file its Background names (`Given the stories of "./Login.stories.ts"`), on the story its
+stories file its Background names (`Given the stories of "./Header.stories.ts"`), on the story its
 step names (`Given the "LoggedIn" story`, or `"default"` for the meta). Each story renders as usual,
 and its play runs the scenario's steps.
 

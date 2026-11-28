@@ -340,22 +340,6 @@ Then(
   },
 );
 
-// The scenarios' steps log it: `console.log(`worker id: ${id}`)`.
-Then(
-  "the scenarios log {int} different worker id(s)",
-  (world: E2EWorld, count: number) => {
-    const ids = [...world.lastRun.output.matchAll(/worker id: (\S*)/g)].map(
-      ([, id]) => id,
-    );
-    expect(ids, world.lastRun.output).not.toEqual([]);
-    // Numbers, as cucumber's.
-    expect(ids, world.lastRun.output).toEqual(
-      ids.map(() => expect.stringMatching(/^\d+$/)),
-    );
-    expect(new Set(ids).size, world.lastRun.output).toBe(count);
-  },
-);
-
 // Every id the scenarios log is `id` (one worker at a time: Vitest's pool id 1).
 Then(
   "the scenarios log the worker id {string}",

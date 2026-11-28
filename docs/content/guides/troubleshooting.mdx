@@ -32,6 +32,7 @@ test: { include: ["features/**/*.feature"] },
 [34mUndefined steps:[31m
   [34m[1mGiven [22man empty cart[31m
   [34m[1mWhen [22mI add "apples"[31m
+  [34m[1mThen [22mthe cart has 1 item[31m
 
 You can implement missing steps with the snippets below:
 
@@ -41,6 +42,16 @@ Given('an empty cart', () => {
 });
 
 When('I add {string}', (string) => {
+  // Write code here that turns the phrase above into concrete actions
+  return 'pending';
+});
+
+Then('the cart has {int} item', (int) => {
+  // Write code here that turns the phrase above into concrete actions
+  return 'pending';
+});
+
+Then('the cart has {float} item', (float) => {
   // Write code here that turns the phrase above into concrete actions
   return 'pending';
 });[0m

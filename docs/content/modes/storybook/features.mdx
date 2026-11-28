@@ -86,7 +86,8 @@ Given("the {storybook:story} story", (_story: string) => {});
 ```
 
 - Write the values **in quotes**: `Given the "Ada" story`.
-- The **stories file step** goes once in the Background, relative to the feature with `./`.
+- The **stories file step** goes once in the Background, relative to the feature with `./` or
+  `../`, else from the project's root (`src/Greeting.stories.ts`).
 - **Every scenario names its story**, an export of the stories file; `"default"` is the meta.
 
 All the rules, unmounted stories and the errors:

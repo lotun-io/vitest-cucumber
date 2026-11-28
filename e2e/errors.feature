@@ -127,6 +127,51 @@ Feature: Errors before the run
       | browser   |
       | storybook |
 
+  # A definition cucumber's builder refuses as it builds the support code (a parameter type, a step's
+  # expression, a hook's tags): its error is that definition's, found again by the place it was
+  # given (`worker/runner/supportCodeBuilder.ts`'s `DefinitionError`), the plugin's at its call:
+  # the method, cucumber's reason, the call's line on a line of its own, in every mode.
+  Scenario Outline: A definition cucumber refuses as it builds fails its feature files, at its call (<mode>, <method>)
+    Given a file named "features/steps.ts" with:
+      """
+      import { Before, defineParameterType, Given } from "@cucumber/cucumber";
+
+      Given("a passing step", () => {});
+      <definition>;
+      """
+    And a file named "features/a.feature" with:
+      """
+      Feature: A
+        Background:
+          Given the stories of "./a.stories.tsx"
+          And the "default" story
+        Scenario: passing
+          Given a passing step
+      """
+    When I run vitest in <mode> mode
+    Then it fails
+    And Vitest reports the tests:
+      | NAME        | STATE   |
+      | A > passing | skipped |
+    And the feature file "features/a.feature" fails
+    And the output contains:
+      """
+      [@lotun/vitest-cucumber] <method> can't be defined (<reason>)
+        features/steps.ts:4
+      """
+
+    Examples:
+      | mode      | method              | definition                                             | reason                                                                                 |
+      | node      | defineParameterType | defineParameterType({ name: "color", regexp: /red/i }) | ParameterType Regexps can't use flag 'i'                                               |
+      | node      | Given               | Given("a {", () => {})                                 | The '{' does not have a matching '}'.                                                  |
+      | node      | Before              | Before("@a and", () => {})                             | Tag expression "@a and" could not be parsed because of syntax error: Expected operand. |
+      | browser   | defineParameterType | defineParameterType({ name: "color", regexp: /red/i }) | ParameterType Regexps can't use flag 'i'                                               |
+      | browser   | Given               | Given("a {", () => {})                                 | The '{' does not have a matching '}'.                                                  |
+      | browser   | Before              | Before("@a and", () => {})                             | Tag expression "@a and" could not be parsed because of syntax error: Expected operand. |
+      | storybook | defineParameterType | defineParameterType({ name: "color", regexp: /red/i }) | ParameterType Regexps can't use flag 'i'                                               |
+      | storybook | Given               | Given("a {", () => {})                                 | The '{' does not have a matching '}'.                                                  |
+      | storybook | Before              | Before("@a and", () => {})                             | Tag expression "@a and" could not be parsed because of syntax error: Expected operand. |
+
   # Cucumber's methods the plugin doesn't support, recorded as the definitions are, refused as the
   # support code is built: `setDefaultTimeout` (Vitest's timeouts are the defaults),
   # `setParallelCanAssign` (Vitest decides which worker runs each feature file). The plugin's error, with what to use

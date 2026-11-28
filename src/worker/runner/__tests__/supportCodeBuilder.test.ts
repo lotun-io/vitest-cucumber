@@ -12,7 +12,11 @@ import {
 
 const at = (line: number) => ({ uri: "steps.ts", location: { line } });
 
-/** One support code of every kind, defined on `builder` (a step before the parameter type it uses). */
+/**
+ * One support code of every kind, defined on `builder` (a step before the parameter type it uses):
+ * parameter types with each option and kind of `regexp` (one, a string, an array), an undefined
+ * parameter type's expression twice, a hook with empty tags.
+ */
 const defineSample = (builder: SupportCodeBuilder) =>
   builder
     .step({ pattern: "a {color} car", fn: () => "car", sourceReference: at(1) })
@@ -39,12 +43,40 @@ const defineSample = (builder: SupportCodeBuilder) =>
     .afterHook({ tags: "@b", fn: () => 6, sourceReference: at(8) })
     .beforeAllHook({ name: "first", fn: () => 7, sourceReference: at(9) })
     .afterAllHook({ fn: () => 8, sourceReference: at(10) })
+    .parameterType({
+      name: "size",
+      regexp: String.raw`\d+cm`,
+      transformer: (size) => Number.parseInt(size, 10),
+      preferForRegexpMatch: true,
+      sourceReference: at(11),
+    })
+    .parameterType({
+      name: "pet",
+      regexp: ["cat", "dog"],
+      useForSnippets: false,
+      sourceReference: at(12),
+    })
+    .step({
+      pattern: /^a box of (\d+cm)$/,
+      fn: () => 9,
+      sourceReference: at(13),
+    })
+    .step({ pattern: "my {pet}", fn: () => 10, sourceReference: at(14) })
+    .step({ pattern: "a {flavor}", fn: () => 11, sourceReference: at(15) })
+    .beforeHook({ tags: "", fn: () => 12, sourceReference: at(16) })
     .build();
 
 /** What a library gives core's test plans and the runner, as plain data. */
 const lookupsOf = (library: SupportCodeLibrary) => ({
   envelopes: JSON.parse(JSON.stringify(library.toEnvelopes())) as unknown,
-  steps: ["a red car", "I have 42 cukes", "FLAGGED", "a vanilla"].map((text) =>
+  steps: [
+    "a red car",
+    "I have 42 cukes",
+    "FLAGGED",
+    "a vanilla",
+    "a box of 30cm",
+    "my dog",
+  ].map((text) =>
     library.findAllStepsBy(text).map(({ def, args }) => ({
       id: def.id,
       args: args.map((arg) => arg.getValue(null)),
@@ -61,10 +93,12 @@ const lookupsOf = (library: SupportCodeLibrary) => ({
     .map(({ id, name }) => ({ id, name })),
   afterAll: library.getAllAfterAllHooks().map(({ id }) => id),
   sources: library.getAllSources(),
-  snippets: library
-    .getExpressionGenerator()
-    .generateExpressions("a blue car with 3 doors")
-    .map(({ source }) => source),
+  snippets: ["a blue car with 3 doors", "my cat in a 30cm box"].map((text) =>
+    library
+      .getExpressionGenerator()
+      .generateExpressions(text)
+      .map(({ source }) => source),
+  ),
 });
 
 test("the port builds what core's builder builds: the same envelopes, matches, hooks, sources and snippets (fails if the pinned core's builder changes)", () => {
@@ -76,7 +110,12 @@ test("the port builds what core's builder builds: the same envelopes, matches, h
   );
   expect(ours).toEqual(core);
   // The sample has a match of each kind, and an undefined parameter type.
-  expect(core.steps.map((matches) => matches.length)).toEqual([1, 1, 1, 0]);
+  expect(core.steps.map((matches) => matches.length)).toEqual([
+    1, 1, 1, 0, 1, 1,
+  ]);
+  // The preferred type transforms a regexp's group; one not for snippets isn't suggested.
+  expect(core.steps[4]).toEqual([{ id: expect.any(String), args: [30] }]);
+  expect(core.snippets[1]).toEqual(["my cat in a {size} box"]);
   expect(core.envelopes).toContainEqual({
     undefinedParameterType: { name: "flavor", expression: "a {flavor}" },
   });
