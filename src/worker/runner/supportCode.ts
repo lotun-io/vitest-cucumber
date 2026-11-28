@@ -2,7 +2,8 @@
 // the support code made to the plugin's `@cucumber/cucumber` stand-in, read as
 // cucumber 13.3.0's builder reads them (`lib/support_code_library_builder/index.ts`), with its
 // validation (`./validateArguments.ts`). Steps, `Before`/`After`, `BeforeAll`/`AfterAll` and parameter
-// types go to core's builder. What core doesn't have stays here, for the runtime (`./runner.ts`,
+// types go to core's builder, the plugin's port of it (`./supportCodeBuilder.ts`: a definition
+// cucumber refuses as it builds is that definition's error, made the plugin's at its call here). What core doesn't have stays here, for the runtime (`./runner.ts`,
 // `./testCaseRunner.ts`): `BeforeStep` and `AfterStep`, each definition's timeout and wrapper options,
 // the definition function wrapper (applied to every definition, as cucumber does), whether its code
 // takes the World as its first argument (`./thisFirst.ts`: read from the code as written, before
@@ -10,7 +11,6 @@
 // (the default timeout is the host's: `setDefaultTimeout` isn't supported, refused here with
 // `setParallelCanAssign`). Each
 // call's location comes from its recorded stack, source-mapped (browser mode: by main).
-import { buildSupportCode as buildCoreSupportCode } from "@cucumber/core";
 import type { IdGenerator, SourceReference } from "@cucumber/messages";
 import { parse } from "@cucumber/tag-expressions";
 import type { RuntimeEnvironment } from "../../types/runtimeEnvironment.ts";
@@ -22,12 +22,13 @@ import type {
   SupportCode,
   WorldConstructor,
 } from "../../types/supportCode.ts";
-import {
-  cucumberExpressionReason,
-  isCucumberExpressionError,
-} from "../../utils/cucumberExpressionReason.ts";
+import { cucumberExpressionReason } from "../../utils/cucumberExpressionReason.ts";
 import { locatedError, pluginError } from "../../utils/errors.ts";
 import { createQuery } from "./query.ts";
+import {
+  createSupportCodeBuilder,
+  DefinitionError,
+} from "./supportCodeBuilder.ts";
 import { takesFirst } from "./thisFirst.ts";
 import { validateArguments } from "./validateArguments.ts";
 
@@ -48,24 +49,21 @@ const unsupportedMethods = new Map([
 ]);
 
 /**
- * A hook's `tags` (`method`'s, called at `where`) parsed, or the plugin's error at the call, with
- * the parser's reason: cucumber parses a test case hook's only as the support code is built, with
- * no place.
+ * The plugin's error for a definition cucumber refuses (`method`'s, called at `where`): cucumber's
+ * reason (an expression's: the line under its pointer), the call on a line of its own.
  */
+const definitionError = (method: string, where: string, cause: unknown) =>
+  locatedError(
+    `${method} can't be defined (${cucumberExpressionReason(cause)})`,
+    [where],
+  );
+
+/** A step hook's `tags` (`method`'s, called at `where`) parsed, or the plugin's error at the call. */
 const tagsOf = (method: string, tags: string, where: string) => {
   try {
     return parse(tags);
   } catch (error) {
-    const reason = (
-      error instanceof Error ? error.message : String(error)
-    ).replace(
-      /^Tag expression ".*" could not be parsed because of syntax error: /,
-      "",
-    );
-    throw locatedError(
-      `${method}'s tags "${tags}" aren't a valid tag expression (${reason})`,
-      [where],
-    );
+    throw definitionError(method, where, error);
   }
 };
 
@@ -87,16 +85,12 @@ export const buildSupportCode = (
     expressionOf?: RuntimeEnvironment["expressionOf"];
   },
 ): SupportCode => {
-  const builder = buildCoreSupportCode({ newId });
-  /** Each parameter type defined: its name, its call (an error's place). */
-  const parameterTypes: { name: unknown; where: string }[] = [];
-  /** Each step's cucumber expression: as written, as compiled, its call (an error's place). */
-  const stepExpressions: {
-    method: string;
-    written: string;
-    compiled: string;
-    where: string;
-  }[] = [];
+  const builder = createSupportCodeBuilder(newId);
+  /** Each call's method and place, by the `sourceReference` its definition is given. */
+  const calledAt = new Map<
+    SourceReference,
+    { method: string; where: string }
+  >();
   const definitions = new Map<unknown, Definition>();
   const beforeStepHooks: StepHook[] = [];
   const afterStepHooks: StepHook[] = [];
@@ -131,6 +125,7 @@ export const buildSupportCode = (
       const line = location?.line ?? 0;
       const sourceReference: SourceReference = { uri, location: { line } };
       const where = `${uri}:${String(line)}`;
+      calledAt.set(sourceReference, { method, where });
       const instead = unsupportedMethods.get(method);
       if (instead !== undefined) {
         throw locatedError(`${method} isn't supported, ${instead}`, [where]);
@@ -164,9 +159,6 @@ export const buildSupportCode = (
         // A cucumber expression as its host has it (a Storybook host's placeholders rewritten).
         const compiled =
           typeof pattern === "string" ? expressionOf(pattern) : undefined;
-        if (typeof pattern === "string" && compiled !== undefined) {
-          stepExpressions.push({ method, written: pattern, compiled, where });
-        }
         builder.step({
           pattern: compiled ?? (pattern as RegExp),
           fn: handleOf({
@@ -184,10 +176,6 @@ export const buildSupportCode = (
           method,
           location: where,
         });
-        // Checked here, at the call (cucumber's core parses them again as it builds).
-        if (typeof options.tags === "string" && options.tags !== "") {
-          tagsOf(method, options.tags, where);
-        }
         const hook = {
           fn: handleOf({
             code: wrap(code),
@@ -250,7 +238,6 @@ export const buildSupportCode = (
           useForSnippets,
           preferForRegexpMatch,
         } = args[0] as Options;
-        parameterTypes.push({ name, where });
         builder.parameterType({
           name: name as string,
           regexp: regexp as RegExp | string | RegExp[] | string[],
@@ -287,36 +274,21 @@ export const buildSupportCode = (
     }
   }
 
-  /** The support code, built: cucumber compiles each step's expression here. */
+  /**
+   * The support code, built: cucumber compiles each definition here. One it refuses is the plugin's
+   * error at its call (`calledAt`); anything else, cucumber's error under the plugin's.
+   */
   const build = () => {
     try {
       return builder.build();
     } catch (error) {
-      // An expression cucumber can't parse: the plugin's error at its step's call, its reason,
-      // the expression as written (cucumber's message quotes it as compiled, on its third line).
-      const compiled = isCucumberExpressionError(error)
-        ? error.message.split("\n")[2]
-        : undefined;
-      const step = stepExpressions.find((each) => each.compiled === compiled);
-      if (step) {
-        throw locatedError(
-          `${step.method}'s expression "${step.written}" isn't a valid cucumber expression (${cucumberExpressionReason(error)})`,
-          [step.where],
-        );
+      const call =
+        error instanceof DefinitionError
+          ? calledAt.get(error.sourceReference)
+          : undefined;
+      if (error instanceof DefinitionError && call) {
+        throw definitionError(call.method, call.where, error.cause);
       }
-      // A parameter type's name taken (cucumber's own, or defined twice): at its definitions.
-      const message = error instanceof Error ? error.message : String(error);
-      const taken = /^There is already a parameter type with name (.+)$/.exec(
-        message,
-      )?.[1];
-      const defined = parameterTypes.filter(({ name }) => name === taken);
-      if (defined.length > 0) {
-        throw locatedError(
-          `defineParameterType's name "${String(taken)}" is already a parameter type's, give it another name`,
-          defined.map(({ where }) => where),
-        );
-      }
-      // Anything else cucumber refuses as it builds: its error, under the plugin's.
       throw pluginError("the support code can't be built", {
         quiet: true,
         cause: error,

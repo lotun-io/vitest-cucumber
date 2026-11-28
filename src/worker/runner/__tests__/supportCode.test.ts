@@ -80,7 +80,7 @@ describe("steps", () => {
   });
 });
 
-test("an expression cucumber can't compile: the plugin's error at the call, cucumber's reason, the expression as written", () => {
+test("an expression cucumber can't compile: the plugin's error at the call, cucumber's reason", () => {
   expect(() =>
     build([
       {
@@ -92,11 +92,11 @@ test("an expression cucumber can't compile: the plugin's error at the call, cucu
   ).toThrow(
     expect.objectContaining({
       message:
-        "[@lotun/vitest-cucumber] Given's expression \"the extra ({string}) story\" isn't a valid cucumber expression (An optional may not contain a parameter type.)\n  features/steps.ts:6",
+        "[@lotun/vitest-cucumber] Given can't be defined (An optional may not contain a parameter type.)\n  features/steps.ts:6",
       stack: "",
     }),
   );
-  // A Storybook host's (its placeholders compiled as `{string}`): the expression as written.
+  // A Storybook host's (its placeholders compiled as `{string}`): the same, at its call.
   expect(() =>
     buildSupportCode(
       [
@@ -112,7 +112,7 @@ test("an expression cucumber can't compile: the plugin's error at the call, cucu
       },
     ),
   ).toThrow(
-    "[@lotun/vitest-cucumber] Given's expression \"the extra ({storybook:story}) story\" isn't a valid cucumber expression (An optional may not contain a parameter type.)\n  features/steps.ts:8",
+    "[@lotun/vitest-cucumber] Given can't be defined (An optional may not contain a parameter type.)\n  features/steps.ts:8",
   );
   // An undefined parameter type isn't refused here: cucumber reports it as the step runs.
   expect(() =>
@@ -137,14 +137,14 @@ test("a hook's tags that aren't a tag expression: the plugin's error at the call
       build([{ method, args: ["@a and", () => undefined], location: at(4) }]),
     ).toThrow(
       expect.objectContaining({
-        message: `[@lotun/vitest-cucumber] ${method}'s tags "@a and" aren't a valid tag expression (Expected operand.)\n  features/steps.ts:4`,
+        message: `[@lotun/vitest-cucumber] ${method} can't be defined (Tag expression "@a and" could not be parsed because of syntax error: Expected operand.)\n  features/steps.ts:4`,
         stack: "",
       }),
     );
   }
 });
 
-test("a parameter type's name taken: the plugin's error at its definitions (both, if the project's twice), not cucumber's bare one", () => {
+test("a parameter type's name taken (the project's twice, or cucumber's own): the plugin's error at the call that takes it, cucumber's reason", () => {
   const type = (name: string, line: number): SupportCall => ({
     method: "defineParameterType",
     args: [{ name, regexp: /red|blue/ }],
@@ -152,15 +152,66 @@ test("a parameter type's name taken: the plugin's error at its definitions (both
   });
   expect(() => build([type("color", 2), type("color", 3)])).toThrow(
     new Error(
-      "[@lotun/vitest-cucumber] defineParameterType's name \"color\" is already a parameter type's, give it another name\n  features/steps.ts:2\n  features/steps.ts:3",
+      "[@lotun/vitest-cucumber] defineParameterType can't be defined (There is already a parameter type with name color)\n  features/steps.ts:3",
     ),
   );
   // Cucumber's own.
   expect(() => build([type("int", 5)])).toThrow(
     new Error(
-      "[@lotun/vitest-cucumber] defineParameterType's name \"int\" is already a parameter type's, give it another name\n  features/steps.ts:5",
+      "[@lotun/vitest-cucumber] defineParameterType can't be defined (There is already a parameter type with name int)\n  features/steps.ts:5",
     ),
   );
+});
+
+test("a parameter type cucumber refuses as it builds: the plugin's error at its call, cucumber's reason", () => {
+  const type = (options: object, line: number): SupportCall => ({
+    method: "defineParameterType",
+    args: [options],
+    location: at(line),
+  });
+  expect(() => build([type({ name: "color", regexp: /red/i }, 3)])).toThrow(
+    expect.objectContaining({
+      message:
+        "[@lotun/vitest-cucumber] defineParameterType can't be defined (ParameterType Regexps can't use flag 'i')\n  features/steps.ts:3",
+      stack: "",
+    }),
+  );
+  expect(() =>
+    build([
+      type({ name: "a", regexp: /x/, preferForRegexpMatch: true }, 4),
+      type({ name: "b", regexp: /x/, preferForRegexpMatch: true }, 5),
+    ]),
+  ).toThrow(
+    "[@lotun/vitest-cucumber] defineParameterType can't be defined (There can only be one preferential parameter type per regexp. The regexp /x/ is used for two preferential parameter types, {a} and {b})\n  features/steps.ts:5",
+  );
+  // Not a string: cucumber's own TypeError, at the call.
+  expect(() => build([type({ name: 5, regexp: /x/ }, 6)])).toThrow(
+    "[@lotun/vitest-cucumber] defineParameterType can't be defined (typeName.replace is not a function)\n  features/steps.ts:6",
+  );
+  // The anonymous one is cucumber's.
+  expect(() => build([type({ name: "", regexp: /x/ }, 7)])).toThrow(
+    "[@lotun/vitest-cucumber] defineParameterType can't be defined (The anonymous parameter type has already been defined)\n  features/steps.ts:7",
+  );
+});
+
+test("a step using a parameter type defined after it: matched (cucumber compiles the steps after every parameter type)", () => {
+  const { library } = build([
+    {
+      method: "Given",
+      args: ["a {color} car", () => undefined],
+      location: at(1),
+    },
+    {
+      method: "defineParameterType",
+      args: [{ name: "color", regexp: /red|blue/ }],
+      location: at(2),
+    },
+  ]);
+  expect(
+    library
+      .findAllStepsBy("a red car")
+      .map(({ args }) => args.map((arg) => arg.getValue(null))),
+  ).toEqual([["red"]]);
 });
 
 test("null options: the plugin's error, not a TypeError (cucumber's own check lets null by)", () => {
