@@ -92,6 +92,21 @@ describe("the preview's runner", () => {
     ]);
   });
 
+  test("a failed scenario whose note can't be added (its play ended): still its error, the notes after it not added", async () => {
+    const { platform, note, runner } = fakes();
+    const error = new Error("a step failed");
+    platform.scenario.mockResolvedValue({
+      annotations: [
+        { type: "log", message: "hello" },
+        { type: "log", message: "again" },
+      ],
+      error: { value: error },
+    });
+    note.mockRejectedValueOnce(new Error("the play ended"));
+    await expect(runner.run(scenario)).rejects.toBe(error);
+    expect(note.mock.calls).toEqual([["log: hello"]]);
+  });
+
   test("a passing scenario's annotations: no notes", async () => {
     const { platform, note, runner } = fakes();
     platform.scenario.mockResolvedValue({
@@ -179,11 +194,12 @@ describe("the preview's annotation, without the preset (its support module the p
       "[@lotun/vitest-cucumber] the preview's support code isn't served, add cucumber({ … }) from @lotun/vitest-cucumber/storybook/node to the addons in .storybook/main.ts",
   };
 
-  test("Storybook's `beforeAll`: the support code loads first, its error said", async () => {
-    await expect(annotationBeforeAll()).rejects.toMatchObject(notServed);
+  test("Storybook's `beforeAll`: its error not Storybook's (which throws it again: an uncaught rejection), no cleanup", async () => {
+    await expect(annotationBeforeAll()).resolves.toBeUndefined();
   });
 
-  test("sets the page's runner as it loads: a story runs on it", async () => {
+  test("sets the page's runner as it loads: a story runs on it, the error its own", async () => {
+    await annotationBeforeAll();
     await expect(runStory({}, target)).rejects.toMatchObject(notServed);
   });
 });

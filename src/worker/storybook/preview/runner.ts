@@ -4,8 +4,9 @@
 // story's), AfterAll once after it (a later story runs BeforeAll again). A story can't be skipped: a
 // skipped scenario passes, with its skip as a note. A failed story's annotations (its attachments,
 // logs and links, as story tests give Vitest them) show after its steps, one note each, as Vitest's
-// default reporter shows a failed test's: a passing story's don't. Without the preset (the support
-// module the placeholder: no `importSupport`), a story fails with the reason. Preview only.
+// default reporter shows a failed test's: a passing story's don't (a note that can't be added, the
+// story's error still its own). Without the preset (the support module the placeholder: no
+// `importSupport`), a story fails with the reason. Preview only.
 import type { ImportSupport } from "../../../types/feature.ts";
 import type {
   HookOutcome,
@@ -65,8 +66,12 @@ export const createPreviewRunner = ({
       await ensureBeforeAll();
       const outcome = await platform.scenario(scenario);
       if (outcome.error) {
-        for (const { type, message } of outcome.annotations) {
-          await note(`${type}: ${message}`);
+        try {
+          for (const { type, message } of outcome.annotations) {
+            await note(`${type}: ${message}`);
+          }
+        } catch {
+          // A note that can't be added (its step refused: the play ended) leaves the story's error.
         }
         throw outcome.error.value;
       }
