@@ -204,13 +204,25 @@ export const createStorybookPlans = ({
    * Feature file `file`'s Storybook plan, put together: its Vitest plan, linked by the support
    * files' Storybook steps (its stories file noted), its stories module.
    */
-  const makeStorybookPlan = async (
+  /**
+   * Feature file `file` linked: its Vitest plan, the Storybook steps, its links; the stories file
+   * it names noted (none if its plan fails), whether it exists or not: an event of that file
+   * concerns it.
+   */
+  const linkOf = async (
     file: string,
-  ): Promise<StorybookPlan | FailedPlan> => {
+  ): Promise<
+    | { plan: FailedPlan }
+    | {
+        plan: VitestPlan;
+        by: Awaited<ReturnType<typeof steps>>;
+        linked: ReturnType<typeof featureLinksOf>;
+      }
+  > => {
     const plan = await plans.vitestPlanOf(file);
     if ("error" in plan) {
       links.link(slash(file));
-      return plan;
+      return { plan };
     }
     const by = await steps();
     const linked = featureLinksOf({
@@ -220,11 +232,21 @@ export const createStorybookPlans = ({
       steps: by,
       ...plan.gherkin,
     });
-    // The stories file it names, whether it exists or not: an event of that file concerns it.
     links.link(
       slash(file),
       linked.named === undefined ? undefined : slash(linked.named),
     );
+    return { plan, by, linked };
+  };
+
+  const makeStorybookPlan = async (
+    file: string,
+  ): Promise<StorybookPlan | FailedPlan> => {
+    const made = await linkOf(file);
+    if (!("linked" in made)) {
+      return made.plan;
+    }
+    const { plan, by, linked } = made;
     const own = labelOf(plan.gherkin.document, file);
     const { label } = own;
     // Kept for the others on its stories file. One that failed (the file broken) stays until the
@@ -321,9 +343,15 @@ export const createStorybookPlans = ({
           return { supportFilesChanged, staleFeatures: others };
         }
         const labelChanged = await labels.changed(id, readLabel(id));
+        // Linked again now, from its new text: one that names another stories file leaves the
+        // others on its old one (a same label refused there is theirs to drop), and their plans,
+        // made again, see it where it is now, whichever is made first.
+        const before = links.storiesFileOf(id);
+        await linkOf(file).catch(() => undefined);
+        const moved = links.storiesFileOf(id) !== before;
         return {
           supportFilesChanged,
-          staleFeatures: labelChanged ? others : [],
+          staleFeatures: labelChanged || moved ? others : [],
         };
       }
       // A stories file a feature names (whether it exists or not): read again as it changes.

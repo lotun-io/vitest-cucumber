@@ -14,6 +14,7 @@ import { isFeatureFile } from "../../feature/featureFile.ts";
 import type { FailedPlan } from "../../feature/plans.ts";
 import { throwCode } from "../../utils/errorCode.ts";
 import { ownModule } from "../../utils/ownModule.ts";
+import { stringify } from "../../utils/stringify.ts";
 import { withoutQuery } from "../../utils/withoutQuery.ts";
 import type { StorybookPlan } from "./storybookPlans.ts";
 
@@ -76,18 +77,18 @@ export const featureModule = ({
   const model: FeatureModel = { uri, gherkin };
   const run: LoadRun = { cwd, options };
   return [
-    `import { createFeature } from ${JSON.stringify(ownModule("worker/storybook/feature"))};`,
+    `import { createFeature } from ${stringify(ownModule("worker/storybook/feature"))};`,
     "import {",
     "  testStory as addonTestStory,",
     "  convertToFilePath as addonConvertToFilePath,",
-    `} from ${JSON.stringify(testUtils)};`,
-    `import { storyTestsModule } from ${JSON.stringify(ownModule("worker/storybook/vitest/tests"))};`,
+    `} from ${stringify(testUtils)};`,
+    `import { storyTestsModule } from ${stringify(ownModule("worker/storybook/vitest/tests"))};`,
     "export const { testStory, storyTests, convertToFilePath, vitest } = storyTestsModule({",
     "  testStory: addonTestStory,",
     "  convertToFilePath: addonConvertToFilePath,",
-    `  run: ${JSON.stringify(run)},`,
+    `  run: ${stringify(run)},`,
     "});",
-    `export default createFeature(${JSON.stringify(model)});`,
+    `export default createFeature(${stringify(model)});`,
   ].join("\n");
 };
 
@@ -101,7 +102,7 @@ export const featureModulePreview = (plan: StorybookPlan | FailedPlan) => {
   }
   const model: FeatureModel = { uri: plan.uri, gherkin: plan.gherkin };
   return [
-    `import { createFeature } from ${JSON.stringify(ownModule("worker/storybook/feature"))};`,
-    `export default createFeature(${JSON.stringify(model)});`,
+    `import { createFeature } from ${stringify(ownModule("worker/storybook/feature"))};`,
+    `export default createFeature(${stringify(model)});`,
   ].join("\n");
 };

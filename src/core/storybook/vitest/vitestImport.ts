@@ -23,6 +23,7 @@
 // step). Past the feature's last line no step has one.
 import MagicString from "magic-string";
 import { locatedError } from "../../../utils/errors.ts";
+import { stringify } from "../../utils/stringify.ts";
 
 /** A named import from "vitest": its specifiers. */
 const vitestImport = /import\s*\{([^}]*)\}\s*from\s*["']vitest["'];?/g;
@@ -86,7 +87,7 @@ export const vitestFromFeature = ({
       found.start,
       found.end,
       [
-        `import { vitest as __cucumberVitest } from ${JSON.stringify(featureModule)};`,
+        `import { vitest as __cucumberVitest } from ${stringify(featureModule)};`,
         `const { ${found.specifiers.map(propertyOf).join(", ")} } = __cucumberVitest;`,
       ].join("\n"),
     );

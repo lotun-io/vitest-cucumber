@@ -22,6 +22,7 @@ import { asRelative } from "../../../utils/asRelative.ts";
 import { slash } from "../../../utils/slash.ts";
 import { featureBase } from "../../feature/featureFile.ts";
 import { placesOf } from "../../feature/featureTree.ts";
+import { stringify } from "../../utils/stringify.ts";
 import type { ScenarioLink } from "./featureLinks.ts";
 import type { StoriesOf } from "./storiesFile.ts";
 import { type StorybookTags, without } from "./storybookTags.ts";
@@ -74,7 +75,7 @@ export const featureStoryExport = "__vitestCucumberFeature";
  */
 export const brokenFeatureStories = (tag: StorybookTags) =>
   [
-    `export default { tags: ${JSON.stringify(
+    `export default { tags: ${stringify(
       [tag.DEV, tag.TEST, tag.AUTODOCS, tag.MANIFEST].map(without),
     )} };`,
     `export const ${featureStoryExport} = {};`,
@@ -168,7 +169,7 @@ export const featureStoriesOf = ({
   const relative = asRelative(
     slash(path.relative(path.dirname(feature), storiesFile)),
   );
-  const json = JSON.stringify;
+  const json = stringify;
   const code = [
     `import * as __cucumberStories from ${json(relative)};`,
     `import __cucumberFeature from ${json(featureModule)};`,

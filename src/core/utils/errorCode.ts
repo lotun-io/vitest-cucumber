@@ -3,6 +3,7 @@
 // (`../feature/plans.ts`'s `FailedPlan`) fails so in every mode: node and browser mode's feature
 // module (`../feature/featureModule.ts`), Storybook's stories module
 // (`../storybook/stories/featureStoriesModule.ts`).
+import { stringify } from "./stringify.ts";
 
 /**
  * `error`'s text: its stack (main's: where it was thrown), which begins with its message, without
@@ -28,7 +29,7 @@ const textOf = (error: Error) => {
  * installed. Its cause too, if it's an error (`seen`: one already written isn't again).
  */
 export const errorCode = (error: Error, seen = new Set<Error>()): string => {
-  const json = JSON.stringify;
+  const json = stringify;
   seen.add(error);
   const { cause } = error;
   const options =

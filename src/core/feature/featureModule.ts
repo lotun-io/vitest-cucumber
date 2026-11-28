@@ -24,6 +24,7 @@ import type { Feature } from "../../types/feature.ts";
 import { importSupportCode } from "../support/importSupportCode.ts";
 import { failingSuiteCode } from "../utils/errorCode.ts";
 import { ownModule } from "../utils/ownModule.ts";
+import { stringify } from "../utils/stringify.ts";
 import type { FailedPlan, VitestPlan } from "./plans.ts";
 import { treeCalls } from "./treeCalls.ts";
 
@@ -59,16 +60,16 @@ export const featureModule = ({
     content,
     tree: featureTree,
     calls: {
-      describe: ({ name }) => `describe(${JSON.stringify(name)}, () => {`,
+      describe: ({ name }) => `describe(${stringify(name)}, () => {`,
       test: ({ name, tags, line }) =>
-        `scenarioTest(${JSON.stringify(name)}, { tags: ${JSON.stringify(tags)} }, { line: ${String(line)} });`,
+        `scenarioTest(${stringify(name)}, { tags: ${stringify(tags)} }, { line: ${String(line)} });`,
     },
   });
   code.prepend(
     [
-      `import { feature } from ${JSON.stringify(runtime)};`,
-      `import { platform } from ${JSON.stringify(platform)};`,
-      `const { describe, scenarioTest } = feature({ plan: ${JSON.stringify(feature)}, platform, importSupport: ${importSupportCode(supportFiles).replaceAll("\n", " ")} });`,
+      `import { feature } from ${stringify(runtime)};`,
+      `import { platform } from ${stringify(platform)};`,
+      `const { describe, scenarioTest } = feature({ plan: ${stringify(feature)}, platform, importSupport: ${importSupportCode(supportFiles).replaceAll("\n", " ")} });`,
     ].join(" ") + " ",
   );
   return {

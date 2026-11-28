@@ -9,6 +9,7 @@ import type { FailedPlan } from "../../feature/plans.ts";
 import { treeCalls } from "../../feature/treeCalls.ts";
 import { importSupportCode } from "../../support/importSupportCode.ts";
 import { failingSuiteCode, throwCode } from "../../utils/errorCode.ts";
+import { stringify } from "../../utils/stringify.ts";
 import { featureModuleOf } from "./featureRuntimeModule.ts";
 import { brokenFeatureStories } from "./featureStories.ts";
 import type { StorybookPlan } from "./storybookPlans.ts";
@@ -69,15 +70,15 @@ export const storiesModule = ({
     tree: featureTree,
     calls: {
       describe: (suite) =>
-        `describe(${JSON.stringify(suite.name)}, ${place(suite)}, () => {`,
+        `describe(${stringify(suite.name)}, ${place(suite)}, () => {`,
       test: (test) =>
-        `storyTest(${JSON.stringify(test.name)}, { tags: ${JSON.stringify(test.tags)} }, ${place(test)});`,
+        `storyTest(${stringify(test.name)}, { tags: ${stringify(test.tags)} }, ${place(test)});`,
     },
   });
   code.prepend(
     [
       stories.code,
-      `import { storyTests as __cucumberStoryTests } from ${JSON.stringify(featureModuleOf(file))};`,
+      `import { storyTests as __cucumberStoryTests } from ${stringify(featureModuleOf(file))};`,
       `const { describe, storyTest } = __cucumberStoryTests({ importSupport: ${importSupportCode(supportFiles)} });`,
       "",
     ].join("\n"),

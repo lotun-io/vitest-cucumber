@@ -445,6 +445,28 @@ test("two features on one stories file with the same label: refused, each naming
   expect(await planErrorOf(one)).toBeUndefined();
 });
 
+test("a feature moved to another stories file, its label the same: the others on its old one to make again, no longer refused", async () => {
+  const one = file("src/Move.feature", linked("Login", "./Move.stories.ts"));
+  const two = file("src/Move2.feature", linked("Login", "./Move.stories.ts"));
+  stories("src/Move.stories.ts", ["S"]);
+  stories("src/Other.stories.ts", ["S"]);
+  const { storybook, fileChanged } = project();
+  const planErrorOf = async (feature: string) => {
+    const plan = await storybook.storybookPlanOf(feature);
+    return "error" in plan ? plan.error.message : undefined;
+  };
+  await planErrorOf(one);
+  expect(await planErrorOf(two)).toContain("already has a feature named");
+  // The first names another stories file: the second, made again, isn't refused.
+  file("src/Move.feature", linked("Login", "./Other.stories.ts"));
+  expect(await fileChanged("change", one)).toEqual({
+    ...nothing,
+    staleFeatures: [two],
+  });
+  expect(await planErrorOf(two)).toBeUndefined();
+  expect(await planErrorOf(one)).toBeUndefined();
+});
+
 test("its tests' Vitest tags: their pickles' but Storybook's built-in ones (`@tag(dev)`, `@tag(!test)`), its stories' all of them", async () => {
   const id = file(
     "tags/Tagged.feature",

@@ -16,6 +16,7 @@ import { slash } from "../../../utils/slash.ts";
 import { cucumberVersion } from "../../plugin/cucumberVersion.ts";
 import { importSupportCode } from "../../support/importSupportCode.ts";
 import { ownModule } from "../../utils/ownModule.ts";
+import { stringify } from "../../utils/stringify.ts";
 import { withoutQuery } from "../../utils/withoutQuery.ts";
 import type { StorybookSupportPlan } from "../stories/storybookPlans.ts";
 
@@ -49,7 +50,7 @@ export const supportModuleCode = ({
   cwd: string;
   plan: StorybookSupportPlan;
 }) => {
-  const json = JSON.stringify;
+  const json = stringify;
   return [
     `export const importSupport = ${importSupportCode(plan.supportFiles)};`,
     `export const options = ${json(plan.options)};`,

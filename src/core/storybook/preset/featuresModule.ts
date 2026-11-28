@@ -17,6 +17,7 @@
 import type { FeatureSource } from "../../../types/storybook.ts";
 import { slash } from "../../../utils/slash.ts";
 import { ownModule } from "../../utils/ownModule.ts";
+import { stringify } from "../../utils/stringify.ts";
 import { withoutQuery } from "../../utils/withoutQuery.ts";
 
 /** The placeholder's path, as Vite writes ids (`/`, on Windows too). */
@@ -46,8 +47,8 @@ export const featuresModuleCode = (
   features: Record<string, readonly FeatureSource[]>,
 ) =>
   [
-    `import { features, fillFeatures, onFeaturesChange } from ${JSON.stringify(linkedFeatures)};`,
-    `fillFeatures(${JSON.stringify(features, null, 2)});`,
+    `import { features, fillFeatures, onFeaturesChange } from ${stringify(linkedFeatures)};`,
+    `fillFeatures(${stringify(features, 2)});`,
     "export { features, onFeaturesChange };",
     "if (import.meta.hot) import.meta.hot.accept();",
     "",
