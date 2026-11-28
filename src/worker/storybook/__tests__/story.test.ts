@@ -191,3 +191,75 @@ test("a story played while another plays (an HMR update re-renders it mid-play):
   ]);
   expect(currentStory()).toBeUndefined();
 });
+
+test("a play superseded as it waits in the step debugger (an HMR update re-renders it, Storybook drops the paused step's resolver): its step's code runs then, outside the story's steps, the rest too, and the new play runs once it ended", async () => {
+  const runs: string[] = [];
+  // The first play's `step` never settles (paused, its resolver dropped).
+  const paused = vi.fn(() => new Promise<void>(() => undefined));
+  const first: StoryContextLike = { step: paused };
+  const steps: string[] = [];
+  const second: StoryContextLike = {
+    step: async (label, play) => {
+      steps.push(label);
+      await play();
+    },
+  };
+  setRunner({
+    run: async () => {
+      const story = currentStory() === first ? "first" : "second";
+      for (const label of ["Given a step", "Then another"]) {
+        await around(label, () => {
+          runs.push(`${story}: ${label}`);
+          return Promise.resolve(passed);
+        });
+      }
+      await storyNote("a note");
+    },
+  });
+  const playingFirst = runStory(first, target);
+  await vi.waitFor(() => expect(paused).toHaveBeenCalledTimes(1));
+  expect(runs).toEqual([]);
+  const playingSecond = runStory(second, target);
+  await playingFirst;
+  await playingSecond;
+  expect(runs).toEqual([
+    "first: Given a step",
+    "first: Then another",
+    "second: Given a step",
+    "second: Then another",
+  ]);
+  // The first play's other steps and its note weren't its story's steps; the second's were.
+  expect(paused).toHaveBeenCalledTimes(1);
+  expect(steps).toEqual(["Given a step", "Then another", "a note"]);
+});
+
+test("a play superseded as its step's code runs: the code's own run awaited, not run again", async () => {
+  let end: () => void = () => undefined;
+  const code = vi.fn(
+    () =>
+      new Promise<typeof passed>((resolve) => {
+        end = () => {
+          resolve(passed);
+        };
+      }),
+  );
+  const first: StoryContextLike = {
+    step: async (_label, play) => {
+      await play();
+    },
+  };
+  setRunner({
+    run: async () => {
+      if (currentStory() === first) {
+        expect(await around("Given a step", code)).toBe(passed);
+      }
+    },
+  });
+  const playingFirst = runStory(first, target);
+  await vi.waitFor(() => expect(code).toHaveBeenCalledTimes(1));
+  const playingSecond = runStory({}, target);
+  end();
+  await playingFirst;
+  await playingSecond;
+  expect(code).toHaveBeenCalledTimes(1);
+});

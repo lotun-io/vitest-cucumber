@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { ownModule } from "../../../utils/ownModule.ts";
 import {
   createFeaturesMap,
@@ -70,4 +70,40 @@ test("a project's features map: made at each ask; made again, whether it's anoth
     true,
     false,
   ]);
+});
+
+test("a page's first load and a links' change at once: made one after the other, so the change compares with what the load served (a reload if it's another)", async () => {
+  const linked = {
+    "./src/Header.stories.ts": [
+      { fileName: "./src/Header.feature", source: "Feature: Header\n" },
+    ],
+  };
+  let features: Record<string, { fileName: string; source: string }[]> = {};
+  /** The first read waits until let go (the page's load, the index still linking). */
+  let letGo: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    letGo = resolve;
+  });
+  let reads = 0;
+  const map = createFeaturesMap(async () => {
+    reads += 1;
+    if (reads === 1) {
+      const before = features;
+      await held;
+      return before;
+    }
+    return features;
+  });
+  const loading = map.load();
+  // A feature linked as the page loads (its read started): the change asked before the load ends.
+  await vi.waitFor(() => {
+    expect(reads).toBe(1);
+  });
+  features = linked;
+  const changing = map.changed();
+  letGo();
+  expect(await loading).toBe(featuresModuleCode({}));
+  // The load served the map without it: the change says so (the page reloads it).
+  expect(await changing).toBe(true);
+  expect(await map.changed()).toBe(false);
 });

@@ -56,29 +56,43 @@ export const featuresModuleCode = (
 
 /**
  * A project's features map, as its preview serves it: its code made from `features` (each stories
- * file's, read as it's asked for) at each ask, the one last made remembered for `changed`.
+ * file's, read as it's asked for) at each ask, the one last made remembered for `changed`. Each ask
+ * is made after the one before it ends, so the one last made is the newest: a page's first load
+ * and a links' change at once (Storybook's index linking the features as the page loads) would
+ * otherwise have the change find no map served yet (no reload), then the load serve the map it
+ * made before the change.
  */
 export const createFeaturesMap = (
   features: () => Promise<Record<string, readonly FeatureSource[]>>,
 ) => {
   /** The code last made: what a page that has the map was served, or told to fetch again. */
   let last: string | undefined;
+  /** The asks so far, one after another (each's failure its own). */
+  let asks: Promise<unknown> = Promise.resolve();
+  /** `ask`, once the asks before it end. */
+  const inTurn = <T>(ask: () => Promise<T>): Promise<T> => {
+    const turn = asks.then(ask);
+    asks = turn.catch(() => undefined);
+    return turn;
+  };
   const make = async () => featuresModuleCode(await features());
   return {
     /** The map's code, made now (the module's `load`). */
-    load: async () => {
-      last = await make();
-      return last;
-    },
+    load: () =>
+      inTurn(async () => {
+        last = await make();
+        return last;
+      }),
     /**
      * Makes the map again: whether it's another than the one last made (never made: no page has
-     * it, so no). Two asks at once: the first to finish says so, the other finds it made.
+     * it, so no). Two asks at once: the first says so, the other finds it made.
      */
-    changed: async () => {
-      const now = await make();
-      const before = last;
-      last = now;
-      return before !== undefined && now !== before;
-    },
+    changed: () =>
+      inTurn(async () => {
+        const now = await make();
+        const before = last;
+        last = now;
+        return before !== undefined && now !== before;
+      }),
   };
 };

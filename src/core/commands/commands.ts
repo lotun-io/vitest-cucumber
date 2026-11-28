@@ -1,7 +1,9 @@
 // The commands from where cucumber runs to main (`../../types/commands.ts`), answered by main's
 // actions (`./actions.ts`) on both transports: a page's Vitest browser command
 // (`./browserCommand.ts`), a node worker's TCP connection to the command server (`./server.ts`, one per
-// Vitest: started with its first node project, closed and dropped with it). A worker's requests name
+// plugin instance and Vitest: each `cucumber()` starts its own, with its first node project, closed
+// and dropped as that Vitest closes; a config of several node projects, each with its own
+// `cucumber()`, has one each). A worker's requests name
 // its project (`vitestCucumber.projectName`: Vitest's project names are unique); workers get the
 // server's port and token provided (`vitestCucumber.command`).
 import type { Vitest } from "vitest/node";
