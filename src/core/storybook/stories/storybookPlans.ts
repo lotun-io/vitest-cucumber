@@ -301,7 +301,15 @@ export const createStorybookPlans = ({
       stepErrors: by.errors,
       root: root(),
       storiesOf,
-      autoTitleOf,
+      // A title that can't be read (Storybook's `stories` patterns) may be by the next event.
+      autoTitleOf: async (storiesFile) => {
+        try {
+          return await autoTitleOf(storiesFile);
+        } catch (error) {
+          read.add(readKey.titles);
+          throw error;
+        }
+      },
     });
   };
   /** Feature file `file`'s Storybook plan, what it was made from recorded (`reads`). */
@@ -376,6 +384,7 @@ export const createStorybookPlans = ({
      * - a support file (whatever its event: an editor may save one as a delete, then an add),
      *   or the support files' list another: the Storybook steps' expressions (`steps`) and where
      *   they are (`places`).
+     * - any file: Storybook's automatic titles, if a plan failed to read them (`titles`).
      */
     onFileChange: async (
       type: FileChange,
@@ -431,6 +440,10 @@ export const createStorybookPlans = ({
             changed.push(readKey.places);
           }
         }
+      }
+      // Storybook's automatic titles, if a plan couldn't read them: read again at any event.
+      if (reads.isRead(readKey.titles)) {
+        changed.push(readKey.titles);
       }
       const stale = reads
         .readersOf(changed)

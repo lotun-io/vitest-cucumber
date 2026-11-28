@@ -27,6 +27,7 @@ import { withoutQuery } from "../utils/withoutQuery.ts";
 import { colorsOf } from "./colors.ts";
 import { cucumberVersion } from "./cucumberVersion.ts";
 import { featureFilesOf } from "./featureFiles.ts";
+import { handling } from "./fileEvents.ts";
 import { frameFilterOf, internalDirectories } from "./frames.ts";
 import { configurationOf } from "./options.ts";
 import { declareTags } from "./tags.ts";
@@ -92,9 +93,12 @@ export const createPlugin = (
   const vitestState = createVitestState({
     opened: (vitest) => {
       watchVitest(vitest, (type, file) => {
-        fileChanged(type, file).catch((error: unknown) => {
-          vitest.logger.error(error);
-        });
+        // Its handling followed (`./fileEvents.ts`: the e2e harness waits for it).
+        void handling(
+          fileChanged(type, file).catch((error: unknown) => {
+            vitest.logger.error(error);
+          }),
+        );
       });
     },
     closed: () => {

@@ -5,7 +5,9 @@
 // - `places`: where the Storybook steps are (only a failed plan's error shows them);
 // - `stories:<file>`: the stories of the stories file a feature names (whether it exists or not);
 // - `label:<feature>`: another feature's label, checked against its own (one id on a stories file);
-// - `on:<file>`: which features are on a stories file (one arriving may have its label).
+// - `on:<file>`: which features are on a stories file (one arriving may have its label);
+// - `titles`: Storybook's automatic titles, which failed to be read (its `stories` patterns): any
+//   file's event may find them readable again (no file says so).
 // Main only.
 
 /** A key of what a plan read (see the header). */
@@ -15,6 +17,7 @@ export const readKey = {
   stories: (file: string) => `stories:${file}`,
   label: (feature: string) => `label:${feature}`,
   on: (storiesFile: string) => `on:${storiesFile}`,
+  titles: "titles",
 };
 
 /** Which feature's plan read what (its keys). */

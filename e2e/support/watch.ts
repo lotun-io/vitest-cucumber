@@ -1,5 +1,7 @@
 // Vitest in watch mode in a scenario's project: its runs, as each change starts one.
+import { setTimeout as delay } from "node:timers/promises";
 import type { CliOptions, TestModule } from "vitest/node";
+import { fileEventsHandled } from "../../src/core/plugin/fileEvents.ts";
 import { checkPluginModules } from "./config.ts";
 import { capture, resultOfModules, startSession } from "./run.ts";
 import { runAs } from "./storybookProject.ts";
@@ -26,10 +28,13 @@ export async function watchVitest(
   // (its start may be reported before the one going ends).
   let started = 0;
   const going: number[] = [];
-  // Each ended run, kept until a later run is taken; the next run's end; when the last one ended.
+  // Each ended run, kept until a later run is taken; the next run's end, and start.
   const endedRuns: EndedRun[] = [];
   let runEnded = Promise.withResolvers<undefined>();
-  let lastEnd = Date.now();
+  let runStarted = Promise.withResolvers<undefined>();
+  // A rerun Vitest's watcher announced (`onWatcherRerun`), its run not started yet: its changed
+  // tests already taken out of the watcher's, it's on its way.
+  let rerunning = false;
   // Where the last run's output ended: a run's own is from there to its end.
   let outputFrom = 0;
   // The first test's start of the run `startRun` waits for.
@@ -47,9 +52,15 @@ export async function watchVitest(
       reporters: [
         "default",
         {
+          onWatcherRerun: () => {
+            rerunning = true;
+          },
           onTestRunStart: () => {
+            rerunning = false;
             started += 1;
             going.push(started);
+            runStarted.resolve(undefined);
+            runStarted = Promise.withResolvers();
           },
           onTestCaseReady: () => {
             testReady.resolve(undefined);
@@ -64,7 +75,6 @@ export async function watchVitest(
               output: text.slice(outputFrom),
             });
             outputFrom = text.length;
-            lastEnd = Date.now();
             runEnded.resolve(undefined);
             runEnded = Promise.withResolvers();
           },
@@ -89,21 +99,34 @@ export async function watchVitest(
     }
   };
   /**
-   * Vitest idle: no run going, and none started within `quiet` ms of the last one's end (one change
-   * may start two runs, the second ~0.1 s after the first ends: a leftover run, not the next
-   * change's). What a change starts is counted from then.
+   * Vitest idle: no run going or on its way, the plugin's file events handled (one change may start
+   * two runs: the plugin's handling of its file event, once done, takes the features it gives back
+   * as changed, a run after the one Vitest's watcher started: a leftover run, not the next
+   * change's; `fileEventsHandled`, `src/core/plugin/fileEvents.ts`), and no rerun waiting in
+   * Vitest's watcher (its changed tests, run after its 100 ms debounce; a test file a filename
+   * filter leaves out stays there, never run: given up after a second). What a change starts is
+   * counted from then.
    */
-  const idle = async (quiet = 200) => {
+  const idle = async () => {
     for (;;) {
-      if (going.length > 0) {
-        await runEnded.promise;
+      if (going.length > 0 || rerunning) {
+        await Promise.race([runEnded.promise, runStarted.promise]);
         continue;
       }
-      const wait = lastEnd + quiet - Date.now();
-      if (wait <= 0) {
+      await fileEventsHandled();
+      if (going.length > 0 || rerunning) {
+        continue;
+      }
+      if (vitest.watcher.changedTests.size === 0) {
         return;
       }
-      await new Promise((resolve) => setTimeout(resolve, wait));
+      const startedOne = await Promise.race([
+        runStarted.promise.then(() => true),
+        delay(1000).then(() => false),
+      ]);
+      if (!startedOne && going.length === 0 && !rerunning) {
+        return;
+      }
     }
   };
   /** Run `ended`, as the scenario's last run: its own modules' states, its own output. */

@@ -632,3 +632,44 @@ test("the Storybook steps only moved (a line above them): the features whose pla
     rmSync(cards);
   }
 });
+
+test("Storybook's automatic title failing to be read: the feature's plan fails, made again at the next event of any file, its title then", async () => {
+  const id = file(
+    "titles/Plain.feature",
+    linked("Plain", "./Plain.stories.ts"),
+  );
+  // No title written: Storybook's automatic one.
+  file("titles/Plain.stories.ts", "export default {};\nexport const A = {};\n");
+  let asked = 0;
+  const plans = createFeaturePlans({
+    root: () => root,
+    configuration: configurationOf({ import: ["support"] }),
+  });
+  const storybook = createStorybookPlans({
+    plans,
+    root: () => root,
+    autoTitleOf: () => {
+      asked += 1;
+      return asked === 1
+        ? Promise.reject(new Error("main.ts's stories failed"))
+        : Promise.resolve("Plain");
+    },
+  });
+  expect(await storybook.storybookPlanOf(id)).toMatchObject({
+    error: {
+      message: "[@lotun/vitest-cucumber] feature file can't be planned",
+      cause: { message: "main.ts's stories failed" },
+    },
+  });
+  // Any other file's event: the feature to make again, its title read then.
+  expect(
+    await storybook.onFileChange("change", path.join(root, "titles/Plain.tsx")),
+  ).toEqual({ ...nothing, staleFeatures: [id] });
+  expect(await storybook.storybookPlanOf(id)).toMatchObject({
+    stories: { title: "Plain/Feature: Plain" },
+  });
+  // Read since: another event, nothing.
+  expect(
+    await storybook.onFileChange("change", path.join(root, "titles/Plain.tsx")),
+  ).toEqual(nothing);
+});
