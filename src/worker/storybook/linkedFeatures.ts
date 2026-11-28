@@ -8,7 +8,10 @@
 // map and a docs block that listens renders again. Page code.
 import type { FeatureSource } from "../../types/storybook.ts";
 
-/** Each stories file's features, by its path from the project's root (`./src/Header.stories.ts`). */
+/**
+ * Each stories file's features, by its import path as Storybook's index has it
+ * (`./src/Header.stories.ts`: from the folder Storybook runs in, as `./featuresMap.ts`'s).
+ */
 export const features: Record<string, readonly FeatureSource[]> = {};
 
 /** Who's told as the map is filled again. */

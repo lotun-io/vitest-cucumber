@@ -1,9 +1,10 @@
 // The support code's message ids (its step definitions', hooks', parameter types'): the same in every
 // worker and page that loaded the same support code, so a run's messages have each definition once
 // (main keeps one of each: `../../core/runs/runReport.ts`). UUIDs (v5): under a namespace made
-// from the support code's calls (each one's method, location and pattern), by position, since `@cucumber/core` asks for an id per
-// definition, in the order they're registered (the plugin's step hooks take none). Support code that differs between workers gets
-// different ids. Page-safe.
+// from the support code's calls (each one's method, location and pattern), by position, since the
+// builder (`./supportCodeBuilder.ts`, `@cucumber/core`'s ported) asks for an id per definition, in
+// the order they're registered (the plugin's step hooks take none). Support code that differs
+// between workers gets different ids. Page-safe.
 import { v5 } from "uuid";
 import type { SupportCall } from "../../types/supportCode.ts";
 

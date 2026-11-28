@@ -1,9 +1,10 @@
-// The support code, as cucumber's composition library (`@cucumber/core`) builds it from the calls
-// the support code made to the plugin's `@cucumber/cucumber` stand-in, read as
-// cucumber 13.3.0's builder reads them (`lib/support_code_library_builder/index.ts`), with its
-// validation (`./validateArguments.ts`). Steps, `Before`/`After`, `BeforeAll`/`AfterAll` and parameter
-// types go to core's builder, the plugin's port of it (`./supportCodeBuilder.ts`: a definition
-// cucumber refuses as it builds is that definition's error, made the plugin's at its call here). What core doesn't have stays here, for the runtime (`./runner.ts`,
+// The support code, built from the calls the support code made to the plugin's `@cucumber/cucumber`
+// stand-in, read as cucumber 13.3.0's builder reads them (`lib/support_code_library_builder/index.ts`),
+// with its validation (`./validateArguments.ts`). Steps, `Before`/`After`, `BeforeAll`/`AfterAll`
+// and parameter types go to the plugin's port of the builder of cucumber's composition library,
+// `@cucumber/core` (`./supportCodeBuilder.ts`: a definition cucumber refuses as it builds is that
+// definition's error, made the plugin's at its call here). What core doesn't have stays here, for
+// the runtime (`./runner.ts`,
 // `./testCaseRunner.ts`): `BeforeStep` and `AfterStep`, each definition's timeout and wrapper options,
 // the definition function wrapper (applied to every definition, as cucumber does), whether its code
 // takes the World as its first argument (`./thisFirst.ts`: read from the code as written, before
@@ -69,8 +70,10 @@ const tagsOf = (method: string, tags: string, where: string) => {
 
 /**
  * Builds the support code from `calls`, in order. `wrapper` is `setDefinitionFunctionWrapper`'s
- * function, if any; `expressionOf` the host's rewrite of a step's cucumber expression. Throws
- * cucumber's error for a call it refuses.
+ * function, if any; `expressionOf` the host's rewrite of a step's cucumber expression. Throws the
+ * plugin's error for a call it refuses, at the call (one cucumber refuses as it builds:
+ * `definitionError`); anything else cucumber throws as it builds, `the support code can't be built`
+ * (its cause cucumber's error).
  */
 export const buildSupportCode = (
   calls: readonly SupportCall[],

@@ -14,8 +14,9 @@ export type { FeatureSource };
 const none: readonly FeatureSource[] = [];
 
 /**
- * The feature files of stories file `storiesFile` (its path from the project's root, as Storybook's
- * `parameters.fileName` has it: `./src/Header.stories.ts`), in their paths' order; none if none
+ * The feature files of stories file `storiesFile` (its import path, as Storybook's
+ * `parameters.fileName` has it: `./src/Header.stories.ts`, from the folder Storybook runs in), in
+ * their paths' order; none if none
  * runs on it. The same array until the features change.
  */
 export const featuresOf = (storiesFile: string): readonly FeatureSource[] =>

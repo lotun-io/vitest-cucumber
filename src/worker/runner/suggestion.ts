@@ -1,7 +1,8 @@
 // An undefined step's suggestion, as cucumber's runtime makes it (a port of 13.3.0's
 // `lib/runtime/make_suggestion.ts`, with its `StepDefinitionSnippetBuilder` and
 // `JavaScriptSnippetSyntax`, `lib/formatter/step_definition_snippet_builder/`): a snippet for each
-// expression the support code's parameter types allow (`@cucumber/core`'s expression generator),
+// expression the support code's parameter types allow (its library's, `./supportCodeLibrary.ts`:
+// cucumber-expressions' `CucumberExpressionGenerator`),
 // named by the step's keyword type, in cucumber's default interface (synchronous: the plugin has no
 // snippet options). The plugin's own in one thing (the user's call, 2026-11-25): its function is an
 // arrow function, as the docs write a step, where cucumber's is a `function` (the compatibility

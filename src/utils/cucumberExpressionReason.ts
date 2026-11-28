@@ -5,14 +5,6 @@
 // (`../core/storybook/stories/storybookSteps.ts`) and a step definition's
 // (`../worker/runner/supportCode.ts`). Anywhere.
 
-/**
- * Whether `error` is cucumber-expressions' for an expression it can't parse: its class isn't
- * exported (and has no `name` of its own), its message always starts so (its `Errors.js`).
- */
-export const isCucumberExpressionError = (error: unknown): error is Error =>
-  error instanceof Error &&
-  /^This Cucumber Expression has a problem at column \d+:/.test(error.message);
-
 /** `error`'s reason (cucumber-expressions' `CucumberExpressionError`), else its first line. */
 export const cucumberExpressionReason = (error: unknown) => {
   const lines = (error instanceof Error ? error.message : String(error)).split(

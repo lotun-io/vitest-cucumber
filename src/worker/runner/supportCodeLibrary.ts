@@ -20,7 +20,7 @@ import {
 import type { Envelope } from "@cucumber/messages";
 
 /** What a library holds: the registry its steps were compiled with, and each kind of definition. */
-export interface SupportCodeLibraryParts {
+interface SupportCodeLibraryParts {
   parameterTypeRegistry: ParameterTypeRegistry;
   parameterTypes: readonly DefinedParameterType[];
   steps: readonly DefinedStep[];
