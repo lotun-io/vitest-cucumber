@@ -37,7 +37,7 @@
     "react-syntax-highlighter": "^15.6.6",
     "storybook": "^10.6.9",
     "typescript": "catalog:",
-    "vite": "^8.3.8",
+    "vite": "^8.4.0",
     "vitest": "catalog:"
   }
 }
