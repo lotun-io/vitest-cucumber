@@ -22,7 +22,6 @@ import {
 } from "../feature/plans.ts";
 import type { PlannedFeature } from "../runs/runStart.ts";
 import { testRunsOf, type ProjectSource } from "../runs/testRuns.ts";
-import { supportFilesOf } from "../support/supportFiles.ts";
 import { ownModule } from "../utils/ownModule.ts";
 import { withoutQuery } from "../utils/withoutQuery.ts";
 import { colorsOf } from "./colors.ts";
@@ -216,11 +215,8 @@ export const createPlugin = (
     root: () => root,
     /** The feature files' plans (see `../feature/plans.ts`). */
     featurePlans: plans,
-    /**
-     * The support files from root `at` (absolute, as the plans list them): for a hook that runs
-     * before the root is resolved (browser mode's `config`), which the plans learn only after.
-     */
-    supportFilesAt: (at: string) => supportFilesOf(at, configuration),
+    /** The support files' globs (the `import` option), from the project's root. */
+    supportGlobs: configuration.import,
     /**
      * For a plugin built on this one (Storybook's: `../storybookPlugin.ts`): each file a watching
      * Vitest reports goes to its plans' `onFileChange` (`answer`, which tells the feature plans

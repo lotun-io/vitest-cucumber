@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { glob } from "tinyglobby";
+import { convertPathToPattern, glob } from "tinyglobby";
 import {
   afterAll,
   afterEach,
@@ -359,15 +359,19 @@ describe("each Storybook page's own modules", () => {
   });
 });
 
-test("the preview's packages are pre-bundled at startup: the runtime's, cucumber never, the support files for Vite's scanner, the support module's own", async () => {
+test("the preview's packages are pre-bundled at startup: the runtime's, cucumber never, the support files' globs for Vite's scanner from the project's root", async () => {
   vi.stubEnv("VITEST", "");
   const { plugins } = await viteFinal({}, options);
   vi.unstubAllEnvs();
-  const config = (plugins?.at(-1) as Plugin).config as () => Promise<{
+  const config = (plugins?.at(-1) as Plugin).config as () => {
     optimizeDeps: { include: string[]; exclude: string[]; entries: string[] };
-  }>;
-  const { optimizeDeps } = await config();
-  // Storybook's Vite root is its own: the support files themselves, found again as Vite globs them.
+  };
+  const { optimizeDeps } = config();
+  // Storybook's Vite root is its own: the globs from the project's root (the config folder's
+  // parent), found as Vite globs them.
+  expect(optimizeDeps.entries).toEqual([
+    `${convertPathToPattern(project)}/steps/*.ts`,
+  ]);
   expect(await glob(optimizeDeps.entries, { absolute: true })).toEqual([
     path.join(project, "steps/stories.ts").replaceAll("\\", "/"),
   ]);
@@ -384,11 +388,11 @@ test("the preview's modules have cucumber's worker variables: one page, one work
   vi.stubEnv("VITEST", "");
   const { plugins } = await viteFinal({}, options);
   vi.unstubAllEnvs();
-  const config = (plugins?.at(-1) as Plugin).config as () => Promise<{
+  const config = (plugins?.at(-1) as Plugin).config as () => {
     define: Record<string, string>;
-  }>;
+  };
   // Vite writes each into every module's `import.meta.env`, in `storybook dev` and a build.
-  expect((await config()).define).toEqual({
+  expect(config().define).toEqual({
     "import.meta.env.CUCUMBER_PARALLEL": '"true"',
     "import.meta.env.CUCUMBER_TOTAL_WORKERS": '"1"',
     "import.meta.env.CUCUMBER_WORKER_ID": '"1"',

@@ -23,6 +23,8 @@ npm install -D @lotun/vitest-cucumber@beta @cucumber/cucumber vitest
 ## Features
 
 - [Uses the official `@cucumber/cucumber` package](https://lotun-io.github.io/vitest-cucumber/guides/support-code#what-works): your steps, hooks and World import from it, with Cucumber's API unchanged
+- [The World as an arrow function's first argument](https://lotun-io.github.io/vitest-cucumber/guides/support-code#world-in-an-arrow-function): name it `world`, in steps and hooks, typed (`Given("a cart with {string}", (world: CartWorld, item: string) => …)`)
+- [Plain tag names](https://lotun-io.github.io/vitest-cucumber/guides/running#plain-tag-names): `@tag(slow)` is Vitest's and Storybook's tag `slow`, and in Storybook `@tag(!dev)` keeps a scenario out of the sidebar
 - [Every scenario, and every row of a Scenario Outline, is a Vitest test](https://lotun-io.github.io/vitest-cucumber/guides/running#how-scenarios-become-tests)
 - [Scenarios as Storybook stories](https://lotun-io.github.io/vitest-cucumber/modes/storybook): played in Vitest, in Storybook's UI and in static builds, with [a stories file's features on its docs page](https://lotun-io.github.io/vitest-cucumber/guides/storybook/docs)
 - [Cucumber runs inside the browser page](https://lotun-io.github.io/vitest-cucumber/modes/browser): your steps, hooks and World in Chromium, Firefox or WebKit, with Vitest's browser mode

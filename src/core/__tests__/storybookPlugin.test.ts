@@ -1,7 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { glob } from "tinyglobby";
 import { afterAll, describe, expect, test } from "vitest";
 import type { PresetOptions } from "../storybook/preset/project.ts";
 import { createStorybookPlugin } from "../storybookPlugin.ts";
@@ -68,16 +67,14 @@ describe("a Storybook project's plugins in story tests (the preset's viteFinal g
     );
   });
 
-  test("what a page imports is pre-bundled at startup: the plugin's own packages, cucumber never, the support files for Vite's scanner", async () => {
+  test("what a page imports is pre-bundled at startup: the plugin's own packages, cucumber never, the support files for Vite's scanner", () => {
     const config = pluginsOf().byName.get("vitest-cucumber:browser")
-      ?.config as (config: object) => Promise<{
+      ?.config as (config: object) => {
       optimizeDeps: { include: string[]; exclude: string[]; entries: string[] };
-    }>;
-    const { optimizeDeps } = await config({ root: project });
-    // The support files themselves, from the root Vite resolves: each found again as Vite globs it.
-    expect(
-      await glob(optimizeDeps.entries, { absolute: true, cwd: project }),
-    ).toEqual([path.join(project, "steps/stories.ts").replaceAll("\\", "/")]);
+    };
+    const { optimizeDeps } = config({});
+    // The `import` option's globs, as written: from the root, as Vite reads its entries.
+    expect(optimizeDeps.entries).toEqual(["steps/*.ts"]);
     expect(optimizeDeps.exclude).toEqual([
       "@lotun/vitest-cucumber",
       "@cucumber/cucumber",
@@ -87,7 +84,7 @@ describe("a Storybook project's plugins in story tests (the preset's viteFinal g
     );
   });
 
-  test("browser mode's hooks, without its feature transform; the stories module; the story tests' imports", async () => {
+  test("browser mode's hooks, without its feature transform; the stories module; the story tests' imports", () => {
     const { plugins, byName } = pluginsOf();
     expect(plugins.map(({ name }) => name)).toEqual([
       "vitest-cucumber:browser",
@@ -106,9 +103,7 @@ describe("a Storybook project's plugins in story tests (the preset's viteFinal g
     expect(browser).not.toHaveProperty("transform");
     // Its project's config: every task located, Vitest's file system module cache off (a browser
     // project's feature modules would be kept there: Vitest's bug).
-    const config = await (browser?.config as (config: object) => unknown)({
-      root: project,
-    });
+    const config = (browser?.config as (config: object) => unknown)({});
     expect(config).toMatchObject({
       test: { includeTaskLocation: true, fsModuleCache: false },
     });

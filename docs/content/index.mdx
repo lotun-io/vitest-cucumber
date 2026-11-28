@@ -52,4 +52,19 @@ All three use the same plugin, the same `@cucumber/cucumber` imports and the sam
   at its line in the feature file, and undefined steps come with
   [Cucumber's snippets](/guides/results#undefined-pending-and-ambiguous-steps).
 
+## What the plugin adds
+
+**[The World in an arrow function](/guides/support-code#world-in-an-arrow-function)**: an arrow
+function whose first parameter is named `world` gets the World as that argument, in steps and
+hooks, typed. Cucumber's `this` works as before.
+
+```ts filename="features/steps/cart.ts"
+Given("a cart with {string}", (world: CartWorld, item: string) => {
+  world.items.push(item);
+});
+```
+
+**[Plain tag names](/guides/running#plain-tag-names)**: a Gherkin tag written `@tag(<name>)` is
+the tag `<name>`.
+
 Start with [Getting started](/getting-started).

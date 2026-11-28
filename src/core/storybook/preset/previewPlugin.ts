@@ -24,7 +24,6 @@ import {
   resolvePageCucumber,
   runtimeDependencies,
 } from "../../browser/pageModules.ts";
-import { supportEntriesOf } from "../../browser/supportEntries.ts";
 import { isFeatureFile } from "../../feature/featureFile.ts";
 import {
   featureFileOf,
@@ -39,6 +38,7 @@ import {
 } from "./featuresModule.ts";
 import { createLocator } from "./locate.ts";
 import { type PresetOptions, projectOf } from "./project.ts";
+import { rootedGlob } from "./rootedGlob.ts";
 import {
   isPreviewSupport,
   mayBePreviewSupport,
@@ -61,11 +61,12 @@ export const storybookPreviewPlugin = (options: PresetOptions): Plugin => {
     // The runtime's packages, pre-bundled at startup (as browser mode's: `../../browserPlugin.ts`; the
     // preview throws the original errors and sends no messages: no Vitest serialization), and the
     // support files for Vite's scanner, which Storybook gives the stories (a feature file among
-    // them, which it can't read): the support module's own list (`../../browser/supportEntries.ts`).
+    // them, which it can't read): the `import` globs from the project's root (`./rootedGlob.ts`),
+    // Storybook's Vite root being its own.
     // Cucumber's worker variables in every module's `import.meta.env` (Vite writes a define of
     // `import.meta.env.<name>` into each, in `storybook dev` and a build): outside Vitest, each
     // module has an `import.meta.env` of its own, so the platform's can't reach the support code.
-    config: async () => ({
+    config: () => ({
       define: Object.fromEntries(
         Object.entries(workerEnvironment(previewWorker)).map(
           ([name, value]) => [`import.meta.env.${name}`, JSON.stringify(value)],
@@ -74,7 +75,7 @@ export const storybookPreviewPlugin = (options: PresetOptions): Plugin => {
       optimizeDeps: {
         include: runtimeDependencies,
         exclude: pageExcluded,
-        entries: await supportEntriesOf(project.plans.supportFiles()),
+        entries: project.supportGlobs.map((glob) => rootedGlob(root, glob)),
       },
     }),
     // `storybook dev`: the page's definition calls located with the served modules' source maps,

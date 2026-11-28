@@ -5,7 +5,6 @@
 // the feature files' transform: a Storybook project's plugins use the hooks alone, its feature
 // files being its stories modules (`./storybookPlugin.ts`); `createBrowserPlugin` is browser
 // mode's plugin on them.
-import path from "node:path";
 import type { Plugin, ViteUserConfig as UserConfig } from "vitest/config";
 import type { CucumberOptions } from "../types/feature.ts";
 import type {} from "../types/providedContext.ts";
@@ -15,7 +14,6 @@ import {
   resolvePageCucumber,
 } from "./browser/pageModules.ts";
 import { serveOwnFiles } from "./browser/servedOwnFiles.ts";
-import { supportEntriesOf } from "./browser/supportEntries.ts";
 import { createPlugin } from "./plugin/createPlugin.ts";
 import { checkNotInStorybookProject } from "./plugin/storybookProjectCheck.ts";
 import { ownModule } from "./utils/ownModule.ts";
@@ -29,11 +27,8 @@ export const createBrowserHooks = (options: Partial<CucumberOptions>) => {
     platform: ownModule("worker/browser/platform"),
   });
   const hooks = {
-    config: async (userConfig: UserConfig): Promise<UserConfig> => {
+    config: (userConfig: UserConfig): UserConfig => {
       const config = core.config(userConfig);
-      // The root as Vite will resolve it (its own rule: the config's, from the working directory,
-      // else that directory): the plans learn it only as the config is resolved.
-      const root = path.resolve(userConfig.root ?? process.cwd());
       return {
         ...config,
         test: {
@@ -56,8 +51,9 @@ export const createBrowserHooks = (options: Partial<CucumberOptions>) => {
           // The page's support code, runner and summary (`../worker/browser/`, `../worker/platform/summary/`).
           include: pageDependencies,
           exclude: pageExcluded,
-          // The project's own: its support files, for the scanner to follow (`./browser/supportEntries.ts`).
-          entries: await supportEntriesOf(core.supportFilesAt(root)),
+          // The project's own: its support files, for the scanner to follow (their globs, from
+          // the root, as Vite reads its entries).
+          entries: core.supportGlobs,
         },
       };
     },
