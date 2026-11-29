@@ -17,6 +17,7 @@ import type { Plugin } from "vitest/config";
 import { slash } from "../utils/slash.ts";
 import { createBrowserHooks } from "./browserPlugin.ts";
 import { isFeatureFile } from "./feature/featureFile.ts";
+import { testsOf } from "./feature/featureTree.ts";
 import {
   cucumberOptionsOf,
   type PresetOptions,
@@ -29,6 +30,7 @@ import {
   testUtils,
 } from "./storybook/stories/featureRuntimeModule.ts";
 import { storiesModule } from "./storybook/stories/featureStoriesModule.ts";
+import { previewTagsOf } from "./storybook/stories/previewTags.ts";
 import { autoTitleOfStorybook } from "./storybook/stories/storiesTitle.ts";
 import { createStorybookPlans } from "./storybook/stories/storybookPlans.ts";
 import {
@@ -50,10 +52,21 @@ export const createStorybookPlugin = (options: PresetOptions): Plugin[] => {
     plans: core.featurePlans,
     root: core.root,
     autoTitleOf: autoTitleOfStorybook(options),
+    // Its tests' first tags (`./storybook/stories/storybookTags.ts`).
+    previewTags: previewTagsOf(options.configDir),
   });
   core.watchWith(plans.onFileChange);
-  // Its tests have their Gherkin tags but Storybook's: its declared ones, every one a test may have.
-  core.declaredTagsWith(async (tags) => declaredTagsOf(tags, storybookTags));
+  // Its tests have their stories' tags but Storybook's: its declared ones are every one a test may
+  // have, a feature's Gherkin tags and what its plan's tests have (its stories file's, the
+  // preview's).
+  core.declaredTagsWith(async (feature, tags) => {
+    const plan = await plans.storybookPlanOf(feature);
+    const tests = "error" in plan ? [] : testsOf(plan.featureTree);
+    return declaredTagsOf(
+      [...tags, ...tests.flatMap((test) => test.tags)],
+      storybookTags,
+    );
+  });
 
   /** A feature file as its stories module, and its feature module. */
   const storiesPlugin: Plugin = {

@@ -27,7 +27,7 @@ const feature = [
   "      | apples |",
 ].join("\n");
 
-test("a plan's pickles have them (cucumber's hooks and messages, the tests' Vitest tags), its document the tags as written", () => {
+test("a plan's pickles have them (cucumber's hooks and messages), its tests too, combined in order (`!x` no tag of its own), its document the tags as written", () => {
   const { gherkin, featureTree } = planOf(feature, "cart.feature", "en");
   expect(
     gherkin?.pickles.map(({ tags }) => tags.map(({ name }) => name)),
@@ -43,15 +43,50 @@ test("a plan's pickles have them (cucumber's hooks and messages, the tests' Vite
   );
   expect(tests.map((each) => ("tags" in each ? each.tags : []))).toEqual([
     ["cart", "@smoke", "slow"],
-    ["cart", "!dev"],
+    ["cart"],
   ]);
 });
 
-test("a feature file's declared tags: theirs, as its tests have them", () => {
+test("a test's tags in order: a later `@tag(!x)` takes `x` off, a later `@tag(x)` puts it back; a plain `@x` is another tag", () => {
+  const testTags = (...tags: string[]) => {
+    const { featureTree } = planOf(
+      [tags.join(" "), "Feature: F", "  Scenario: S", "    Given a step"].join(
+        "\n",
+      ),
+      "f.feature",
+      "en",
+    );
+    const [test] = featureTree.children;
+    return test && "tags" in test ? test.tags : [];
+  };
+  expect(testTags("@tag(smoke)", "@tag(!smoke)", "@tag(slow)")).toEqual([
+    "slow",
+  ]);
+  expect(testTags("@tag(!smoke)", "@tag(smoke)")).toEqual(["smoke"]);
+  expect(testTags("@smoke", "@tag(!smoke)")).toEqual(["@smoke"]);
+  // A feature's tag taken off by one scenario's: that scenario's test alone.
+  const { featureTree } = planOf(
+    [
+      "@tag(smoke)",
+      "Feature: F",
+      "  Scenario: Kept",
+      "    Given a step",
+      "  @tag(!smoke)",
+      "  Scenario: Taken off",
+      "    Given a step",
+    ].join("\n"),
+    "f.feature",
+    "en",
+  );
+  expect(
+    featureTree.children.map((test) => ("tags" in test ? test.tags : [])),
+  ).toEqual([["smoke"], []]);
+});
+
+test("a feature file's declared tags: every one its tests may have, as they have them (no `!x`)", () => {
   expect(tagsOf(feature, "cart.feature", "en")).toEqual([
     "cart",
     "@smoke",
     "slow",
-    "!dev",
   ]);
 });

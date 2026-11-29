@@ -66,7 +66,10 @@ const setUp = async ({
 }: {
   watch?: boolean;
   /** A plugin built on this one's declared tags (`declaredTagsWith`), given before the project is set up. */
-  testTags?: (tags: readonly string[]) => Promise<readonly string[]>;
+  testTags?: (
+    feature: string,
+    tags: readonly string[],
+  ) => Promise<readonly string[]>;
 } = {}) => {
   const fileWatcher = new EventEmitter();
   const closing: (() => void)[] = [];
@@ -192,23 +195,29 @@ test("a run's start: what was read for the last one is read again, each of its f
   expect(tagNames()).toEqual(["@smoke", "@slow", "@checkout"]);
 });
 
-test("the declared tags of a plugin built on this one (`declaredTagsWith`: Storybook's, every tag its tests may have): as the project is set up and as a run starts", async () => {
+test("the declared tags of a plugin built on this one (`declaredTagsWith`: Storybook's, every tag its tests may have): each feature file's, as the project is set up and as a run starts", async () => {
   // As the fixture is (an earlier test edits it).
   writeFileSync(
     cart,
     "@smoke\nFeature: Cart\n  Scenario: s\n    Given a step\n",
   );
+  const given: string[] = [];
   const { runStart, tagNames } = await setUp({
-    testTags: (tags) =>
-      Promise.resolve(tags.filter((tag) => !tag.startsWith("@s"))),
+    testTags: (feature, tags) => {
+      given.push(feature);
+      return Promise.resolve(tags.filter((tag) => !tag.startsWith("@s")));
+    },
   });
   expect(tagNames()).toEqual([]);
+  expect(given).toContain(cart);
+  given.length = 0;
   writeFileSync(
     cart,
     "@smoke @checkout\nFeature: Cart\n  Scenario: s\n    Given a step\n",
   );
   await runStart([cart]);
   expect(tagNames()).toEqual(["@checkout"]);
+  expect(given).toEqual([cart]);
   writeFileSync(
     cart,
     "@smoke\nFeature: Cart\n  Scenario: s\n    Given a step\n",

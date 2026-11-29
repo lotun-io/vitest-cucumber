@@ -2,7 +2,8 @@
 // Gherkin document, as cucumber parses it. A file outside a run is parsed for its document alone
 // (`tagsOf`: no pickles, no test tree); a planned one's come from its plan's document
 // (`tagsOfDocument`). Kept with the file's plan (`./plans.ts`). Each as its tests have it
-// (`./tagTransform.ts`).
+// (`./tagTransform.ts`), and every one a test may have: a `!x` (`@tag(!x)`) never is
+// (`./combinedTags.ts`), its `x` is (another test may have it).
 import { generateMessages } from "@cucumber/gherkin";
 import type { GherkinDocument } from "@cucumber/messages";
 import { mediaTypeOf } from "./plan.ts";
@@ -16,9 +17,12 @@ import { tagOf } from "./tagTransform.ts";
 export const tagsOfDocument = (document: GherkinDocument | undefined) => {
   const tags = new Set<string>();
   const add = (named: readonly { name: string }[] = []) => {
-    // As the tests have them (`@tag(<name>)`'s name: `./tagTransform.ts`).
+    // As the tests have them (`@tag(<name>)`'s name: `./tagTransform.ts`), but a `!x`.
     for (const { name } of named) {
-      tags.add(tagOf(name));
+      const tag = tagOf(name);
+      if (!tag.startsWith("!")) {
+        tags.add(tag);
+      }
     }
   };
   const feature = document?.feature;

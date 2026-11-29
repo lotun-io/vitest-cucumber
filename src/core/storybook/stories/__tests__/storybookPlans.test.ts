@@ -11,6 +11,7 @@ import { afterAll, expect, test } from "vitest";
 import { slash } from "../../../../utils/slash.ts";
 import { createFeaturePlans } from "../../../feature/plans.ts";
 import { configurationOf } from "../../../plugin/options.ts";
+import type { PreviewTags } from "../previewTags.ts";
 import { createStorybookPlans } from "../storybookPlans.ts";
 
 const root = mkdtempSync(path.join(tmpdir(), "storybook-plans-"));
@@ -56,7 +57,7 @@ const linked = (
  * folder's, `import`), told a file's event as a host tells them: Storybook's, which tell the
  * feature plans.
  */
-const project = () => {
+const project = ({ previewTags }: { previewTags?: PreviewTags } = {}) => {
   const configuration = configurationOf({ import: ["support"] });
   const plans = createFeaturePlans({ root: () => root, configuration });
   const counted = { linkedChanges: 0 };
@@ -65,6 +66,7 @@ const project = () => {
     root: () => root,
     // Every stories file here writes its title.
     autoTitleOf: () => Promise.resolve(undefined),
+    ...(previewTags && { previewTags }),
     onLinkedFeaturesChanged: () => {
       counted.linkedChanges += 1;
     },
@@ -522,6 +524,66 @@ test("its tests' Vitest tags: their pickles' but Storybook's built-in ones (`@ta
   expect(plan.stories.code).toContain(
     'tags: ["!dev","slow","!test","@smoke","!autodocs","!manifest"]',
   );
+});
+
+test("its tests' Vitest tags: their stories' as Storybook combines them, the preview's, the meta's and the story's own first; a preview's event with other tags, its features to make again", async () => {
+  const id = file(
+    "tags/Combined.feature",
+    linked(
+      "Combined",
+      "./Combined.stories.ts",
+      [
+        "  Scenario: Plain",
+        '    Given the "Primary" story',
+        "  @tag(!smoke)",
+        "  Scenario: Taken off",
+        '    Given the "default" story',
+        "  @tag(!wip) @tag(wip)",
+        "  Scenario: Put back",
+        '    Given the "Primary" story',
+        "",
+      ].join("\n"),
+    ),
+  );
+  file(
+    "tags/Combined.stories.ts",
+    'export default { title: "T", tags: ["visual", "smoke"] };\nexport const Primary = { tags: ["wip"] };\n',
+  );
+  // The preview, as a list of tags (the host reads it with Storybook's `readConfig`).
+  const preview = file("tags/preview.json", '["fast", "!dev"]');
+  const previewTags: PreviewTags = {
+    isPreview: (changed) => changed === preview,
+    read: () =>
+      Promise.resolve(JSON.parse(readFileSync(preview, "utf8")) as string[]),
+  };
+  const { storybook, fileChanged } = project({ previewTags });
+  const testTags = async () => {
+    const plan = await storybook.storybookPlanOf(id);
+    if ("error" in plan) {
+      throw plan.error;
+    }
+    return plan.featureTree.children.map((test) =>
+      "tags" in test ? test.tags : [],
+    );
+  };
+  expect(await testTags()).toEqual([
+    ["fast", "visual", "smoke", "wip"],
+    ["fast", "visual"],
+    ["fast", "visual", "smoke", "wip"],
+  ]);
+  // Another file's event: nothing; the preview's, its tags the same: nothing; others: the feature.
+  expect(await fileChanged("change", storybookSteps)).toEqual(nothing);
+  expect(await fileChanged("change", preview)).toEqual(nothing);
+  writeFileSync(preview, '["!fast", "visual"]');
+  expect(await fileChanged("change", preview)).toEqual({
+    ...nothing,
+    staleFeatures: [id],
+  });
+  expect(await testTags()).toEqual([
+    ["visual", "smoke", "wip"],
+    ["visual"],
+    ["visual", "smoke", "wip"],
+  ]);
 });
 
 test("a feature fixed before the plugin's watcher tells it (Storybook's indexer asking first): planned, not its old error", async () => {

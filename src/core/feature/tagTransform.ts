@@ -2,7 +2,8 @@
 // without Gherkin's `@`, as Vitest's tag filters and definitions (`--tags-filter smoke`,
 // `{ name: "smoke" }`) and Storybook's own tags (`dev`, `!dev`) name them. In every mode, as main
 // plans a feature file: its pickles' tags (what cucumber's hooks match and its messages show, and
-// its tests' Vitest tags: `./featureTree.ts`) and the tags its project declares (`./featureTags.ts`).
+// its tests' Vitest tags, combined in order: `./featureTree.ts`, `./combinedTags.ts`) and the tags
+// its project declares (`./featureTags.ts`).
 // The Gherkin document keeps the tag as written. Any other tag is as it's written (`@smoke`).
 
 /** `@tag(<name>)`: its name (anything but empty). */

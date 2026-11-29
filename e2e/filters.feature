@@ -129,11 +129,11 @@ Feature: Vitest picks the scenarios
       | node      |
       | browser   |
       | storybook |
-  # In a Storybook project a tag a scenario takes off (`@tag(!fast)`, after its feature's
-  # `@tag(fast)`) is Storybook's: its story isn't `fast`, and its test has neither `fast` nor
-  # `!fast`, so a filter on `fast` leaves it out; the feature's other scenario keeps the tag.
+  # A test's tags are its scenario's combined in order, in every mode, as Storybook combines a
+  # story's: a later `@tag(!fast)` takes the feature's `@tag(fast)` off, a later `@tag(fast)` puts
+  # it back, and `!fast` is no tag of its own.
 
-  Scenario: A tag a scenario takes off isn't its test's tag either (storybook)
+  Scenario Outline: A tag a scenario takes off isn't its test's, one it puts back is (<mode>)
     Given a file named "features/fast.feature" with:
       """
       @tag(fast)
@@ -147,15 +147,67 @@ Feature: Vitest picks the scenarios
         @tag(!fast)
         Scenario: taken off
           Given a passing step
+      
+        @tag(!fast) @tag(fast)
+        Scenario: put back
+          Given a passing step
       """
-    When I run vitest in storybook mode with options:
+    When I run vitest in <mode> mode with options:
       """
       { "tagsFilter": ["fast"] }
       """
     Then it passes
     And it runs the scenarios:
-      | NAME | STATUS |
-      | kept | passed |
+      | NAME     | STATUS |
+      | kept     | passed |
+      | put back | passed |
+
+    Examples:
+      | mode      |
+      | node      |
+      | browser   |
+      | storybook |
+  # In a Storybook project a test has its story's tags: its stories file's meta's and the story's
+  # own too (declared, so a filter may name them), which a scenario's `@tag(!x)` takes off as
+  # Storybook does.
+
+  Scenario: A stories file's tags are its story tests' tags (storybook)
+    Given a file named "features/visual.stories.tsx" with:
+      """
+      export default {
+        title: "features/visual",
+        render: () => null,
+        tags: ["visual"],
+      };
+      export const Wide = { tags: ["wide"] };
+      """
+    And a file named "features/visual.feature" with:
+      """
+      Feature: Visual
+        Background:
+          Given the stories of "./visual.stories.tsx"
+        Scenario: on the meta
+          Given the "default" story
+          And a passing step
+      
+        Scenario: on its story
+          Given the "Wide" story
+          And a passing step
+      
+        @tag(!visual)
+        Scenario: taken off
+          Given the "Wide" story
+          And a passing step
+      """
+    When I run vitest in storybook mode with options:
+      """
+      { "tagsFilter": ["visual"] }
+      """
+    Then it passes
+    And it runs the scenarios:
+      | NAME         | STATUS |
+      | on the meta  | passed |
+      | on its story | passed |
   # Vitest fails a run whose tag filter names a tag it doesn't know ("The tag pattern … is not
   # defined in the configuration"): every feature file's tags are declared, not only the run's
   # files', so a filter naming another file's tag skips this file's scenarios.

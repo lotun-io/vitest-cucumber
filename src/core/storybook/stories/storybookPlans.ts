@@ -11,8 +11,9 @@
 // None throws: a feature that can't be linked has a `FailedPlan`, as one that can't be parsed.
 //
 // Its parts are cached with the feature plans' (`plans.cache`, `../../feature/planCache.ts`: one
-// `clear()` for both): the Storybook steps (the support files' text) and each stories file's
-// stories. A plan is put together at each ask.
+// `clear()` for both): the Storybook steps (the support files' text), each stories file's
+// stories, and the preview's tags (a story test's first: `./previewTags.ts`, where the host gives
+// them, story tests). A plan is put together at each ask.
 // Kept across `clear()`: which feature runs on which stories file, both ways (`links`,
 // `./storiesLinks.ts`: the host's features map is written from them, `onLinkedFeaturesChanged` as
 // they change), and what each feature's last plan read (`reads`, `./planReads.ts`: the Storybook
@@ -61,6 +62,7 @@ import {
 } from "./indexEntries.ts";
 import type { SameLabel } from "./linkedFeature.ts";
 import { createPlanReads, readKey } from "./planReads.ts";
+import type { PreviewTags } from "./previewTags.ts";
 import {
   readStoriesFile,
   storiesByText,
@@ -123,6 +125,7 @@ export const createStorybookPlans = ({
   plans,
   root,
   autoTitleOf,
+  previewTags,
   onLinkedFeaturesChanged = () => undefined,
 }: {
   plans: Pick<
@@ -132,6 +135,11 @@ export const createStorybookPlans = ({
   root: () => string;
   /** Storybook's automatic title of a stories file (`./storiesTitle.ts`): the host knows its `stories`. */
   autoTitleOf: AutoTitleOf;
+  /**
+   * The project's preview's tags, its tests' first (`./previewTags.ts`): the host that runs the
+   * tests gives them (story tests); none without.
+   */
+  previewTags?: PreviewTags;
   /**
    * Which feature file runs on which stories file changed (`links`): the host makes again what
    * it wrote from them (`storybook dev`'s features map). They change as a plan is made, not
@@ -165,6 +173,11 @@ export const createStorybookPlans = ({
   /** Each stories file read: another only if its stories are (a comment edited: the same). */
   const stories = plans.cache.of<StoriesFile>({
     same: (a, b) => JSON.stringify(a.stories) === JSON.stringify(b.stories),
+  });
+  /** The preview's tags (none without a preview to read). */
+  const preview = plans.cache.single({
+    make: async () => (previewTags ? previewTags.read() : []),
+    same: (a, b) => a.join("\n") === b.join("\n"),
   });
   /** Which feature file runs on which stories file, both ways (their paths with `/`). */
   const links = plans.cache.keep(createStoriesLinks(onLinkedFeaturesChanged));
@@ -292,6 +305,10 @@ export const createStorybookPlans = ({
     // another): this plan is made from its own text, whichever comes first (Storybook's indexer
     // may ask before the plugin's watcher tells it).
     await labels(slash(file), async () => own).catch(() => undefined);
+    // Read before it's used: a preview that can't be read is read again at its event.
+    if (previewTags) {
+      read.add(readKey.preview);
+    }
     return storybookPlanFrom({
       feature: file,
       plan,
@@ -310,6 +327,7 @@ export const createStorybookPlans = ({
           throw error;
         }
       },
+      previewTags: await preview(),
     });
   };
   /** Feature file `file`'s Storybook plan, what it was made from recorded (`reads`). */
@@ -384,6 +402,7 @@ export const createStorybookPlans = ({
      * - a support file (whatever its event: an editor may save one as a delete, then an add),
      *   or the support files' list another: the Storybook steps' expressions (`steps`) and where
      *   they are (`places`).
+     * - the preview, if a plan read its tags: its tags (`preview`).
      * - any file: Storybook's automatic titles, if a plan failed to read them (`titles`).
      */
     onFileChange: async (
@@ -430,6 +449,13 @@ export const createStorybookPlans = ({
         if (type === "unlink") {
           storiesRead.drop(id);
           scans.drop(id);
+        }
+        if (
+          previewTags?.isPreview(id) &&
+          reads.isRead(readKey.preview) &&
+          (await preview.changed().catch(() => true))
+        ) {
+          changed.push(readKey.preview);
         }
         if (supportFilesChanged || (await plans.supportFiles()).includes(id)) {
           if (await steps.changed()) {

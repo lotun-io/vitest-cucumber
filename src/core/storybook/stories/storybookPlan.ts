@@ -4,7 +4,7 @@
 // what stops it (the plugin's error, every one listed). A hook writes the module its plan gives
 // (`./featureStoriesModule.ts`).
 import { sanitize, storyNameFromExport, toId } from "storybook/internal/csf";
-import type { FeatureSuite } from "../../../types/feature.ts";
+import type { FeatureSuite, FeatureTest } from "../../../types/feature.ts";
 import { type Located, locatedErrors } from "../../../utils/errors.ts";
 import type { FailedPlan, VitestPlan } from "../../feature/plans.ts";
 import type { FeatureLinks } from "./featureLinks.ts";
@@ -17,16 +17,16 @@ import type { StorybookPlan } from "./storybookPlans.ts";
 import { storybookTags, testTagsOf } from "./storybookTags.ts";
 import { sameIdErrorsOf } from "./storyIds.ts";
 
-/** `tree` with each test's tags `tagsOf` its own. */
+/** `tree` with each test's tags the ones `tagsOf` gives it. */
 const withTestTags = (
   tree: FeatureSuite,
-  tagsOf: (tags: readonly string[]) => string[],
+  tagsOf: (test: FeatureTest) => string[],
 ): FeatureSuite => ({
   ...tree,
   children: tree.children.map((child) =>
     "children" in child
       ? withTestTags(child, tagsOf)
-      : { ...child, tags: tagsOf(child.tags) },
+      : { ...child, tags: tagsOf(child) },
   ),
 });
 
@@ -36,7 +36,8 @@ const withTestTags = (
  * stories (`storiesOf`), its title its stories file's (Storybook's automatic one: `autoTitleOf`),
  * its stories module written. One that can't be linked (`./linkedFeature.ts`: no stories file,
  * its `label`'s id another feature's on it, `sameLabel`, …) is stopped by its links' errors; one
- * whose stories have one id between two of them (`./storyIds.ts`), by those.
+ * whose stories have one id between two of them (`./storyIds.ts`), by those. Its tests' tags are
+ * their stories' (`previewTags` first: `./storybookTags.ts`).
  */
 export const storybookPlanFrom = async ({
   feature,
@@ -48,6 +49,7 @@ export const storybookPlanFrom = async ({
   root,
   storiesOf,
   autoTitleOf,
+  previewTags = [],
 }: {
   feature: string;
   plan: VitestPlan;
@@ -62,6 +64,8 @@ export const storybookPlanFrom = async ({
   storiesOf: (file: string) => Promise<StoriesOf>;
   /** Storybook's automatic title of a stories file (`./storiesTitle.ts`). */
   autoTitleOf: AutoTitleOf;
+  /** The tags the project's preview gives every story (`./previewTags.ts`): none where unknown. */
+  previewTags?: readonly string[];
 }): Promise<StorybookPlan | FailedPlan> => {
   const { uri, gherkin, featureTree } = plan;
   // Storybook's built-in tags (`Tag`).
@@ -116,10 +120,20 @@ export const storybookPlanFrom = async ({
       ),
     };
   }
+  // Each test's Vitest tags: its story's, as Storybook combines them (the preview's, its stories
+  // file's meta's, its story's own and its scenario's), but Storybook's own (`./storybookTags.ts`).
+  const storyTags = new Map(
+    scenarios.map(({ line, storyTags: tags }) => [
+      line,
+      testTagsOf([...previewTags, ...linked.stories.metaTags, ...tags], tag),
+    ]),
+  );
   return {
     ...plan,
-    // Its tests' Vitest tags: their Gherkin tags but Storybook's own (`./storybookTags.ts`).
-    featureTree: withTestTags(featureTree, (tags) => testTagsOf(tags, tag)),
+    featureTree: withTestTags(
+      featureTree,
+      (test) => storyTags.get(test.line) ?? testTagsOf(test.tags, tag),
+    ),
     stories: { code, title, titles },
   };
 };

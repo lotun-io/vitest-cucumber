@@ -80,11 +80,14 @@ export const createPlugin = (
    */
   let onFileChange: FileChangeAnswer = plans.onFileChange;
   /**
-   * Feature files' Gherkin tags as the Vitest tags declared (`./tags.ts`): all of them, or the ones a
-   * plugin built on this one keeps (`declaredTagsWith`: Storybook's, every tag its tests may have).
+   * A feature file's Gherkin tags as the Vitest tags declared (`./tags.ts`): all of them, or the
+   * ones a plugin built on this one gives (`declaredTagsWith`: Storybook's, every tag its tests may
+   * have, its stories file's among them).
    */
-  let declaredTagsOf = (tags: readonly string[]): Promise<readonly string[]> =>
-    Promise.resolve(tags);
+  let declaredTagsOf = (
+    _feature: string,
+    tags: readonly string[],
+  ): Promise<readonly string[]> => Promise.resolve(tags);
   /**
    * The Vitest the plugin serves and its projects there, while it's open (`./vitestState.ts`): a
    * watching one's file changes listened to as it opens (`./vitestWatcher.ts`), what was read
@@ -137,8 +140,12 @@ export const createPlugin = (
   const declareProjectTags = async (project: TestProject) => {
     const features = await featureFilesOf(project);
     // One that can't be read: no tags.
-    const read = await Promise.all(features.map(plans.tagsPlanOf));
-    declareTags(project, await declaredTagsOf(read.flatMap(tagsOf)));
+    const declared = await Promise.all(
+      features.map(async (feature) =>
+        declaredTagsOf(feature, tagsOf(await plans.tagsPlanOf(feature))),
+      ),
+    );
+    declareTags(project, declared.flat());
   };
 
   /**
@@ -179,8 +186,8 @@ export const createPlugin = (
       }),
     );
     const planned = features.flat();
-    for (const { project, plan } of planned) {
-      declareTags(project, await declaredTagsOf(tagsOf(plan)));
+    for (const { project, feature, plan } of planned) {
+      declareTags(project, await declaredTagsOf(feature, tagsOf(plan)));
     }
     return planned;
   };
@@ -230,14 +237,18 @@ export const createPlugin = (
       onFileChange = answer;
     },
     /**
-     * For a plugin built on this one whose tests have only some of their Gherkin tags (Storybook's:
-     * not Storybook's, `../storybook/stories/storybookTags.ts`): the tags declared are the ones
-     * `keep` gives, every one its tests may have.
+     * For a plugin built on this one whose tests have other tags than their Gherkin tags
+     * (Storybook's: their stories', not Storybook's own, `../storybook/stories/storybookTags.ts`):
+     * the tags declared for each feature file (given with its Gherkin tags) are the ones `of`
+     * gives, every one its tests may have.
      */
     declaredTagsWith: (
-      keep: (tags: readonly string[]) => Promise<readonly string[]>,
+      of: (
+        feature: string,
+        tags: readonly string[],
+      ) => Promise<readonly string[]>,
     ) => {
-      declaredTagsOf = keep;
+      declaredTagsOf = of;
     },
     /** The commands (`../commands/commands.ts`): their browser command, what workers get. */
     commands,

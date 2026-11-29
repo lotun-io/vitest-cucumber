@@ -7,7 +7,8 @@
 // - `label:<feature>`: another feature's label, checked against its own (one id on a stories file);
 // - `on:<file>`: which features are on a stories file (one arriving may have its label);
 // - `titles`: Storybook's automatic titles, which failed to be read (its `stories` patterns): any
-//   file's event may find them readable again (no file says so).
+//   file's event may find them readable again (no file says so);
+// - `preview`: the preview's tags (`./previewTags.ts`: a story test's first).
 // Main only.
 
 /** A key of what a plan read (see the header). */
@@ -18,6 +19,7 @@ export const readKey = {
   label: (feature: string) => `label:${feature}`,
   on: (storiesFile: string) => `on:${storiesFile}`,
   titles: "titles",
+  preview: "preview",
 };
 
 /** Which feature's plan read what (its keys). */

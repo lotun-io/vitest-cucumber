@@ -8,7 +8,8 @@
 // whose name is empty (its outline's is) by its language's `Example` keyword (Gherkin's primary
 // scenario keyword, first in each dialect's list: `Exemple`, `Beispiel`; a language without one,
 // its scenario keyword). Storybook's sidebar shows the same tree (`placesOf`:
-// `../storybook/stories/featureStories.ts`).
+// `../storybook/stories/featureStories.ts`). A test's tags are its pickle's, combined in order
+// (`./combinedTags.ts`: a later `@tag(!x)` takes `x` off, and is no tag of its own).
 import { dialects } from "@cucumber/gherkin";
 import type {
   GherkinDocument,
@@ -18,6 +19,7 @@ import type {
   Scenario,
 } from "@cucumber/messages";
 import type { FeatureSuite, FeatureTest } from "../../types/feature.ts";
+import { combinedTags } from "./combinedTags.ts";
 
 const suite = (name: string, { line, column = 1 }: Location): FeatureSuite => ({
   name,
@@ -87,12 +89,18 @@ export const featureTree = (
         (isExample ? exampleName(feature?.language ?? "en") : scenario.keyword),
       line,
       column,
-      tags: pickle.tags.map(({ name }) => name),
+      tags: combinedTags(pickle.tags.map(({ name }) => name)),
       ...(isExample && { isExample }),
     });
   }
   return root;
 };
+
+/** The tests of `tree`, in order. */
+export const testsOf = (tree: FeatureSuite): FeatureTest[] =>
+  tree.children.flatMap((child) =>
+    "children" in child ? testsOf(child) : [child],
+  );
 
 /** A test's place in its feature's tree: the test, and the names of the suites above it. */
 interface TestPlace {
