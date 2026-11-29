@@ -32,8 +32,22 @@ import { useSyncExternalStore } from "react";
 import gherkin from "react-syntax-highlighter/dist/esm/languages/prism/gherkin";
 import { SyntaxHighlighter } from "storybook/internal/components";
 
-// Gherkin highlighting in docs code blocks (`<Source language="gherkin" />`).
-SyntaxHighlighter.registerLanguage("gherkin", gherkin);
+// Gherkin highlighting in docs code blocks (`<Source language="gherkin" />`): Prism's grammar, with
+// the `Rule` and `Example` keywords its list lacks.
+SyntaxHighlighter.registerLanguage(
+  "gherkin",
+  Object.assign(
+    (prism: { languages: { gherkin?: { scenario?: { pattern: RegExp } } } }) => {
+      gherkin(prism);
+      const scenario = prism.languages.gherkin?.scenario;
+      if (scenario) {
+        const { source, flags } = scenario.pattern;
+        scenario.pattern = new RegExp(source.replace("(?:", "(?:Rule|Example|"), flags);
+      }
+    },
+    { displayName: gherkin.displayName },
+  ),
+);
 
 /** A stories file's features, live in `storybook dev`. */
 const useFeaturesOf = (storiesFile: string) =>
@@ -96,6 +110,9 @@ The `registerLanguage` line is what colors the Gherkin: Storybook's code blocks 
 set of languages (JavaScript, TypeScript, JSX, TSX, JSON, YAML, Markdown, Bash, CSS, HTML, GraphQL),
 so without it `<Source language="gherkin" />` shows a feature as plain text. It needs
 `react-syntax-highlighter` in your dev dependencies (version 15, the one Storybook is built with).
+Its Gherkin grammar (Prism's) doesn't know Gherkin 6's `Rule` and `Example` keywords, so the
+registered function runs it, then adds them to its scenario keywords: without them a `Rule:` line
+isn't colored. It keeps the grammar's `displayName`, which the highlighter registers it by.
 `storybook/internal/components` is a Storybook internal module: check it when you update Storybook.
 
 This is one way to give Storybook a template. Its docs show the others, an inline function in the

@@ -72,6 +72,7 @@
     "compatibility:generate": "node compatibility/utils/generate.ts",
     "docs:dev": "pnpm --filter docs dev",
     "docs:build": "pnpm --filter docs build",
+    "docs:storybook": "pnpm -C example/storybook build-storybook --output-dir ../../docs/public/storybook-static",
     "ci:publish": "pnpm publish --provenance --access public --no-git-checks"
   },
   "peerDependencies": {

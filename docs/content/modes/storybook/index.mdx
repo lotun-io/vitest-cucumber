@@ -1,4 +1,6 @@
-import { Steps, Tabs } from "nextra/components";
+import { Callout, Steps, Tabs } from "nextra/components";
+import { Link } from "nextra-theme-docs";
+import { storybookUrl } from "../../../components/storybook-url";
 
 # Storybook
 
@@ -18,6 +20,12 @@ Storybook runs stories:
 - **in a static build** (`storybook build`), with no server.
 
 Your stories files stay as they are: the plugin reads them, never changes them.
+
+<Callout>
+  **See it running:** <Link href={storybookUrl}>the Storybook
+  example</Link>, published with these docs: a cart and a card payment on Chakra UI, every scenario a
+  story.
+</Callout>
 
 Works with Storybook 10 and every framework its Vitest addon supports (React, Vue, Svelte,
 Angular, Web Components, …): [the full list](/reference/limitations#storybook-frameworks).

@@ -25,7 +25,16 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - run: pnpm install --frozen-lockfile --filter docs
+      - run: pnpm install --frozen-lockfile
+      # The Storybook example, published with the docs at `/storybook-static/` (the navbar's
+      # "Storybook", in a new tab): built with the plugin as
+      # this commit builds it (the version just released, which the examples' catalog may not name
+      # yet), packed and installed into the example as CI's smoke job does, into the docs' `public`
+      # folder, which their static export copies (Pagefind indexes the docs' pages only).
+      - run: pnpm build && pnpm pack
+      - working-directory: example
+        run: pnpm -F ./storybook add "../../lotun-vitest-cucumber-$(node -p "require('../package.json').version").tgz"
+      - run: pnpm docs:storybook
       - run: pnpm docs:build
       - uses: actions/upload-pages-artifact@v4
         with:

@@ -1,3 +1,6 @@
+import { Link } from "nextra-theme-docs";
+import { storybookUrl } from "../components/storybook-url";
+
 # Examples
 
 Each example is a project of its own in the repository's
@@ -15,6 +18,9 @@ Storybook steps too.
 | [`example/browser`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/browser) | DOM code rendered into the page (`src/cart.ts`) | Browser mode: steps on Vitest's `page` and `expect.element`, taking only their arguments |
 | [`example/node-playwright`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-playwright) | a static page (`app/cart.html`), its lines from the address | Node mode driving a browser with Playwright: `BeforeAll` launches it, `Before` opens a page, `After` attaches a failed scenario's screenshot |
 | [`example/storybook`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/storybook) | a cart and a card payment on [Chakra UI](https://chakra-ui.com) | Storybook: scenarios as stories, `fn()` spies, an unmounted story mounted with args of a scenario's own, the features on each stories file's docs page |
+
+The Storybook example is published with these docs, built with this version of the plugin:
+<Link href={storybookUrl}>open its Storybook</Link>.
 
 Run one:
 

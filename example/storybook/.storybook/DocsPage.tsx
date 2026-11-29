@@ -16,8 +16,22 @@ import gherkin from "react-syntax-highlighter/dist/esm/languages/prism/gherkin";
 import { SyntaxHighlighter } from "storybook/internal/components";
 
 // Gherkin highlighting in docs code blocks (`<Source language="gherkin" />`): Storybook's highlighter
-// bundles a few languages only.
-SyntaxHighlighter.registerLanguage("gherkin", gherkin);
+// bundles a few languages only. Prism's grammar, with Gherkin 6's `Rule` and `Example` keywords,
+// which its list lacks (a `Rule:` line would show as plain text).
+SyntaxHighlighter.registerLanguage(
+  "gherkin",
+  Object.assign(
+    (prism: { languages: { gherkin?: { scenario?: { pattern: RegExp } } } }) => {
+      gherkin(prism);
+      const scenario = prism.languages.gherkin?.scenario;
+      if (scenario) {
+        const { source, flags } = scenario.pattern;
+        scenario.pattern = new RegExp(source.replace("(?:", "(?:Rule|Example|"), flags);
+      }
+    },
+    { displayName: gherkin.displayName },
+  ),
+);
 
 /** A stories file's features, live in `storybook dev`: the page follows the feature files as they're saved. */
 const useFeaturesOf = (storiesFile: string) =>
