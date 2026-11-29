@@ -632,22 +632,29 @@ describe("the features map (`featuresOf`'s, in Storybook's preview)", () => {
   });
 });
 
-test("the server channel hook: feature files whose index entries are out of date are invalidated in Storybook's index generator (by their paths from the working directory), then the channel's event sent; the channel given back", async () => {
+test("the server channel hook: feature files whose index entries are out of date are invalidated in Storybook's index generator (by their paths from the working directory) once no index is being built, then the channel's event sent; the channel given back", async () => {
   const dir = path.join(project, "channel", ".storybook");
   const invalidated: [string, boolean][] = [];
   const emitted: string[] = [];
   const asked: string[] = [];
   const channel = { emit: (event: string) => emitted.push(event) };
+  /** Ends the index build in progress. */
+  let built = (): void => undefined;
+  const generator = {
+    invalidate: (importPath: string, removed: boolean) =>
+      invalidated.push([importPath, removed]),
+    getIndexAndStats: () =>
+      new Promise<void>((resolve) => {
+        built = resolve;
+      }),
+  };
   const options = {
     configDir: dir,
     vitestCucumber: { import: [] },
     presets: {
       apply: (name: string) => {
         asked.push(name);
-        return Promise.resolve({
-          invalidate: (importPath: string, removed: boolean) =>
-            invalidated.push([importPath, removed]),
-        });
+        return Promise.resolve(generator);
       },
     },
   };
@@ -658,18 +665,22 @@ test("the server channel hook: feature files whose index entries are out of date
       options as unknown as Parameters<Hook>[1],
     ),
   ).toBe(channel);
-  // Nothing out of date: nothing asked of Storybook.
+  // The generator asked for as it starts, its builds followed; nothing out of date: nothing invalidated.
+  expect(asked).toEqual(["storyIndexGenerator"]);
   const channelProject = projectOf(options as unknown as PresetOptions);
   await channelProject.indexOutOfDate([]);
-  expect({ asked, invalidated, emitted }).toEqual({
-    asked: [],
-    invalidated: [],
-    emitted: [],
-  });
-  await channelProject.indexOutOfDate([
+  expect({ invalidated, emitted }).toEqual({ invalidated: [], emitted: [] });
+  // An index being built: the invalidations wait for it to end.
+  const building = generator.getIndexAndStats();
+  const told = channelProject.indexOutOfDate([
     path.join(process.cwd(), "src", "A.feature"),
     path.join(process.cwd(), "features", "b", "B.feature"),
   ]);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect({ invalidated, emitted }).toEqual({ invalidated: [], emitted: [] });
+  built();
+  await building;
+  await told;
   expect(asked).toEqual(["storyIndexGenerator"]);
   expect(invalidated).toEqual([
     ["./src/A.feature", false],

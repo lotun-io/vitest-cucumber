@@ -17,6 +17,10 @@ import { createStorybookPlugin } from "../storybookPlugin.ts";
 import { ownModule } from "../utils/ownModule.ts";
 import { firstParameterMarks } from "./preset/firstParameterMarks.ts";
 import { importPathOf } from "./preset/importPath.ts";
+import {
+  followIndexBuilds,
+  invalidateBetweenBuilds,
+} from "./preset/indexBuilds.ts";
 import { featureIndexer, type Indexer } from "./preset/indexer.ts";
 import { storybookPreviewPlugin } from "./preset/previewPlugin.ts";
 import { type PresetOptions, projectOf } from "./preset/project.ts";
@@ -27,20 +31,22 @@ import { type PresetOptions, projectOf } from "./preset/project.ts";
  * changed: `./preset/devWatch.ts`), as its own watcher tells it of a changed file: each file's
  * entry invalidated in the index generator (the one the server reads: a preset's
  * `storyIndexGenerator`, as the Vitest addon's preset gets it), then the channel's event that
- * has the browser fetch the index again. Nothing on disk. Not documented API: checked on every
- * Storybook update (`e2e/storybookDev.feature`'s title scenario).
+ * has the browser fetch the index again. Nothing on disk. The entries are invalidated between the
+ * generator's builds, which it follows from the start (`./preset/indexBuilds.ts`: one invalidated
+ * while an index is being built is lost). Not documented API: checked on every Storybook update
+ * (`e2e/storybookDev.feature`'s title scenario).
  */
 export const experimental_serverChannel = async (
   channel: Channel,
   options: Options,
 ) => {
+  // The dev server's one generator (Storybook's preset keeps it), followed as Storybook starts.
+  const generator = options.presets.apply<StoryIndexGenerator>(
+    "storyIndexGenerator",
+  );
+  generator.then(followIndexBuilds, () => undefined);
   projectOf(options).onIndexOutOfDate(async (features) => {
-    const generator = await options.presets.apply<StoryIndexGenerator>(
-      "storyIndexGenerator",
-    );
-    for (const feature of features) {
-      generator.invalidate(importPathOf(feature), false);
-    }
+    await invalidateBetweenBuilds(await generator, features.map(importPathOf));
     channel.emit(STORY_INDEX_INVALIDATED);
   });
   return channel;

@@ -4,6 +4,7 @@
 
 ### Patch Changes
 
+- Storybook: in `storybook dev`, a feature's stories no longer vanish from the sidebar (an open one showing "Couldn't find story matching id … after HMR", until another file was saved) when a feature file or stories file is saved. The plugin re-indexes the features a save leaves out of date, and Storybook 10's index lost those invalidated while it was building an index; the plugin now waits for that build first. Fixed in Storybook 11 itself.
 - A test's tags are its scenario's in order, as Storybook combines a story's, in every mode: a later `@tag(!smoke)` takes `smoke` off, a later `@tag(smoke)` puts it back, and `!smoke` is never a tag of its own. In a Storybook project a story test also has its stories file's tags (the meta's, the story's own) and the preview's, without Storybook's built-in ones. Before, a tag taken off anywhere was off the test even when put back, and node and browser mode kept `!smoke` as a tag.
 
 ## 1.0.0-beta.10
