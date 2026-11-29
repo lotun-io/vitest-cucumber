@@ -125,26 +125,18 @@ Feature: Watch mode: runs
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-      import { playwright } from "@vitest/browser-playwright";
 
       const project = (name: string) => ({
         plugins: [cucumber({ import: ["features/**/*.ts"] })],
         test: {
           name,
           include: ["features/**/*.feature"],
-          browser: {
-            enabled: <browser>,
-            headless: true,
-            provider: playwright(),
-            instances: [{ browser: "chromium" }],
-            screenshotFailures: false,
-          },
         },
       });
 
       export default { test: { projects: [project("first"), project("second")] } };
       """
-    When I start vitest in watch mode
+    When I start vitest in watch mode in <mode> mode
     Then Vitest reports the tests:
       | NAME         | STATE  |
       | A > changing | failed |
@@ -161,9 +153,9 @@ Feature: Watch mode: runs
       | A > changing | passed |
 
     Examples:
-      | mode    | browser |
-      | node    | false   |
-      | browser | true    |
+      | mode    |
+      | node    |
+      | browser |
 
   Scenario Outline: A first run that can't start fails its feature files, and fixing the support code reruns them (<mode>)
     Given a file named "features/steps.ts" with:

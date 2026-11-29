@@ -7,6 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { inject } from "vitest";
 import type {} from "./chromium.ts";
+import type { Engine, Host } from "./modes.ts";
 import { relative, resolve, slash } from "./paths.ts";
 
 /**
@@ -194,26 +195,74 @@ const isCucumber = (plugin: unknown) =>
   plugin !== null &&
   String((plugin as { name?: unknown }).name).startsWith("vitest-cucumber:");
 
+/** Whether a `projects` entry is an inline project (not a file's or a glob's). */
+const isProject = (entry: unknown): entry is ProjectConfig =>
+  typeof entry === "object" && entry !== null;
+
+/** `config`'s root project and each inline one, through `project` (a project in a file of its own as it is). */
+const eachProject = (
+  config: ProjectConfig,
+  project: (config: ProjectConfig) => ProjectConfig,
+): ProjectConfig => {
+  const root = project(config);
+  return {
+    ...root,
+    ...(root.test?.projects && {
+      test: {
+        ...root.test,
+        projects: root.test.projects.map((inline) =>
+          isProject(inline) ? project(inline) : inline,
+        ),
+      },
+    }),
+  };
+};
+
 /**
- * A scenario's config as a Storybook project's (`storybook` mode, `./storybookProject.ts`): each of
- * its projects with the plugin (the root config, or an inline project) is the addon's, `before`
- * (`react()`) and `after` (`storybookTest()`) around its own plugins, in `browser` (Chromium: its
- * own browser options kept), without its `include` (the addon's test files are Storybook's
- * `stories`: it ignores one, with a warning); any other project is as it is. Its `cucumber(…)` is
- * taken out: a Storybook project gets the plugin from its addon entry in `.storybook/main.ts`, with
- * the harness's default options (a scenario's own config in storybook mode passes those).
+ * A scenario's own config in a mode (`../steps/vitest.ts`'s `in <mode> mode`): each inline
+ * project's browser the mode's, or the root's if it has none (a root's browser is its inline
+ * projects' too, one instance more of the same name: Vitest's startup error). `browser()` makes a
+ * new one each (Vitest names a project's instances in place): enabled but in node mode, its
+ * engine's one instance; their other browser options kept. A config that needs browsers of its own
+ * runs in no mode (`When I run vitest`), as it is.
+ */
+export const inMode = (
+  config: ProjectConfig,
+  browser: () => Record<string, unknown>,
+): ProjectConfig => {
+  const withBrowser = (project: ProjectConfig): ProjectConfig => ({
+    ...project,
+    test: {
+      ...project.test,
+      browser: { ...project.test?.browser, ...browser() },
+    },
+  });
+  const projects = config.test?.projects;
+  return projects
+    ? {
+        ...config,
+        test: {
+          ...config.test,
+          projects: projects.map((inline) =>
+            isProject(inline) ? withBrowser(inline) : inline,
+          ),
+        },
+      }
+    : withBrowser(config);
+};
+
+/**
+ * A scenario's config as a Storybook project's (a `storybook` mode, `./storybookProject.ts`): each
+ * of its projects with the plugin (the root config, or an inline project) is the addon's, `before`
+ * (`react()`) and `after` (`storybookTest()`) around its own plugins, without its `include` (the
+ * addon's test files are Storybook's `stories`: it ignores one, with a warning); any other project
+ * is as it is (its browser the mode's: `inMode`). Its `cucumber(…)` is taken out: a Storybook
+ * project gets the plugin from its addon entry in `.storybook/main.ts`, with the harness's default
+ * options (a scenario's own config in a storybook mode passes those).
  */
 export const asStorybook = (
   config: ProjectConfig,
-  {
-    before,
-    after,
-    browser,
-  }: {
-    before: Plugins[];
-    after: Plugins[];
-    browser: Record<string, unknown>;
-  },
+  { before, after }: { before: Plugins[]; after: Plugins[] },
 ): ProjectConfig => {
   const project = <Project extends ProjectConfig>(config: Project): Project => {
     if (!hasCucumber(config.plugins)) {
@@ -223,67 +272,77 @@ export const asStorybook = (
     const others = (config.plugins ?? [])
       .flat(Infinity)
       .filter((own) => !isCucumber(own));
-    return {
-      ...config,
-      plugins: [...before, ...others, ...after],
-      test: {
-        ...test,
-        browser: { ...browser, ...config.test?.browser, enabled: true },
-      },
-    };
+    return { ...config, plugins: [...before, ...others, ...after], test };
   };
-  const root = project(config);
-  return {
-    ...root,
-    ...(root.test?.projects && {
-      test: {
-        ...root.test,
-        projects: root.test.projects.map((inline) =>
-          typeof inline === "object" && inline !== null
-            ? project(inline as ProjectConfig)
-            : inline,
-        ),
-      },
-    }),
-  };
+  return eachProject(config, project);
 };
 
 /** The module a config exports the scenario's from, next to it. */
 const SCENARIO_CONFIG = "vitest.scenario.ts";
 
+/** A mode's host and engine (`./modes.ts`). */
+interface ModeParts {
+  host: Host;
+  engine: Engine;
+}
+
 /**
  * The config `name` exporting the scenario's (`module`, next to it), with what the repository
- * needs: a function, its plugins (Storybook's) made per Vitest (see `./project.ts`'s `defaultConfig`);
- * a Storybook project's browser with the Playwright `provider` (code: `./project.ts`'s).
+ * needs: a function, its plugins (Storybook's) made per Vitest (see `./project.ts`'s
+ * `defaultConfig`), its Chromium browsers on the run's shared one. In a `mode`, the scenario's own
+ * config with the mode's browser (`inMode`: node mode's disabled; Firefox and WebKit launched by
+ * Playwright), in a Storybook mode a Storybook project's (`asStorybook`).
  */
-const configWrapper = (provider?: string, module = SCENARIO_CONFIG) =>
-  provider
+const configWrapper = (module = SCENARIO_CONFIG, mode?: ModeParts) => {
+  const harness = JSON.stringify(import.meta.filename);
+  const chromium = JSON.stringify(inject("e2eChromium"));
+  const scenario = `import config from ${JSON.stringify(`./${module}`)};`;
+  if (!mode) {
+    return `import { withRepository } from ${harness};
+${scenario}
+
+export default () => withRepository(config, ${chromium});
+`;
+  }
+  const browser =
+    mode.host === "node"
+      ? "() => ({ enabled: false })"
+      : `() => ({
+  enabled: true,
+  headless: true,
+  provider: playwright(),
+  instances: [{ browser: "${mode.engine}" }],
+  screenshotFailures: false,
+})`;
+  const own = `typeof config === "function" ? config() : config`;
+  return mode.host === "storybook"
     ? `import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import react from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import path from "node:path";
-import { asStorybook, withRepository } from ${JSON.stringify(import.meta.filename)};
-import config from ${JSON.stringify(`./${module}`)};
+import { asStorybook, inMode, withRepository } from ${harness};
+${scenario}
 
 export default () =>
   withRepository(
-    asStorybook(typeof config === "function" ? config() : config, {
-      before: [react()],
-      after: [storybookTest({ configDir: path.join(import.meta.dirname, ".storybook") })],
-      browser: {
-        headless: true,
-        provider: ${provider},
-        instances: [{ browser: "chromium" }],
-        screenshotFailures: false,
-      },
-    }),
+    inMode(
+      asStorybook(${own}, {
+        before: [react()],
+        after: [storybookTest({ configDir: path.join(import.meta.dirname, ".storybook") })],
+      }),
+      ${browser.replaceAll("\n", "\n      ")},
+    ),
+    ${chromium},
   );
 `
-    : `import { withRepository } from ${JSON.stringify(import.meta.filename)};
-import config from ${JSON.stringify(`./${module}`)};
+    : `import { playwright } from "@vitest/browser-playwright";
+import { inMode, withRepository } from ${harness};
+${scenario}
 
-export default () => withRepository(config, ${JSON.stringify(inject("e2eChromium"))});
+export default () =>
+  withRepository(inMode(${own}, ${browser.replaceAll("\n", "\n  ")}), ${chromium});
 `;
+};
 
 /**
  * Writes a Vitest config (`name`: e.g. `packages/a/vitest.config.ts`, in the scenario's project) of
@@ -299,15 +358,15 @@ export const writeConfig = async (
   module = SCENARIO_CONFIG,
 ) => {
   await scenario.write(path.join(path.dirname(name), module), content);
-  await scenario.write(name, configWrapper(undefined, module));
+  await scenario.write(name, configWrapper(module));
 };
 
 /**
- * Makes the scenario's own config `name` a Storybook project's (`asStorybook`), as it is otherwise
- * (`storybook` mode, `./project.ts`), its browser with the Playwright `provider` (code).
+ * The scenario's own config `name` in a mode (`./project.ts`'s `writeDefaultConfig`): its browser
+ * the mode's, in a Storybook mode a Storybook project's (see `configWrapper`).
  */
-export const writeStorybookWrapper = (
+export const writeModeWrapper = (
   scenario: { write(name: string, content: string): Promise<void> },
   name: string,
-  provider: string,
-) => scenario.write(name, configWrapper(provider));
+  mode: ModeParts,
+) => scenario.write(name, configWrapper(SCENARIO_CONFIG, mode));

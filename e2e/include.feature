@@ -25,24 +25,16 @@ Feature: Feature files
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-      import { playwright } from "@vitest/browser-playwright";
 
       export default {
         plugins: [
           cucumber({ import: ["features/**/*.ts"] }),
         ],
         test: {
-          browser: {
-            enabled: <browser>,
-            headless: true,
-            provider: playwright(),
-            instances: [{ browser: "chromium" }],
-            screenshotFailures: false,
-          },
         },
       };
       """
-    When I run vitest
+    When I run vitest in <mode> mode
     Then it fails
     And it runs no scenarios
     And the output contains:
@@ -51,15 +43,14 @@ Feature: Feature files
       """
 
     Examples:
-      | mode    | browser |
-      | node    | false   |
-      | browser | true    |
+      | mode    |
+      | node    |
+      | browser |
 
   Scenario Outline: A project's own include replaces it (<mode>)
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-      import { playwright } from "@vitest/browser-playwright";
 
       export default {
         plugins: [
@@ -67,32 +58,24 @@ Feature: Feature files
         ],
         test: {
           include: ["specs/**/*.feature"],
-          browser: {
-            enabled: <browser>,
-            headless: true,
-            provider: playwright(),
-            instances: [{ browser: "chromium" }],
-            screenshotFailures: false,
-          },
         },
       };
       """
-    When I run vitest
+    When I run vitest in <mode> mode
     Then it passes
     And it runs the scenarios:
       | NAME     | STATUS |
       | in specs | passed |
 
     Examples:
-      | mode    | browser |
-      | node    | false   |
-      | browser | true    |
+      | mode    |
+      | node    |
+      | browser |
 
   Scenario Outline: Every file the project includes is a feature file, whatever its extension: e.g. Markdown, with its tags (<mode>)
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-      import { playwright } from "@vitest/browser-playwright";
 
       export default {
         plugins: [
@@ -100,13 +83,6 @@ Feature: Feature files
         ],
         test: {
           include: ["features/**/*.feature", "features/**/*.feature.md"],
-          browser: {
-            enabled: <browser>,
-            headless: true,
-            provider: playwright(),
-            instances: [{ browser: "chromium" }],
-            screenshotFailures: false,
-          },
         },
       };
       """
@@ -119,7 +95,7 @@ Feature: Feature files
 
       * Given a passing step
       """
-    When I run vitest
+    When I run vitest in <mode> mode
     Then it passes
     And Vitest reports the tests:
       | NAME            | STATE  |
@@ -127,9 +103,9 @@ Feature: Feature files
       | C > in markdown | passed |
 
     Examples:
-      | mode    | browser |
-      | node    | false   |
-      | browser | true    |
+      | mode    |
+      | node    |
+      | browser |
 
   # The plugin takes only feature files (`.feature`, `.feature.md`): the project's other test files
   # are Vitest's own, so feature files and unit tests can share a project.
@@ -137,7 +113,6 @@ Feature: Feature files
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-      import { playwright } from "@vitest/browser-playwright";
 
       export default {
         plugins: [
@@ -145,13 +120,6 @@ Feature: Feature files
         ],
         test: {
           include: ["features/**/*.feature", "specs/**/*.test.ts"],
-          browser: {
-            enabled: <browser>,
-            headless: true,
-            provider: playwright(),
-            instances: [{ browser: "chromium" }],
-            screenshotFailures: false,
-          },
         },
       };
       """
@@ -163,7 +131,7 @@ Feature: Feature files
         expect(1 + 1).toBe(2);
       });
       """
-    When I run vitest
+    When I run vitest in <mode> mode
     Then it passes
     And Vitest reports the tests:
       | NAME            | STATE  |
@@ -171,9 +139,9 @@ Feature: Feature files
       | adds            | passed |
 
     Examples:
-      | mode    | browser |
-      | node    | false   |
-      | browser | true    |
+      | mode    |
+      | node    |
+      | browser |
 
   # Cucumber's paths are globs (a name starting with `@` a rerun file): the plugin parses the file
   # itself (see `src/core/feature/plan.ts`), so its name is its own, whatever it has in it, e.g. Next.js's `[id]` folders (not a `?`: Vite reads it as a module id's query). Each scenario

@@ -12,7 +12,7 @@ import { spawn } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect } from "vitest";
-import { writeDefaultConfig, type Mode } from "../../e2e/support/project.ts";
+import { writeDefaultConfig } from "../../e2e/support/project.ts";
 import { runVitest } from "../../e2e/support/runVitest.ts";
 import { shellEnv } from "../../e2e/support/shellEnv.ts";
 import type { E2EWorld } from "../../e2e/support/world.ts";
@@ -170,7 +170,7 @@ When(
         await world.write(`features/steps/${name}`, page);
       }
     }
-    await writeDefaultConfig.call(world, mode as Mode);
+    await writeDefaultConfig.call(world, mode);
     // Its messages too, as the plugin's stream has them (`e2e/support/messages.ts`).
     world.messages = [];
     await runVitest.call(world, retry ? { options: { retry } } : {});

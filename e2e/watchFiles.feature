@@ -162,7 +162,6 @@ Feature: Watch mode: files
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-      import { playwright } from "@vitest/browser-playwright";
 
       export default {
         test: {
@@ -172,13 +171,6 @@ Feature: Watch mode: files
               test: {
                 name: "project",
                 include: ["features/**/*.feature"],
-                browser: {
-                  enabled: <browser>,
-                  headless: true,
-                  provider: playwright(),
-                  instances: [{ browser: "chromium" }],
-                  screenshotFailures: false,
-                },
               },
             },
           ],
@@ -191,7 +183,7 @@ Feature: Watch mode: files
         Scenario: added
           Given an added step
       """
-    When I start vitest in watch mode
+    When I start vitest in watch mode in <mode> mode
     Then it runs the scenarios:
       | NAME  | STATUS    |
       | added | undefined |
@@ -210,9 +202,9 @@ Feature: Watch mode: files
       | added | undefined |
 
     Examples:
-      | mode    | browser |
-      | node    | false   |
-      | browser | true    |
+      | mode    |
+      | node    |
+      | browser |
 
   # A feature's stories module is made from its stories file too: Vitest reruns a changed test file
   # alone (a stories file is one), so the plugin has Vitest take its features as changed, rerun with it. In `src/`: a

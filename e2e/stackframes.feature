@@ -65,7 +65,6 @@ Feature: Stack frames
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-      import { playwright } from "@vitest/browser-playwright";
 
       export default {
         plugins: [cucumber({ import: ["features/**/*.ts"] })],
@@ -73,13 +72,6 @@ Feature: Stack frames
           include: ["features/**/*.feature"],
           onStackTrace: (_error: unknown, frame: { file: string }) =>
             !frame.file.includes("src/helpers.ts"),
-          browser: {
-            enabled: <browser>,
-            headless: true,
-            provider: playwright(),
-            instances: [{ browser: "chromium" }],
-            screenshotFailures: false,
-          },
         },
       };
       """
@@ -104,39 +96,30 @@ Feature: Stack frames
       """
 
     Examples:
-      | mode      | browser |
-      | node      | false   |
-      | browser   | true    |
-      | storybook | true    |
+      | mode      |
+      | node      |
+      | browser   |
+      | storybook |
 
   # The feature files and the plain tests in projects of their own (the plugin's project's files
-  # are all feature files), in the same engine (in storybook mode, the plugin's project the addon's:
-  # its feature files' stories, in Chromium).
+  # are all feature files), in the same engine, every engine (the mode's: each project's browser; in
+  # a storybook mode, the plugin's project the addon's, its feature files' stories). The one outline
+  # in every mode with `failures.feature`'s names and causes: the engines' stacks differ.
   Scenario Outline: A step's frames are the ones Vitest prints for a plain test (<mode>)
     Given the worker's kept Vitests are closed
     And the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-      import { playwright } from "@vitest/browser-playwright";
       import { defineConfig } from "vitest/config";
-
-      // A new one for each project: Vitest names its instances in place.
-      const browser = () => ({
-        enabled: <browser>,
-        headless: true,
-        provider: playwright(),
-        instances: [{ browser: "<instance>" as const }],
-        screenshotFailures: false,
-      });
 
       export default defineConfig({
         test: {
           projects: [
             {
               plugins: [cucumber({ import: ["features/**/*.ts"] })],
-              test: { name: "features", include: ["features/**/*.feature"], browser: browser() },
+              test: { name: "features", include: ["features/**/*.feature"] },
             },
-            { test: { name: "tests", include: ["tests/**/*.test.ts"], browser: browser() } },
+            { test: { name: "tests", include: ["tests/**/*.test.ts"] } },
           ],
         },
       });
@@ -149,9 +132,11 @@ Feature: Stack frames
       | Stack > after an await   | after an await   | features/stack.feature:9 |
 
     Examples:
-      | mode      | browser | instance |
-      | node      | false   | chromium |
-      | browser   | true    | chromium |
-      | firefox   | true    | firefox  |
-      | webkit    | true    | webkit   |
-      | storybook | true    | chromium |
+      | mode              |
+      | node              |
+      | browser           |
+      | browser-firefox   |
+      | browser-webkit    |
+      | storybook         |
+      | storybook-firefox |
+      | storybook-webkit  |

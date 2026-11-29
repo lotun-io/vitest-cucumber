@@ -390,7 +390,6 @@ Feature: Plugin options
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-      import { playwright } from "@vitest/browser-playwright";
       import path from "node:path";
 
       export default {
@@ -399,13 +398,6 @@ Feature: Plugin options
         ],
         test: {
           include: ["features/**/*.feature"],
-          browser: {
-            enabled: <browser>,
-            headless: true,
-            provider: playwright(),
-            instances: [{ browser: "chromium" }],
-            screenshotFailures: false,
-          },
         },
       };
       """
@@ -421,16 +413,16 @@ Feature: Plugin options
         Scenario: a
           Given a step
       """
-    When I run vitest
+    When I run vitest in <mode> mode
     Then it passes
     And it runs the scenarios:
       | NAME | STATUS |
       | a    | passed |
 
     Examples:
-      | mode    | browser |
-      | node    | false   |
-      | browser | true    |
+      | mode    |
+      | node    |
+      | browser |
 
   # As cucumber: a BeforeAll hook's `this.parameters` is the run's, each World's a clone of them
   # (a BeforeAll hook's changes included), so a scenario's changes don't reach the next one.
@@ -543,11 +535,10 @@ Feature: Plugin options
   # Each feature module carries the configuration as JSON: a configured value `JSON.stringify`
   # refuses (a `bigint`, a cycle) is refused as `cucumber()` is called, so Vitest can't load the
   # config, its error the cause.
-  Scenario Outline: A configured world parameter JSON.stringify refuses fails the run (<browser>)
+  Scenario Outline: A configured world parameter JSON.stringify refuses fails the run (<mode>)
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-      import { playwright } from "@vitest/browser-playwright";
 
       export default {
         plugins: [
@@ -558,13 +549,6 @@ Feature: Plugin options
         ],
         test: {
           include: ["features/**/*.feature"],
-          browser: {
-            enabled: <browser>,
-            headless: true,
-            provider: playwright(),
-            instances: [{ browser: "chromium" }],
-            screenshotFailures: false,
-          },
         },
       };
       """
@@ -574,7 +558,7 @@ Feature: Plugin options
         Scenario: a
           Given a passing step
       """
-    When I run vitest in a fresh Vitest
+    When I run vitest in a fresh Vitest in <mode> mode
     Then it fails
     And the output contains:
       """
@@ -583,9 +567,9 @@ Feature: Plugin options
       """
 
     Examples:
+      | mode    |
+      | node    |
       | browser |
-      | false   |
-      | true    |
 
   # Values JSON can't carry come from a BeforeAll hook, which runs where the Worlds are: each World
   # gets a clone of them, their types kept (cucumber's `structuredClone`, the page's).
@@ -761,20 +745,12 @@ Feature: Plugin options
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-      import { playwright } from "@vitest/browser-playwright";
 
       export default {
         plugins: [cucumber({ import: ["features/**/*.ts"] })],
         test: {
           include: ["features/**/*.feature"],
           setupFiles: ["fake.ts"],
-          browser: {
-            enabled: <browser>,
-            headless: true,
-            provider: playwright(),
-            instances: [{ browser: "chromium" }],
-            screenshotFailures: false,
-          },
         },
       };
       """
@@ -807,10 +783,10 @@ Feature: Plugin options
       """
 
     Examples:
-      | mode      | browser |
-      | node      | false   |
-      | browser   | true    |
-      | storybook | true    |
+      | mode      |
+      | node      |
+      | browser   |
+      | storybook |
 
   Scenario Outline: Vitest's hookTimeout is a BeforeAll hook's default timeout (<mode>)
     Given a file named "features/steps.ts" with:
@@ -852,7 +828,6 @@ Feature: Plugin options
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-      import { playwright } from "@vitest/browser-playwright";
 
       export default {
         plugins: [cucumber({ import: ["features/**/*.ts"] })],
@@ -862,13 +837,6 @@ Feature: Plugin options
             { name: "@slow", timeout: 50 },
             { name: "@patient", timeout: 10000 },
           ],
-          browser: {
-            enabled: <browser>,
-            headless: true,
-            provider: playwright(),
-            instances: [{ browser: "chromium" }],
-            screenshotFailures: false,
-          },
         },
       };
       """
@@ -914,7 +882,7 @@ Feature: Plugin options
       """
 
     Examples:
-      | mode      | browser |
-      | node      | false   |
-      | browser   | true    |
-      | storybook | true    |
+      | mode      |
+      | node      |
+      | browser   |
+      | storybook |

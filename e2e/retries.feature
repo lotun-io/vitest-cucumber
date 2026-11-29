@@ -96,20 +96,12 @@ Feature: Retries
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-      import { playwright } from "@vitest/browser-playwright";
 
       export default {
         plugins: [cucumber({ import: ["features/**/*.ts"] })],
         test: {
           include: ["features/**/*.feature"],
           tags: [{ name: "@flaky", retry: 1 }],
-          browser: {
-            enabled: <browser>,
-            headless: true,
-            provider: playwright(),
-            instances: [{ browser: "chromium" }],
-            screenshotFailures: false,
-          },
         },
       };
       """
@@ -148,10 +140,10 @@ Feature: Retries
     And the scenario "untagged" is attempted 1 time
 
     Examples:
-      | mode      | browser |
-      | node      | false   |
-      | browser   | true    |
-      | storybook | true    |
+      | mode      |
+      | node      |
+      | browser   |
+      | storybook |
 
   # As cucumber: only a failed scenario is retried, not one with an undefined, pending or ambiguous
   # step (its `willBeRetried` false). Vitest still runs every attempt its `retry` allows: a later one

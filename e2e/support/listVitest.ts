@@ -8,6 +8,7 @@
 import path from "node:path";
 import type { CliOptions } from "vitest/node";
 import { createVitest } from "vitest/node";
+import { hostOf } from "./modes.ts";
 import { relative } from "./paths.ts";
 import { capture, viteLogger } from "./run.ts";
 import { featureStoriesFiles } from "./storybookProject.ts";
@@ -27,7 +28,7 @@ export async function listVitest(
   }: { filters?: string[]; options?: CliOptions; staticParse?: boolean },
 ) {
   // A Storybook project's: its feature files as stories (see `featureStoriesFiles`).
-  if (this.mode === "storybook") {
+  if (hostOf(this.mode) === "storybook") {
     await featureStoriesFiles.call(this);
   } else {
     await storybookStepsFile.call(this);

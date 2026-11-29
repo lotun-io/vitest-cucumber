@@ -13,6 +13,7 @@
 import { rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { glob } from "tinyglobby";
+import { hostOf } from "./modes.ts";
 import { linkStorybookModules, packagesOf, writePackages } from "./packages.ts";
 import { storybookStepsFile } from "./storybookSteps.ts";
 import type { E2EWorld, RunResult } from "./world.ts";
@@ -163,7 +164,7 @@ export async function featureStoriesFiles(this: E2EWorld) {
 export async function runAs(
   this: E2EWorld,
 ): Promise<(result: RunResult) => Promise<RunResult>> {
-  if (this.mode === "storybook") {
+  if (hostOf(this.mode) === "storybook") {
     return featureStoriesFiles.call(this);
   }
   await storybookStepsFile.call(this);

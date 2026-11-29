@@ -6,6 +6,7 @@ import type { CliOptions } from "vitest/node";
 import { writeConfig } from "../support/config.ts";
 import { closeKept } from "../support/kept.ts";
 import { listVitest } from "../support/listVitest.ts";
+import { hostOf } from "../support/modes.ts";
 import { openVitest } from "../support/openVitest.ts";
 import {
   CONFIG,
@@ -213,7 +214,7 @@ When(
 // Vitest config's.
 let configChanges = 0;
 When("I change the plugin options to:", (world: E2EWorld, options: string) => {
-  if (world.ownConfig || world.mode === "storybook") {
+  if (world.ownConfig || hostOf(world.mode) === "storybook") {
     throw new Error(
       "The plugin's options are changed in the default config, in node or browser mode",
     );

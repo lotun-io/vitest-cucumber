@@ -26,6 +26,7 @@ import {
 import path from "node:path";
 import type { Vitest } from "vitest/node";
 import { writeConfig } from "./config.ts";
+import { engineOf, hostOf, type Mode } from "./modes.ts";
 import {
   linkOnce,
   linkStorybookModules,
@@ -99,8 +100,8 @@ async function keptFiles(this: E2EWorld) {
         },
       },
       CONFIG,
-      this.mode === "storybook"
-        ? defaultStorybookConfig()
+      hostOf(this.mode) === "storybook"
+        ? defaultStorybookConfig(engineOf(this.mode))
         : defaultConfig(this.pluginOptions, this.mode),
     );
   }
@@ -145,10 +146,10 @@ const removeOptions = { recursive: true, force: true };
  * (never written into `storybook/`'s). A folder's packages of an earlier scenario are taken out
  * (what is neither a link nor a cache).
  */
-const prepareDir = async (dir: string, mode: string, packaged = false) => {
+const prepareDir = async (dir: string, mode: Mode, packaged = false) => {
   await mkdir(dir, { recursive: true });
   const modules = path.join(dir, "node_modules");
-  const storybook = mode === "storybook";
+  const storybook = hostOf(mode) === "storybook";
   const link = storybook && !packaged;
   const linked = await lstat(modules).then(
     (stats) => stats.isSymbolicLink(),
@@ -207,7 +208,7 @@ const prepareDir = async (dir: string, mode: string, packaged = false) => {
  */
 export const runDirFor = async (
   scenarioDir: string,
-  mode: string,
+  mode: Mode,
   { files, cold = false }: { files: Map<string, string>; cold?: boolean },
 ) => {
   const packages = packagesOf(files);
@@ -216,7 +217,7 @@ export const runDirFor = async (
     "tmp",
     "e2e",
     "run",
-    `${workerName}-${mode}${packaged && mode === "storybook" ? "-packages" : ""}`,
+    `${workerName}-${mode}${packaged && hostOf(mode) === "storybook" ? "-packages" : ""}`,
   );
   await prepareDir(dir, mode, packaged);
   const modules = path.join(scenarioDir, "node_modules");
@@ -225,7 +226,7 @@ export const runDirFor = async (
     filter: (source) => source !== modules,
   });
   await writePackages(dir, packages);
-  if (cold && mode === "storybook" && !packaged) {
+  if (cold && hostOf(mode) === "storybook" && !packaged) {
     throw new Error(
       "A Storybook project's dependency caches are storybook/'s, every worker's: not removed (a scenario with a package of its own has its own)",
     );
@@ -253,9 +254,9 @@ const isDefaultFile = (name: string) =>
   name.startsWith(".storybook/");
 
 /**
- * The scenario's slot: its mode's (node, browser, storybook) with the default config (no plugin
- * options, no other file outside `features/`); none with any other config, or in Firefox or WebKit
- * (a few scenarios only): a new Vitest runs it (`./runVitest.ts`).
+ * The scenario's slot: its mode's (node, browser, storybook: Chromium's) with the default config
+ * (no plugin options, no other file outside `features/`); none with any other config, or in Firefox
+ * or WebKit (`browser-firefox`, …: a few scenarios only): a new Vitest runs it (`./runVitest.ts`).
  */
 const slotOf = (world: E2EWorld, files: Map<string, string>) =>
   ["node", "browser", "storybook"].includes(world.mode) &&

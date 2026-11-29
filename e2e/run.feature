@@ -509,23 +509,13 @@ Feature: Running feature files
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-      import { playwright } from "@vitest/browser-playwright";
-
-      // Each project its own (Vitest names its instances in it).
-      const browser = () => ({
-        enabled: <browser>,
-        headless: true,
-        provider: playwright(),
-        instances: [{ browser: "chromium" }],
-        screenshotFailures: false,
-      });
 
       export default {
         plugins: [cucumber({ import: ["features/**/*.ts"] })],
         test: {
           projects: [
-            { extends: true, test: { name: "a", root: "packages/a", include: ["features/**/*.feature"], browser: browser() } },
-            { extends: true, test: { name: "b", root: "packages/b", include: ["features/**/*.feature"], browser: browser() } },
+            { extends: true, test: { name: "a", root: "packages/a", include: ["features/**/*.feature"] } },
+            { extends: true, test: { name: "b", root: "packages/b", include: ["features/**/*.feature"] } },
           ],
         },
       };
@@ -557,7 +547,7 @@ Feature: Running feature files
         Scenario: in b
           Given a step of b
       """
-    When I run vitest
+    When I run vitest in <mode> mode
     Then it fails
     And Vitest reports the tests:
       | NAME         | STATE  |
@@ -566,9 +556,9 @@ Feature: Running feature files
       | B > in b     | passed |
 
     Examples:
-      | mode    | browser |
-      | node    | false   |
-      | browser | true    |
+      | mode    |
+      | node    |
+      | browser |
 
   # A worker's first feature file warms cucumber up with a dry run of its first scenario: no hook or
   # step runs during it (cucumber's dry run). In a fresh Vitest, so its worker's first file is this.

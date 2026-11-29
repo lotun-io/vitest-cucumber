@@ -1,8 +1,17 @@
 // A scenario's Vitest config, the default one: the plugin with the scenario's options, in a mode
-// (node, or a browser's). A scenario may write its own instead (see `../steps/files.ts`).
+// (node, browser mode's or Storybook's, in a browser engine). A scenario may write its own instead
+// (see `../steps/files.ts`): in a mode, the mode decides its browser (`./config.ts`'s `inMode`).
 import { inject } from "vitest";
 import type {} from "./chromium.ts";
-import { writeConfig, writeStorybookWrapper } from "./config.ts";
+import { writeConfig, writeModeWrapper } from "./config.ts";
+import {
+  engineOf,
+  hostOf,
+  isMode,
+  modeParts,
+  type Engine,
+  type Mode,
+} from "./modes.ts";
 import { useStorybookProject } from "./storybookProject.ts";
 import type { E2EWorld } from "./world.ts";
 
@@ -13,18 +22,10 @@ const pluginsCode = (options: E2EWorld["pluginOptions"]) =>
   `cucumber(${JSON.stringify({ import: ["features/**/*.ts"], ...options })}),`;
 
 /**
- * A run's mode: node, a browser's (`browser`: Chromium's, the default), or Storybook's story tests
- * (`storybook`: the feature files as stories, `./storybookProject.ts`). Storybook's preview isn't a
- * mode: its scenarios build it and read it (`../steps/storybook.ts`).
- */
-const modes = ["node", "browser", "firefox", "webkit", "storybook"] as const;
-export type Mode = (typeof modes)[number];
-
-/**
- * The Playwright provider of a default config's `browser`: Chromium is the run's shared one
+ * The Playwright provider of a config's `browser`: Chromium is the run's shared one
  * (`./chromium.ts`), connected to; Firefox and WebKit, launched by the scenario's Vitest.
  */
-const providerCode = (browser: string) =>
+const providerCode = (browser: Engine) =>
   browser === "chromium"
     ? `playwright({ connectOptions: { wsEndpoint: ${JSON.stringify(inject("e2eChromium"))} } })`
     : "playwright()";
@@ -39,7 +40,8 @@ export const defaultConfig = (
   options: E2EWorld["pluginOptions"],
   mode: Mode,
 ) => {
-  const browser = mode === "firefox" || mode === "webkit" ? mode : "chromium";
+  const browser = engineOf(mode);
+  const host = hostOf(mode);
   return `import { cucumber } from "@lotun/vitest-cucumber";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
@@ -53,9 +55,9 @@ export default defineConfig(() => ({
     maxWorkers: 1,
     include: ["features/**/*.feature", "features/**/*.feature.md"],
     browser: {
-      enabled: ${mode !== "node"},
+      enabled: ${host !== "node"},
       headless: true,
-      provider: ${mode === "node" ? "playwright()" : providerCode(browser)},
+      provider: ${host === "node" ? "playwright()" : providerCode(browser)},
       instances: [{ browser: "${browser}" }],
       screenshotFailures: false,
     },
@@ -65,12 +67,13 @@ export default defineConfig(() => ({
 };
 
 /**
- * The default config of a Storybook project (`storybook` mode): the addon's Vitest project, without
- * `cucumber()` (the plugin comes from its addon entry in `.storybook/main.ts`, with the scenario's
- * options: see `./storybookProject.ts`).
+ * The default config of a Storybook project (a `storybook` mode, in `engine`): the addon's Vitest
+ * project, without `cucumber()` (the plugin comes from its addon entry in `.storybook/main.ts`,
+ * with the scenario's options: see `./storybookProject.ts`).
  */
-export const defaultStorybookConfig =
-  () => `import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
+export const defaultStorybookConfig = (
+  engine: Engine,
+) => `import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import react from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import path from "node:path";
@@ -90,8 +93,8 @@ export default defineConfig(() => ({
     browser: {
       enabled: true,
       headless: true,
-      provider: ${providerCode("chromium")},
-      instances: [{ browser: "chromium" }],
+      provider: ${providerCode(engine)},
+      instances: [{ browser: "${engine}" }],
       screenshotFailures: false,
     },
   },
@@ -100,27 +103,26 @@ export default defineConfig(() => ({
 
 /**
  * The default config in `mode` (see `defaultConfig`); the scenario's own config, if it has one, in
- * `mode` (storybook: its projects with the plugin the addon's).
+ * `mode`: its browser the mode's (`./config.ts`'s `inMode`), in a Storybook mode its projects with
+ * the plugin the addon's (`asStorybook`).
  */
 export async function writeDefaultConfig(this: E2EWorld, mode: string) {
-  if (!modes.includes(mode as Mode)) {
+  if (!isMode(mode)) {
     throw new Error(
-      `Unknown mode "${mode}": node, browser (Chromium), firefox, webkit or storybook`,
+      `Unknown mode "${mode}": ${Object.keys(modeParts).join(", ")}`,
     );
   }
-  this.mode = mode as Mode;
-  // The scenario's own config, in its mode: as it is; in storybook mode, a Storybook project's (the
-  // projects with the plugin the addon's: `asStorybook`).
+  this.mode = mode;
+  const host = hostOf(mode);
+  if (host === "storybook") {
+    await useStorybookProject.call(this);
+  }
   if (this.ownConfig) {
-    if (this.mode === "storybook") {
-      await useStorybookProject.call(this);
-      await writeStorybookWrapper(this, CONFIG, providerCode("chromium"));
-    }
+    await writeModeWrapper(this, CONFIG, modeParts[mode]);
     return;
   }
-  if (this.mode === "storybook") {
-    await useStorybookProject.call(this);
-    await writeConfig(this, CONFIG, defaultStorybookConfig());
+  if (host === "storybook") {
+    await writeConfig(this, CONFIG, defaultStorybookConfig(engineOf(mode)));
     return;
   }
   await writeConfig(this, CONFIG, defaultConfig(this.pluginOptions, this.mode));

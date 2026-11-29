@@ -1010,7 +1010,9 @@ Feature: Failures
       | storybook |
 
   # Vitest's report of the errors: their classes' names (an error's `name`, not its class's own
-  # `toString`), their causes.
+  # `toString`), their causes. In every mode, each engine: Firefox's and WebKit's stacks have no
+  # `Name: message` line, the plugin writes each header (with `stackframes.feature`'s plain tests,
+  # the one outline in every mode).
   Scenario Outline: Errors keep their names and causes (<mode>)
     Given the worker's kept Vitests are closed
     And a file named "features/steps.ts" with:
@@ -1072,9 +1074,11 @@ Feature: Failures
       """
 
     Examples:
-      | mode      |
-      | node      |
-      | browser   |
-      | storybook |
-      | firefox   |
-      | webkit    |
+      | mode              |
+      | node              |
+      | browser           |
+      | browser-firefox   |
+      | browser-webkit    |
+      | storybook         |
+      | storybook-firefox |
+      | storybook-webkit  |

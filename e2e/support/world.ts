@@ -18,8 +18,9 @@ import type { Page } from "playwright";
 import type { ParsedStack } from "vitest";
 import type { CucumberOptions } from "../../src/types/feature.ts";
 import { closeKept } from "./kept.ts";
+import type { Mode } from "./modes.ts";
 import { normalize } from "./paths.ts";
-import { type Mode, writeDefaultConfig } from "./project.ts";
+import { writeDefaultConfig } from "./project.ts";
 import { closeStaticBrowser } from "./storybookStatic.ts";
 
 export interface RunResult {

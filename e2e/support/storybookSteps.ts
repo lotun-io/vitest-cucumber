@@ -6,6 +6,7 @@
 // (`features/storybookSteps.ts`, the support code's glob's: a kept Vitest gets it too). Each does
 // nothing.
 import { glob } from "tinyglobby";
+import { hostOf } from "./modes.ts";
 import type { E2EWorld } from "./world.ts";
 
 /** The file's name in the scenario's project. */
@@ -45,6 +46,6 @@ export async function storybookStepsFile(this: E2EWorld) {
       /\{storybook:|the \{string\} story/.test(content),
   );
   if (named && !own) {
-    await this.write(stepsFile, stepsOf(this.mode === "storybook"));
+    await this.write(stepsFile, stepsOf(hostOf(this.mode) === "storybook"));
   }
 }
