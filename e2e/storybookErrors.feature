@@ -20,9 +20,9 @@ Feature: Storybook errors
         Scenario: A step
           Given a step
       """
-
   # As a feature file's: its story tests fail, with cucumber's parse error (its module throws it); the
   # others run.
+
   Scenario: A feature file cucumber can't parse fails its own stories
     Given a file named "features/steps.ts" with:
       """
@@ -67,9 +67,9 @@ Feature: Storybook errors
       Error: [@lotun/vitest-cucumber] feature file can't be parsed
       src/Broken.feature:4:3
       """
-
   # A link the plugin can't make (here a story its stories file doesn't have) fails the feature's own
   # story tests, with every such error and the stories file's stories; the others run.
+
   Scenario: A story its stories file doesn't have fails its feature's stories
     Given a file named "features/steps.ts" with:
       """
@@ -101,12 +101,12 @@ Feature: Storybook errors
     And Vitest reports the tests:
       | NAME          | STATE  |
       | Page > A step | passed |
-
   # A docs page attached to a broken feature (`<Meta of={…}>`): story tests still start (their index
   # has the feature's own story, hidden: without it Storybook's index fails on the page and no story
   # test runs, the feature's error never shown), the feature fails alone with its error, the others
   # run. Story tests only index a docs page (Storybook's core, without its docs addon), never compile
   # it.
+
   Scenario: A docs page attached to a broken feature: only the feature's stories fail
     Given a file named "features/steps.ts" with:
       """
@@ -132,7 +132,7 @@ Feature: Storybook errors
       """
       import { Meta } from "@storybook/addon-docs/blocks";
       import * as Linked from "./Linked.feature";
-
+      
       <Meta of={Linked} name="Behavior" />
       """
     When I run vitest
@@ -145,10 +145,10 @@ Feature: Storybook errors
     And Vitest reports the tests:
       | NAME          | STATE  |
       | Page > A step | passed |
-
   # Two feature files on one stories file with the same name would share its title, and their
   # stories' ids: the one linked second fails, naming the other (the user's call, 2026-11-20). Names
   # differing in case or punctuation only too: Storybook's ids ignore them (2026-11-27).
+
   Scenario: Two feature files on one stories file whose names give one id fail
     Given a file named "features/steps.ts" with:
       """
@@ -158,14 +158,14 @@ Feature: Storybook errors
     And a file named "src/Page.feature.md" with:
       """
       # Feature: page!
-
+      
       ## Background:
-
+      
       * Given the stories of "./Page.stories.ts"
       * And the "default" story
-
+      
       ## Scenario: Another step
-
+      
       * Given a step
       """
     When I run vitest
@@ -174,12 +174,12 @@ Feature: Storybook errors
       """
       rename one of them (story id "page-feature-page", Storybook's ids ignore case and punctuation)
       """
-
   # A feature's scenarios with one story id would be one story in Storybook (its index keeps the
   # first, its preview the last): the same name, names differing in case or punctuation only, two
   # unnamed scenarios, an Outline's rows its name doesn't tell apart. Its stories fail, each such
   # scenario and the id named (the user's call, 2026-11-27: a name to change, no number added); the
   # other features' run. Node and browser mode run them, as cucumber does (`e2e/run.feature`).
+
   Scenario: Scenarios with one story id fail their feature's stories
     Given a file named "features/steps.ts" with:
       """
@@ -198,19 +198,19 @@ Feature: Storybook errors
           And the "default" story
         Scenario: HTTP request
           Given a step
-
+      
         Scenario: Http request!
           Given a step
-
+      
         Scenario:
           Given a step
-
+      
         Scenario:
           Given a step
-
+      
         Scenario Outline: Pay
           Given a step
-
+      
           Examples:
             | card |
             | Visa |
@@ -234,11 +234,11 @@ Feature: Storybook errors
     And Vitest reports the tests:
       | NAME          | STATE  |
       | Page > A step | passed |
-
   # A feature names its stories file once, in its Background, and each scenario its story (the
   # user's calls, 2026-11-27: no stories file next to it taken, no story meaning the meta): a feature
   # without the one, or a scenario without the other (a scenario with no steps gets no Background
   # steps), fails its stories, every such error named; the others run.
+
   Scenario: A feature that doesn't name its stories file, or a scenario its story, fails its stories
     Given a file named "features/steps.ts" with:
       """
@@ -288,11 +288,11 @@ Feature: Storybook errors
     And Vitest reports the tests:
       | NAME          | STATE  |
       | Page > A step | passed |
-
   # A Storybook project gets the plugin from its addon entry in `.storybook/main.ts` (the preset
   # gives its story tests' plugins): a `cucumber()` in its Vitest config too, its own or the root's
   # it inherits (an inline project does unless it sets `extends: false`), would make every feature file twice, so the run fails with what
   # to do.
+
   Scenario Outline: cucumber() in a Storybook project's Vitest config fails the run (<plugin>)
     Given the Vitest config:
       """
@@ -301,7 +301,7 @@ Feature: Storybook errors
       import react from "@vitejs/plugin-react";
       import { playwright } from "@vitest/browser-playwright";
       import path from "node:path";
-
+      
       export default {
         plugins: [react(), <inherited>],
         test: {
@@ -338,9 +338,9 @@ Feature: Storybook errors
       | plugin                  | inherited                                  | own                                        |
       | its own                 |                                            | cucumber({ import: ["features/**/*.ts"] }) |
       | inherited from the root | cucumber({ import: ["features/**/*.ts"] }) |                                            |
-
   # As a feature file's: its stories module fails with the support code's error (it loads as the file
   # runs, not as it's collected), its scenarios' story tests skipped.
+
   Scenario: Support code that throws as it's imported fails the stories
     Given a file named "features/steps.ts" with:
       """
@@ -370,14 +370,14 @@ Feature: Storybook errors
     Then its stories show:
       | STORY                     | STATUS | SHOWS                                                    |
       | page-feature-page--a-step | FAIL   | [@lotun/vitest-cucumber] the support code failed to load |
-
   # As a feature file's: cucumber's checks refuse it as the support code is built, so the stories
   # fail, with the plugin's error (what's wrong, then the definition's location on its own line).
+
   Scenario: A step definition cucumber refuses fails the stories
     Given a file named "features/steps.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a step", () => {});
       Given("a step without code", "not a function" as never);
       """
@@ -406,13 +406,13 @@ Feature: Storybook errors
       | STORY                     | STATUS | SHOWS                                                                              |
       | page-feature-page--a-step | FAIL   | Given's second argument should be its options (an object) or its code (a function) |
       | page-feature-page--a-step | FAIL   | features/steps.ts:4                                                                |
-
   # `e2e/hooksGlobal.feature` has story tests' failing BeforeAll hooks.
+
   Scenario: A failing BeforeAll hook fails the preview's stories
     Given a file named "features/steps.ts" with:
       """
       import { BeforeAll, Given } from "@cucumber/cucumber";
-
+      
       BeforeAll(() => {
         throw new Error("BeforeAll failed on purpose");
       });
@@ -422,12 +422,12 @@ Feature: Storybook errors
     Then its stories show:
       | STORY                     | STATUS | SHOWS                       |
       | page-feature-page--a-step | FAIL   | BeforeAll failed on purpose |
-
   # A project's own Storybook hooks faking the timers (`.storybook/preview.ts`'s `beforeAll` and
   # `beforeEach`, as a fake-timers library would: a timer never fires) don't stop a step's timeout:
   # the runtime took the real timers as it loaded (in the preview, with the plugin's annotation,
   # before the project's preview; in story tests, saved by the plugin's setup file, first).
   # `e2e/options.feature` has a Vitest setup file's fake timers.
+
   Scenario: A preview's fake timers don't stop a step's timeout
     Given a file named ".storybook/preview.ts" with:
       """
@@ -439,13 +439,13 @@ Feature: Storybook errors
           globalThis.setTimeout = real;
         };
       };
-
+      
       export default { beforeAll: fakeTimers, beforeEach: fakeTimers };
       """
     And a file named "features/steps.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a step", { timeout: 200 }, () => new Promise(() => {}));
       """
     When I run vitest
@@ -458,9 +458,9 @@ Feature: Storybook errors
     Then its stories show:
       | STORY                     | STATUS | SHOWS                                                                   |
       | page-feature-page--a-step | FAIL   | function timed out, ensure the promise resolves within 200 milliseconds |
-
   # `e2e/options.feature` has its story tests. Without support code, no Storybook step links a feature
   # to its stories: Storybook's index fails on it.
+
   Scenario: With no `import` globs, a feature file stops Storybook's build
     Given the plugin options:
       """
@@ -469,7 +469,7 @@ Feature: Storybook errors
     And a file named "features/steps.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a step", () => {});
       """
     Then building its Storybook fails with:

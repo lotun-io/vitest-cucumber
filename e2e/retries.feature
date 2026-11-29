@@ -6,7 +6,7 @@ Feature: Retries
     Given a file named "features/steps.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       let attempts = 0;
       Given("a step that passes on its second attempt", () => {
         attempts += 1;
@@ -96,7 +96,7 @@ Feature: Retries
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-
+      
       export default {
         plugins: [cucumber({ import: ["features/**/*.ts"] })],
         test: {
@@ -114,14 +114,14 @@ Feature: Retries
         @flaky
         Scenario: tagged
           Given a step that passes on its second attempt
-
+      
         Scenario: untagged
           Given a step that fails on its first attempt
       """
     And a file named "features/more.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       let attempts = 0;
       Given("a step that fails on its first attempt", () => {
         attempts += 1;
@@ -144,15 +144,15 @@ Feature: Retries
       | node      |
       | browser   |
       | storybook |
-
   # As cucumber: only a failed scenario is retried, not one with an undefined, pending or ambiguous
   # step (its `willBeRetried` false). Vitest still runs every attempt its `retry` allows: a later one
   # fails with the first one's error, nothing run (its messages: one attempt, as cucumber's).
+
   Scenario Outline: A scenario with an undefined or pending step isn't retried, as in cucumber (<mode>)
     Given a file named "features/steps.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a pending step", () => "pending");
       """
     And a file named "features/a.feature" with:
@@ -163,7 +163,7 @@ Feature: Retries
           And the "default" story
         Scenario: undefined
           Given a step nobody wrote
-
+      
         Scenario: pending
           Given a pending step
       """
@@ -177,8 +177,8 @@ Feature: Retries
     And the scenario "pending" is attempted 3 times
     And in the stream, the attempts are:
       | SCENARIO  | ATTEMPT | RETRIED |
-      | undefined | 0       | false   |
-      | pending   | 0       | false   |
+      | undefined |       0 | false   |
+      | pending   |       0 | false   |
 
     Examples:
       | mode      |

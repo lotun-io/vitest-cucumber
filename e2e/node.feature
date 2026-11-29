@@ -8,7 +8,7 @@ Feature: Node mode
     Given a file named "features/steps.ts" with:
       """
       import { Given, World } from "@cucumber/cucumber";
-
+      
       Given("a step that attaches a Buffer", (world: World) => {
         world.attach(Buffer.from("bytes"), "application/octet-stream");
       });
@@ -24,22 +24,22 @@ Feature: Node mode
     And the test "A > buffer" has the annotations:
       | TYPE       | MESSAGE                  | CONTENT TYPE             |
       | attachment | application/octet-stream | application/octet-stream |
-
   # Cucumber's `attach` of a stream returns a promise, unless it's given a callback, which it calls
   # once the stream ended.
+
   Scenario: A readable stream is attached once read, awaited or with a callback
     Given a file named "features/steps.ts" with:
       """
       import { Given, World } from "@cucumber/cucumber";
       import { Readable } from "node:stream";
-
+      
       Given("a step that awaits a stream's attachment", async (world: World) => {
         await world.attach(Readable.from([Buffer.from("str"), Buffer.from("eam")]), {
           mediaType: "text/plain",
           fileName: "awaited.txt",
         });
       });
-
+      
       Given("a step that attaches a stream with a callback", (world: World, done: () => void) => {
         world.attach(Readable.from([Buffer.from("str"), Buffer.from("eam")]), "text/plain", done);
       });
@@ -57,18 +57,18 @@ Feature: Node mode
       | TYPE       | MESSAGE     | CONTENT TYPE |
       | attachment | awaited.txt | text/plain   |
       | attachment | text/plain  | text/plain   |
-
   # Cucumber's errors: a Buffer's or a stream's media type can't be guessed.
+
   Scenario Outline: A <data> without a media type fails its step
     Given a file named "features/steps.ts" with:
       """
       import { Given, World } from "@cucumber/cucumber";
       import { Readable } from "node:stream";
-
+      
       Given("a step that attaches a Buffer", (world: World) => {
         world.attach(Buffer.from("bytes"));
       });
-
+      
       Given("a step that attaches a stream", (world: World) => {
         return world.attach(Readable.from(["stream"]));
       });

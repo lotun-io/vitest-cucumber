@@ -10,11 +10,11 @@ Feature: Stack frames
       export const throwInHelper = () => {
         throw new TypeError("thrown in a helper");
       };
-
+      
       export const callHelper = () => {
         throwInHelper();
       };
-
+      
       export const throwAfterAwait = async () => {
         await Promise.resolve();
         throw new Error("thrown after an await");
@@ -24,11 +24,11 @@ Feature: Stack frames
       """
       import { Given } from "@cucumber/cucumber";
       import { callHelper, throwAfterAwait } from "../src/helpers.ts";
-
+      
       Given("a step calling a helper", () => {
         callHelper();
       });
-
+      
       Given("an async step", async () => {
         await throwAfterAwait();
       });
@@ -41,7 +41,7 @@ Feature: Stack frames
           And the "default" story
         Scenario: calling a helper
           Given a step calling a helper
-
+      
         Scenario: after an await
           Given an async step
       """
@@ -49,23 +49,23 @@ Feature: Stack frames
       """
       import { test } from "vitest";
       import { callHelper, throwAfterAwait } from "../src/helpers.ts";
-
+      
       test("calling a helper", () => {
         callHelper();
       });
-
+      
       test("after an await", async () => {
         await throwAfterAwait();
       });
       """
-
   # The user's own `onStackTrace` applies first, the plugin's filter after it (both modes: the browser
   # server copies the option as Vitest resolves it, so the plugin merges it in its `config` hook).
+
   Scenario Outline: The user's own onStackTrace leaves out frames, the plugin's filter still applies (<mode>)
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-
+      
       export default {
         plugins: [cucumber({ import: ["features/**/*.ts"] })],
         test: {
@@ -100,18 +100,18 @@ Feature: Stack frames
       | node      |
       | browser   |
       | storybook |
-
   # The feature files and the plain tests in projects of their own (the plugin's project's files
   # are all feature files), in the same engine, every engine (the mode's: each project's browser; in
   # a storybook mode, the plugin's project the addon's, its feature files' stories). The one outline
   # in every mode with `failures.feature`'s names and causes: the engines' stacks differ.
+
   Scenario Outline: A step's frames are the ones Vitest prints for a plain test (<mode>)
     Given the worker's kept Vitests are closed
     And the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
       import { defineConfig } from "vitest/config";
-
+      
       export default defineConfig({
         test: {
           projects: [

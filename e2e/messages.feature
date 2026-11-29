@@ -11,7 +11,7 @@ Feature: Messages
     Given a file named "features/steps.ts" with:
       """
       import { AfterAll, BeforeAll, Given } from "@cucumber/cucumber";
-
+      
       BeforeAll(() => {});
       AfterAll(() => {});
       Given("a step", () => {});
@@ -42,13 +42,13 @@ Feature: Messages
           And the "default" story
         Scenario: passes
           Given a step
-
+      
         Scenario: has a cause
           Given a step that fails with a cause
-
+      
         Scenario: has errors
           Given a step that fails with errors
-
+      
         Scenario: flaky
           Given a step that passes on its second attempt
       """
@@ -76,13 +76,13 @@ Feature: Messages
       """
     And in the stream, the attempts are:
       | SCENARIO    | ATTEMPT | RETRIED |
-      | passes      | 0       | false   |
-      | has a cause | 0       | true    |
-      | has a cause | 1       | false   |
-      | has errors  | 0       | true    |
-      | has errors  | 1       | false   |
-      | flaky       | 0       | true    |
-      | flaky       | 1       | false   |
+      | passes      |       0 | false   |
+      | has a cause |       0 | true    |
+      | has a cause |       1 | false   |
+      | has errors  |       0 | true    |
+      | has errors  |       1 | false   |
+      | flaky       |       0 | true    |
+      | flaky       |       1 | false   |
     And in the stream, the run's hooks are:
       | HOOK            | STATUS |
       | BEFORE_TEST_RUN | PASSED |
@@ -90,7 +90,7 @@ Feature: Messages
 
     Examples:
       | mode      | worker       |
-      | node      | 1            |
+      | node      |            1 |
       | browser   | 1 [chromium] |
       | storybook | 1 [chromium] |
 
@@ -129,13 +129,13 @@ Feature: Messages
       | mode    |
       | node    |
       | browser |
-
   # A run Vitest fails without a failed step (here an error outside any test) fails as cucumber's would.
+
   Scenario Outline: An unhandled error fails the run (<mode>)
     Given a file named "features/outside.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a step that throws outside it", async () => {
         setTimeout(() => {
           throw new Error("thrown outside the step");
@@ -165,9 +165,9 @@ Feature: Messages
       | mode    |
       | node    |
       | browser |
-
   # A feature file that fails to load (here its Gherkin) fails its test module: the stream has every
   # feature file, and fails.
+
   Scenario Outline: A feature file that fails to load fails the stream (<mode>)
     Given a file named "features/a.feature" with:
       """
@@ -195,14 +195,14 @@ Feature: Messages
       | mode    |
       | node    |
       | browser |
-
   # Vitest's run fails with an AfterAll hook's error (an unhandled error: the worker fixture's
   # cleanup's), so does the stream, as cucumber's run would.
+
   Scenario Outline: A failing AfterAll hook fails the run (<mode>)
     Given a file named "features/after.ts" with:
       """
       import { AfterAll } from "@cucumber/cucumber";
-
+      
       AfterAll(() => {
         throw new Error("AfterAll failed");
       });
@@ -231,15 +231,15 @@ Feature: Messages
       | mode    |
       | node    |
       | browser |
-
   # One `cucumber()` in the root config, every project inheriting it (`extends: true`): one stream,
   # both projects' test cases in it, each worker named after its project.
+
   Scenario: One plugin shared by projects: one stream, every project's
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
       import { playwright } from "@vitest/browser-playwright";
-
+      
       export default {
         plugins: [cucumber({ import: ["features/**/*.ts"] })],
         test: {
@@ -284,17 +284,17 @@ Feature: Messages
     And the stream's success is Vitest's
     And the run's stream has the test cases:
       | SCENARIO       | WORKER                    |
-      | in node        | 1 [in-node]               |
+      | in node        |               1 [in-node] |
       | in the browser | 1 [in-browser (chromium)] |
-
   # A `cucumber()` per project, both running the same feature file: each plugin plans it with the
   # same ids, so the stream has it once, both projects' test cases on its pickles.
+
   Scenario: A plugin per project: one stream, each feature file once
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
       import { playwright } from "@vitest/browser-playwright";
-
+      
       export default {
         test: {
           projects: [
@@ -332,18 +332,18 @@ Feature: Messages
     And the stream's success is Vitest's
     And the run's stream has the test cases:
       | SCENARIO   | WORKER                    |
-      | everywhere | 1 [in-node]               |
+      | everywhere |               1 [in-node] |
       | everywhere | 1 [in-browser (chromium)] |
     And each feature file is in the stream once, its pickles every test case's
-
   # A browser config's instances are projects of their own: both in the one stream, each named.
+
   Scenario: Several browsers: one stream, every browser's
     Given the worker's kept Vitests are closed
     And the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
       import { playwright } from "@vitest/browser-playwright";
-
+      
       export default {
         plugins: [cucumber({ import: ["features/**/*.ts"] })],
         test: {
@@ -371,4 +371,4 @@ Feature: Messages
     And the run's stream has the test cases:
       | SCENARIO | WORKER       |
       | a passes | 1 [chromium] |
-      | a passes | 1 [firefox]  |
+      | a passes |  1 [firefox] |

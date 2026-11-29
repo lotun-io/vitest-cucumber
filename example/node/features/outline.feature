@@ -7,9 +7,9 @@ Feature: Scenario outline
 
     Examples:
       | input | output |
-      | 3     | 6      |
-      | 5     | 10     |
-      | 7     | 14     |
+      |     3 |      6 |
+      |     5 |     10 |
+      |     7 |     14 |
 
   Scenario Outline: Adding <n> to <base>
     Given a value of <base>
@@ -18,5 +18,5 @@ Feature: Scenario outline
 
     Examples:
       | base | n | result |
-      | 0    | 5 | 5      |
-      | 10   | 4 | 14     |
+      |    0 | 5 |      5 |
+      |   10 | 4 |     14 |

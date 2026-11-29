@@ -9,7 +9,7 @@ Feature: The support code's API
       """
       import { defineParameterType, Given, setWorldConstructor, World } from "@cucumber/cucumber";
       import { expect } from "vitest";
-
+      
       class Color {
         constructor(readonly name: string) {}
       }
@@ -17,7 +17,7 @@ Feature: The support code's API
         readonly palette = "warm";
       }
       setWorldConstructor(TestWorld);
-
+      
       defineParameterType({
         name: "color",
         regexp: /red|blue/,
@@ -30,7 +30,7 @@ Feature: The support code's API
         regexp: /\d+cm/,
         transformer: async (text: string) => Number.parseInt(text, 10),
       });
-
+      
       Given("a {color} box of {size}", (world: TestWorld, color: Color, size: number) => {
         expect(color).toBeInstanceOf(Color);
         expect(color.name).toBe("warm red");
@@ -64,7 +64,7 @@ Feature: The support code's API
       """
       import { Before, Given, Then, setWorldConstructor, World } from "@cucumber/cucumber";
       import { expect } from "vitest";
-
+      
       class Counter extends World {
         count = 0;
         add(amount: number) {
@@ -72,7 +72,7 @@ Feature: The support code's API
         }
       }
       setWorldConstructor(Counter);
-
+      
       Before((world: Counter) => {
         expect(world.count).toBe(0);
         world.add(1);
@@ -94,7 +94,7 @@ Feature: The support code's API
         Scenario: first
           Given I add 2
           Then the count is 3
-
+      
         Scenario: second
           Given I add 5
           Then the count is 6
@@ -117,7 +117,7 @@ Feature: The support code's API
       """
       import { DataTable, Given } from "@cucumber/cucumber";
       import { expect } from "vitest";
-
+      
       Given("the users:", (table: DataTable) => {
         expect(table).toBeInstanceOf(DataTable);
         expect(table.raw()).toEqual([
@@ -183,7 +183,7 @@ Feature: The support code's API
       """
       import { Given } from "@cucumber/cucumber";
       import { expect } from "vitest";
-
+      
       Given(
         "{int}, {float}, {word}, {string}, {} and {biginteger}",
         (int: number, float: number, word: string, text: string, any: string, big: bigint) => {
@@ -233,7 +233,7 @@ Feature: The support code's API
       """
       import { After, Given, Then, World } from "@cucumber/cucumber";
       import { expect } from "vitest";
-
+      
       Given("an async step", async function (this: World & { order?: string[] }) {
         await new Promise((resolve) => setTimeout(resolve, 10));
         this.order = ["async"];
@@ -281,7 +281,7 @@ Feature: The support code's API
       """
       import { Given, version, wrapPromiseWithTimeout } from "@cucumber/cucumber";
       import { expect } from "vitest";
-
+      
       Given("cucumber's version is logged", () => {
         console.log(`cucumber version: ${version}`);
       });
@@ -312,15 +312,15 @@ Feature: The support code's API
       | node      |
       | browser   |
       | storybook |
-
   # Cucumber's `setDefinitionFunctionWrapper`: each step's and hook's code wrapped, the wrapper given
   # the definition's `wrapperOptions`; the wrapped code runs on the World, its value the step's.
+
   Scenario Outline: The definition function wrapper wraps each definition, with its options (<mode>)
     Given a file named "features/steps.ts" with:
       """
       import { Given, setDefinitionFunctionWrapper } from "@cucumber/cucumber";
       import { expect } from "vitest";
-
+      
       const wrapped: string[] = [];
       setDefinitionFunctionWrapper((fn, options) =>
         function (this: unknown, ...args: unknown[]) {
@@ -357,13 +357,13 @@ Feature: The support code's API
       | node      |
       | browser   |
       | storybook |
-
   # As cucumber's, the wrapper wraps every hook too (BeforeAll, Before, BeforeStep, AfterStep, After,
   # AfterAll), the wrapped hook running on the World; and the wrapped code keeps the original's
   # length, so a callback step under a `(...args)` wrapper still gets its callback. The AfterAll hook
   # reports what it saw in a file beside the project's in node mode (a worker's output after its
   # last test is lost: Vitest's teardown bug), on the console in a page (which can't write files);
   # in a fresh Vitest, whose node worker ends with the run (a kept one's runs it later).
+
   Scenario Outline: The definition function wrapper wraps every hook, and keeps a callback step's callback (<mode>)
     Given a file named "features/steps.ts" with:
       """
@@ -379,12 +379,12 @@ Feature: The support code's API
       } from "@cucumber/cucumber";
       import { expect } from "vitest";
       <report>
-
+      
       interface Seen {
         fromBefore?: boolean;
         called?: boolean;
       }
-
+      
       const wrapped: string[] = [];
       setDefinitionFunctionWrapper((fn) =>
         function (this: unknown, ...args: unknown[]) {
@@ -422,7 +422,7 @@ Feature: The support code's API
         Scenario: first
           Given a callback step
           Then the callback step had ended
-
+      
         Scenario: second
           Then the wrapper saw "beforeAll, before, beforeStep, callbackStep, afterStep, beforeStep, ended, afterStep, after, before, beforeStep, check"
       """
@@ -437,14 +437,14 @@ Feature: The support code's API
       | mode    | report                                                                                                                                       | reported                 |
       | node    | import { writeFileSync } from "node:fs"; const report = (line: string) => writeFileSync(new URL("../after-all.txt", import.meta.url), line); | the file "after-all.txt" |
       | browser | const report = (line: string) => console.log(line);                                                                                          | the output               |
-
   # A transformer's error fails the step its parameter is in (in a page, main calls the transformer
   # outside any step definition's code).
+
   Scenario Outline: A parameter type's transformer that throws fails its step, with its error (<mode>)
     Given a file named "features/steps.ts" with:
       """
       import { defineParameterType, Given } from "@cucumber/cucumber";
-
+      
       defineParameterType({
         name: "broken",
         regexp: /broken/,
@@ -479,22 +479,22 @@ Feature: The support code's API
       | node      |
       | browser   |
       | storybook |
-
   # Node mode: while the support code loads, an import gets Vitest's mock of cucumber and a `require`
   # the preload's stand-in (both record); after, an import or a `require` is cucumber's own (its
   # definitions refused outside its run, cucumber's error).
+
   Scenario Outline: The support code's `require` of cucumber, and cucumber itself after loading (<mode>)
     Given a file named "features/steps.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
       import { createRequire } from "node:module";
       import { expect } from "vitest";
-
+      
       const required: typeof import("@cucumber/cucumber") = createRequire(import.meta.url)(
         "@cucumber/cucumber",
       );
       required.Given("a required step", () => {});
-
+      
       Given("cucumber is its own now", async () => {
         const imported = await import("@cucumber/cucumber");
         // From the directory whose `require` got the stand-in while loading.
@@ -520,14 +520,14 @@ Feature: The support code's API
     Examples:
       | mode |
       | node |
-
   # The support code's `@cucumber/cucumber` is the plugin's stand-in, which refuses a definition once
   # the support code has loaded.
+
   Scenario Outline: A definition made after the support code loaded fails, with the method's name (<mode>)
     Given a file named "features/steps.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a step that defines another", () => {
         Given("a late step", () => {});
       });
@@ -553,14 +553,14 @@ Feature: The support code's API
       | node      |
       | browser   |
       | storybook |
-
   # In a page the World is built when main's cucumber builds it; its error fails its scenario, as in
   # node mode, even before a step that never uses `this`.
+
   Scenario Outline: A World whose constructor throws fails its scenarios, with its error (<mode>)
     Given a file named "features/steps.ts" with:
       """
       import { Given, setWorldConstructor } from "@cucumber/cucumber";
-
+      
       setWorldConstructor(
         class {
           constructor() {
@@ -591,15 +591,15 @@ Feature: The support code's API
       | node      |
       | browser   |
       | storybook |
-
   # Cucumber's `world` (the running step's or case hook's World) and `context` (the running BeforeAll
   # or AfterAll hook's), as exports, and `defineStep` (a step definition, as `Given`).
+
   Scenario Outline: The `world` and `context` exports, and `defineStep` (<mode>)
     Given a file named "features/steps.ts" with:
       """
       import { Before, BeforeAll, context, defineStep, Given, world } from "@cucumber/cucumber";
       import { expect } from "vitest";
-
+      
       BeforeAll(() => {
         context.parameters.fromBeforeAll = "set";
       });
@@ -635,21 +635,21 @@ Feature: The support code's API
       | node      |
       | browser   |
       | storybook |
-
   # The plugin's own, not cucumber's: an arrow function has no `this`, so one whose first parameter
   # is named `world` (a test run hook's: `context`) gets it there, before cucumber's arguments.
+
   Scenario Outline: An arrow function whose first parameter is `world` gets the World as that argument (<mode>)
     Given a file named "features/steps.ts" with:
       """
       import { After, AfterStep, Before, BeforeAll, type DataTable, Given, type IContext, setWorldConstructor, Then, When, World } from "@cucumber/cucumber";
       import { expect } from "vitest";
-
+      
       class Cart extends World {
         items: string[] = [];
         trail: string[] = [];
       }
       setWorldConstructor(Cart);
-
+      
       BeforeAll((context: IContext) => {
         context.parameters.fromBeforeAll = "set";
       });
@@ -716,7 +716,6 @@ Feature: The support code's API
       | node      |
       | browser   |
       | storybook |
-
   # Steps that come from packages: a support file imports them, nothing else names them. In node
   # mode Node loads a package, its `@cucumber/cucumber` the plugin's as any support file's, an
   # `import` or a `require`. In a page Vite pre-bundles a package with what it imports: cucumber
@@ -724,6 +723,7 @@ Feature: The support code's API
   # `@cucumber/cucumber` answers (with it inside, the page fails as it loads: cucumber's own code
   # is Node's). The packages' steps are the scenario's own: an arrow function taking the World,
   # a `function`, the World class one of them exports.
+
   Scenario Outline: Steps from packages the support code imports (<mode>)
     Given a file named "node_modules/steps-lib/package.json" with:
       """
@@ -738,15 +738,15 @@ Feature: The support code's API
     And a file named "node_modules/steps-lib/index.js" with:
       """
       import { DataTable, When, World } from "@cucumber/cucumber";
-
+      
       export class Cart extends World {
         items = [];
       }
-
+      
       When("the package adds {string}", (world, item) => {
         world.items.push(item);
       });
-
+      
       When("the package adds each of:", (world, table) => {
         if (!(table instanceof DataTable)) {
           throw new Error("not cucumber's DataTable");
@@ -766,7 +766,7 @@ Feature: The support code's API
     And a file named "node_modules/steps-cjs/index.js" with:
       """
       const { Then } = require("@cucumber/cucumber");
-
+      
       Then("the CommonJS package counts {int} items", function (count) {
         if (this.items.length !== count) {
           throw new Error(`${this.items.length} items, not ${count}`);
@@ -779,9 +779,9 @@ Feature: The support code's API
       import "steps-cjs";
       import { Cart } from "steps-lib";
       import { expect } from "vitest";
-
+      
       setWorldConstructor(Cart);
-
+      
       Then("the world is the package's, and cucumber's", (world: World) => {
         expect(world).toBeInstanceOf(Cart);
         expect(world).toBeInstanceOf(World);
@@ -812,7 +812,6 @@ Feature: The support code's API
       | node      |
       | browser   |
       | storybook |
-
   # What a support file imports is pre-bundled as Vitest starts. Vite's scanner reads the test
   # files to find the packages to pre-bundle, and can't read a feature file: the plugin names it
   # the support files. Found only as a page first imports it, a package is pre-bundled then and
@@ -820,6 +819,7 @@ Feature: The support code's API
   # Vitest's "Vite unexpectedly reloaded a test", a story test's "Failed to fetch dynamically
   # imported module"). Seen with no dependency cache, as a first run has (CI's): a later run
   # finds the package in the cache.
+
   Scenario Outline: A package the support code imports is pre-bundled before the tests run (<mode>)
     Given no dependency cache
     And a file named "node_modules/shout/package.json" with:
@@ -835,7 +835,7 @@ Feature: The support code's API
       import { Then } from "@cucumber/cucumber";
       import shout from "shout";
       import { expect } from "vitest";
-
+      
       Then("{string} shouted is {string}", (text: string, loud: string) => {
         expect(shout.shout(text)).toBe(loud);
       });
@@ -863,10 +863,10 @@ Feature: The support code's API
       | mode      |
       | browser   |
       | storybook |
-
   # A monorepo's shared steps, built (`packages/<name>/dist/`): their locations are theirs. Vitest's
   # default frame filter drops `/packages/<name>/dist/` (its own packages, run from source): the
   # plugin locates definitions without it, in every mode.
+
   Scenario Outline: Step definitions in a monorepo package's `dist/` are located there (<mode>)
     Given the plugin options:
       """
@@ -875,7 +875,7 @@ Feature: The support code's API
     And a file named "packages/steps/dist/steps.js" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a pending step", () => "pending");
       """
     And a file named "features/shared.feature" with:

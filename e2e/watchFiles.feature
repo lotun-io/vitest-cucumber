@@ -7,7 +7,7 @@ Feature: Watch mode: files
     Given a file named "features/steps.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a changing step", () => {
         throw new Error("Not yet");
       });
@@ -21,9 +21,9 @@ Feature: Watch mode: files
         Scenario: changing
           Given a changing step
       """
-
   # One watcher, edited in turn: each change reruns what it changed, from the project as the
   # previous one left it.
+
   Scenario Outline: Editing files reruns them (<mode>)
     Given a file named "lib/greeting.ts" with:
       """
@@ -33,12 +33,11 @@ Feature: Watch mode: files
     Then Vitest reports the tests:
       | NAME         | STATE  |
       | A > changing | failed |
-
     # A step file changed: its new code.
     When I change the file "features/steps.ts" to:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a changing step", () => {});
       """
     Then Vitest reports the tests:
@@ -47,13 +46,12 @@ Feature: Watch mode: files
     And it runs the scenarios:
       | NAME     | STATUS |
       | changing | passed |
-
     # A module the support code imports changed (not a support file itself): its new code.
     When I change the file "features/steps.ts" to:
       """
       import { Given } from "@cucumber/cucumber";
       import { greeting } from "../lib/greeting.ts";
-
+      
       Given("a changing step", () => {
         if (greeting !== "hello") {
           throw new Error(`Greeting: ${greeting}`);
@@ -70,7 +68,6 @@ Feature: Watch mode: files
     Then Vitest reports the tests:
       | NAME         | STATE  |
       | A > changing | passed |
-
     # A feature file changed: its scenarios.
     When I change the file "features/a.feature" to:
       """
@@ -80,7 +77,7 @@ Feature: Watch mode: files
           And the "default" story
         Scenario: renamed
           Given a changing step
-
+      
         Scenario: added
           Given a changing step
       """
@@ -88,7 +85,6 @@ Feature: Watch mode: files
       | NAME        | STATE  |
       | A > renamed | passed |
       | A > added   | passed |
-
     # A step file added defines its steps, removed undefines them.
     When I change the file "features/a.feature" to:
       """
@@ -105,7 +101,7 @@ Feature: Watch mode: files
     When I add the file "features/added.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("an added step", () => {});
       """
     Then it runs the scenarios:
@@ -115,7 +111,6 @@ Feature: Watch mode: files
     Then it runs the scenarios:
       | NAME  | STATUS    |
       | added | undefined |
-
     # A feature file cucumber can't parse fails its run; the next one runs again, with a tag added
     # (a Vitest tag of its rerun).
     When I change the file "features/a.feature" to:
@@ -155,14 +150,14 @@ Feature: Watch mode: files
       | node      |
       | browser   |
       | storybook |
-
   # A project's server doesn't watch (Vitest's own watcher is its root server's): the plugin in a
   # project hears files added and removed through Vitest's watcher all the same.
+
   Scenario Outline: A step file added or removed reruns a project's feature files (<mode>)
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-
+      
       export default {
         test: {
           projects: [
@@ -190,7 +185,7 @@ Feature: Watch mode: files
     When I add the file "features/added.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("an added step", () => {});
       """
     Then it runs the scenarios:
@@ -205,15 +200,15 @@ Feature: Watch mode: files
       | mode    |
       | node    |
       | browser |
-
   # A feature's stories module is made from its stories file too: Vitest reruns a changed test file
   # alone (a stories file is one), so the plugin has Vitest take its features as changed, rerun with it. In `src/`: a
   # stories file of the scenario's own (`.ts`) out of the support code's `features/**/*.ts`.
+
   Scenario: A stories file changed reruns its feature files (storybook)
     Given a file named "features/stories.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("the stories of {storybook:storiesFile}", (_file: string) => {});
       Given("the {storybook:story} story", (_story: string) => {});
       """

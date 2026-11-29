@@ -7,7 +7,7 @@ Feature: Watch mode: runs
     Given a file named "features/steps.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a changing step", () => {
         throw new Error("Not yet");
       });
@@ -40,7 +40,7 @@ Feature: Watch mode: runs
     When I change the file "features/steps.ts" to:
       """
       import { BeforeAll, Given } from "@cucumber/cucumber";
-
+      
       BeforeAll(() => console.log("BeforeAll hook ran"));
       Given("a changing step", () => {});
       """
@@ -69,7 +69,7 @@ Feature: Watch mode: runs
     When I change the file "features/steps.ts" to:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a changing step", () => {});
       """
     Then Vitest reports the tests:
@@ -80,9 +80,9 @@ Feature: Watch mode: runs
       | mode    |
       | node    |
       | browser |
-
   # A feature file's line keeps picking its scenario as a change reruns it (in Storybook, its stories
   # file's story), until Vitest's filename filter changes (its `p` key).
+
   Scenario Outline: A line filter picks its scenario in every rerun, until the filename filter changes (<mode>)
     Given a file named "features/a.feature" with:
       """
@@ -92,7 +92,7 @@ Feature: Watch mode: runs
           And the "default" story
         Scenario: changing
           Given a changing step
-
+      
         Scenario: also changing
           Given a changing step
       """
@@ -103,7 +103,7 @@ Feature: Watch mode: runs
     When I change the file "features/steps.ts" to:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a changing step", () => {});
       """
     Then it runs the scenarios:
@@ -125,7 +125,7 @@ Feature: Watch mode: runs
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-
+      
       const project = (name: string) => ({
         plugins: [cucumber({ import: ["features/**/*.ts"] })],
         test: {
@@ -133,7 +133,7 @@ Feature: Watch mode: runs
           include: ["features/**/*.feature"],
         },
       });
-
+      
       export default { test: { projects: [project("first"), project("second")] } };
       """
     When I start vitest in watch mode in <mode> mode
@@ -144,7 +144,7 @@ Feature: Watch mode: runs
     When I change the file "features/steps.ts" to:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a changing step", () => {});
       """
     Then Vitest reports the tests:
@@ -171,7 +171,7 @@ Feature: Watch mode: runs
     When I change the file "features/steps.ts" to:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a changing step", () => {});
       """
     Then Vitest reports the tests:
@@ -182,14 +182,14 @@ Feature: Watch mode: runs
       | mode    |
       | node    |
       | browser |
-
   # Vitest's watcher lets the run finish, then reruns with the edit: each run its workers' own
   # cucumber run (BeforeAll and AfterAll once each), the last one the edit's.
+
   Scenario Outline: An edit during a run reruns its feature files after it, with the edit (<mode>)
     Given a file named "features/slow.ts" with:
       """
       import { AfterAll, BeforeAll, Given } from "@cucumber/cucumber";
-
+      
       BeforeAll(() => console.log("BeforeAll hook ran"));
       AfterAll(() => console.log("AfterAll hook ran"));
       Given("a slow step", () => new Promise((resolve) => setTimeout(resolve, 1000)));
@@ -220,10 +220,10 @@ Feature: Watch mode: runs
       | mode    |
       | node    |
       | browser |
-
   # Vitest restarts as its config file changes: everything closed, its config resolved again (the
   # plugin made again, with its new options), every file run. The plugin then follows the new
   # Vitest: a support file changed after it still reruns the feature files.
+
   Scenario Outline: The config file changed restarts Vitest with the plugin's new options, and later changes still rerun (<mode>)
     Given the plugin options:
       """
@@ -232,7 +232,7 @@ Feature: Watch mode: runs
     And a file named "features/steps.ts" with:
       """
       import { Given, type IWorld } from "@cucumber/cucumber";
-
+      
       Given("a changing step", (world: IWorld<{ greeting: string }>) => {
         if (world.parameters.greeting !== "hello") {
           throw new Error(`Greeting: ${world.parameters.greeting}`);
@@ -257,7 +257,7 @@ Feature: Watch mode: runs
     When I change the file "features/steps.ts" to:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a changing step", () => {
         throw new Error("After the restart");
       });

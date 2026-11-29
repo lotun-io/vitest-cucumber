@@ -10,7 +10,7 @@ Feature: Monorepos
     And the Vitest config "packages/a/vitest.config.ts":
       """
       import { cucumber } from "@lotun/vitest-cucumber";
-
+      
       export default {
         plugins: [
           cucumber({ import: ["features/**/*.ts"] }),
@@ -21,7 +21,7 @@ Feature: Monorepos
     And a file named "packages/a/features/steps.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a step of package a", () => {});
       """
     And a file named "packages/a/features/a.feature" with:
@@ -34,7 +34,7 @@ Feature: Monorepos
       """
       import { cucumber } from "@lotun/vitest-cucumber";
       import { playwright } from "@vitest/browser-playwright";
-
+      
       export default {
         plugins: [
           cucumber({ import: ["features/**/*.ts"] }),
@@ -55,7 +55,7 @@ Feature: Monorepos
     And a file named "packages/b/features/steps.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a step of package b", () => {});
       """
     And a file named "packages/b/features/b.feature" with:
@@ -78,9 +78,9 @@ Feature: Monorepos
       | NAME         | STATUS |
       | in package a | passed |
       | in package b | passed |
-
     # The plugin is ESM only (see the README's Installation): a package's Vitest config must load as
     # an ES module.
+
     Examples:
       | manager | workspace file      | workspace                                                           |
       | pnpm    | pnpm-workspace.yaml | packages: ["packages/*"]                                            |

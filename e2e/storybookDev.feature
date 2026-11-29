@@ -16,7 +16,7 @@ Feature: Storybook's dev server
       """
       import { Given } from "@cucumber/cucumber";
       import { marker } from "../lib/helper.ts";
-
+      
       Given("the {storybook:story} story", (_story: string) => {});
       Given("the stories of {storybook:storiesFile}", (_file: string) => {});
       Given("the helper's marker", () => {
@@ -31,7 +31,7 @@ Feature: Storybook's dev server
       """
       import { featuresOf, onFeaturesChange } from "@lotun/vitest-cucumber/storybook";
       import { createElement, useSyncExternalStore } from "react";
-
+      
       const Card = ({ label }: { label: string }) => {
         const features = useSyncExternalStore(onFeaturesChange, () =>
           featuresOf("./src/Card.stories.ts"),
@@ -43,7 +43,7 @@ Feature: Storybook's dev server
           createElement("pre", null, features.map(({ source }) => source).join("\n")),
         );
       };
-
+      
       export default { title: "Card", component: Card };
       export const Primary = { args: { label: "Label one" } };
       """
@@ -52,7 +52,7 @@ Feature: Storybook's dev server
       Feature: Card
         Background:
           Given the stories of "./Card.stories.ts"
-
+      
         Scenario: Primary
           Given the "Primary" story
           And the helper's marker
@@ -62,13 +62,13 @@ Feature: Storybook's dev server
       Feature: Other
         Background:
           Given the stories of "src/Card.stories.ts"
-
+      
         Scenario: Also primary
           Given the "Primary" story
       """
-
   # One dev server, a story's page kept open: each save is followed in turn, the page never
   # reloading.
+
   Scenario: A stories file edited, a feature saved, a feature added then deleted: the open page follows each without reloading
     When I start its Storybook dev server
     And I open its story "card-feature-card--primary"
@@ -91,7 +91,7 @@ Feature: Storybook's dev server
       Feature: More
         Background:
           Given the stories of "src/Card.stories.ts"
-
+      
         Scenario: A third
           Given the "Primary" story
       """
@@ -101,10 +101,10 @@ Feature: Storybook's dev server
     Then its page no longer shows "Feature: More"
     And its index has no story "card-feature-more--a-third"
     And its page didn't reload
-
   # Storybook's index follows the feature files alone: the plugin tells it of the features a
   # changed stories file leaves out of date. A page is opened first: Storybook's index answers
   # before its preview's dev server is up, and a file saved before that is seen by no watcher.
+
   Scenario: A stories file's title changed: its features are indexed under it
     When I start its Storybook dev server
     And I open its story "card-feature-card--primary"
@@ -115,8 +115,8 @@ Feature: Storybook's dev server
     And its index has the story "panel-feature-other--also-primary"
     And its index has no story "card-feature-card--primary"
     And no file but "src/Card.stories.ts" has a new time
-
   # The support code loads once per page: a change of it, or of a module it imports, reloads the page.
+
   Scenario: A module a support file imports edited: the page reloads with it
     When I start its Storybook dev server
     And I open its story "card-feature-card--primary"
@@ -125,17 +125,17 @@ Feature: Storybook's dev server
     Then its page shows "the helper says two"
     And its page reloaded
     And no file but "lib/helper.ts" has a new time
-
   # Storybook names a file from the folder it runs in (a story's `parameters.fileName`, an index
   # entry's `importPath`): started from a monorepo's root, `./<project>/src/…`. The features map
   # has each stories file's features under that name: a docs block asks with its page's own. Here
   # the story asks with its own file's name (its feature file's), as its stories file's.
+
   Scenario: Started from the folder above (a monorepo's root): a stories file's features are found by Storybook's name for it
     Given a file named "src/Card.stories.ts" with:
       """
       import { featuresOf, onFeaturesChange } from "@lotun/vitest-cucumber/storybook";
       import { createElement, useSyncExternalStore } from "react";
-
+      
       const Card = ({ label, storiesFile }: { label: string; storiesFile: string }) => {
         const features = useSyncExternalStore(onFeaturesChange, () =>
           featuresOf(storiesFile),
@@ -148,7 +148,7 @@ Feature: Storybook's dev server
           createElement("pre", null, features.map(({ source }) => source).join("\n")),
         );
       };
-
+      
       export default { title: "Card", component: Card };
       export const Primary = {
         args: { label: "Label one" },

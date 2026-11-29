@@ -7,7 +7,7 @@ Feature: The page
       import { Given, Then, When } from "@cucumber/cucumber";
       import { expect } from "vitest";
       import { page, userEvent } from "vitest/browser";
-
+      
       Given("a counter widget is rendered", () => {
         let count = 0;
         document.body.innerHTML =
@@ -18,11 +18,11 @@ Feature: The page
           output.textContent = String(count);
         });
       });
-
+      
       When("I click the {string} button", async (label: string) => {
         await userEvent.click(page.getByRole("button", { name: label }));
       });
-
+      
       Then("the count should be {int}", async (expected: number) => {
         await expect
           .element(page.getByRole("status"))
@@ -48,12 +48,12 @@ Feature: The page
     Given a file named "features/steps.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("the page reloads", () => {
         location.reload();
         return new Promise(() => {});
       });
-
+      
       Given("a step", () => {});
       """
     And a file named "features/reload.feature" with:
@@ -83,7 +83,7 @@ Feature: The page
       """
       import { cucumber } from "@lotun/vitest-cucumber";
       import { playwright } from "@vitest/browser-playwright";
-
+      
       export default {
         plugins: [
           cucumber({ import: ["features/**/*.ts"] }),
@@ -106,7 +106,7 @@ Feature: The page
     And a file named "features/steps.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a step", () => {});
       """
     And a file named "features/a.feature" with:
@@ -129,15 +129,15 @@ Feature: The page
       | A > a passes | passed |
       | B > b passes | passed |
       | B > b passes | passed |
-
   # Each instance runs its own scenarios with the support code: its BeforeAll hooks before them, a
   # World and its hooks per scenario, its attachments its own tests' annotations.
+
   Scenario: Every instance of a browser config runs the hooks, Worlds and attachments of its scenarios
     Given the Vitest config:
       """
       import { cucumber } from "@lotun/vitest-cucumber";
       import { playwright } from "@vitest/browser-playwright";
-
+      
       export default {
         plugins: [
           cucumber({ import: ["features/**/*.ts"] }),
@@ -160,7 +160,7 @@ Feature: The page
     And a file named "features/steps.ts" with:
       """
       import { Before, BeforeAll, Given, World } from "@cucumber/cucumber";
-
+      
       let ready = false;
       BeforeAll(() => {
         ready = true;
@@ -192,13 +192,13 @@ Feature: The page
       | TYPE | MESSAGE       |
       | log  | from Before   |
       | log  | from the step |
-
   # A page's `attach` is a copy of cucumber's (its string branch): bytes fail, as base64 they don't.
+
   Scenario: Bytes fail their step in a page, with the plugin's error
     Given a file named "features/steps.ts" with:
       """
       import { Given, World } from "@cucumber/cucumber";
-
+      
       Given("a step that attaches bytes", (world: World) => {
         world.attach(new Uint8Array([98, 121, 116, 101, 115]) as never, "application/octet-stream");
       });

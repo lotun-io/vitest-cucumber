@@ -34,13 +34,13 @@ Feature: Errors before the run
       | node      |
       | browser   |
       | storybook |
-
   # The run is of the others (cucumber's wouldn't start with it): they run as without it.
+
   Scenario Outline: A feature file cucumber can't parse fails, the others run (<mode>)
     Given a file named "features/steps.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a step", () => {});
       """
     And a file named "features/broken.feature" with:
@@ -88,15 +88,15 @@ Feature: Errors before the run
       | node      |
       | browser   |
       | storybook |
-
   # Cucumber's checks refuse it as the support code is built: the plugin's error (what's wrong, then
   # the definition's location on a line of its own, no stack), its feature files fail with it. A
   # page only records the call: main locates it, so the location is the user's line in every mode.
+
   Scenario Outline: A step definition cucumber refuses fails its feature files, with its location (<mode>)
     Given a file named "features/steps.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a passing step", () => {});
       Given("a step without code", "not a function" as never);
       """
@@ -126,16 +126,16 @@ Feature: Errors before the run
       | node      |
       | browser   |
       | storybook |
-
   # A definition cucumber's builder refuses as it builds the support code (a parameter type, a step's
   # expression, a hook's tags): its error is that definition's, found again by the place it was
   # given (`worker/runner/supportCodeBuilder.ts`'s `DefinitionError`), the plugin's at its call:
   # the method, cucumber's reason, the call's line on a line of its own, in every mode.
+
   Scenario Outline: A definition cucumber refuses as it builds fails its feature files, at its call (<mode>, <method>)
     Given a file named "features/steps.ts" with:
       """
       import { Before, defineParameterType, Given } from "@cucumber/cucumber";
-
+      
       Given("a passing step", () => {});
       <definition>;
       """
@@ -171,16 +171,16 @@ Feature: Errors before the run
       | storybook | defineParameterType | defineParameterType({ name: "color", regexp: /red/i }) | ParameterType Regexps can't use flag 'i'                                               |
       | storybook | Given               | Given("a {", () => {})                                 | The '{' does not have a matching '}'.                                                  |
       | storybook | Before              | Before("@a and", () => {})                             | Tag expression "@a and" could not be parsed because of syntax error: Expected operand. |
-
   # Cucumber's methods the plugin doesn't support, recorded as the definitions are, refused as the
   # support code is built: `setDefaultTimeout` (Vitest's timeouts are the defaults),
   # `setParallelCanAssign` (Vitest decides which worker runs each feature file). The plugin's error, with what to use
   # instead and the call's location.
+
   Scenario Outline: A cucumber method the plugin doesn't support fails its feature files, with its location (<mode>: <method>)
     Given a file named "features/steps.ts" with:
       """
       import { Given, setDefaultTimeout, setParallelCanAssign } from "@cucumber/cucumber";
-
+      
       Given("a passing step", () => {});
       <code>
       """
@@ -213,14 +213,14 @@ Feature: Errors before the run
       | browser   | setParallelCanAssign | setParallelCanAssign(() => true); | Vitest decides which worker runs each feature file |
       | storybook | setDefaultTimeout    | setDefaultTimeout(1000);          | set Vitest's testTimeout and hookTimeout instead   |
       | storybook | setParallelCanAssign | setParallelCanAssign(() => true); | Vitest decides which worker runs each feature file |
-
   # A BeforeAll or AfterAll hook on the coordinator (once per run): refused as cucumber's checks refuse
   # a definition (Vitest's workers run them), with what to use instead and its location.
+
   Scenario Outline: A BeforeAll hook on the coordinator fails its feature files, with what to use instead (<mode>)
     Given a file named "features/steps.ts" with:
       """
       import { BeforeAll, Given } from "@cucumber/cucumber";
-
+      
       Given("a passing step", () => {});
       BeforeAll({ on: "COORDINATOR" }, () => {});
       """
@@ -250,15 +250,15 @@ Feature: Errors before the run
       | node      |
       | browser   |
       | storybook |
-
   # In a page, cucumber's runner's and formatters' exports: the page has no cucumber runtime to give
   # them (node mode's worker has cucumber's own); importing one works, using it fails with the
   # plugin's error.
+
   Scenario Outline: In a page, an export of cucumber's runner fails where it's used (<mode>)
     Given a file named "features/steps.ts" with:
       """
       import { Formatter, Given } from "@cucumber/cucumber";
-
+      
       Given("a step using a formatter", () => {
         new Formatter({} as never);
       });
@@ -283,9 +283,9 @@ Feature: Errors before the run
       | mode      |
       | browser   |
       | storybook |
-
   # The plugin's error, the support code's as its cause (its frames at the support file's line):
   # each feature file fails with it.
+
   Scenario Outline: Support code that throws as it's imported fails its feature files (<mode>)
     Given a file named "features/steps.ts" with:
       """

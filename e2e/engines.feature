@@ -24,20 +24,20 @@ Feature: Browser engines
         World,
         setWorldConstructor,
       } from "@cucumber/cucumber";
-
+      
       class Cart extends World {
         items: string[] = [];
         begun = 0;
         ended = 0;
       }
       setWorldConstructor(Cart);
-
+      
       defineParameterType({
         name: "fruit",
         regexp: /apples|pears|plums|cherries|grapes/,
         transformer: (name: string) => ({ name }),
       });
-
+      
       let started = false;
       BeforeAll(() => {
         started = true;
@@ -57,7 +57,7 @@ Feature: Browser engines
       After((world: Cart) => {
         world.log(`left with ${world.items.length} items`);
       });
-
+      
       Given("a cart with:", (world: Cart, table: DataTable) => {
         world.items.push(...table.raw().map(([item = ""]) => item));
       });
@@ -89,7 +89,7 @@ Feature: Browser engines
           And a cart with:
             | apples |
             | pears  |
-
+      
         @fresh
         Scenario: adding an item
           When I add plums
@@ -98,11 +98,11 @@ Feature: Browser engines
             ripe ones
             ```
           Then the cart has 3 items
-
+      
         Scenario Outline: adding <item>
           When I add <item>
           Then the cart has 3 items
-
+      
           Examples:
             | item     |
             | cherries |

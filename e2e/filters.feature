@@ -6,7 +6,7 @@ Feature: Vitest picks the scenarios
     Given a file named "features/steps.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       Given("a passing step", () => {});
       """
     And a file named "features/a.feature" with:
@@ -17,15 +17,15 @@ Feature: Vitest picks the scenarios
           And the "default" story
         Scenario: first
           Given a passing step
-
+      
         @smoke
         Scenario: second
           Given a passing step
-
+      
         Rule: outlines
           Scenario Outline: example <n>
             Given a passing step
-
+      
             Examples:
               | n |
               | 1 |
@@ -88,14 +88,14 @@ Feature: Vitest picks the scenarios
       | node      |
       | browser   |
       | storybook |
-
   # A tag written `@tag(<name>)` is the tag `<name>` in every mode: Vitest's tag filter names it
   # (`slow`, no `@`), and so does a cucumber hook's tag expression (the scenario's pickle has it).
+
   Scenario Outline: A tag written `@tag(<name>)` is that name, for Vitest and for cucumber (<mode>)
     Given a file named "features/hooks.ts" with:
       """
       import { Before, Then } from "@cucumber/cucumber";
-
+      
       Before({ tags: "slow" }, (world: { slow?: boolean }) => {
         world.slow = true;
       });
@@ -129,10 +129,10 @@ Feature: Vitest picks the scenarios
       | node      |
       | browser   |
       | storybook |
-
   # In a Storybook project a tag a scenario takes off (`@tag(!fast)`, after its feature's
   # `@tag(fast)`) is Storybook's: its story isn't `fast`, and its test has neither `fast` nor
   # `!fast`, so a filter on `fast` leaves it out; the feature's other scenario keeps the tag.
+
   Scenario: A tag a scenario takes off isn't its test's tag either (storybook)
     Given a file named "features/fast.feature" with:
       """
@@ -143,7 +143,7 @@ Feature: Vitest picks the scenarios
           And the "default" story
         Scenario: kept
           Given a passing step
-
+      
         @tag(!fast)
         Scenario: taken off
           Given a passing step
@@ -156,10 +156,10 @@ Feature: Vitest picks the scenarios
     And it runs the scenarios:
       | NAME | STATUS |
       | kept | passed |
-
   # Vitest fails a run whose tag filter names a tag it doesn't know ("The tag pattern … is not
   # defined in the configuration"): every feature file's tags are declared, not only the run's
   # files', so a filter naming another file's tag skips this file's scenarios.
+
   Scenario Outline: A tag filter may name a tag of a feature file outside the run (<mode>)
     Given a file named "features/b.feature" with:
       """
@@ -193,9 +193,9 @@ Feature: Vitest picks the scenarios
       | node      |
       | browser   |
       | storybook |
-
   # A test is named after its scenario (or an Outline row), in every mode: a pattern on that name
   # picks it.
+
   Scenario Outline: Vitest's test name pattern matches a scenario's name (<mode>)
     When I run vitest in <mode> mode with options:
       """

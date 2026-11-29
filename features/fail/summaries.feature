@@ -48,8 +48,8 @@ Feature: Summaries
     Given a vanilla flavor
     And a chocolate topping on 2 vanilla scoops
     And a large cup of apple juice
-
   # `fruit` is defined (apple or banana): no step could use `size`, nothing listed.
+
   Scenario: A missing parameter type no step could use
     Given a large cup of mango juice
 

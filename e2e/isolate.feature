@@ -7,7 +7,7 @@ Feature: Vitest workers
     Given a file named "features/steps.ts" with:
       """
       import { AfterAll, BeforeAll, Given } from "@cucumber/cucumber";
-
+      
       BeforeAll(() => console.log("BeforeAll hook ran"));
       AfterAll(() => console.log("AfterAll hook ran"));
       Given("a passing step", () => {
@@ -53,15 +53,15 @@ Feature: Vitest workers
 
     Examples:
       | mode      | isolate | runs |
-      | node      | true    | 2    |
-      | node      | false   | 1    |
-      | browser   | true    | 2    |
-      | browser   | false   | 1    |
-      | storybook | true    | 2    |
-      | storybook | false   | 1    |
-
+      | node      | true    |    2 |
+      | node      | false   |    1 |
+      | browser   | true    |    2 |
+      | browser   | false   |    1 |
+      | storybook | true    |    2 |
+      | storybook | false   |    1 |
   # Its worker id is Vitest's pool id: its slot among the workers or pages running at once, so one
   # worker at a time (`maxWorkers: 1`) is always 1, a new worker per file (`isolate`) too.
+
   Scenario Outline: A worker's support code has CUCUMBER_PARALLEL, and its CUCUMBER_WORKER_ID is Vitest's pool id (<mode>, isolate: <isolate>)
     When I run vitest in <mode> mode with options:
       """
@@ -78,10 +78,10 @@ Feature: Vitest workers
       | browser   | false   |
       | storybook | true    |
       | storybook | false   |
-
   # A worker id per slot of Vitest's workers or pages running at once (state a BeforeAll prepares,
   # keyed by it, is that worker's while it runs): 1 to `maxWorkers`, in every mode; a new worker per
   # file (`isolate`) takes its slot's.
+
   Scenario Outline: Every BeforeAll's worker id is its slot, 1 to maxWorkers (<mode>, isolate: <isolate>)
     Given a file named "features/c.feature" with:
       """
@@ -100,19 +100,19 @@ Feature: Vitest workers
 
     Examples:
       | mode    | isolate | runs            |
-      | node    | true    | 3 times         |
+      | node    | true    |         3 times |
       | node    | false   | at most 2 times |
-      | browser | true    | 3 times         |
+      | browser | true    |         3 times |
       | browser | false   | at most 2 times |
-
   # As cucumber's parallel workers have them: CUCUMBER_TOTAL_WORKERS is Vitest's `maxWorkers`, and
   # each is set before the support code loads (a value read as it's imported is the same).
+
   Scenario Outline: A worker's CUCUMBER_TOTAL_WORKERS is Vitest's maxWorkers, set before its support code loads (<mode>)
     Given a file named "features/workers.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
       import { expect } from "vitest";
-
+      
       const env = () => (import.meta.env.CUCUMBER_WORKER_ID ? import.meta.env : process.env);
       const atImport = { ...env() };
       Given("the worker's variables were set at import", () => {

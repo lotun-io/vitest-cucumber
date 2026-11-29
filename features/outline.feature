@@ -11,9 +11,9 @@ Feature: Scenario outline
 
     Examples:
       | input | output |
-      | 3     | 6      |
-      | 5     | 10     |
-      | 7     | 14     |
+      |     3 |      6 |
+      |     5 |     10 |
+      |     7 |     14 |
 
   Rule: Rule
 
@@ -24,5 +24,5 @@ Feature: Scenario outline
 
       Examples:
         | base | n | result |
-        | 0    | 5 | 5      |
-        | 10   | 4 | 14     |
+        |    0 | 5 |      5 |
+        |   10 | 4 |     14 |

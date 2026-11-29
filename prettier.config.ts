@@ -1,4 +1,4 @@
 export default {
-  plugins: ["prettier-plugin-organize-imports", "prettier-plugin-gherkin"],
-
+  // `.feature` files: Cucumber's own formatting, as its VS Code extension writes them.
+  plugins: ["prettier-plugin-organize-imports", "./prettier.gherkin.ts"],
 };

@@ -33,6 +33,6 @@ Feature: Rules
 
       Examples:
         | input | output |
-        | 3     | 6      |
-        | 5     | 10     |
-        | 7     | 14     |
+        |     3 |      6 |
+        |     5 |     10 |
+        |     7 |     14 |

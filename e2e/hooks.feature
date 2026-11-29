@@ -4,14 +4,14 @@ Feature: Hooks
     Given a file named "features/steps.ts" with:
       """
       import { After, Before, Given, Status } from "@cucumber/cucumber";
-
+      
       Given("a passing step", () => {});
       Given("a failing step", () => {
         throw new Error("Step failed intentionally");
       });
-
+      
       Before({ tags: "@skip" }, () => "skipped");
-
+      
       After({ tags: "@rewrite" }, (hook) => {
         if (hook.result) {
           hook.result.status = Status.PASSED;
@@ -28,22 +28,22 @@ Feature: Hooks
           And the "default" story
         Scenario: runs
           Given a passing step
-
+      
         @skip
         Scenario: skipped
           Given a failing step
-
+      
         @skip
         Scenario Outline: skipped outline <n>
           Given a failing step
-
+      
           Examples:
             | n |
             | 1 |
             | 2 |
-
+      
         Rule: A rule
-
+      
           @skip
           Scenario: skipped in a rule
             Given a failing step
@@ -71,14 +71,14 @@ Feature: Hooks
       | node      |
       | browser   |
       | storybook |
-
   # Cucumber's status of a scenario is its worst step or hook result: a skip is the scenario's, whatever
   # passed before or after it (the compatibility kit's `hooks-skipped` and `skipped`).
+
   Scenario Outline: A step or hook returning "skipped" skips its scenario, whatever passed around it (<mode>)
     Given a file named "features/skipping.ts" with:
       """
       import { After, Before, Given } from "@cucumber/cucumber";
-
+      
       Before(() => {});
       Before({ tags: "@skipBefore" }, () => "skipped");
       After(() => {});
@@ -94,11 +94,11 @@ Feature: Hooks
         Scenario: from a step
           Given a passing step
           And a step that skips
-
+      
         @skipBefore
         Scenario: from a Before hook
           Given a passing step
-
+      
         @skipAfter
         Scenario: from an After hook
           Given a passing step
@@ -121,15 +121,15 @@ Feature: Hooks
       | node      |
       | browser   |
       | storybook |
-
   # A hook's `result` is a copy of its own (cucumber hands over the recorded result, whose changes
   # its maintainers don't support: cucumber-js#1724): writing to it changes nothing, a failed
   # scenario stays failed and a passing one passes.
+
   Scenario Outline: An After hook's result is a copy: writing to it changes no scenario's outcome (<mode>)
     Given a file named "features/markFailed.ts" with:
       """
       import { After, Status } from "@cucumber/cucumber";
-
+      
       After({ tags: "@markFailed" }, ({ result }) => {
         if (result) {
           result.status = Status.FAILED;
@@ -165,15 +165,15 @@ Feature: Hooks
       | node      |
       | browser   |
       | storybook |
-
   # An After hook's changed `result` stays as it is: cucumber never reads a getter the hook added
   # (a throwing one), so the scenario passes, in both modes (browser mode runs cucumber's runtime
   # in the page, which copies nothing).
+
   Scenario Outline: An After hook's result with a throwing getter is kept as it is (<mode>)
     Given a file named "features/uncopyable.ts" with:
       """
       import { After } from "@cucumber/cucumber";
-
+      
       After({ tags: "@uncopyable" }, (hook) => {
         Object.defineProperty(hook.result, "extra", {
           enumerable: true,
@@ -203,13 +203,13 @@ Feature: Hooks
       | mode    | state  | getter          |
       | node    | passed | doesn't contain |
       | browser | passed | doesn't contain |
-
   # An AfterStep hook's `result` is a copy too: its step stays failed, and the next one is skipped.
+
   Scenario Outline: An AfterStep hook's result is a copy: a failed step stays failed (<mode>)
     Given a file named "features/rewriteStep.ts" with:
       """
       import { AfterStep, Status } from "@cucumber/cucumber";
-
+      
       AfterStep({ tags: "@rewriteStep" }, ({ result }) => {
         result.status = Status.PASSED;
       });
@@ -236,14 +236,14 @@ Feature: Hooks
       | node      |
       | browser   |
       | storybook |
-
   # Cucumber's step hooks: each BeforeStep and AfterStep around every step, their World the
   # scenario's, an AfterStep's argument the step's result; tagged ones only for their scenarios.
+
   Scenario Outline: BeforeStep and AfterStep hooks run around each step (<mode>)
     Given a file named "features/stepHooks.ts" with:
       """
       import { AfterStep, BeforeStep, Given, setWorldConstructor, World } from "@cucumber/cucumber";
-
+      
       class Events extends World {
         events: string[] = [];
       }
@@ -275,7 +275,7 @@ Feature: Hooks
         Scenario: untagged
           Given a recording step
           Then the events are "before, after PASSED, before, after PASSED, before, step, after PASSED, before"
-
+      
         @tagged
         Scenario: tagged
           Given a recording step
@@ -293,13 +293,13 @@ Feature: Hooks
       | node      |
       | browser   |
       | storybook |
-
   # A failing step hook fails its scenario, its error the test's (`a passing step`: the Background's).
+
   Scenario Outline: A failing BeforeStep or AfterStep hook fails its scenario, with its error (<mode>)
     Given a file named "features/stepHooks.ts" with:
       """
       import { AfterStep, BeforeStep } from "@cucumber/cucumber";
-
+      
       BeforeStep({ tags: "@before" }, () => {
         throw new Error("BeforeStep failed");
       });
@@ -316,7 +316,7 @@ Feature: Hooks
         @before
         Scenario: before
           Given a passing step
-
+      
         @after
         Scenario: after
           Given a passing step

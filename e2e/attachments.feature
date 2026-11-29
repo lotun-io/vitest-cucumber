@@ -12,7 +12,7 @@ Feature: Attachments
     Given a file named "features/steps.ts" with:
       """
       import { Given, World } from "@cucumber/cucumber";
-
+      
       Given("a step that attaches", (world: World) => {
         world.log("a log line");
         world.attach("some text", "text/plain");
@@ -54,7 +54,7 @@ Feature: Attachments
     Given a file named "features/steps.ts" with:
       """
       import { After, Before, Given, World } from "@cucumber/cucumber";
-
+      
       Before(async (world: World) => {
         await world.log("from Before");
       });
@@ -87,14 +87,14 @@ Feature: Attachments
       | node      |
       | browser   |
       | storybook |
-
   # Annotated before the test fails, so the default reporter prints them with its error; cucumber's
   # summary of a pending step leaves them out (they'd show twice).
+
   Scenario Outline: A failing or pending scenario's annotations are printed with its error (<mode>)
     Given a file named "features/steps.ts" with:
       """
       import { Given, World } from "@cucumber/cucumber";
-
+      
       Given("a step that logs and fails", (world: World) => {
         world.log("logged before failing");
         throw new Error("Step failed");
@@ -112,7 +112,7 @@ Feature: Attachments
           And the "default" story
         Scenario: failing
           Given a step that logs and fails
-
+      
         Scenario: pending
           Given a step that logs and is pending
       """
@@ -143,13 +143,13 @@ Feature: Attachments
       | node      |
       | browser   |
       | storybook |
-
   # Cucumber's error in node mode, the page's (its copy's) in browser mode.
+
   Scenario Outline: An attachment that isn't data fails its step (<mode>)
     Given a file named "features/steps.ts" with:
       """
       import { Given, World } from "@cucumber/cucumber";
-
+      
       Given("a step that attaches an object", (world: World) => {
         world.attach({ not: "data" } as never, "application/json");
       });
@@ -175,13 +175,13 @@ Feature: Attachments
       | node      |
       | browser   |
       | storybook |
-
   # The check throws in the call, in both modes: a `try` around it catches it.
+
   Scenario Outline: An attachment's error the step catches doesn't fail it (<mode>)
     Given a file named "features/steps.ts" with:
       """
       import { Given, World } from "@cucumber/cucumber";
-
+      
       Given("a step that catches its attachment's error", async (world: World) => {
         try {
           await world.attach({ not: "data" } as never, "application/json");
@@ -210,14 +210,14 @@ Feature: Attachments
       | node      |
       | browser   |
       | storybook |
-
   # Vitest keeps a test's annotations across its attempts: a retried scenario has each attempt's, in
   # order (a failed attempt's logs too, as cucumber's messages have each attempt's attachments).
+
   Scenario Outline: A retried scenario has each attempt's attachments, in order (<mode>)
     Given a file named "features/steps.ts" with:
       """
       import { Given, World } from "@cucumber/cucumber";
-
+      
       let attempt = 0;
       Given("a flaky step that logs", (world: World) => {
         attempt++;
@@ -252,19 +252,19 @@ Feature: Attachments
       | node      |
       | browser   |
       | storybook |
-
   # As in cucumber, where each test case has its own attachment manager: a World attaches only while
   # a step or hook of its own scenario runs. A timed-out step's later `log` throws cucumber's error,
   # which fails the step running then (an uncaught error), not adding to its scenario. Its timer
   # logs once the next step has started (a flag of the steps' module: each scenario has its own
   # World), so the log falls in it at any load (a story test renders its story first).
+
   Scenario Outline: A timed-out step's later attachment fails the next scenario, not adding to it (<mode>)
     Given a file named "features/steps.ts" with:
       """
       import { Given } from "@cucumber/cucumber";
-
+      
       let nextStarted = false;
-
+      
       Given("a step that times out and logs later", { timeout: 50 }, (world) => {
         const poll = setInterval(() => {
           if (nextStarted) {
@@ -287,7 +287,7 @@ Feature: Attachments
           And the "default" story
         Scenario: timing out
           Given a step that times out and logs later
-
+      
         Scenario: next
           Given a step that takes 1 s
       """
