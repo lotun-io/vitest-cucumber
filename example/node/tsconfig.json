@@ -7,5 +7,5 @@
     "verbatimModuleSyntax": true,
     "types": ["@lotun/vitest-cucumber"]
   },
-  "include": ["features"]
+  "include": ["features", "src"]
 }

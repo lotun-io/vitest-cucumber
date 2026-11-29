@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Cart</title>
+  </head>
+  <body>
+    <!-- A shopping cart, plain DOM code: each line's quantity changed or the line removed, its
+         subtotal, shipping ($5.00, free from $100) and total. Its lines come from the address, as
+         JSON (`cart.html?lines=[{"product":"Leather bag","price":39.99,"quantity":1}]`). -->
+    <main></main>
+    <script>
+      const lines = JSON.parse(new URLSearchParams(location.search).get("lines") ?? "[]");
+      const price = (amount) => amount.toLocaleString("en-US", { style: "currency", currency: "USD" });
+      const element = (tag, attributes = {}, ...children) => {
+        const created = document.createElement(tag);
+        for (const [name, value] of Object.entries(attributes)) {
+          created.setAttribute(name, value);
+        }
+        created.append(...children);
+        return created;
+      };
+      const render = () => {
+        const items = lines.reduce((count, line) => count + line.quantity, 0);
+        const subtotal = lines.reduce((sum, line) => sum + Math.round(line.price * 100) * line.quantity, 0) / 100;
+        const shipping = lines.length === 0 || subtotal >= 100 ? 0 : 5;
+        const list = element("ul", { "aria-label": "Lines" });
+        for (const line of lines) {
+          const quantity = element("input", { type: "number", min: "1", value: String(line.quantity) });
+          quantity.addEventListener("input", () => {
+            line.quantity = Number(quantity.value);
+            render();
+          });
+          const remove = element("button", {}, "Remove");
+          remove.addEventListener("click", () => {
+            lines.splice(lines.indexOf(line), 1);
+            render();
+          });
+          list.append(
+            element(
+              "li",
+              { "aria-label": line.product },
+              `${line.product} ${price(line.price)} `,
+              element("label", {}, "Quantity ", quantity),
+              remove,
+            ),
+          );
+        }
+        const amount = (label, value) => [element("dt", {}, label), element("dd", {}, value)];
+        document.querySelector("main").replaceChildren(
+          element("h2", {}, `My cart (${items} ${items === 1 ? "item" : "items"})`),
+          lines.length === 0 ? element("p", {}, "Your cart is empty") : list,
+          element(
+            "dl",
+            {},
+            ...amount("Subtotal", price(subtotal)),
+            ...amount("Shipping", shipping === 0 ? "Free" : price(shipping)),
+            ...amount("Total", price(subtotal + shipping)),
+          ),
+        );
+      };
+      render();
+    </script>
+  </body>
+</html>

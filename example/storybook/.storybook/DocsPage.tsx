@@ -29,7 +29,7 @@ const useFeaturesOf = (storiesFile: string) =>
  */
 const Features = () => {
   const { preparedMeta } = useOf("meta", ["meta"]);
-  const features = useFeaturesOf(preparedMeta.parameters.fileName as string);
+  const features = useFeaturesOf(preparedMeta.parameters.fileName);
   if (features.length === 0) {
     return null;
   }

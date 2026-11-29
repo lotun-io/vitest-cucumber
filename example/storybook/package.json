@@ -4,21 +4,20 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
     "lint": "tsc -b && oxlint",
-    "preview": "vite preview",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "test": "vitest run",
     "test:smoke": "TAGS=@smoke vitest run"
   },
   "dependencies": {
+    "@chakra-ui/react": "3.38.0",
+    "@emotion/react": "^11.14.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@chromatic-com/storybook": "latest",
+    "@chromatic-com/storybook": "^5.6.0",
     "@cucumber/cucumber": "catalog:",
     "@lotun/vitest-cucumber": "catalog:",
     "@storybook/addon-a11y": "^10.6.9",

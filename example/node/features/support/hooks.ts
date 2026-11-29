@@ -1,7 +1,7 @@
-import { Before } from "@cucumber/cucumber";
-import type { ArithmeticWorld } from "./world.ts";
+import { After } from "@cucumber/cucumber";
+import type { ShopWorld } from "./world.ts";
 
-// This hook only runs for scenarios tagged with @preset-10
-Before({ tags: "@preset-10" }, (world: ArithmeticWorld) => {
-  world.value = 10;
+// After each scenario, its cart as it ended, attached to its test.
+After((world: ShopWorld) => {
+  world.attach(JSON.stringify(world.cart.lines), "application/json");
 });

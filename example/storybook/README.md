@@ -1,10 +1,11 @@
 # Storybook example
 
-A React + Vite Storybook project where feature files are stories. Storybook's `stories` lists the
-feature files: each is a stories file of its own, a story for each scenario and Outline row, on the
-stories file its Background names (`Given the stories of "./Header.stories.ts"`), on the story its
-step names (`Given the "LoggedIn" story`, or `"default"` for the meta). Each story renders as usual,
-and its play runs the scenario's steps.
+A React + Vite Storybook project, on [Chakra UI](https://chakra-ui.com), where feature files are
+stories. The feature files are in `features/`, as in any Cucumber project, and Storybook's `stories`
+lists them: each is a stories file of its own, a story for each scenario and Outline row, on the
+stories file its Background names from the project's root (`Given the stories of
+"src/components/Cart.stories.tsx"`), on the story its step names (`Given the "Empty" story`). Each
+story renders as usual, and its play runs the scenario's steps.
 
 The same stories run in three places:
 
@@ -21,43 +22,41 @@ pnpm test:smoke    # only the stories tagged @smoke
 pnpm storybook     # Storybook's UI on http://localhost:6006
 ```
 
+## What's in it
+
+| Component | Its stories | Its features | What they show |
+| --- | --- | --- | --- |
+| A shopping cart, our own on Chakra UI's components | [`Cart.stories.tsx`](src/components/Cart.stories.tsx): `Empty`, `WithItems` | [`features/cart/`](features/cart/) | Pricing rules (a subtotal, shipping free from $100) as an Outline, changing a line's quantity and removing it as a user does (Chakra's `NumberInput`, `within` a line), a spy of the meta's `args` (`onCheckout: fn()`) checked with what it was called with, an unmounted story mounted by a step with args of its own, as JSON in a doc string (`I mount the story with the args:`, any story's), `@smoke`. |
+| A card payment, our own on Chakra UI's components | [`Payment.stories.tsx`](src/components/Payment.stories.tsx): `Default` | [`features/payment/`](features/payment/) | A form filled from a data table (`rowsHash`), each rule a row of an Outline (a card number's checksum, an expiry's format and date, a CVC), its error read as the field's accessible description, a radio card choosing PayPal, a spy checked with what it was paid with, or that nothing was. The rules are a module of their own ([`payment.ts`](src/components/payment.ts)), no UI. |
+
+Each stories file's docs page (autodocs) lists its stories, then its features under "Behavior": the
+features that run on it, as highlighted Gherkin.
+
 ## Setup
 
 - [`.storybook/main.ts`](.storybook/main.ts): the feature files in `stories`, and the plugin in
   `addons`, next to `@storybook/addon-vitest`: `cucumber({ import: ["features/**/*.ts"] })` from
   `@lotun/vitest-cucumber/storybook/node`, with its options, for Storybook and its story tests.
-  `import` lists the support code (steps, hooks, the World).
-- [`.storybook/preview.tsx`](.storybook/preview.tsx): autodocs for every stories file, with the
-  docs page below as its template.
+  `import` lists the support code (steps, the World).
+- [`.storybook/preview.tsx`](.storybook/preview.tsx): Chakra's provider around every story, and
+  autodocs for every stories file, with the docs page below as its template.
 - [`.storybook/DocsPage.tsx`](.storybook/DocsPage.tsx): that docs page, Storybook's own template
-  with a `Features` block after it (`featuresOf`: the features that run on the page's stories file,
-  as Gherkin), and Gherkin highlighting (`SyntaxHighlighter.registerLanguage`).
+  with a `Features` block after it (`featuresOf`: the features that run on the page's stories file),
+  and Gherkin highlighting (`SyntaxHighlighter.registerLanguage`).
 - [`vite.config.ts`](vite.config.ts): the Vitest project of Storybook's addon, without `cucumber()`
-  (the addon gives it the plugin). `api.allowWrite` keeps the data of attachments. With `TAGS` set, only stories with those tags run (`test:smoke`).
-
-## What each story shows
-
-| Stories | Feature file | What it shows |
-| --- | --- | --- |
-| `Example/Greeting` | [`Greeting.feature`](src/stories/Greeting.feature) | The documentation's example: a Scenario and a Scenario Outline on the stories their steps name (`Ada`, `Grace`), and a scenario on `Basic`, the meta's args as they are. |
-| `Example/Login` | [`Login.feature`](src/stories/Login.feature) | A Background, a Scenario and a Scenario Outline. Its `Behavior` page ([`Login.mdx`](src/stories/Login.mdx)) shows the feature as highlighted Gherkin (Vite's `?raw` import). |
-| `Example/Account` | [`Account.feature.md`](src/stories/Account.feature.md) | A feature file in Markdown. Its `Behavior` page ([`Account.mdx`](src/stories/Account.mdx)) renders it as a document (`?raw`). |
-| `Example/Button` | [`Button.feature`](src/stories/Button.feature) | Outline rows on the stories file's own stories, one per row (`Given the "<story>" story`: `Primary`, …), which give them their `args`. The `@smoke` rows are Storybook tags too. A scenario on an unmounted story (`Given the unmounted "Primary" story`): its step mounts it with a label of its own (`mount(createElement(component, …))`). |
-| `Example/Header` | [`Header.feature`](src/stories/Header.feature) | Scenarios on the stories their Storybook steps name: those stories' `args`, the meta's spies (`fn()`). |
-| `Example/Header` | [`features/header/Session.feature`](features/header/Session.feature) | A feature file away from its stories file: its stories file step (`Given the stories of "src/stories/Header.stories.ts"`) names `Header.stories.ts`, a second feature on it next to `Header.feature`, as `Feature: Session`. |
-| `Example/Form` | [`Form.feature`](src/stories/Form.feature) | A data table, a doc string and a parameter type of its own ([`features/steps/form.ts`](features/steps/form.ts)). |
-| `Example/UserCard` | [`UserCard.feature`](src/stories/UserCard.feature) | `Before` and `After` hooks for `@api` scenarios, logs and attachments ([`features/support/hooks.ts`](features/support/hooks.ts)). |
-| `Example/Page` | none | An ordinary story with its own `play`, next to the others. |
+  (the addon gives it the plugin). `api.allowWrite` keeps the data of attachments. With `TAGS` set,
+  only stories with those tags run (`test:smoke`).
 
 ## The support code
 
-[`features/`](features/) holds the support code, as `import` in `.storybook/main.ts` lists it
-(`features/**/*.ts`): the step definitions in [`features/steps/`](features/steps/), the World and the
-hooks in [`features/support/`](features/support/). The Storybook steps
+[`features/`](features/) holds the support code too, as `import` in `.storybook/main.ts` lists it
+(`features/**/*.ts`): the step definitions in [`features/steps/`](features/steps/), the World in
+[`features/support/`](features/support/). The Storybook steps
 ([`features/steps/stories.ts`](features/steps/stories.ts)) link a feature to its stories file and a
-scenario to its story with the plugin's placeholders (`{storybook:story}`); their code does nothing. Storybook has already
-rendered the story when its steps run, so steps don't render anything. They
-use the running story's context (`canvas`, `userEvent`, `args`) through the World:
+scenario to its story with the plugin's placeholders (`{storybook:story}`); their code does nothing.
+Storybook has already rendered the story when its steps run, so steps don't render anything (but an
+unmounted story's, which a step mounts). They use the running story's context (`canvas`,
+`userEvent`, `args`) through the World:
 
 ```ts
 // features/support/world.ts
@@ -75,10 +74,13 @@ setWorldConstructor(StoryWorld);
 ```
 
 ```ts
-// features/steps/steps.ts
-When("I click the {string} button", async (world: StoryWorld, name: string) => {
-  const { canvas, userEvent } = world.story;
-  await userEvent.click(canvas.getByRole("button", { name }));
+// features/steps/cart.ts
+/** The cart's line of `product`. */
+const line = (world: StoryWorld, product: string) =>
+  within(world.story.canvas.getByRole("listitem", { name: product }));
+
+When("I remove {string}", async (world: StoryWorld, product: string) => {
+  await world.story.userEvent.click(line(world, product).getByRole("button", { name: "Remove" }));
 });
 ```
 
