@@ -66,10 +66,8 @@ import type { StorybookConfig } from "@storybook/react-vite";
 
 const config: StorybookConfig = {
   stories: [
-    "../src/**/*.mdx",
     "../src/**/*.stories.@(js|jsx|mjs|ts|tsx)",
-    // Feature files next to their stories files (src/) and in features/
-    "../@(src|features)/**/*.@(feature|feature.md)",
+    "../features/**/*.feature",
   ],
   addons: [
     "@storybook/addon-vitest",
@@ -83,10 +81,9 @@ const config: StorybookConfig = {
 export default config;
 ```
 
-List your feature files in `stories` (`.feature`, and `.feature.md` for Markdown ones): each is a
-stories file of its own, and story tests run them too. The pattern covers both places a feature file
-may be in: next to its stories file, or in `features/`. With a `titlePrefix` on your entries:
-[Title prefix](/guides/storybook/stories-and-steps#title-prefix).
+List your feature files in `stories`: each is a stories file of its own, and story tests run them
+too. Feature files next to their stories files, Markdown ones, a `titlePrefix`:
+[Feature files become stories](/guides/storybook/stories-and-steps#feature-files-become-stories).
 
 `cucumber()` from `@lotun/vitest-cucumber/storybook/node` is the addon, with the plugin's
 [options](/reference/options): Storybook and its story tests both use them. Write them inline, or

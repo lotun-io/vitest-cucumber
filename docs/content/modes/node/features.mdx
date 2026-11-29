@@ -175,6 +175,10 @@ import { expect } from "@playwright/test";
 import { cartUrl } from "../support/cart.ts";
 import type { PlaywrightWorld } from "../support/world.ts";
 
+/** The amount the summary shows for `label` (Subtotal, Shipping, Total). */
+const amount = (world: PlaywrightWorld, label: string) =>
+  world.page.locator(`dt:text-is("${label}") + dd`);
+
 Given("a cart with:", async (world: PlaywrightWorld, lines: string) => {
   // The cart page's address, with the lines it starts with
   await world.page.goto(cartUrl(JSON.parse(lines)));
@@ -188,8 +192,16 @@ When(
   },
 );
 
+Then("the subtotal is {}", async (world: PlaywrightWorld, price: string) => {
+  await expect(amount(world, "Subtotal")).toHaveText(price);
+});
+
 Then("shipping is {}", async (world: PlaywrightWorld, price: string) => {
-  await expect(world.page.locator('dt:text-is("Shipping") + dd')).toHaveText(price);
+  await expect(amount(world, "Shipping")).toHaveText(price);
+});
+
+Then("the total is {}", async (world: PlaywrightWorld, price: string) => {
+  await expect(amount(world, "Total")).toHaveText(price);
 });
 ```
 

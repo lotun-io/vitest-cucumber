@@ -53,13 +53,17 @@ code:
 ```json filename="tsconfig.json"
 {
   "compilerOptions": {
-    "types": ["@lotun/vitest-cucumber"]
+    "types": ["@lotun/vitest-cucumber"],
+    "allowImportingTsExtensions": true,
+    "noEmit": true
   }
 }
 ```
 
-They type Cucumber's hooks for arrow functions that take the World:
-[TypeScript](/guides/support-code#typescript).
+The types type Cucumber's hooks for arrow functions that take the World:
+[TypeScript](/guides/support-code#typescript). `allowImportingTsExtensions` (with `noEmit`) lets
+your support code import a TypeScript file by its `.ts` path, as the steps on these pages do
+(`../../src/cart.ts`): Vitest loads them either way, TypeScript refuses it without.
 
 ## Next
 

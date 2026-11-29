@@ -5,18 +5,19 @@ How a feature file becomes stories, in detail. A first feature, step by step:
 
 ## Feature files become stories
 
-Keep your feature files where you like: **next to their stories files**, as Storybook keeps a
-component's files together, or **in `features/`**, as Cucumber projects keep them. Both work in one
-project: the pattern in Storybook's [`stories`](/modes/storybook#add-the-addon) lists both folders
-(`"../@(src|features)/**/*.@(feature|feature.md)"`).
+Keep your feature files in `features/`, as Cucumber projects keep them, and list them in
+Storybook's [`stories`](/modes/storybook#add-the-addon) (`"../features/**/*.feature"`). A feature
+file can also live next to its stories file, as Storybook keeps a component's files together: add
+its folder's pattern (`"../src/**/*.feature"`). Markdown feature files take `.feature.md` in the
+pattern (`"../features/**/*.@(feature|feature.md)"`).
 
 Wherever it is, a feature file says which stories it runs on, with [Storybook steps](#storybook-steps):
-its Background names its **stories file** (`Given the stories of "./Greeting.stories.ts"`), and each
-scenario names its **story** (`Given the "Ada" story`).
+its Background names its **stories file** (`Given the stories of "src/components/Cart.stories.tsx"`),
+and each scenario names its **story** (`Given the "WithItems" story`).
 
 Each scenario's story:
 
-- **renders the story its story step names** (`Given the "Ada" story`), with everything the story
+- **renders the story its story step names** (`Given the "WithItems" story`), with everything the story
   has (`args`, `render`, `decorators`, `parameters`, …) but its own `play`, which the scenario
   replaces; with `"default"`, it renders the stories file's meta (its `component`, `args`,
   `render`, …);
@@ -27,7 +28,7 @@ Each scenario's story:
   component manifests: the plugin adds `!autodocs` and `!manifest` after its tags, so a scenario's
   own tags can't put them back;
 - has **an id from its names**: the feature's, then its Rule's and its own
-  (`example-greeting-feature-greeting--saying-hello`). Storybook's ids ignore case and punctuation,
+  (`shop-cart-feature-pricing--a-line-costs-its-price-times-its-quantity-the-subtotal`). Storybook's ids ignore case and punctuation,
   so two scenarios of a feature whose names give one id (the same name twice, `HTTP request` and
   `Http request`, an Outline's rows its name doesn't tell apart) fail the feature, each named
   with the id: give each its own name (an Outline a `<placeholder>` in its name);
@@ -45,9 +46,9 @@ story named `Default`. A story step in the Background names the story of every s
 ## Titles in the sidebar
 
 A feature's stories are listed under its stories file's title (the one written in it, or Storybook's
-automatic one if it writes none), then the feature's keyword and name: `Example/Greeting/Feature:
-Greeting`. A feature without a name gets its file's name without the extension (`Feature:` in
-`Greeting.feature` is `Feature: Greeting`). Several features on one stories file are told apart by
+automatic one if it writes none), then the feature's keyword and name: `Shop/Cart/Feature: Pricing`.
+A feature without a name gets its file's name without the extension (`Feature:` in `pricing.feature`
+is `Feature: pricing`). Several features on one stories file are told apart by
 their names: give each its own. A `/` in a feature's name is listed as a `|` (`Feature: Log in/out`
 as `Feature: Log in|out`): Storybook splits a title at each `/`. How the sidebar shows it:
 [Running](/modes/storybook/running#in-storybooks-ui).
@@ -60,17 +61,13 @@ the stories files' entry:
 ```ts filename=".storybook/main.ts"
 stories: [
   { directory: "../src", files: "**/*.stories.@(js|jsx|mjs|ts|tsx)", titlePrefix: "App" },
-  // Feature files next to their stories files
-  { directory: "../src", files: "**/*.@(feature|feature.md)", titlePrefix: "App" },
-  // Feature files in features/
-  { directory: "../features", files: "**/*.@(feature|feature.md)", titlePrefix: "App" },
+  { directory: "../features", files: "**/*.feature", titlePrefix: "App" },
 ],
 ```
 
 Storybook puts an entry's prefix in front of the title of every file that entry matches, and a
 feature file is matched by its own entry, wherever its stories file is. With the same prefix on
-each, a feature is listed under its stories file (`App/Example/Greeting`, then
-`Feature: Greeting`). Without it on a features' entry, those features are listed outside `App`,
+each, a feature is listed under its stories file (`App/Shop/Cart`, then `Feature: Pricing`). Without it on a features' entry, those features are listed outside `App`,
 apart from their stories files.
 
 An entry has one prefix: with stories files under several prefixes, keep the features of each in a
@@ -98,13 +95,14 @@ Given("the unmounted {storybook:storyUnmounted} story", (_story: string) => {});
 | `{storybook:storyUnmounted}` | an export name, or `"default"` for the meta | the scenario to that story, not rendered: a step mounts it ([Mounting](#mounting)) |
 
 In Storybook, each placeholder matches as cucumber's `{string}`: write the value **in quotes** in the
-feature (`Given the "Ada" story`, `Given the stories of "./Greeting.stories.ts"`; double or single),
+feature (`Given the "WithItems" story`, `Given the stories of "src/components/Cart.stories.tsx"`;
+double or single),
 and the step gets it without them. The plugin defines no parameter type of its own, so your regular
 expressions' groups and your own parameter types work as anywhere else.
 
 - **The stories file step, once per feature, in its Background**: it must reach every scenario. Its
-  path is relative to the feature with `./` or `../`, else from the project's root
-  (`Given the stories of "src/stories/Greeting.stories.ts"`). A feature runs on one stories file.
+  path is from the project's root (`Given the stories of "src/components/Cart.stories.tsx"`), or
+  relative to the feature with `./` or `../` (`"./Cart.stories.tsx"`, next to it). A feature runs on one stories file.
 - **One story step per scenario**: in the scenario, or in the Background for all of them. A
   scenario without steps of its own gets no Background steps, so it can't name its story.
 - **Write each expression as a plain string** (a string literal, or a template literal without
