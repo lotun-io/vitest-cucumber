@@ -59,26 +59,22 @@ export const exportNameOf = (name: string) => {
 };
 
 /**
- * The export of a feature's own story (its id `…--vitest-cucumber-feature`): its tags take it out
- * of the sidebar, story tests, docs pages and component manifests (a feature file isn't a stories
- * file).
- */
-export const featureStoryExport = "__vitestCucumberFeature";
-
-/**
- * The stories of a feature that can't be made (its parse errors, its links), in story tests: its
- * own story alone, hidden by its meta's tags (every story of the module inherits them), nothing of
- * its stories file (no render, args, decorators or loaders: nothing of a broken feature runs). No
- * title: Storybook's automatic one, from the feature file's path. So a docs page attached to the
- * feature (`<Meta of={…}>`) still finds it, and only its own file fails (its suite throws the
- * error: `./featureStoriesModule.ts`). Storybook's own process has none: its index fails.
+ * The stories of a feature that can't be made (its parse errors, its links), in story tests: one
+ * story alone (its id `…--vitest-cucumber-feature`), hidden by its meta's tags (out of the sidebar,
+ * story tests, docs pages and component manifests), nothing of its stories file (no render, args,
+ * decorators or loaders: nothing of a broken feature runs, and it's never rendered). No title:
+ * Storybook's automatic one, from the feature file's path. So a docs page attached to the feature
+ * (`<Meta of={…}>`: Storybook needs its file's first story) still finds it, and only its own file
+ * fails (its suite throws the error: `./featureStoriesModule.ts`), not every story test. Storybook's
+ * own process has none: its index fails. A feature that can be made has its scenarios' stories
+ * alone (one at least: a feature with none is a link error, `./featureLinks.ts`).
  */
 export const brokenFeatureStories = (tag: StorybookTags) =>
   [
     `export default { tags: ${stringify(
       [tag.DEV, tag.TEST, tag.AUTODOCS, tag.MANIFEST].map(without),
     )} };`,
-    `export const ${featureStoryExport} = {};`,
+    "export const __vitestCucumberFeature = {};",
   ].join("\n");
 
 /** A scenario's story, as the module exports it and Storybook indexes it. */
@@ -179,12 +175,10 @@ export const featureStoriesOf = ({
     `  title: ${json(title)},`,
     `  tags: ${json(stories.metaTags)},`,
     "};",
-    // The feature's own story, first: never listed, tested or documented, its title the feature's,
-    // which Storybook gives a docs page attached to the feature (`<Meta of={…} />`: the title of
-    // its file's first story), so the page is listed in the feature's folder.
-    `export const ${featureStoryExport} = { tags: ${json(
-      [tag.DEV, tag.TEST, tag.AUTODOCS, tag.MANIFEST].map(without),
-    )} };`,
+    // Its scenarios' stories alone, none of the feature's own (the user's call, 2026-11-29: a story
+    // that's never meant to render). A docs page about the feature gives its own title, the
+    // feature's (`<Meta title="<stories title>/<label>" />`): attached to it (`<Meta of={…}>`),
+    // Storybook would list it at the first scenario (it takes its file's first story's title).
     ...scenarios.map(
       ({
         export: exportName,
@@ -208,9 +202,8 @@ export const featureStoriesOf = ({
         ].join("\n"),
     ),
   ].join("\n");
-  const titles = Object.fromEntries([
-    [featureStoryExport, title],
-    ...scenarios.map((scenario) => [scenario.export, scenario.title]),
-  ]);
+  const titles = Object.fromEntries(
+    scenarios.map((scenario) => [scenario.export, scenario.title]),
+  );
   return { code, title, scenarios, titles };
 };

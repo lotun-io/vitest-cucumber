@@ -9,7 +9,7 @@ import { type Located, locatedErrors } from "../../../utils/errors.ts";
 import type { FailedPlan, VitestPlan } from "../../feature/plans.ts";
 import type { FeatureLinks } from "./featureLinks.ts";
 import { featureModuleOf } from "./featureRuntimeModule.ts";
-import { featureStoriesOf, featureStoryExport } from "./featureStories.ts";
+import { featureStoriesOf } from "./featureStories.ts";
 import { linkedFeatureOf, type SameLabel } from "./linkedFeature.ts";
 import type { StoriesOf } from "./storiesFile.ts";
 import type { AutoTitleOf } from "./storiesTitle.ts";
@@ -105,7 +105,6 @@ export const storybookPlanFrom = async ({
     uri,
     document: gherkin.document,
     metaId: sanitize(title),
-    own: featureStoryExport,
     stories: scenarios,
     ids: { toId, storyNameFromExport },
   });

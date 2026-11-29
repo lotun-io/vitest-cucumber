@@ -154,13 +154,12 @@ test("each story's title its place in Vitest's tree, its name its test's (a scen
       "Example/Login/Feature: Login/Rule/Scenario Outline",
     ],
   ]);
-  // The feature's own story too: its title the feature's.
-  expect(titles).toEqual({
-    __vitestCucumberFeature: "Example/Login/Feature: Login",
-    ...Object.fromEntries(
+  // Its scenarios' stories alone: no story of the feature's own.
+  expect(titles).toEqual(
+    Object.fromEntries(
       scenarios.map(({ export: exportName, title }) => [exportName, title]),
     ),
-  });
+  );
 });
 
 test("a story's export: its name in PascalCase, of the characters a JavaScript name may have", () => {

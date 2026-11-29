@@ -230,7 +230,6 @@ test("storybookIndexPlanOf: its Storybook plan and its index entries, with the t
           title,
         }));
   expect(entriesOf(plan)).toEqual([
-    { exportName: "__vitestCucumberFeature", title: "Prefix/T/Feature: Login" },
     { exportName: "SignIn", title: "Prefix/T/Feature: Login/Sign in" },
   ]);
   // The plan its modules are written from is the one it made.
@@ -244,7 +243,6 @@ test("storybookIndexPlanOf: its Storybook plan and its index entries, with the t
       ),
     ),
   ).toEqual([
-    { exportName: "__vitestCucumberFeature", title: "Other/T/Feature: Login" },
     { exportName: "SignIn", title: "Other/T/Feature: Login/Sign in" },
   ]);
   // The file changed, its event not there yet (Storybook's own watcher asks first): read now.
@@ -258,7 +256,6 @@ test("storybookIndexPlanOf: its Storybook plan and its index entries, with the t
   );
   const changed = await storybook.storybookIndexPlanOf(id, makeTitle);
   expect(entriesOf(changed)).toEqual([
-    { exportName: "__vitestCucumberFeature", title: "Prefix/T/Feature: Login" },
     { exportName: "SignOut", title: "Prefix/T/Feature: Login/Sign out" },
   ]);
   // Its other plans are made from the same reading.

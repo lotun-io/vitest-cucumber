@@ -196,6 +196,8 @@ describe("a feature's scenarios, linked to stories", () => {
     expect(linksOf("src/Button.feature", ["Feature: Button"]).errors).toEqual([
       none,
     ]);
+    // An empty file: no feature at all, the error at its first line.
+    expect(linksOf("src/Button.feature", [""]).errors).toEqual([none]);
     expect(
       linksOf("src/Button.feature", [
         "Feature: Button",

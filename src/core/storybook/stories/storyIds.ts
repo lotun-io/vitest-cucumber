@@ -2,8 +2,7 @@
 // (`toId(meta id, storyNameFromExport(export))`, `<meta>--<story>`: case and punctuation dropped)
 // and keeps one story per id (its index the first, its preview the last), so two of a feature's
 // scenarios with one id (the same name, names differing in case or punctuation only, an Outline's
-// rows its name doesn't tell apart, a scenario named as the feature's own story) would be one
-// story. Each is an error naming them and the id (the user's call, 2026-11-27: a name to change,
+// rows its name doesn't tell apart) would be one story. Each is an error naming them and the id (the user's call, 2026-11-27: a name to change,
 // not a number added; node and browser mode run them as cucumber does). The ids are made by
 // Storybook's own functions (`storybook/internal/csf`), as Storybook will make them.
 import type { GherkinDocument, Scenario } from "@cucumber/messages";
@@ -51,58 +50,39 @@ const kindsOf = (document: GherkinDocument) => {
 };
 
 /**
- * The errors of feature file `uri` (its Gherkin `document`) whose module's `stories` (the feature's
- * own story first: `own`) have an id another has, under meta id `metaId`: one per id, each story
- * at its line.
+ * The errors of feature file `uri` (its Gherkin `document`) whose module's `stories` have an id
+ * another has, under meta id `metaId`: one per id, each story at its line.
  */
 export const sameIdErrorsOf = ({
   uri,
   document,
   metaId,
-  own,
   stories,
   ids,
 }: {
   uri: string;
   document: GherkinDocument;
   metaId: string;
-  /** The feature's own story's export. */
-  own: string;
   stories: readonly ModuleStory[];
   ids: StorybookIds;
 }): Located[] => {
   const kinds = kindsOf(document);
-  const featureLine = document.feature?.location.line ?? 1;
-  /** Each id's stories: what each is (none: the feature's own story), where. */
-  const byId = new Map<string, { what?: string; at: string }[]>();
-  const all = [{ export: own, line: featureLine, name: undefined }, ...stories];
-  for (const story of all) {
+  /** Each id's stories: what each is, where. */
+  const byId = new Map<string, { what: string; at: string }[]>();
+  for (const story of stories) {
     const id = ids.toId(metaId, ids.storyNameFromExport(story.export));
-    const what =
-      story.name === undefined
-        ? undefined
-        : `${kinds.get(story.line) ?? "Scenario"}: ${JSON.stringify(story.name)}`;
     byId.set(id, [
       ...(byId.get(id) ?? []),
       {
-        ...(what !== undefined && { what }),
+        what: `${kinds.get(story.line) ?? "Scenario"}: ${JSON.stringify(story.name)}`,
         at: `${uri}:${String(story.line)}`,
       },
     ]);
   }
   return [...byId]
     .filter(([, same]) => same.length > 1)
-    .map(([id, same]) => {
-      const scenarios = same.flatMap(({ what }) =>
-        what === undefined ? [] : [what],
-      );
-      const names = scenarios.join(" and ");
-      const quoted = JSON.stringify(id);
-      // The feature's own story among them: its scenarios are the ones to rename.
-      const message =
-        scenarios.length < same.length
-          ? `${names} ${scenarios.length > 1 ? "have" : "has"} the feature's own story id ${quoted}, rename ${scenarios.length > 1 ? "them" : "it"}`
-          : `${names} have the same story id ${quoted}, rename ${same.length > 2 ? "all but one" : "one"} of them`;
-      return { message, at: same.map(({ at }) => at) };
-    });
+    .map(([id, same]) => ({
+      message: `${same.map(({ what }) => what).join(" and ")} have the same story id ${JSON.stringify(id)}, rename ${same.length > 2 ? "all but one" : "one"} of them`,
+      at: same.map(({ at }) => at),
+    }));
 };

@@ -17,7 +17,6 @@ const errorsOf = (source: string, names?: string[]) => {
     uri: "src/Cart.feature",
     document: gherkin.document,
     metaId: "example-cart-feature-cart",
-    own: "__vitestCucumberFeature",
     stories: gherkin.pickles.map(({ name, location }, index) => {
       const shown = names?.[index] ?? name;
       return {
@@ -124,18 +123,15 @@ Funktionalität: Cart
   ]);
 });
 
-test("a scenario named as the feature's own story: an error naming that story", () => {
+// A feature that can be made has its scenarios' stories alone: a name no other scenario has is no
+// error, the broken feature's one story's (story tests only) too.
+test("a scenario named as a broken feature's one story: no error", () => {
   expect(
     errorsOf(`Feature: Cart
   Scenario: Vitest cucumber feature
     Given a step
 `),
-  ).toEqual([
-    {
-      message: `Scenario: "Vitest cucumber feature" has the feature's own story id "example-cart-feature-cart--vitest-cucumber-feature", rename it`,
-      at: ["src/Cart.feature:1", "src/Cart.feature:2"],
-    },
-  ]);
+  ).toEqual([]);
 });
 
 test("unnamed scenarios, by their keywords: one of each, no error; two of one, an error", () => {

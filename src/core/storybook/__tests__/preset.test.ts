@@ -162,13 +162,7 @@ describe("Storybook's indexers, and ours for a feature file", () => {
         tags,
       })),
     ).toEqual([
-      // The feature's own story: its title the feature's (a docs page attached to it takes it).
-      {
-        exportName: "__vitestCucumberFeature",
-        name: "Vitest Cucumber Feature",
-        title: "Cucumber/Login/Feature: Login",
-        tags: ["!dev", "!test", "!autodocs", "!manifest"],
-      },
+      // Its scenarios' stories alone: no story of the feature's own.
       {
         exportName: "LogIn",
         name: "Log in",
@@ -200,10 +194,6 @@ describe("Storybook's indexers, and ours for a feature file", () => {
       }),
     );
     expect(entries?.map(({ title, __id }) => ({ title, __id }))).toEqual([
-      {
-        title: "parts/Card/Feature: Card",
-        __id: "parts-card-feature-card--vitest-cucumber-feature",
-      },
       {
         title: "parts/Card/Feature: Card/Plain",
         __id: "parts-card-feature-card--plain",
@@ -264,7 +254,8 @@ describe("a broken feature file (here a story its stories file doesn't have)", (
         await indexer?.createIndex(path.join(project, "src/Login.feature"), {
           makeTitle,
         }),
-      ).toHaveLength(4);
+        // Its scenarios' stories alone (three), no story of the feature's own.
+      ).toHaveLength(3);
     } finally {
       vi.unstubAllEnvs();
     }
