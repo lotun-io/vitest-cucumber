@@ -169,10 +169,11 @@ Feature: Vitest picks the scenarios
       | storybook |
   # In a Storybook project a test has its story's tags: its stories file's meta's and the story's
   # own too (declared, so a filter may name them), which a scenario's `@tag(!x)` takes off as
-  # Storybook does.
+  # Storybook does. Its stories file is the scenario's own (`.ts`: the harness writes a meta-only
+  # `<feature>.stories.tsx` for every feature without one of another name).
 
   Scenario: A stories file's tags are its story tests' tags (storybook)
-    Given a file named "features/visual.stories.tsx" with:
+    Given a file named "features/visual.stories.ts" with:
       """
       export default {
         title: "features/visual",
@@ -185,7 +186,7 @@ Feature: Vitest picks the scenarios
       """
       Feature: Visual
         Background:
-          Given the stories of "./visual.stories.tsx"
+          Given the stories of "./visual.stories.ts"
         Scenario: on the meta
           Given the "default" story
           And a passing step
