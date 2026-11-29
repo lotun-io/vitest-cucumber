@@ -1,5 +1,3 @@
-import { StorybookSidebar } from "../../../components/storybook-sidebar";
-
 # Features in docs pages
 
 A stories file's features on its docs page, with [`featuresOf()`](/reference/api#featuresof) in
@@ -9,7 +7,7 @@ Storybook's docs are React in every framework, so a block reads them with a hook
 `useSyncExternalStore` takes. In `storybook dev` an open docs page then follows the feature files as
 you save them: a feature's new text, a feature added or deleted.
 
-Both ways need [Storybook's docs addon](https://storybook.js.org/docs/writing-docs/autodocs),
+It needs [Storybook's docs addon](https://storybook.js.org/docs/writing-docs/autodocs),
 `@storybook/addon-docs`, in `.storybook/main.ts`'s `addons`: the docs pages and their blocks (`Source`, `Heading`, `useOf`) are its own.
 `featuresOf()` and `onFeaturesChange()` themselves don't depend on the addon.
 
@@ -103,89 +101,3 @@ so without it `<Source language="gherkin" />` shows a feature as plain text. It 
 This is one way to give Storybook a template. Its docs show the others, an inline function in the
 preview and an MDX template file, which suits a project without JSX:
 [Write a custom template](https://storybook.js.org/docs/writing-docs/autodocs#write-a-custom-template).
-
-## In an MDX page
-
-One feature on a page you write yourself, next to its feature file, read with Vite's `?raw`. It
-depends on the feature's format:
-
-- **A Gherkin feature** (`.feature`) is shown as code: [A Gherkin feature](#a-gherkin-feature).
-- **A Markdown feature** (`.feature.md`) is a document already, rendered as Markdown:
-  [A Markdown feature](#a-markdown-feature).
-
-### A Gherkin feature
-
-```mdx filename="src/stories/Login.mdx"
-import { Meta, Source } from "@storybook/addon-docs/blocks";
-import * as LoginFeature from "./Login.feature";
-import login from "./Login.feature?raw";
-
-<Meta of={LoginFeature} name="Behavior" tags={["!manifest"]} />
-
-<Source code={login} language="gherkin" format={false} />
-```
-
-It's highlighted by the `registerLanguage` line [above](#on-autodocs-pages), wherever your preview
-loads it.
-
-### A Markdown feature
-
-```mdx filename="src/stories/Account.mdx"
-import { Markdown, Meta } from "@storybook/addon-docs/blocks";
-import * as AccountFeature from "./Account.feature.md";
-import account from "./Account.feature.md?raw";
-
-<Meta of={AccountFeature} name="Behavior" tags={["!manifest"]} />
-
-<Markdown options={{ disableParsingRawHTML: true }}>
-  {account.replace(/^ {2,5}\|/gm, "|")}
-</Markdown>
-```
-
-- `disableParsingRawHTML` keeps a placeholder such as `<button>` as text, not an HTML element.
-- Cucumber reads a table only when it's indented (2 to 5 spaces), Markdown only when it isn't: the
-  `replace` takes the indent off the table rows for the page.
-
-### In Storybook's sidebar
-
-The page is listed in its feature's group, before the scenarios, under the name `<Meta>` gives it:
-
-<StorybookSidebar
-  tree={[
-    {
-      kind: "root",
-      name: "Example",
-      children: [
-        {
-          kind: "group",
-          name: "Login",
-          children: [
-            {
-              kind: "group",
-              name: "Feature: Login",
-              children: [
-                { kind: "docs", name: "Behavior" },
-                { kind: "story", name: "Log in" },
-                {
-                  kind: "component",
-                  name: "Sign up then log out with <first>",
-                  children: [
-                    { kind: "story", name: "Sign up then log out with Log in" },
-                    { kind: "story", name: "Sign up then log out with Sign up" },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    },
-  ]}
-/>
-
-### Keep `!manifest`
-
-Keep the `!manifest` tag on a page attached to a feature. Storybook's component manifests read the
-file a docs page is attached to as a stories file, and a feature file isn't one: without the tag
-the build prints "Failed to generate manifests" and no component gets a manifest. The scenarios'
-own stories carry the tag already.

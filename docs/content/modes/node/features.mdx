@@ -7,83 +7,111 @@ A feature file, and the support code its steps need: a World, hooks, step defini
 
 <FileTree>
   <FileTree.Folder name="features" defaultOpen>
-    <FileTree.Folder name="support" defaultOpen>
-      <FileTree.File name="world.ts" />
-      <FileTree.File name="hooks.ts" />
+    <FileTree.Folder name="cart" defaultOpen>
+      <FileTree.File name="pricing.feature" />
     </FileTree.Folder>
     <FileTree.Folder name="steps" defaultOpen>
-      <FileTree.File name="greeting.ts" />
+      <FileTree.File name="cart.ts" />
     </FileTree.Folder>
-    <FileTree.File name="greeting.feature" />
+    <FileTree.Folder name="support" defaultOpen>
+      <FileTree.File name="hooks.ts" />
+      <FileTree.File name="world.ts" />
+    </FileTree.Folder>
+  </FileTree.Folder>
+  <FileTree.Folder name="src" defaultOpen>
+    <FileTree.File name="cart.ts" />
   </FileTree.Folder>
   <FileTree.File name="vitest.config.ts" />
 </FileTree>
 
-```gherkin filename="features/greeting.feature"
-Feature: Greeting
+The feature tests a shopping cart, `src/cart.ts`: the code under test, a class with its lines, their
+subtotal, shipping and total ([`example/node`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node) has it all).
 
-  @smoke
-  Scenario: Saying hello
-    Given a visitor named "Ada"
-    When they are greeted
-    Then the greeting is "Hello, Ada!"
+```gherkin filename="features/cart/pricing.feature"
+Feature: Pricing
 
-  Scenario Outline: Greeting <name>
-    Given a visitor named "<name>"
-    When they are greeted
-    Then the greeting is "<greeting>"
+  Background:
+    Given a cart with:
+      """json
+      [
+        { "product": "Leather bag", "price": 39.99, "quantity": 1 },
+        { "product": "Bamboo case", "price": 19.99, "quantity": 2 }
+      ]
+      """
 
-    Examples:
-      | name  | greeting      |
-      | Ada   | Hello, Ada!   |
-      | Grace | Hello, Grace! |
+  Rule: A line costs its price times its quantity
 
-  @formal
-  Scenario: A formal greeting
-    Given a visitor named "Ada"
-    When they are greeted
-    Then the greeting is "Good day, Ada."
+    @smoke
+    Scenario: The subtotal
+      Then the subtotal is $79.97
+
+    Scenario: Changing a quantity
+      When I change the quantity of "Leather bag" to 2
+      Then the subtotal is $119.96
+
+  Rule: Shipping is free from $100
+
+    Scenario Outline: Shipping with <quantity> leather bags
+      When I change the quantity of "Leather bag" to <quantity>
+      Then shipping is <shipping>
+      And the total is <total>
+
+      Examples:
+        | quantity | shipping | total   |
+        |        1 | $5.00    | $84.97  |
+        |        3 | Free     | $159.95 |
 ```
 
 Each scenario gets a new World, the `world` argument of its steps and hooks:
 
 ```ts filename="features/support/world.ts"
-import { setWorldConstructor } from "@cucumber/cucumber";
+import { setWorldConstructor, World } from "@cucumber/cucumber";
+import { Cart } from "../../src/cart.ts";
 
-export class GreetingWorld {
-  name = "";
-  formal = false;
-  greeting = "";
+export class ShopWorld extends World {
+  cart = new Cart();
 }
 
-setWorldConstructor(GreetingWorld);
+setWorldConstructor(ShopWorld);
 ```
 
 ```ts filename="features/support/hooks.ts"
-import { Before } from "@cucumber/cucumber";
-import type { GreetingWorld } from "./world.ts";
+import { After } from "@cucumber/cucumber";
+import type { ShopWorld } from "./world.ts";
 
-// Only for scenarios tagged @formal
-Before({ tags: "@formal" }, (world: GreetingWorld) => {
-  world.formal = true;
+// After each scenario, its cart as it ended, attached to its test
+After((world: ShopWorld) => {
+  world.attach(JSON.stringify(world.cart.lines), "application/json");
 });
 ```
 
-```ts filename="features/steps/greeting.ts"
+```ts filename="features/steps/cart.ts"
 import { Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "vitest";
-import type { GreetingWorld } from "../support/world.ts";
+import { Cart, formatPrice } from "../../src/cart.ts";
+import type { ShopWorld } from "../support/world.ts";
 
-Given("a visitor named {string}", (world: GreetingWorld, name: string) => {
-  world.name = name;
+Given("a cart with:", (world: ShopWorld, lines: string) => {
+  world.cart = new Cart(JSON.parse(lines));
 });
 
-When("they are greeted", (world: GreetingWorld) => {
-  world.greeting = world.formal ? `Good day, ${world.name}.` : `Hello, ${world.name}!`;
+When(
+  "I change the quantity of {string} to {int}",
+  (world: ShopWorld, product: string, quantity: number) => {
+    world.cart.setQuantity(product, quantity);
+  },
+);
+
+Then("the subtotal is {}", (world: ShopWorld, price: string) => {
+  expect(formatPrice(world.cart.subtotal)).toBe(price);
 });
 
-Then("the greeting is {string}", (world: GreetingWorld, text: string) => {
-  expect(world.greeting).toBe(text);
+Then("shipping is {}", (world: ShopWorld, price: string) => {
+  expect(world.cart.shipping === 0 ? "Free" : formatPrice(world.cart.shipping)).toBe(price);
+});
+
+Then("the total is {}", (world: ShopWorld, price: string) => {
+  expect(formatPrice(world.cart.total)).toBe(price);
 });
 ```
 
@@ -95,11 +123,23 @@ Then("the greeting is {string}", (world: GreetingWorld, text: string) => {
 
 ## Driving a browser with Playwright
 
-In node mode, launch the browser yourself: once per worker in `BeforeAll`, a fresh context per
-scenario in `Before`.
+The same feature file can drive a page of your app instead, in a browser you launch yourself: once
+per worker in `BeforeAll`, a fresh context per scenario in `Before`.
+
+```ts filename="features/support/world.ts"
+import { setWorldConstructor, World } from "@cucumber/cucumber";
+import type { BrowserContext, Page } from "@playwright/test";
+
+export class PlaywrightWorld extends World {
+  context!: BrowserContext;
+  page!: Page;
+}
+
+setWorldConstructor(PlaywrightWorld);
+```
 
 ```ts filename="features/support/hooks.ts"
-import { After, AfterAll, Before, BeforeAll } from "@cucumber/cucumber";
+import { After, AfterAll, Before, BeforeAll, Status } from "@cucumber/cucumber";
 import { chromium, type Browser } from "@playwright/test";
 import type { PlaywrightWorld } from "./world.ts";
 
@@ -118,23 +158,40 @@ Before(async (world: PlaywrightWorld) => {
   world.page = await world.context.newPage();
 });
 
-After(async (world: PlaywrightWorld) => {
+// A failed scenario's page as a screenshot, attached to its test
+After(async (world: PlaywrightWorld, { result }) => {
+  if (result?.status === Status.FAILED) {
+    world.attach(await world.page.screenshot(), "image/png");
+  }
   await world.context.close();
 });
 ```
 
-```ts filename="features/steps/pages.ts"
-import { Given, Then } from "@cucumber/cucumber";
+The steps open the cart page and use it as a user does, with Playwright's locators:
+
+```ts filename="features/steps/cart.ts"
+import { Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "@playwright/test";
+import { cartUrl } from "../support/cart.ts";
 import type { PlaywrightWorld } from "../support/world.ts";
 
-Given("I open {string}", async (world: PlaywrightWorld, url: string) => {
-  await world.page.goto(url);
+Given("a cart with:", async (world: PlaywrightWorld, lines: string) => {
+  // The cart page's address, with the lines it starts with
+  await world.page.goto(cartUrl(JSON.parse(lines)));
 });
 
-Then("the title is {string}", async (world: PlaywrightWorld, title: string) => {
-  await expect(world.page).toHaveTitle(title);
+When(
+  "I change the quantity of {string} to {int}",
+  async (world: PlaywrightWorld, product: string, quantity: number) => {
+    const line = world.page.getByRole("listitem", { name: product });
+    await line.getByRole("spinbutton", { name: "Quantity" }).fill(String(quantity));
+  },
+);
+
+Then("shipping is {}", async (world: PlaywrightWorld, price: string) => {
+  await expect(world.page.locator('dt:text-is("Shipping") + dd')).toHaveText(price);
 });
 ```
 
-To render components in a real page instead, use [browser mode](/modes/browser).
+The whole project, its page and every step: [`example/node-playwright`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-playwright). To
+render components in a real page instead, use [browser mode](/modes/browser).

@@ -1,17 +1,19 @@
 # Running
 
 ```bash
-npx vitest run
+npx vitest run features/cart/pricing.feature
 ```
 
 ```ansi
- [32m✓[39m features/greeting.feature [2m([22m[2m4 tests[22m[2m)[22m[32m 72[2mms[22m[39m
-   [32m✓[39m Greeting [2m(4)[22m
-     [32m✓[39m Saying hello[32m 9[2mms[22m[39m
-     [32m✓[39m Greeting <name> [2m(2)[22m
-       [32m✓[39m Greeting Ada[32m 1[2mms[22m[39m
-       [32m✓[39m Greeting Grace[32m 0[2mms[22m[39m
-     [32m✓[39m A formal greeting[32m 1[2mms[22m[39m[0m
+ [32m✓[39m features/cart/pricing.feature [2m([22m[2m4 tests[22m[2m)[22m[32m 56[2mms[22m[39m
+   [32m✓[39m Pricing [2m(4)[22m
+     [32m✓[39m A line costs its price times its quantity [2m(2)[22m
+       [32m✓[39m The subtotal[32m 16[2mms[22m[39m
+       [32m✓[39m Changing a quantity[32m 3[2mms[22m[39m
+     [32m✓[39m Shipping is free from $100 [2m(2)[22m
+       [32m✓[39m Shipping with <quantity> leather bags [2m(2)[22m
+         [32m✓[39m Shipping with 1 leather bags[32m 2[2mms[22m[39m
+         [32m✓[39m Shipping with 3 leather bags[32m 2[2mms[22m[39m
 ```
 
 `npx vitest` watches instead: a saved feature file, step definition or module one imports reruns
@@ -20,10 +22,10 @@ what depends on it.
 ## Filters
 
 ```bash
-npx vitest run features/greeting.feature      # one feature file
-npx vitest run features/greeting.feature:4    # the scenario at line 4
-npx vitest run --tagsFilter "@smoke"          # by Gherkin tag
-npx vitest run -t "Greeting > Saying hello"   # by name
+npx vitest run features/cart/pricing.feature      # one feature file
+npx vitest run features/cart/pricing.feature:15   # the scenario at line 15
+npx vitest run --tagsFilter "@smoke"              # by Gherkin tag
+npx vitest run -t "Pricing > Shipping"            # by name
 ```
 
 More, with retries, bail, watch mode and coverage: [Running and filtering](/guides/running).

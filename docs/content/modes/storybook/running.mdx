@@ -5,16 +5,19 @@ import { StorybookSidebar } from "../../../components/storybook-sidebar";
 ## In Vitest
 
 ```bash
-npx vitest run src/stories/Greeting.feature
+npx vitest run features/cart/pricing.feature
 ```
 
 ```ansi
- [32m✓[39m [30m[45m storybook (chromium) [49m[39m src/stories/Greeting.feature [2m([22m[2m3 tests[22m[2m)[22m[32m 47[2mms[22m[39m
-   [32m✓[39m Greeting [2m(3)[22m
-     [32m✓[39m Saying hello[32m 14[2mms[22m[39m
-     [32m✓[39m Greeting <name> [2m(2)[22m
-       [32m✓[39m Greeting Ada[32m 12[2mms[22m[39m
-       [32m✓[39m Greeting Grace[32m 11[2mms[22m[39m[0m
+ [32m✓[39m [30m[45m storybook (chromium) [49m[39m features/cart/pricing.feature [2m([22m[2m4 tests[22m[2m)[22m[33m 855[2mms[22m[39m
+   [32m✓[39m Pricing [2m(4)[22m
+     [32m✓[39m A line costs its price times its quantity [2m(2)[22m
+       [33m[2m✓[22m[39m The subtotal[33m 499[2mms[22m[39m
+       [32m✓[39m Changing a quantity[32m 121[2mms[22m[39m
+     [32m✓[39m Shipping is free from $100 [2m(2)[22m
+       [32m✓[39m Shipping with <quantity> leather bags [2m(2)[22m
+         [32m✓[39m Shipping with 1 leather bags[32m 101[2mms[22m[39m
+         [32m✓[39m Shipping with 3 leather bags[32m 105[2mms[22m[39m
 ```
 
 A feature file's story tests are listed as in the other modes, under the feature file, each in its
@@ -32,37 +35,66 @@ what it did (hooks aren't listed). A static build (`storybook build`) plays them
 no server.
 
 In the sidebar, each feature is a group of its own under the stories file's component, after that
-file's docs page and stories. Here two features run on `Header.stories.ts`, each naming it with a
-[stories file step](/guides/storybook/stories-and-steps#storybook-steps): `Header.feature` next to it, and
-`features/header/Session.feature`:
+file's docs page and stories, each Rule a group in it and each Outline a component. Here three
+features run on `Cart.stories.tsx`, each naming it with a
+[stories file step](/guides/storybook/stories-and-steps#storybook-steps):
 
 <StorybookSidebar
   tree={[
     {
       kind: "root",
-      name: "Example",
+      name: "Shop",
       children: [
         {
           kind: "group",
-          name: "Header",
+          name: "Cart",
           children: [
             { kind: "docs", name: "Docs" },
-            { kind: "story", name: "Logged In" },
-            { kind: "story", name: "Logged Out" },
+            { kind: "story", name: "Empty" },
+            { kind: "story", name: "With Items" },
             {
               kind: "group",
-              name: "Feature: Session",
+              name: "Feature: Checking out",
               children: [
-                { kind: "story", name: "Logging in" },
-                { kind: "story", name: "The user's name" },
+                { kind: "story", name: "An empty cart can't be checked out" },
+                { kind: "story", name: "Checking out the cart's lines" },
               ],
             },
             {
               kind: "group",
-              name: "Feature: Header",
+              name: "Feature: Lines",
               children: [
-                { kind: "story", name: "Logged in" },
-                { kind: "story", name: "Logged out" },
+                { kind: "story", name: "Removing a line" },
+                { kind: "story", name: "Removing every line" },
+                { kind: "story", name: "A cart with lines of the scenario's own" },
+              ],
+            },
+            {
+              kind: "group",
+              name: "Feature: Pricing",
+              children: [
+                {
+                  kind: "group",
+                  name: "A line costs its price times its quantity",
+                  children: [
+                    { kind: "story", name: "The subtotal" },
+                    { kind: "story", name: "Changing a quantity" },
+                  ],
+                },
+                {
+                  kind: "group",
+                  name: "Shipping is free from $100",
+                  children: [
+                    {
+                      kind: "component",
+                      name: "Shipping with <quantity> leather bags",
+                      children: [
+                        { kind: "story", name: "Shipping with 1 leather bags" },
+                        { kind: "story", name: "Shipping with 3 leather bags" },
+                      ],
+                    },
+                  ],
+                },
               ],
             },
           ],
@@ -82,10 +114,10 @@ tests it concerns again.
 In Vitest, as in the [other modes](/guides/running#filtering):
 
 ```bash
-npx vitest run src/stories/Greeting.feature      # every scenario of the feature
-npx vitest run src/stories/Greeting.feature:6    # the scenario at line 6
-npx vitest run --tagsFilter "@smoke"             # by Gherkin tag
-npx vitest run -t "Saying hello"                 # by name
+npx vitest run features/cart/pricing.feature      # every scenario of the feature
+npx vitest run features/cart/pricing.feature:9    # the scenario at line 9
+npx vitest run --tagsFilter "@smoke"              # by Gherkin tag
+npx vitest run -t "Changing a quantity"           # by name
 ```
 
 `--tagsFilter` reads a scenario's test tags. Storybook's sidebar tag filter and the addon's `tags`
@@ -102,6 +134,12 @@ A scenario the addon's `tags` leave out is a skipped test in Vitest.
 A scenario's Gherkin tags are its story's tags, and its test's but Storybook's own:
 `@tag(!dev)` keeps a scenario out of the sidebar, `@tag(!test)` out of story tests, and neither is
 a Vitest tag. Both sets, and how to write them: [Storybook tags](/guides/storybook/tags).
+
+We recommend plain tags in a Storybook project, `@tag(smoke)` over `@smoke`:
+
+- Storybook and Vitest both name tags without `@` (the sidebar's filter, `--tagsFilter smoke`).
+- Storybook's `!` rule can take them off (`@tag(!smoke)`), which it can't do for `@smoke`
+  ([Why](/guides/storybook/tags#why-smoke-cant-be-taken-off)).
 
 ## Vitest and Storybook's UI
 

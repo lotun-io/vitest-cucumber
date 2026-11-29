@@ -3,12 +3,18 @@
 Each example is a project of its own in the repository's
 [`example/`](https://github.com/lotun-io/vitest-cucumber/tree/main/example) folder.
 
-| Example | Shows |
-| ------- | ----- |
-| [`example/node`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node) | Node mode: steps, a tagged hook, a custom World (each an arrow function taking it as `world`), Backgrounds, Outlines and Rules |
-| [`example/node-playwright`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-playwright) | Node mode driving a browser with Playwright (`BeforeAll` launches it, `Before` opens a page) |
-| [`example/browser`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/browser) | Browser mode: steps that render and read the page |
-| [`example/storybook`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/storybook) | Storybook: feature files as stories |
+Every example tests the same small shopping cart: lines of a product, a price and a quantity, a
+quantity changed or a line removed, a subtotal, shipping ($5.00, free from $100) and a total. Its
+feature files are in `features/` at the project's root, the same Gherkin where the modes allow:
+node's, browser's and node-playwright's `features/cart/` are the same files, Storybook's have its
+Storybook steps too.
+
+| Example | Its cart | Shows |
+| ------- | -------- | ----- |
+| [`example/node`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node) | a module (`src/cart.ts`), and a card payment's rules (`src/payment.ts`) | Node mode: a custom World holding the cart, steps and a hook taking it as `world`, a Background, Rules, Outlines, data tables, a JSON attachment |
+| [`example/browser`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/browser) | DOM code rendered into the page (`src/cart.ts`) | Browser mode: steps on Vitest's `page` and `expect.element`, taking only their arguments |
+| [`example/node-playwright`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-playwright) | a static page (`app/cart.html`), its lines from the address | Node mode driving a browser with Playwright: `BeforeAll` launches it, `Before` opens a page, `After` attaches a failed scenario's screenshot |
+| [`example/storybook`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/storybook) | a cart and a card payment on [Chakra UI](https://chakra-ui.com) | Storybook: scenarios as stories, `fn()` spies, an unmounted story mounted with args of a scenario's own, the features on each stories file's docs page |
 
 Run one:
 

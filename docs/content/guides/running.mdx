@@ -9,46 +9,62 @@ see [Options](/reference/options#cucumbers-options).
 
 Each feature file is a Vitest test file:
 
-| Gherkin                   | Vitest                                     |
-| ------------------------- | ------------------------------------------ |
-| `Feature`                 | a suite                                    |
-| `Rule`                    | a suite inside it                          |
-| `Scenario Outline`        | a suite, named as written (`<input>` kept) |
-| `Scenario`, Examples row  | a test                                     |
+| Gherkin                  | Vitest                                        |
+| ------------------------ | --------------------------------------------- |
+| `Feature`                | a suite                                       |
+| `Rule`                   | a suite inside it                             |
+| `Scenario Outline`       | a suite, named as written (`<quantity>` kept) |
+| `Scenario`, Examples row | a test                                        |
 
-```gherkin filename="features/arithmetic.feature"
-Feature: Arithmetic
+```gherkin filename="features/cart/pricing.feature"
+Feature: Pricing
 
-  Scenario: Adding
-    Given a value of 2
-    When I add 3
-    Then the value should be 5
+  Background:
+    Given a cart with:
+      """json
+      [
+        { "product": "Leather bag", "price": 39.99, "quantity": 1 },
+        { "product": "Bamboo case", "price": 19.99, "quantity": 2 }
+      ]
+      """
 
-  Rule: Doubling
+  Rule: A line costs its price times its quantity
 
-    Scenario Outline: Doubling <input>
-      Given a value of <input>
-      When I double it
-      Then the value should be <output>
+    @smoke
+    Scenario: The subtotal
+      Then the subtotal is $79.97
+
+    Scenario: Changing a quantity
+      When I change the quantity of "Leather bag" to 2
+      Then the subtotal is $119.96
+
+  Rule: Shipping is free from $100
+
+    Scenario Outline: Shipping with <quantity> leather bags
+      When I change the quantity of "Leather bag" to <quantity>
+      Then shipping is <shipping>
+      And the total is <total>
 
       Examples:
-        | input | output |
-        | 3     | 6      |
-        | 5     | 10     |
+        | quantity | shipping | total   |
+        |        1 | $5.00    | $84.97  |
+        |        3 | Free     | $159.95 |
 ```
 
 ```bash
-npx vitest run
+npx vitest run features/cart/pricing.feature
 ```
 
 ```ansi
- [32m✓[39m features/arithmetic.feature [2m([22m[2m3 tests[22m[2m)[22m[32m 70[2mms[22m[39m
-   [32m✓[39m Arithmetic [2m(3)[22m
-     [32m✓[39m Adding[32m 8[2mms[22m[39m
-     [32m✓[39m Doubling [2m(2)[22m
-       [32m✓[39m Doubling <input> [2m(2)[22m
-         [32m✓[39m Doubling 3[32m 1[2mms[22m[39m
-         [32m✓[39m Doubling 5[32m 1[2mms[22m[39m[0m
+ [32m✓[39m features/cart/pricing.feature [2m([22m[2m4 tests[22m[2m)[22m[32m 56[2mms[22m[39m
+   [32m✓[39m Pricing [2m(4)[22m
+     [32m✓[39m A line costs its price times its quantity [2m(2)[22m
+       [32m✓[39m The subtotal[32m 16[2mms[22m[39m
+       [32m✓[39m Changing a quantity[32m 3[2mms[22m[39m
+     [32m✓[39m Shipping is free from $100 [2m(2)[22m
+       [32m✓[39m Shipping with <quantity> leather bags [2m(2)[22m
+         [32m✓[39m Shipping with 1 leather bags[32m 2[2mms[22m[39m
+         [32m✓[39m Shipping with 3 leather bags[32m 2[2mms[22m[39m
 ```
 
 Vitest lists every scenario when a run has one test file, and one line per file when it has more.
@@ -67,16 +83,16 @@ more `Examples` (and tags on them), data tables, doc strings, a `# language:` he
 ## Filtering
 
 ```bash
-npx vitest run features/cart.feature             # one feature file
-npx vitest run features/cart.feature:12          # the scenario, outline or example row at line 12
-npx vitest run --tagsFilter "@smoke && !@slow"   # by Gherkin tag expression
-npx vitest run -t "Cart > Checkout"              # by name: feature > rule > outline > scenario
+npx vitest run features/cart/pricing.feature      # one feature file
+npx vitest run features/cart/pricing.feature:15   # the scenario, outline or example row at line 15
+npx vitest run --tagsFilter "@smoke && !@slow"    # by Gherkin tag expression
+npx vitest run -t "Pricing > Shipping"            # by name: feature > rule > outline > scenario
 ```
 
 - **[By line](https://vitest.dev/guide/filtering#filtering-by-line-number)**: a scenario's line runs
   it, an outline's line runs all its examples, an example row's line runs that row. A line with no
   scenario fails with
-  `No test found in features/cart.feature in line 12`.
+  `No test found in features/cart/pricing.feature in line 2`.
 - **[By tag](https://vitest.dev/guide/filtering#filtering-by-tags)**: Gherkin tags are Vitest
   [tags](https://vitest.dev/guide/test-tags), `@` included, and inherited as in Cucumber (a
   Feature's, a Rule's and an Examples block's tags apply to their scenarios). You don't need to
@@ -86,13 +102,13 @@ npx vitest run -t "Cart > Checkout"              # by name: feature > rule > out
   expression words too: `"@smoke and not @slow"` is the same as `"@smoke && !@slow"`, and works as
   it is in a hook's `tags` ([Hooks](/guides/support-code#hooks)).
 - **[By name](https://vitest.dev/guide/filtering#filtering-by-test-name)**: `-t` matches the full
-  name, so `-t "Arithmetic > Doubling"` runs every scenario of that rule.
+  name, so `-t "Pricing > Shipping"` runs every scenario of the rule "Shipping is free from $100".
 
 To list the scenarios without running them, each at its line, with the same filters:
 
 ```bash
 npx vitest list
-npx vitest list features/cart.feature:12 --tagsFilter "@smoke"
+npx vitest list features/cart/pricing.feature:15 --tagsFilter "@smoke"
 ```
 
 ## Tag options
@@ -120,10 +136,10 @@ Gherkin writes every tag with an `@`. To give a scenario a tag without one, as V
 and definitions name tags (`slow`, not `@slow`), write it `@tag(<name>)`: the scenario has the tag
 `<name>`, what's inside the parentheses, in every mode.
 
-```gherkin filename="features/cart.feature"
+```gherkin filename="features/cart/pricing.feature"
 @tag(slow)
-Scenario: Paying with a voucher
-  Given a cart with 3 items
+Scenario: The subtotal
+  Then the subtotal is $79.97
 ```
 
 ```bash
@@ -137,6 +153,19 @@ test: { tags: [{ name: "slow", timeout: 30_000 }] },
 It's that tag for cucumber too: a hook's tag expression names it, `Before({ tags: "slow" }, …)`,
 and cucumber's messages show it. In Storybook, `@tag(<name>)` is also how you write
 [Storybook's own tags](/guides/storybook/tags) (`@tag(!dev)`).
+
+`@tag(!<name>)` takes the tag `<name>` off a test, in every mode. A test's tags are its scenario's
+in order (the feature's, the rule's, its own, its `Examples` block's), as Storybook combines a
+story's:
+
+- a feature's `@tag(slow)` and one scenario's `@tag(!slow)`: that scenario's test isn't `slow`, the
+  others are;
+- a later `@tag(slow)` puts it back;
+- a tag with `!` is never a test's tag;
+- a plain `@slow` can't be taken off: `@tag(!slow)` takes off `slow`, not `@slow`.
+
+Cucumber's hooks and messages keep the scenario's tags as written, `slow` and `!slow` both: only
+the test's tags are combined.
 
 The name can't have a space or an `@`: Gherkin refuses a tag with a space ("A tag may not contain
 whitespace", the feature file fails), and starts a new tag at every `@`, so `@tag(!@smoke)` is two

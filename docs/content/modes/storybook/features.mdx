@@ -4,50 +4,64 @@ import { FileTree } from "nextra/components";
 
 A feature file names the stories it runs on with two steps of yours: its Background names its
 **stories file**, and each scenario names its **story**. Each scenario becomes a story that renders
-that story, then plays the scenario's steps. Keep feature files next to their stories files, as here,
-or in `features/`:
+that story, then plays the scenario's steps. Keep feature files in `features/`, as here, or next to
+their stories files (then named relative to the feature: `Given the stories of "./Cart.stories.tsx"`):
 
 <FileTree>
-  <FileTree.Folder name="src" defaultOpen>
-    <FileTree.Folder name="stories" defaultOpen>
-      <FileTree.File name="Greeting.feature" />
-      <FileTree.File name="Greeting.stories.ts" />
-      <FileTree.File name="Greeting.tsx" />
-    </FileTree.Folder>
-  </FileTree.Folder>
   <FileTree.Folder name="features" defaultOpen>
+    <FileTree.Folder name="cart" defaultOpen>
+      <FileTree.File name="pricing.feature" />
+    </FileTree.Folder>
     <FileTree.Folder name="steps" defaultOpen>
-      <FileTree.File name="steps.ts" />
+      <FileTree.File name="cart.ts" />
       <FileTree.File name="stories.ts" />
     </FileTree.Folder>
     <FileTree.Folder name="support" defaultOpen>
       <FileTree.File name="world.ts" />
     </FileTree.Folder>
   </FileTree.Folder>
+  <FileTree.Folder name="src" defaultOpen>
+    <FileTree.Folder name="components" defaultOpen>
+      <FileTree.File name="Cart.stories.tsx" />
+      <FileTree.File name="Cart.tsx" />
+    </FileTree.Folder>
+  </FileTree.Folder>
 </FileTree>
 
 ## The feature
 
-```gherkin filename="src/stories/Greeting.feature"
-Feature: Greeting
+The same rules as [node mode's](/modes/node/features), on a cart component's stories:
+
+```gherkin filename="features/cart/pricing.feature"
+Feature: Pricing
 
   Background:
-    Given the stories of "./Greeting.stories.ts"
+    Given the stories of "src/components/Cart.stories.tsx"
 
-  Scenario: Saying hello
-    Given the "Ada" story
-    When I click the "Say hello" button
-    Then I see the text "Hello, Ada!"
+  Rule: A line costs its price times its quantity
 
-  Scenario Outline: Greeting <name>
-    Given the "<name>" story
-    When I click the "Say hello" button
-    Then I see the text "Hello, <name>!"
+    @smoke
+    Scenario: The subtotal
+      Given the "WithItems" story
+      Then the subtotal is $79.97
 
-    Examples:
-      | name  |
-      | Ada   |
-      | Grace |
+    Scenario: Changing a quantity
+      Given the "WithItems" story
+      When I change the quantity of "Leather bag" to 2
+      Then the subtotal is $119.96
+
+  Rule: Shipping is free from $100
+
+    Scenario Outline: Shipping with <quantity> leather bags
+      Given the "WithItems" story
+      When I change the quantity of "Leather bag" to <quantity>
+      Then shipping is <shipping>
+      And the total is <total>
+
+      Examples:
+        | quantity | shipping | total   |
+        |        1 | $5.00    | $84.97  |
+        |        3 | Free     | $159.95 |
 ```
 
 ## Its stories file
@@ -55,22 +69,30 @@ Feature: Greeting
 Your stories file stays as it is: each scenario renders the story it names, with its `args`,
 `render` and `decorators`, and the meta's.
 
-```ts filename="src/stories/Greeting.stories.ts"
+```tsx filename="src/components/Cart.stories.tsx"
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
-import { Greeting } from "./Greeting";
+import { Cart } from "./Cart";
 
 const meta = {
-  title: "Example/Greeting",
-  component: Greeting,
-  args: { name: "World", onGreet: fn() },
-} satisfies Meta<typeof Greeting>;
+  title: "Shop/Cart",
+  component: Cart,
+  args: { onCheckout: fn() },
+} satisfies Meta<typeof Cart>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Ada: Story = { args: { name: "Ada" } };
-export const Grace: Story = { args: { name: "Grace" } };
+export const Empty: Story = {};
+
+export const WithItems: Story = {
+  args: {
+    lines: [
+      { product: "Leather bag", price: 39.99, quantity: 1 },
+      { product: "Bamboo case", price: 19.99, quantity: 2 },
+    ],
+  },
+};
 ```
 
 ## The Storybook steps
@@ -85,17 +107,18 @@ Given("the stories of {storybook:storiesFile}", (_file: string) => {});
 Given("the {storybook:story} story", (_story: string) => {});
 ```
 
-- Write the values **in quotes**: `Given the "Ada" story`.
-- The **stories file step** goes once in the Background, relative to the feature with `./` or
-  `../`, else from the project's root (`src/Greeting.stories.ts`).
-- **Every scenario names its story**, an export of the stories file; `"default"` is the meta.
+- Write the values **in quotes**: `Given the "WithItems" story`.
+- The **stories file step** goes once in the Background, from the project's root
+  (`src/components/Cart.stories.tsx`), or relative to the feature with `./` or `../`.
+- **Every scenario names its story**, an export of the stories file. `"default"` is the meta.
 
 All the rules, unmounted stories and the errors:
 [Storybook steps](/guides/storybook/stories-and-steps#storybook-steps).
 
 ## Steps for stories
 
-Steps use the running story's context, from `story()`. Give your World a getter for it:
+Storybook has rendered the story when its steps run, so the steps use it as a user does, through the
+running story's context, from `story()`. Give your World a getter for it:
 
 ```ts filename="features/support/world.ts"
 import { setWorldConstructor, World } from "@cucumber/cucumber";
@@ -111,23 +134,46 @@ export class StoryWorld extends World {
 setWorldConstructor(StoryWorld);
 ```
 
-```ts filename="features/steps/steps.ts"
+```ts filename="features/steps/cart.ts"
 import { Then, When } from "@cucumber/cucumber";
-import { expect } from "storybook/test";
+import { expect, within } from "storybook/test";
 import type { StoryWorld } from "../support/world.ts";
 
-When("I click the {string} button", async (world: StoryWorld, name: string) => {
-  const { canvas, userEvent } = world.story;
-  await userEvent.click(canvas.getByRole("button", { name }));
+/** The cart's line of `product`. */
+const line = (world: StoryWorld, product: string) =>
+  within(world.story.canvas.getByRole("listitem", { name: product }));
+
+/** The amount the summary shows for `label` (Subtotal, Shipping, Total). */
+const amount = (world: StoryWorld, label: string) =>
+  world.story.canvas.getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
+
+When(
+  "I change the quantity of {string} to {int}",
+  async (world: StoryWorld, product: string, quantity: number) => {
+    const { userEvent } = world.story;
+    const input = line(world, product).getByRole("spinbutton", { name: "Quantity" });
+    await userEvent.clear(input);
+    await userEvent.type(input, String(quantity));
+    await userEvent.tab();
+  },
+);
+
+Then("the subtotal is {}", async (world: StoryWorld, price: string) => {
+  await expect(amount(world, "Subtotal")).toBe(price);
 });
 
-Then("I see the text {string}", async (world: StoryWorld, text: string) => {
-  await expect(world.story.canvas.getByText(text)).toBeVisible();
+Then("shipping is {}", async (world: StoryWorld, price: string) => {
+  await expect(amount(world, "Shipping")).toBe(price);
+});
+
+Then("the total is {}", async (world: StoryWorld, price: string) => {
+  await expect(amount(world, "Total")).toBe(price);
 });
 ```
 
-Import `expect` and `userEvent` from `storybook/test`, not from Vitest: the same steps run in
-Storybook's UI, where there is no Vitest.
+Import `expect` and `within` from `storybook/test`, not from Vitest: the same steps run in
+Storybook's UI, where there is no Vitest. The whole project, its components and every step:
+[`example/storybook`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/storybook).
 
 ## In depth
 

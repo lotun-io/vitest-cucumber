@@ -8,57 +8,92 @@ A feature file and its steps, as in the other modes, with the page at hand: `doc
 
 <FileTree>
   <FileTree.Folder name="features" defaultOpen>
-    <FileTree.Folder name="steps" defaultOpen>
-      <FileTree.File name="greeting.ts" />
+    <FileTree.Folder name="cart" defaultOpen>
+      <FileTree.File name="pricing.feature" />
     </FileTree.Folder>
-    <FileTree.File name="greeting.feature" />
+    <FileTree.Folder name="steps" defaultOpen>
+      <FileTree.File name="cart.ts" />
+    </FileTree.Folder>
+  </FileTree.Folder>
+  <FileTree.Folder name="src" defaultOpen>
+    <FileTree.File name="cart.ts" />
   </FileTree.Folder>
   <FileTree.File name="vitest.config.ts" />
 </FileTree>
 
 ## Steps against the page
 
-The same scenarios as [node mode's](/modes/node/features), their steps rendering and clicking in the
-page:
+The same feature file as [node mode's](/modes/node/features), its steps rendering the cart into the
+page and using it as a user does. The cart is `src/cart.ts`'s `renderCart`, the code under test: DOM
+code that renders its lines, their subtotal, shipping and total ([`example/browser`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/browser)
+has it all).
 
-```gherkin filename="features/greeting.feature"
-Feature: Greeting
+```gherkin filename="features/cart/pricing.feature"
+Feature: Pricing
 
-  @smoke
-  Scenario: Saying hello
-    Given a visitor named "Ada"
-    When they are greeted
-    Then the greeting is "Hello, Ada!"
+  Background:
+    Given a cart with:
+      """json
+      [
+        { "product": "Leather bag", "price": 39.99, "quantity": 1 },
+        { "product": "Bamboo case", "price": 19.99, "quantity": 2 }
+      ]
+      """
 
-  Scenario Outline: Greeting <name>
-    Given a visitor named "<name>"
-    When they are greeted
-    Then the greeting is "<greeting>"
+  Rule: A line costs its price times its quantity
 
-    Examples:
-      | name  | greeting      |
-      | Ada   | Hello, Ada!   |
-      | Grace | Hello, Grace! |
+    @smoke
+    Scenario: The subtotal
+      Then the subtotal is $79.97
+
+    Scenario: Changing a quantity
+      When I change the quantity of "Leather bag" to 2
+      Then the subtotal is $119.96
+
+  Rule: Shipping is free from $100
+
+    Scenario Outline: Shipping with <quantity> leather bags
+      When I change the quantity of "Leather bag" to <quantity>
+      Then shipping is <shipping>
+      And the total is <total>
+
+      Examples:
+        | quantity | shipping | total   |
+        |        1 | $5.00    | $84.97  |
+        |        3 | Free     | $159.95 |
 ```
 
-```ts filename="features/steps/greeting.ts"
+The cart is the page's, so these steps keep nothing on the World and take only their arguments:
+
+```ts filename="features/steps/cart.ts"
 import { Given, Then, When } from "@cucumber/cucumber";
 import { expect } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
+import { renderCart } from "../../src/cart.ts";
 
-Given("a visitor named {string}", (name: string) => {
-  document.body.innerHTML = `<button>Say hello</button><p hidden>Hello, ${name}!</p>`;
-  document.querySelector("button")!.onclick = () => {
-    document.querySelector("p")!.hidden = false;
-  };
+/** The amount the summary shows for `label` (Subtotal, Shipping, Total). */
+const amount = (label: string) =>
+  page.getByText(label, { exact: true }).element().nextElementSibling?.textContent;
+
+Given("a cart with:", (lines: string) => {
+  renderCart(document.body, JSON.parse(lines));
 });
 
-When("they are greeted", async () => {
-  await userEvent.click(page.getByRole("button", { name: "Say hello" }));
+When("I change the quantity of {string} to {int}", async (product: string, quantity: number) => {
+  const line = page.getByRole("listitem", { name: product });
+  await line.getByRole("spinbutton", { name: "Quantity" }).fill(String(quantity));
 });
 
-Then("the greeting is {string}", async (text: string) => {
-  await expect.element(page.getByText(text)).toBeVisible();
+Then("the subtotal is {}", (price: string) => {
+  expect(amount("Subtotal")).toBe(price);
+});
+
+Then("shipping is {}", (price: string) => {
+  expect(amount("Shipping")).toBe(price);
+});
+
+Then("the total is {}", (price: string) => {
+  expect(amount("Total")).toBe(price);
 });
 ```
 

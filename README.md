@@ -18,12 +18,12 @@ npm install -D @lotun/vitest-cucumber@beta @cucumber/cucumber vitest
 
 - [Node mode](https://lotun-io.github.io/vitest-cucumber/modes/node): steps run in Vitest's workers. For logic, APIs, or driving a browser with Playwright.
 - [Browser mode](https://lotun-io.github.io/vitest-cucumber/modes/browser): the same steps run in a real page, with Vitest's browser mode.
-- [Storybook](https://lotun-io.github.io/vitest-cucumber/modes/storybook): each scenario is a story on the stories file its feature names (`Given the stories of "./Login.stories.ts"`).
+- [Storybook](https://lotun-io.github.io/vitest-cucumber/modes/storybook): each scenario is a story on the stories file its feature names (`Given the stories of "src/components/Cart.stories.tsx"`).
 
 ## Features
 
 - [Uses the official `@cucumber/cucumber` package](https://lotun-io.github.io/vitest-cucumber/guides/support-code#what-works): your steps, hooks and World import from it, with Cucumber's API unchanged
-- [The World as an arrow function's first argument](https://lotun-io.github.io/vitest-cucumber/guides/support-code#world-in-an-arrow-function): name it `world`, in steps and hooks, typed (`Given("a cart with {string}", (world: CartWorld, item: string) => …)`)
+- [The World as an arrow function's first argument](https://lotun-io.github.io/vitest-cucumber/guides/support-code#world-in-an-arrow-function): name it `world`, in steps and hooks, typed (`When("I remove {string}", (world: Cart, product: string) => …)`)
 - [Plain tag names](https://lotun-io.github.io/vitest-cucumber/guides/running#plain-tag-names): `@tag(slow)` is Vitest's and Storybook's tag `slow`, and in Storybook `@tag(!dev)` keeps a scenario out of the sidebar
 - [Every scenario, and every row of a Scenario Outline, is a Vitest test](https://lotun-io.github.io/vitest-cucumber/guides/running#how-scenarios-become-tests)
 - [Scenarios as Storybook stories](https://lotun-io.github.io/vitest-cucumber/modes/storybook): played in Vitest, in Storybook's UI and in static builds, with [a stories file's features on its docs page](https://lotun-io.github.io/vitest-cucumber/guides/storybook/docs)
@@ -46,30 +46,43 @@ export default defineConfig({
 ```
 
 ```gherkin
-# features/greeting.feature
-Feature: Greeting
+# features/cart.feature
+Feature: Cart
 
-  Scenario: Saying hello
-    Given a visitor named "Ada"
-    When they are greeted
-    Then the greeting is "Hello, Ada!"
+  Scenario: Removing a line
+    Given a cart with:
+      """json
+      [
+        { "product": "Leather bag", "price": 39.99, "quantity": 1 },
+        { "product": "Bamboo case", "price": 19.99, "quantity": 2 }
+      ]
+      """
+    When I remove "Bamboo case"
+    Then the cart has 1 item
 ```
 
 ```ts
-// features/steps/greeting.ts
-import { Given, type IWorld, Then, When } from "@cucumber/cucumber";
+// features/steps/cart.ts
+import { Given, setWorldConstructor, Then, When, World } from "@cucumber/cucumber";
 import { expect } from "vitest";
 
-Given("a visitor named {string}", (world: IWorld, name: string) => {
-  world.name = name;
+class Cart extends World {
+  lines: { product: string; price: number; quantity: number }[] = [];
+}
+
+setWorldConstructor(Cart);
+
+Given("a cart with:", (world: Cart, lines: string) => {
+  world.lines = JSON.parse(lines);
 });
 
-When("they are greeted", (world: IWorld) => {
-  world.greeting = `Hello, ${world.name}!`;
+When("I remove {string}", (world: Cart, product: string) => {
+  world.lines = world.lines.filter((line) => line.product !== product);
 });
 
-Then("the greeting is {string}", (world: IWorld, text: string) => {
-  expect(world.greeting).toBe(text);
+Then("the cart has {int} item(s)", (world: Cart, count: number) => {
+  const items = world.lines.reduce((sum, line) => sum + line.quantity, 0);
+  expect(items).toBe(count);
 });
 ```
 
@@ -83,6 +96,8 @@ typed for a `world` argument too:
 ```bash
 $ npx vitest
 ```
+
+The same cart in every mode, as a project of its own: [Examples](https://lotun-io.github.io/vitest-cucumber/examples).
 
 ## License
 

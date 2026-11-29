@@ -161,6 +161,41 @@ When("I mount the story", async (world: StoryWorld) => {
 The plugin never mounts an unmounted story itself. In Storybook's UI, a story that ends without being
 mounted fails (Storybook's `NoStoryMountedError`).
 
+### With args of the scenario's own
+
+A mounting step can give the story args of the scenario's own, as JSON in a doc string:
+
+```gherkin
+Scenario: A cart with lines of its own
+  Given the unmounted "Empty" story
+  When I mount the story with the args:
+    """json
+    { "lines": [{ "product": "Linen shirt", "price": 49, "quantity": 2 }] }
+    """
+  Then the cart has 2 items
+```
+
+The step spreads them over the story's own args and mounts its component. In React, `mount` renders
+the element it's given:
+
+```ts filename="features/steps/stories.ts"
+import { When } from "@cucumber/cucumber";
+import { createElement } from "react";
+import type { StoryWorld } from "../support/world.ts";
+
+When("I mount the story with the args:", async (world: StoryWorld, json: string) => {
+  const { mount, component, args } = world.story;
+  if (!component) {
+    throw new Error("The story has no component to mount");
+  }
+  await mount(createElement(component, { ...args, ...JSON.parse(json) }));
+});
+```
+
+- The values come as JSON gives them, numbers as numbers: the step converts nothing.
+- One step mounts any story, whatever its component.
+- A function arg, such as a `fn()` spy, can't be written in JSON: it stays the story's own.
+
 ## Steps for stories
 
 Steps use the running story's context, from `story()`, through a getter on your World

@@ -10,16 +10,23 @@ your steps run with Cucumber's own semantics (step matching, hooks, World, timeo
 
 ```gherkin filename="features/cart.feature"
 Feature: Cart
-  Scenario: Adding an item
-    Given an empty cart
-    When I add "apples"
+
+  Scenario: Removing a line
+    Given a cart with:
+      """json
+      [
+        { "product": "Leather bag", "price": 39.99, "quantity": 1 },
+        { "product": "Bamboo case", "price": 19.99, "quantity": 2 }
+      ]
+      """
+    When I remove "Bamboo case"
     Then the cart has 1 item
 ```
 
 ```ansi
- [32m✓[39m features/cart.feature [2m([22m[2m1 test[22m[2m)[22m[32m 65[2mms[22m[39m
+ [32m✓[39m features/cart.feature [2m([22m[2m1 test[22m[2m)[22m[32m 34[2mms[22m[39m
    [32m✓[39m Cart [2m(1)[22m
-     [32m✓[39m Adding an item[32m 9[2mms[22m[39m[0m
+     [32m✓[39m Removing a line[32m 10[2mms[22m[39m
 ```
 
 ## Three ways to run
@@ -38,9 +45,9 @@ All three use the same plugin, the same `@cucumber/cucumber` imports and the sam
 
   ```bash
   npx vitest run features/cart.feature             # one feature file
-  npx vitest run features/cart.feature:2           # the scenario, outline or example row at line 2
+  npx vitest run features/cart.feature:3           # the scenario, outline or example row at line 3
   npx vitest run --tagsFilter "@smoke && !@slow"   # by Gherkin tag expression
-  npx vitest run -t "Cart > Adding an item"        # by name: feature > rule > outline > scenario
+  npx vitest run -t "Cart > Removing a line"       # by name: feature > rule > outline > scenario
   ```
 
 - **[Watch mode](/guides/running#watch-mode)**: editing a feature file, a step definition or
@@ -59,8 +66,8 @@ function whose first parameter is named `world` gets the World as that argument,
 hooks, typed. Cucumber's `this` works as before.
 
 ```ts filename="features/steps/cart.ts"
-Given("a cart with {string}", (world: CartWorld, item: string) => {
-  world.items.push(item);
+When("I remove {string}", (world: Cart, product: string) => {
+  world.lines = world.lines.filter((line) => line.product !== product);
 });
 ```
 
