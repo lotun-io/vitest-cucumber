@@ -13,8 +13,8 @@ catalogs:
       specifier: ^42.0.1
       version: 42.0.1
     '@cucumber/messages':
-      specifier: ^34.2.1
-      version: 34.2.1
+      specifier: ^35.0.0
+      version: 35.0.0
     '@types/node':
       specifier: ^26.6.11
       version: 26.6.11
@@ -65,7 +65,7 @@ importers:
     dependencies:
       '@cucumber/core':
         specifier: 0.10.0
-        version: 0.10.0(@cucumber/cucumber-expressions@20.2.0)(@cucumber/messages@34.2.1)(@cucumber/query@16.4.0(@cucumber/messages@34.2.1))(@cucumber/tag-expressions@11.2.0)
+        version: 0.10.0(@cucumber/cucumber-expressions@20.2.0)(@cucumber/messages@35.0.0)(@cucumber/query@16.4.0(@cucumber/messages@35.0.0))(@cucumber/tag-expressions@11.2.0)
       '@cucumber/cucumber-expressions':
         specifier: ^20.2.0
         version: 20.2.0
@@ -74,10 +74,10 @@ importers:
         version: 42.0.1
       '@cucumber/messages':
         specifier: 'catalog:'
-        version: 34.2.1
+        version: 35.0.0
       '@cucumber/query':
         specifier: ^16.4.0
-        version: 16.4.0(@cucumber/messages@34.2.1)
+        version: 16.4.0(@cucumber/messages@35.0.0)
       '@cucumber/tag-expressions':
         specifier: ^11.2.0
         version: 11.2.0
@@ -473,6 +473,9 @@ packages:
 
   '@cucumber/messages@34.2.1':
     resolution: {integrity: sha512-aj2iCAG9ZOpMVcMxcgShifv5fbR96b7SMgdWcPXXh2QbFp7OEcAnQ5MC5YfWUDSDasmw7FU5NJEsOrXdTQOU1A==}
+
+  '@cucumber/messages@35.0.0':
+    resolution: {integrity: sha512-lubB5srgXxXwz9uVIJXdk4dm+CdKj7qfrGNHqFvlBtt4wrUb9413KBOJUpdUWTasJmQe9pYAa2rYNIl3yfW4Ag==}
 
   '@cucumber/pretty-formatter@4.1.0':
     resolution: {integrity: sha512-cbdb494+X3nHxvP34sbyia7CeVIkqs0K3+LWpsF8szCSUVYOxhmbP66H/Yd7f6yr2BhKLmkDokyEX24VAyOstA==}
@@ -4941,11 +4944,11 @@ snapshots:
 
   '@cucumber/compatibility-kit@31.0.2': {}
 
-  '@cucumber/core@0.10.0(@cucumber/cucumber-expressions@20.2.0)(@cucumber/messages@34.2.1)(@cucumber/query@16.4.0(@cucumber/messages@34.2.1))(@cucumber/tag-expressions@11.2.0)':
+  '@cucumber/core@0.10.0(@cucumber/cucumber-expressions@20.2.0)(@cucumber/messages@35.0.0)(@cucumber/query@16.4.0(@cucumber/messages@35.0.0))(@cucumber/tag-expressions@11.2.0)':
     dependencies:
       '@cucumber/cucumber-expressions': 20.2.0
-      '@cucumber/messages': 34.2.1
-      '@cucumber/query': 16.4.0(@cucumber/messages@34.2.1)
+      '@cucumber/messages': 35.0.0
+      '@cucumber/query': 16.4.0(@cucumber/messages@35.0.0)
       '@cucumber/tag-expressions': 11.2.0
 
   '@cucumber/cucumber-expressions@20.1.0':
@@ -5030,6 +5033,8 @@ snapshots:
 
   '@cucumber/messages@34.2.1': {}
 
+  '@cucumber/messages@35.0.0': {}
+
   '@cucumber/pretty-formatter@4.1.0(@cucumber/messages@34.2.1)':
     dependencies:
       '@cucumber/messages': 34.2.1
@@ -5045,6 +5050,12 @@ snapshots:
   '@cucumber/query@16.4.0(@cucumber/messages@34.2.1)':
     dependencies:
       '@cucumber/messages': 34.2.1
+      '@teppeis/multimaps': 3.0.0
+      lodash.sortby: 4.7.0
+
+  '@cucumber/query@16.4.0(@cucumber/messages@35.0.0)':
+    dependencies:
+      '@cucumber/messages': 35.0.0
       '@teppeis/multimaps': 3.0.0
       lodash.sortby: 4.7.0
 
