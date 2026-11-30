@@ -30,24 +30,30 @@ export interface Indexer {
  * has its own story's entry alone instead, hidden (`brokenFeatureStories`: a docs page attached to
  * it, `<Meta of={…}>`, still finds it, or the index would fail on the page and Vitest not start):
  * only its story tests fail, with the error (its module's suite throws it: `storiesModule`), as a
- * broken feature file's tests do in node and browser mode.
+ * broken feature file's tests do in node and browser mode. What it gives Storybook is kept, so
+ * `storybook dev`'s watch tells the index only of the features whose entries a save changed
+ * (`./indexedFeatures.ts`).
  */
 export const featureIndexer = (options: PresetOptions): Indexer => ({
   test: /\.feature(\.md)?$/,
-  createIndex: async (fileName, { makeTitle }) => {
-    const plan = await projectOf(options).storybookPlans.storybookIndexPlanOf(
-      fileName,
-      makeTitle,
-    );
-    if ("error" in plan) {
-      if (!process.env.VITEST) {
-        throw plan.error;
-      }
-      return loadCsf(brokenFeatureStories(storybookTags), {
-        makeTitle,
+  createIndex: (fileName, { makeTitle }) => {
+    const project = projectOf(options);
+    // Kept as what Storybook has, for `storybook dev`'s watch (`./indexedFeatures.ts`).
+    return project.indexedFeatures.index(fileName, async () => {
+      const plan = await project.storybookPlans.storybookIndexPlanOf(
         fileName,
-      }).parse().indexInputs;
-    }
-    return plan.indexEntries;
+        makeTitle,
+      );
+      if ("error" in plan) {
+        if (!process.env.VITEST) {
+          throw plan.error;
+        }
+        return loadCsf(brokenFeatureStories(storybookTags), {
+          makeTitle,
+          fileName,
+        }).parse().indexInputs;
+      }
+      return plan.indexEntries;
+    });
   },
 });

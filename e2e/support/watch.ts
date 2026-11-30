@@ -129,6 +129,28 @@ export async function watchVitest(
       }
     }
   };
+  /** The test files a run ran (each project's), as one key. */
+  const filesOf = ({ modules }: EndedRun) =>
+    modules
+      .map((module) => `${module.project.name}\0${module.moduleId}`)
+      .sort()
+      .join("\n");
+  /**
+   * The run a change started (the first run after the `before` runs), once Vitest is idle again:
+   * a later run of the same test files replaces it, its last. One save may be seen as two file
+   * events (on Windows, `writeFile` empties the file, then writes it: the events, apart by more
+   * than Vitest's 100 ms debounce on a slow machine, start two runs, the first reading the file
+   * half-written); what the save left is the last run's. Another run (the plugin's handling of
+   * its file event, ending late: some of the features again) isn't the change's.
+   */
+  const changeRunAfter = async (before: number) => {
+    const first = await runAfter(before);
+    await idle();
+    const same = endedRuns
+      .splice(0)
+      .filter((run) => filesOf(run) === filesOf(first));
+    return same.at(-1) ?? first;
+  };
   /** Run `ended`, as the scenario's last run: its own modules' states, its own output. */
   const takeRun = async (ended: EndedRun) => {
     checkPluginModules(vitest);
@@ -144,7 +166,7 @@ export async function watchVitest(
     };
   };
   this.watching = {
-    /** Waits for the run `change` starts (after a run `startRun` started, if any: its own). */
+    /** Waits for the run `change` starts (`changeRunAfter`; after a run `startRun` started, if any: its own). */
     rerunAfter: async (change: () => Promise<void>) => {
       // Not during `startRun`'s run: it's going, and taken first.
       if (startedBefore === undefined) {
@@ -157,7 +179,7 @@ export async function watchVitest(
         startedBefore = undefined;
         await takeRun(await runAfter(own));
       }
-      await takeRun(await runAfter(before));
+      await takeRun(await changeRunAfter(before));
     },
     /** Waits for the run `change` starts to run a test (see `rerunAfter`). */
     startRun: async (change: () => Promise<void>) => {

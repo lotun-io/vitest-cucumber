@@ -197,14 +197,49 @@ const prepareDir = async (dir: string, mode: Mode, packaged = false) => {
   }
 };
 
+/** The run folders of this worker (`tmp/e2e/run/`). */
+const runFolder = path.resolve("tmp", "e2e", "run");
+
+/** How many runs with packages of the scenario's own this worker made (each a folder of its own). */
+let packagedRuns = 0;
+
+/**
+ * A new run folder for a run with packages of the scenario's own, in `mode`: one folder a run,
+ * never reused while this worker lives. A Vitest closed may still write its dependency cache:
+ * Vite's optimizer doesn't wait for a commit in progress as it closes (Vite 8.4.0's
+ * `depsOptimizer.close`), and on Windows its rename into place is retried up to 5 s on `EPERM`
+ * (`safeRename`: an antivirus holding a new file). Reused, the next scenario's folder got the
+ * last one's cache back after removing it, listing a package it no longer has, and Vite failed
+ * reading it (`ENOENT … steps-cjs/index.js`, CI's Windows runs, 2026-11). The worker's first such
+ * run removes the earlier workers' (their processes gone, nothing writes there), with their
+ * caches (Storybook's addon keeps them by the config folder's path).
+ */
+const packagedRunDir = async (mode: Mode) => {
+  if (packagedRuns === 0) {
+    const earlier = await readdir(runFolder).catch(() => []);
+    for (const name of earlier) {
+      if (name.startsWith(`${workerName}-`) && name.includes("-packages")) {
+        const dir = path.join(runFolder, name);
+        await removeCaches(dir).catch(() => undefined);
+        await rm(dir, removeOptions).catch(() => undefined);
+      }
+    }
+  }
+  packagedRuns += 1;
+  return path.join(
+    runFolder,
+    `${workerName}-${mode}-packages-${String(packagedRuns)}`,
+  );
+};
+
 /**
  * A run folder of this worker for a one-off run in `mode` (a new Vitest's: `./runVitest.ts`),
  * with the scenario's project `scenarioDir` copied in (all but its `node_modules`) and its own
- * packages written into the folder's (`files`: the scenario's, `inPackages`). One per mode, and
- * one more for a Storybook project with packages (its `node_modules` another kind: `prepareDir`),
- * reused, its `node_modules` kept: the dependency caches stay warm, as a kept slot's. `cold`,
- * or with packages of its own: those caches removed first, as a first run's are; not a
- * Storybook project's without packages, whose caches are `storybook/`'s, every worker's.
+ * packages written into the folder's (`files`: the scenario's, `inPackages`). One per mode,
+ * reused, its `node_modules` kept: the dependency caches stay warm, as a kept slot's; a run with
+ * packages of its own gets a new folder (`packagedRunDir`), with no caches. `cold`: those caches
+ * removed first, as a first run's are; not a Storybook project's without packages, whose caches
+ * are `storybook/`'s, every worker's.
  */
 export const runDirFor = async (
   scenarioDir: string,
@@ -213,12 +248,9 @@ export const runDirFor = async (
 ) => {
   const packages = packagesOf(files);
   const packaged = packages.length > 0;
-  const dir = path.resolve(
-    "tmp",
-    "e2e",
-    "run",
-    `${workerName}-${mode}${packaged && hostOf(mode) === "storybook" ? "-packages" : ""}`,
-  );
+  const dir = packaged
+    ? await packagedRunDir(mode)
+    : path.join(runFolder, `${workerName}-${mode}`);
   await prepareDir(dir, mode, packaged);
   const modules = path.join(scenarioDir, "node_modules");
   await cp(scenarioDir, dir, {
@@ -231,7 +263,8 @@ export const runDirFor = async (
       "A Storybook project's dependency caches are storybook/'s, every worker's: not removed (a scenario with a package of its own has its own)",
     );
   }
-  // With packages of its own, always: a cache of an earlier run has them as they were then.
+  // With packages of its own, always: a cache left at the folder's path (Storybook's addon's, by
+  // the config folder's path) has them as they were then.
   if (cold || packaged) {
     await removeCaches(dir);
   }

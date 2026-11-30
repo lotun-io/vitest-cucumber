@@ -9,10 +9,10 @@ npx vitest run features/cart/pricing.feature
 ```
 
 ```ansi
- [32m✓[39m [30m[45m storybook (chromium) [49m[39m features/cart/pricing.feature [2m([22m[2m4 tests[22m[2m)[22m[33m 855[2mms[22m[39m
+ [32m✓[39m [30m[45m storybook (chromium) [49m[39m features/cart/pricing.feature [2m([22m[2m4 tests[22m[2m)[22m[32m 452[2mms[22m[39m
    [32m✓[39m Pricing [2m(4)[22m
      [32m✓[39m A line costs its price times its quantity [2m(2)[22m
-       [33m[2m✓[22m[39m The subtotal[33m 499[2mms[22m[39m
+       [32m✓[39m The subtotal[32m 114[2mms[22m[39m
        [32m✓[39m Changing a quantity[32m 121[2mms[22m[39m
      [32m✓[39m Shipping is free from $100 [2m(2)[22m
        [32m✓[39m Shipping with <quantity> leather bags [2m(2)[22m
@@ -116,7 +116,7 @@ In Vitest, as in the [other modes](/guides/running#filtering):
 ```bash
 npx vitest run features/cart/pricing.feature      # every scenario of the feature
 npx vitest run features/cart/pricing.feature:9    # the scenario at line 9
-npx vitest run --tagsFilter "@smoke"              # by Gherkin tag
+npx vitest run --tagsFilter smoke                 # by tag (`@tag(smoke)`)
 npx vitest run -t "Changing a quantity"           # by name
 ```
 
@@ -124,7 +124,7 @@ npx vitest run -t "Changing a quantity"           # by name
 option read its story's tags ([Storybook tags](/guides/storybook/tags)):
 
 ```ts
-storybookTest({ configDir, tags: { include: ["@smoke"] } }),
+storybookTest({ configDir, tags: { include: ["smoke"] } }),
 ```
 
 A scenario the addon's `tags` leave out is a skipped test in Vitest.

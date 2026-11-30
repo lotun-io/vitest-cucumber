@@ -107,10 +107,15 @@ export class E2EWorld extends World {
   storybookDev?: { url: string; close: () => Promise<void> };
 
   /**
-   * A page of the dev server's preview the scenario keeps open, and its reloads since it was opened
-   * (see `../steps/storybookDev.ts`).
+   * A page of the dev server's preview the scenario keeps open, its reloads since it was opened,
+   * and what its sockets received (Vite's and Storybook's: when last, and how many of Vite's
+   * `full-reload`s; see `../steps/storybookDev.ts`).
    */
-  storybookPage?: { page: Page; loads: { count: number } };
+  storybookPage?: {
+    page: Page;
+    loads: { count: number };
+    sockets: { last: number; fullReloads: number };
+  };
 
   /** The project's files' times as the scenario's page was opened (`../steps/storybookDev.ts`). */
   fileTimes?: Map<string, number>;

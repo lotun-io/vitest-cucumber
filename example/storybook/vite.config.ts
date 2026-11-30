@@ -18,7 +18,7 @@ export default defineConfig({
         plugins: [
           // Storybook's stories as tests (https://storybook.js.org/docs/writing-tests/integrations/vitest-addon)
           // Its tags (a story's own, its feature's Gherkin tags among them) filter its tests:
-          // `pnpm test:smoke` runs only the `@smoke` ones.
+          // `pnpm test:smoke` runs only the `smoke` ones (`@tag(smoke)`).
           storybookTest({
             configDir: path.join(dirname, ".storybook"),
             ...(process.env.TAGS && {

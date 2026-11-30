@@ -4,7 +4,7 @@ Feature: Paying
   Background:
     Given the stories of "src/components/Payment.stories.tsx"
 
-  @smoke
+  @tag(smoke)
   Scenario: Paying by card
     Given the "Default" story
     When I fill in the card:

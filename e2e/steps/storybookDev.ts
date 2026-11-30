@@ -64,20 +64,25 @@ const timesOf = async (dir: string) => {
   );
 };
 
-/** When each scenario last saved or deleted a file, and its page's loads then. */
-const saved = new WeakMap<E2EWorld, { at: number; loads: number }>();
+/** When each scenario last saved or deleted a file, its page's loads then and Vite's `full-reload`s. */
+const saved = new WeakMap<
+  E2EWorld,
+  { at: number; loads: number; fullReloads: number }
+>();
 
-/** A file saved or deleted now: its time, and how many times the page had loaded by then. */
+/** A file saved or deleted now: its time, and how many times the page had loaded (or been told to) by then. */
 const markSaved = (world: E2EWorld) => {
   saved.set(world, {
     at: Date.now(),
     loads: world.storybookPage?.loads.count ?? 0,
+    fullReloads: world.storybookPage?.sockets.fullReloads ?? 0,
   });
 };
 
 /**
- * How long after a save a reload it causes may still come: the page reloads ~0.1 s after one that
- * reloads it (84 ms, measured 2026-11-26 on the support code's module), waited for six times over.
+ * How long the page's sockets stay quiet before a save is taken as handled: the page reloads ~0.1 s
+ * after the message that reloads it (84 ms, measured 2026-11-26 on the support code's module),
+ * waited for six times over.
  */
 const settle = 500;
 
@@ -89,13 +94,24 @@ When(
   async (world: E2EWorld, story: string) => {
     const page = await (await chromium()).newPage();
     const loads = { count: 0 };
+    // What the dev server tells the page (Vite's HMR socket, Storybook's channel), each socket the
+    // page opens (again as it reloads): its handling of a save, a reload among it.
+    const sockets = { last: 0, fullReloads: 0 };
+    page.on("websocket", (socket) => {
+      socket.on("framereceived", ({ payload }) => {
+        sockets.last = Date.now();
+        if (String(payload).includes('"type":"full-reload"')) {
+          sockets.fullReloads += 1;
+        }
+      });
+    });
     await page.goto(
       `${devOf(world).url}/iframe.html?id=${story}&viewMode=story`,
     );
     page.on("load", () => {
       loads.count += 1;
     });
-    world.storybookPage = { page, loads };
+    world.storybookPage = { page, loads, sockets };
     world.fileTimes = await timesOf(world.dir);
   },
 );
@@ -192,15 +208,32 @@ Then(
   },
 );
 
-// Not before a reload the last save causes would have come (`settle`).
-// Since the last save (or since it was opened): not before a reload it causes would have come.
-Then("its page didn't reload", async (world: E2EWorld) => {
+// Since the last save (or since it was opened), once the dev server is done with it: its page's
+// sockets quiet for `settle` after the save and after their last message (a slow server's late
+// ones waited for: not a time from the save alone), no `full-reload` told (one the page hasn't
+// acted on yet too: a reload Vite starts) and no load (one the page starts itself, as the support
+// module's hot update does, `location.reload()`, ~0.1 s after its message: checked 2026-11-30, the
+// reload scenario pointed at this step fails, 1 load).
+Then("its page didn't reload", { timeout }, async (world: E2EWorld) => {
   const last = saved.get(world);
-  const wait = (last?.at ?? 0) + settle - Date.now();
-  if (wait > 0) {
+  const { loads, sockets } = pageOf(world);
+  const started = Date.now();
+  for (;;) {
+    const wait = Math.max(last?.at ?? 0, sockets.last) + settle - Date.now();
+    if (wait <= 0) {
+      break;
+    }
+    if (Date.now() - started > patience) {
+      throw new Error(
+        `the page's sockets weren't quiet for ${String(settle)} ms in ${String(patience)} ms`,
+      );
+    }
     await new Promise((resolve) => setTimeout(resolve, wait));
   }
-  expect(pageOf(world).loads.count).toBe(last?.loads ?? 0);
+  expect(sockets.fullReloads, "Vite told the page to reload").toBe(
+    last?.fullReloads ?? 0,
+  );
+  expect(loads.count).toBe(last?.loads ?? 0);
 });
 
 // Since the last save: a reload it caused, waited for (an earlier one isn't it).

@@ -16,6 +16,7 @@ import { autoTitleOfStorybook } from "../stories/storiesTitle.ts";
 import { createStorybookPlans } from "../stories/storybookPlans.ts";
 import { createFeaturesMap } from "./featuresModule.ts";
 import { importPathOf } from "./importPath.ts";
+import { createIndexedFeatures } from "./indexedFeatures.ts";
 
 /** Storybook's options to a preset's functions: its config folder, its presets, the addon entry's options. */
 export type PresetOptions = Pick<Options, "configDir" | "presets"> &
@@ -41,6 +42,8 @@ const createProject = (options: PresetOptions) => {
    * server channel hook, the only one that can reach it).
    */
   const indexers = new Set<(features: readonly string[]) => Promise<void>>();
+  /** Each feature file's index entries as Storybook's index last got them (`./indexer.ts`). */
+  const indexedFeatures = createIndexedFeatures();
   const configuration = configurationOf(cucumberOptionsOf(options));
   const plans = createFeaturePlans({ root: () => root, configuration });
   const storybookPlans = createStorybookPlans({
@@ -56,6 +59,8 @@ const createProject = (options: PresetOptions) => {
     plans,
     /** The feature files' Storybook plans, on `plans`. */
     storybookPlans,
+    /** Each feature file's index entries as Storybook's index last got them (`./indexedFeatures.ts`). */
+    indexedFeatures,
     /** The support files' globs (the `import` option), from the root. */
     supportGlobs: configuration.import,
     /** `storybook dev`: `listener` is called as the linked features change (`featuresMap`'s). */
@@ -68,10 +73,17 @@ const createProject = (options: PresetOptions) => {
     ) => {
       indexers.add(listener);
     },
-    /** Feature files `features`' index entries are out of date: Storybook's index is told. */
+    /**
+     * Feature files `features`' index entries may be out of date: Storybook's index is told of the
+     * ones whose entries are others (`./indexedFeatures.ts`; none: nothing told).
+     */
     indexOutOfDate: async (features: readonly string[]) => {
-      if (features.length > 0) {
-        await Promise.all([...indexers].map((index) => index(features)));
+      if (features.length === 0 || indexers.size === 0) {
+        return;
+      }
+      const changed = await indexedFeatures.changed(features);
+      if (changed.length > 0) {
+        await Promise.all([...indexers].map((index) => index(changed)));
       }
     },
     /**

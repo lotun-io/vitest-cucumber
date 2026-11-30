@@ -8,7 +8,7 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "test": "vitest run",
-    "test:smoke": "TAGS=@smoke vitest run"
+    "test:smoke": "TAGS=smoke vitest run"
   },
   "dependencies": {
     "@chakra-ui/react": "3.38.0",
