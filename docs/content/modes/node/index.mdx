@@ -5,7 +5,10 @@ import { Tabs } from "nextra/components";
 Your steps run in Vitest's workers, in Node.js. This is the default: any project that doesn't enable
 Vitest's browser mode runs in node mode.
 
-Use it for business logic, APIs and services, or to drive a browser yourself with Playwright.
+Use it for business logic, APIs and services, to drive a browser yourself with Playwright, or for
+components in a simulated DOM ([jsdom or happy-dom](/modes/node/running#specific-to-node-mode)), as
+with Testing Library. For a real browser, with its layout and CSS, use
+[browser mode](/modes/browser).
 
 ## Install
 
@@ -67,8 +70,7 @@ your support code import a TypeScript file by its `.ts` path, as the steps on th
 
 ## Next
 
-- [Writing features](/modes/node/features): a feature, its World, hooks and steps, and driving a
-  browser with Playwright.
+- [Writing features](/modes/node/features): a feature, its World, hooks and steps.
 - [Running](/modes/node/running): the run, filters, and what's specific to node mode.
 
 Full example: [`example/node`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node),

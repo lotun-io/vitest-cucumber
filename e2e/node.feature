@@ -2,7 +2,11 @@ Feature: Node mode
   What only node mode has: the support code runs in a Vitest worker, a Node process, so a World's
   `attach` takes Node's data too, as cucumber's does (`src/worker/node/attachmentManager.ts`): a
   `Buffer`, attached as base64, and a readable stream, read to its end. A page has neither
-  (`browser.feature`). What every mode has is in the other features.
+  (`browser.feature`). And Vitest's test environments: a feature runs in each of its own (`node`,
+  `jsdom`, `happy-dom`, `edge-runtime`), and a DOM one gives the steps and hooks its `document`, as
+  it gives a plain test's, for the whole run or a feature file of its own (Vitest reads a
+  `@vitest-environment` comment from the file's text: a Gherkin comment). What every mode has is in
+  the other features.
 
   Scenario: A Buffer is attached as base64
     Given a file named "features/steps.ts" with:
@@ -90,3 +94,144 @@ Feature: Node mode
       | data   | message                                      |
       | Buffer | Buffer attachments must specify a media type |
       | stream | Stream attachments must specify a media type |
+
+  Scenario Outline: A feature runs in each of Vitest's environments (<environment>)
+    Given a file named "features/steps.ts" with:
+      """
+      import { Before, Given, Then, World } from "@cucumber/cucumber";
+      import { expect } from "vitest";
+      
+      class Cart extends World {
+        items = 0;
+      }
+      
+      Before((world: Cart) => {
+        world.items = 0;
+      });
+      Given("{int} items in the cart", (world: Cart, items: number) => {
+        world.items += items;
+      });
+      Then("the cart has {int} items", (world: Cart, items: number) => {
+        expect(world.items).toBe(items);
+      });
+      """
+    And a file named "features/a.feature" with:
+      """
+      Feature: A
+        Scenario: adding
+          Given 2 items in the cart
+          And 3 items in the cart
+          Then the cart has 5 items
+      
+        Scenario: adding again
+          Given 1 items in the cart
+          Then the cart has 1 items
+      """
+    When I run vitest in node mode with options:
+      """
+      { "environment": "<environment>" }
+      """
+    Then it passes
+    And it runs the scenarios:
+      | NAME         | STATUS |
+      | adding       | passed |
+      | adding again | passed |
+
+    Examples:
+      | environment  |
+      | node         |
+      | jsdom        |
+      | happy-dom    |
+      | edge-runtime |
+
+  Scenario Outline: A DOM environment's document is the steps' and hooks' (<environment>)
+    Given a file named "features/steps.ts" with:
+      """
+      import { Before, Given, Then, When, World } from "@cucumber/cucumber";
+      import { expect } from "vitest";
+      
+      class Page extends World {
+        clicks = 0;
+      }
+      
+      Before((world: Page) => {
+        document.body.replaceChildren();
+        world.clicks = 0;
+      });
+      Given("a button on the page", (world: Page) => {
+        const button = document.createElement("button");
+        button.textContent = "Add";
+        button.addEventListener("click", () => {
+          world.clicks += 1;
+        });
+        document.body.append(button);
+      });
+      When("I click it {int} times", (world: Page, times: number) => {
+        for (let click = 0; click < times; click += 1) {
+          document.querySelector("button")?.click();
+        }
+      });
+      Then("it was clicked {int} times", (world: Page, times: number) => {
+        expect(world.clicks).toBe(times);
+      });
+      """
+    And a file named "features/a.feature" with:
+      """
+      Feature: A
+        Scenario: clicking
+          Given a button on the page
+          When I click it 2 times
+          Then it was clicked 2 times
+      
+        Scenario: clicking again
+          Given a button on the page
+          When I click it 1 times
+          Then it was clicked 1 times
+      """
+    When I run vitest in node mode with options:
+      """
+      { "environment": "<environment>" }
+      """
+    Then it passes
+    And it runs the scenarios:
+      | NAME           | STATUS |
+      | clicking       | passed |
+      | clicking again | passed |
+
+    Examples:
+      | environment |
+      | jsdom       |
+      | happy-dom   |
+
+  Scenario: A feature file's `@vitest-environment` comment is its environment
+    Given a file named "features/steps.ts" with:
+      """
+      import { Then } from "@cucumber/cucumber";
+      import { expect } from "vitest";
+      
+      Then("the page has a document", () => {
+        expect(typeof document).toBe("object");
+      });
+      Then("there is no document", () => {
+        expect(typeof document).toBe("undefined");
+      });
+      """
+    And a file named "features/dom.feature" with:
+      """
+      # @vitest-environment happy-dom
+      Feature: DOM
+        Scenario: in happy-dom
+          Then the page has a document
+      """
+    And a file named "features/node.feature" with:
+      """
+      Feature: Node
+        Scenario: in node
+          Then there is no document
+      """
+    When I run vitest in node mode
+    Then it passes
+    And it runs the scenarios:
+      | NAME         | STATUS |
+      | in happy-dom | passed |
+      | in node      | passed |

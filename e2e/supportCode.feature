@@ -900,3 +900,64 @@ Feature: The support code's API
       | node      |
       | browser   |
       | storybook |
+  # Vitest's own test context, from a step or a scenario's hook (a World's `testContext()`, as the
+  # docs write it; none in BeforeAll): the scenario's test (`TestRunner.getCurrentTest()`,
+  # Vitest's), its `signal` and `annotate` among the rest. An annotation made so comes before the
+  # scenario's Cucumber attachments and logs, which become the test's annotations once it ran.
+
+  Scenario Outline: A step reaches its scenario's Vitest test with `TestRunner.getCurrentTest()` (<mode>)
+    Given a file named "features/steps.ts" with:
+      """
+      import { Before, BeforeAll, Given, setWorldConstructor, World } from "@cucumber/cucumber";
+      import { expect, TestRunner } from "vitest";
+      
+      class VitestWorld extends World {
+        /** The scenario's Vitest test context. */
+        testContext() {
+          const context = TestRunner.getCurrentTest()?.context;
+          if (!context) {
+            throw new Error("No Vitest test is running");
+          }
+          return context;
+        }
+      }
+      
+      setWorldConstructor(VitestWorld);
+      
+      // Outside any scenario: no Vitest test.
+      BeforeAll(() => {
+        expect(TestRunner.getCurrentTest()).toBeUndefined();
+      });
+      Before((world: VitestWorld) => {
+        expect(world.testContext().task.name).toBe("reading its test");
+      });
+      Given("a step that reads its test", async (world: VitestWorld) => {
+        const context = world.testContext();
+        expect(context.task.name).toBe("reading its test");
+        expect(context.signal).toBeInstanceOf(AbortSignal);
+        expect(context.signal.aborted).toBe(false);
+        world.log("a Cucumber log");
+        await context.annotate("a Vitest annotation", "notice");
+      });
+      """
+    And a file named "features/a.feature" with:
+      """
+      Feature: A
+        Background:
+          Given the stories of "./a.stories.tsx"
+          And the "default" story
+        Scenario: reading its test
+          Given a step that reads its test
+      """
+    When I run vitest in <mode> mode
+    Then it passes
+    And the test "A > reading its test" has the annotations:
+      | TYPE   | MESSAGE             | CONTENT TYPE |
+      | notice | a Vitest annotation |              |
+      | log    | a Cucumber log      |              |
+
+    Examples:
+      | mode      |
+      | node      |
+      | browser   |
+      | storybook |

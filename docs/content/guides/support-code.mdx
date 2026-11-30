@@ -293,6 +293,45 @@ mode; `0` for none).
 - In Storybook's UI (`storybook dev` and static builds) there's no Vitest, and Storybook has no
   timeout for a play function: steps and hooks have none either, unless a definition sets its own.
 
+## Vitest's abort signal
+
+Each scenario is a Vitest test, with an `AbortSignal` Vitest aborts as it cancels the test (a
+[tag's](/guides/running#tag-options) scenario timeout, Ctrl+C, `--bail`). Its steps and hooks get it
+from the test's [context](https://vitest.dev/guide/test-context), with Vitest's
+`TestRunner.getCurrentTest()`, here through the World:
+
+```ts filename="features/support/world.ts"
+import { setWorldConstructor, World } from "@cucumber/cucumber";
+import { TestRunner } from "vitest";
+
+export class VitestWorld extends World {
+  /** The scenario's Vitest test context. */
+  testContext() {
+    const context = TestRunner.getCurrentTest()?.context;
+    if (!context) {
+      throw new Error("No Vitest test is running");
+    }
+    return context;
+  }
+}
+
+setWorldConstructor(VitestWorld);
+```
+
+```ts filename="features/steps/report.ts"
+import { When } from "@cucumber/cucumber";
+import type { VitestWorld } from "../support/world.ts";
+
+When("the report is ready", async (world: VitestWorld) => {
+  // Aborted if Vitest cancels the scenario's test: its tag's timeout, Ctrl+C, `--bail`
+  await fetch("https://example.com/report", { signal: world.testContext().signal });
+});
+```
+
+- It's the scenario's signal, not the step's: a step's own [timeout](#timeouts) doesn't abort it.
+- `BeforeAll` and `AfterAll` run outside any scenario: there's no test there. Nor in Storybook's UI
+  (`storybook dev`, static builds): only in story tests.
+
 ## Defining steps
 
 Definitions are recorded while the support code loads. Calling `Given` (or any definition function)

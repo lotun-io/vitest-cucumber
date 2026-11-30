@@ -41,3 +41,12 @@ More, with retries, bail, watch mode and coverage: [Running and filtering](/guid
 - **Cucumber's JavaScript API** (`@cucumber/cucumber/api`, e.g. `runCucumber`) works from a step, as
   plain Cucumber.
 - **Pools**: `forks` (Vitest's default) and `threads`.
+- **Test environments**: Vitest's [`environment`](https://vitest.dev/config/#environment) applies.
+  With `jsdom` or `happy-dom` (installed yourself), your steps and hooks get its `document` and
+  `window`: a simulated DOM in Node, without layout or rendering. One feature file can choose its
+  own with a comment on its first line:
+
+  ```gherkin filename="features/cart/badge.feature"
+  # @vitest-environment happy-dom
+  Feature: Cart badge
+  ```
