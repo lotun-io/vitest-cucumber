@@ -1,0 +1,71 @@
+// What a host may give the runtime (`RuntimeEnvironment`, every setting optional) and what the runtime
+// runs with (`ResolvedEnvironment`: each setting the host's, else its default,
+// `../environment/resolve.ts`). The runtime is the same in every JavaScript environment: what differs
+// between hosts is here. Anywhere.
+import type { Timers } from "../environment/timers.ts";
+
+/**
+ * Where the runtime keeps the running test case's World and BeforeAll or AfterAll hook's context
+ * while their code runs (`../environment/scope.ts`: plain variables, or async context).
+ */
+export interface Scope {
+  /** The running test case's World, if any. */
+  world(): object | undefined;
+  /** The running BeforeAll or AfterAll hook's context, if any. */
+  context(): object | undefined;
+  /** Runs `run` with `world` as the World (a step, a case or step hook, a transformer). */
+  withWorld<T>(world: object, run: () => Promise<T>): Promise<T>;
+  /** Runs `run` with `context` as the context (a BeforeAll or AfterAll hook). */
+  withContext<T>(context: object, run: () => Promise<T>): Promise<T>;
+  /** A test case has ended. */
+  endTestCase(): void;
+}
+
+/** How an async definition's run is failed by an uncaught error while it runs (`../runner/uncaught.ts`). */
+export interface Uncaught {
+  race(running: PromiseLike<unknown>): Promise<unknown>;
+  /** Ends what a run left behind (a call that never ended, e.g. a timed-out step). */
+  stopAll(): void;
+}
+
+/** What a host may set; each setting has a default. */
+export interface RuntimeEnvironment {
+  /**
+   * Where the World and the context are kept while code runs (`world`, `context`: a host's exports
+   * read it). Default: plain variables (`variableScope`); a host with `AsyncLocalStorage` passes
+   * `asyncScope(AsyncLocalStorage)`.
+   */
+  scope?: Scope;
+  /**
+   * How an uncaught error is heard of while an async definition runs. Default: the environment's own
+   * (`../environment/uncaught.ts`: a window's or worker's `error` event, else `process`'
+   * `uncaughtException`).
+   */
+  uncaught?: Uncaught;
+  /**
+   * The timers and clock: timeouts, durations, timestamps. Default: the globals as they are when the
+   * runtime is created (a host whose tests fake them passes the real ones, saved before).
+   */
+  timers?: Timers;
+  /**
+   * The default timeouts, a definition's own `timeout` aside, in milliseconds: `test` a scenario's
+   * steps' and hooks', `hook` BeforeAll's and AfterAll's (`-1`: none). Default: cucumber's, 5000 each.
+   */
+  defaultTimeouts?: { test: number; hook: number };
+  /**
+   * Runs a definition's code inside `around`, if the host has it (e.g. a step of a host's own
+   * report): a step's (`label` its text as the feature file reads, keyword included) or a BeforeAll
+   * or AfterAll hook's (`BeforeAll`, `AfterAll`). A case or step hook's isn't. `run` gives the
+   * definition's outcome, its `failure` the real error, if it failed (`../runner/userCode.ts`).
+   */
+  around?<T extends { failure?: { value: unknown } }>(
+    label: string,
+    run: () => Promise<T>,
+  ): Promise<T>;
+}
+
+/** What the runtime runs with: the host's settings, the defaults for the rest. */
+export interface ResolvedEnvironment
+  extends
+    Required<Omit<RuntimeEnvironment, "around">>,
+    Pick<RuntimeEnvironment, "around"> {}

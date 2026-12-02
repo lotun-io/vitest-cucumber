@@ -7,6 +7,9 @@ packages:
   - "storybook"
   # The docs site (Nextra, a static export for GitHub Pages)
   - "docs"
+  # Cucumber's runtime, in any JavaScript environment (`@lotun/cucumber-runtime`; private until
+  # it's published)
+  - "packages/*"
 
 # Dependencies more than one package has, one version each (`"catalog:"` in their `package.json`;
 # `pnpm publish` writes the version). The plugin's peers too, the range they're developed and

@@ -201,6 +201,49 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
+  packages/cucumber-runtime:
+    dependencies:
+      '@cucumber/core':
+        specifier: 0.10.0
+        version: 0.10.0(@cucumber/cucumber-expressions@20.2.0)(@cucumber/messages@34.2.1)(@cucumber/query@16.4.0(@cucumber/messages@34.2.1))(@cucumber/tag-expressions@11.2.0)
+      '@cucumber/cucumber-expressions':
+        specifier: ^20.2.0
+        version: 20.2.0
+      '@cucumber/messages':
+        specifier: 'catalog:'
+        version: 34.2.1
+      '@cucumber/tag-expressions':
+        specifier: ^11.2.0
+        version: 11.2.0
+      '@vitest/utils':
+        specifier: 'catalog:'
+        version: 5.1.2
+      uuid:
+        specifier: ^14.0.3
+        version: 14.0.3
+    devDependencies:
+      '@cucumber/compatibility-kit':
+        specifier: ^31.0.2
+        version: 31.0.2
+      '@cucumber/cucumber':
+        specifier: 'catalog:'
+        version: 13.3.0
+      '@cucumber/gherkin':
+        specifier: 'catalog:'
+        version: 42.0.1
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(patch_hash=809e8864947d7e3f11535fe182049ea5691fcd6617f97d5e77fbf635bcb5c111)(@edge-runtime/vm@5.0.0)(@types/node@26.6.11)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.0.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
   storybook:
     devDependencies:
       '@cucumber/cucumber':

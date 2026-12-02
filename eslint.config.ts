@@ -7,8 +7,15 @@ export default defineConfig(
   // the fixtures, spikes and e2e scenarios' projects (`tmp/`).
   globalIgnores(["**/storybook-static/", "docs/.next/", "docs/out/", "tmp/"]),
   {
-    // The plugin, and the harness that runs it: the e2e scenarios, the compatibility kit.
-    files: ["src/**/*.ts", "e2e/**/*.ts", "compatibility/**/*.ts"],
+    // The plugin, and the harness that runs it: the e2e scenarios, the compatibility kit; the
+    // workspace's packages (`packages/`).
+    files: [
+      "src/**/*.ts",
+      "e2e/**/*.ts",
+      "compatibility/**/*.ts",
+      "packages/*/src/**/*.ts",
+      "packages/*/compatibility/**/*.ts",
+    ],
     extends: [
       ...tseslint.configs.strict,
       pluginN.configs["flat/recommended-module"],
@@ -38,6 +45,19 @@ export default defineConfig(
       "@typescript-eslint/no-unused-vars": [
         "error",
         { ignoreRestSiblings: true },
+      ],
+      // No function called where it's written (`(() => …)()`, `(async () => …)()`, `(function () {
+      // … })()`): a promise chain. What the function first awaited goes into `Promise.resolve(…)`,
+      // the rest into `then` (`Promise.resolve(previous).then(async () => …)`), so it starts when
+      // the function's code would have.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.type=/^(ArrowFunctionExpression|FunctionExpression)$/]",
+          message:
+            "No anonymous function called where it's written: chain a promise, `Promise.resolve(whatItFirstAwaited).then(async () => …)`.",
+        },
       ],
     },
   },
