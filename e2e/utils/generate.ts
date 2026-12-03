@@ -1,0 +1,297 @@
+// The e2e suite's feature files, generated from the cases (`../cases/`), readable as any feature
+// file: per mode, a file per topic with its cases on the base config (`<mode>/<topic>.feature`), a
+// file per named config with every topic's cases on it (`<mode>/config/<config>.feature`, each
+// scenario named `<topic>: <case>`), a scenario per case (a Scenario Outline for one with
+// `examples`, a row each): its files (`Given the file "…":`; a file every scenario of a feature of
+// two or more has, the same, in its Background), the run (`When I run Vitest in <mode> mode`, `When I run "<command>" in <mode> mode`) and
+// its checks (`Then …`, `And …`: `./expect/`), the steps (`../steps/`) doing each. Printed by
+// Cucumber's formatter, as `pnpm lint:prettier` checks them. Committed; `pnpm e2e:generate` writes
+// them (stale ones removed), and a unit test fails while one isn't what this writes
+// (`./__tests__/generate.test.ts`).
+import {
+  AstBuilder,
+  GherkinClassicTokenMatcher,
+  Parser,
+} from "@cucumber/gherkin";
+import { pretty } from "@cucumber/gherkin-utils";
+import { IdGenerator } from "@cucumber/messages";
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import * as configs from "../cases/configs.ts";
+import { type Case, type Mode, modes } from "./cases.ts";
+import { docString, quoted, row } from "./gherkin.ts";
+import { loadTopics } from "./topics.ts";
+
+/** `e2e/`: the generated files' paths are relative to it. */
+const root = path.dirname(import.meta.dirname);
+
+/** A scenario to write: its name, its case. */
+interface Scenario {
+  name: string;
+  testCase: Case;
+}
+
+/** A camelCase name as a title: `supportCode`, `Support code`. */
+const titleOf = (name: string) =>
+  name
+    .replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)
+    .replace(/^./, (letter) => letter.toUpperCase());
+
+/** A doc string's media type, by its file's extension. */
+const mediaTypeOf = (file: string) =>
+  file.endsWith(".feature")
+    ? "gherkin"
+    : file.endsWith(".md")
+      ? "markdown"
+      : (/\.(ts|js|mts|mjs|cts|cjs|json|tsx|jsx)$/.exec(file)?.[1] ?? "");
+
+/** A file as a step: its text a doc string. */
+const fileStep = (keyword: string, file: string, content: string) => [
+  `${keyword} the file ${quoted(file)}:`,
+  ...docString(content, mediaTypeOf(file)),
+];
+
+/** Files every scenario has, the same, if there are two or more: the Background's. */
+const sharedFiles = (scenarios: readonly Scenario[]) => {
+  const [first, ...rest] = scenarios;
+  if (!first || rest.length === 0) {
+    return [];
+  }
+  return Object.entries(first.testCase.files).filter(([file, content]) =>
+    rest.every(({ testCase }) => testCase.files[file] === content),
+  );
+};
+
+/** A scenario's steps after the Background's (`shared` files it has there). */
+const scenarioSteps = (
+  { testCase }: Scenario,
+  mode: Mode,
+  shared: ReadonlySet<string>,
+) => {
+  const files = Object.entries(testCase.files).filter(
+    ([file]) => !shared.has(file),
+  );
+  const added = Object.entries(testCase.added ?? {});
+  return [
+    ...files.flatMap(([file, content], index) =>
+      fileStep(index === 0 ? "Given" : "And", file, content),
+    ),
+    ...added.flatMap(([file, content], index) => [
+      `${index === 0 && files.length === 0 ? "Given" : "And"} the file ${quoted(file)}, added once Vitest is running:`,
+      ...docString(content, mediaTypeOf(file)),
+    ]),
+    testCase.command === undefined
+      ? `When I run Vitest in ${mode} mode`
+      : `When I run ${quoted(testCase.command)} in ${mode} mode`,
+    ...testCase.expect.flatMap(({ step: [text, ...data] }, index) => [
+      `${index === 0 ? "Then" : "And"} ${text ?? ""}`,
+      ...data,
+    ]),
+  ];
+};
+
+/** A `<…>` in Gherkin: an outline's placeholder. */
+const placeholders = /<([^<>\n]+)>/g;
+
+/**
+ * An outline case's Examples (none without `examples`), checked: every row the same columns, each
+ * column used (in its name, its files or `expect`), no `<…>` in its project's feature files but a
+ * column's (Gherkin would fill in its own outline's too).
+ */
+const examplesOf = ({ name, testCase }: Scenario) => {
+  const { examples } = testCase;
+  if (!examples) {
+    return [];
+  }
+  const [first] = examples;
+  if (!first) {
+    throw new Error(`the case "${name}" has no examples`);
+  }
+  const columns = Object.keys(first);
+  for (const row of examples) {
+    if (Object.keys(row).join("|") !== columns.join("|")) {
+      throw new Error(
+        `the case "${name}"'s examples have other columns than ${columns.join(", ")}`,
+      );
+    }
+  }
+  const used = [
+    name,
+    ...Object.values(testCase.files),
+    ...Object.values(testCase.added ?? {}),
+    ...testCase.expect.flatMap(({ step }) => step),
+  ].join("\n");
+  for (const column of columns) {
+    if (!used.includes(`<${column}>`)) {
+      throw new Error(`the case "${name}" never uses its column <${column}>`);
+    }
+  }
+  for (const [file, content] of Object.entries({
+    ...testCase.files,
+    ...testCase.added,
+  })) {
+    if (!/\.feature(\.md)?$/.test(file)) {
+      continue;
+    }
+    for (const [placeholder, column = ""] of content.matchAll(placeholders)) {
+      if (!columns.includes(column)) {
+        throw new Error(
+          `the outline case "${name}"'s ${file} has ${placeholder}, not a column of its examples (an outline of its own would be filled in too)`,
+        );
+      }
+    }
+  }
+  return [
+    "Examples:",
+    row(columns),
+    ...examples.map((example) =>
+      row(columns.map((column) => example[column] ?? "")),
+    ),
+  ];
+};
+
+/** Cucumber's formatter's text of `text` (a feature file's). */
+const formatted = (text: string) =>
+  pretty(
+    new Parser(
+      new AstBuilder(IdGenerator.incrementing()),
+      new GherkinClassicTokenMatcher(),
+    ).parse(text),
+  );
+
+/** A feature file: its source, title, description, config, scenarios. */
+const featureFile = ({
+  source,
+  title,
+  description,
+  config,
+  mode,
+  scenarios,
+}: {
+  source: string;
+  title: string;
+  description?: string;
+  config?: string;
+  mode: Mode;
+  scenarios: readonly Scenario[];
+}) => {
+  const shared = sharedFiles(scenarios);
+  const background = [
+    ...(config === undefined ? [] : [`Given the config "${config}"`]),
+    ...shared.flatMap(([file, content], index) =>
+      fileStep(
+        index === 0 && config === undefined ? "Given" : "And",
+        file,
+        content,
+      ),
+    ),
+  ];
+  const sharedNames = new Set(shared.map(([file]) => file));
+  return formatted(
+    [
+      `# Generated by \`pnpm e2e:generate\` from ${source}: don't edit it.`,
+      `Feature: ${title}`,
+      ...(description === undefined
+        ? []
+        : description.split("\n").map((line) => `  ${line}`)),
+      ...(background.length > 0 ? ["Background:", ...background] : []),
+      ...scenarios.flatMap((scenario) => [
+        `${scenario.testCase.examples ? "Scenario Outline" : "Scenario"}: ${scenario.name}`,
+        ...scenarioSteps(scenario, mode, sharedNames),
+        ...examplesOf(scenario),
+      ]),
+    ].join("\n"),
+  );
+};
+
+/** Every generated feature file's text, by its path from `e2e/`. */
+export const generatedFiles = async () => {
+  for (const [exported, config] of Object.entries(configs)) {
+    if (config.name !== exported) {
+      throw new Error(
+        `the config exported as ${exported} is named "${config.name}": name it as it's exported`,
+      );
+    }
+  }
+  const topics = await loadTopics();
+  const files = new Map<string, string>();
+  for (const mode of modes) {
+    const byConfig = new Map<string, Scenario[]>();
+    for (const { name: topic, description, cases } of topics) {
+      const base: Scenario[] = [];
+      for (const testCase of cases) {
+        const { name } = testCase;
+        if (testCase.expect.length === 0) {
+          throw new Error(`the case "${name}" of ${topic} checks nothing`);
+        }
+        if (!(testCase.modes ?? modes).includes(mode)) {
+          continue;
+        }
+        if (testCase.config) {
+          const scenarios = byConfig.get(testCase.config.name) ?? [];
+          scenarios.push({ name: `${topic}: ${name}`, testCase });
+          byConfig.set(testCase.config.name, scenarios);
+        } else {
+          base.push({ name, testCase });
+        }
+      }
+      if (base.length > 0) {
+        files.set(
+          `${mode}/${topic}.feature`,
+          featureFile({
+            source: `e2e/cases/${topic}/`,
+            title: titleOf(topic),
+            description,
+            mode,
+            scenarios: base,
+          }),
+        );
+      }
+    }
+    for (const [config, scenarios] of byConfig) {
+      files.set(
+        `${mode}/config/${config}.feature`,
+        featureFile({
+          source: "e2e/cases/",
+          title: `The ${config} config`,
+          config,
+          mode,
+          scenarios,
+        }),
+      );
+    }
+  }
+  return files;
+};
+
+/** The generated feature files on disk now, by path from `e2e/`. */
+export const writtenFiles = async () => {
+  const files: string[] = [];
+  for (const mode of modes) {
+    const entries = await readdir(path.join(root, mode), {
+      recursive: true,
+    }).catch(() => []);
+    files.push(
+      ...entries
+        .filter((entry) => entry.endsWith(".feature"))
+        .map((entry) => `${mode}/${entry.replaceAll("\\", "/")}`),
+    );
+  }
+  return files.sort();
+};
+
+// Run as a script (`node e2e/utils/generate.ts`), not imported (the unit test).
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const files = await generatedFiles();
+  for (const file of await writtenFiles()) {
+    if (!files.has(file)) {
+      await rm(path.join(root, file));
+    }
+  }
+  for (const [file, content] of files) {
+    await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+    await writeFile(path.join(root, file), content);
+  }
+  console.log(`${String(files.size)} feature files written`);
+}

@@ -13,6 +13,11 @@ export {
   type RuntimeOptions,
 } from "./runner/runner.ts";
 export { buildSupportCode } from "./runner/supportCode.ts";
+export {
+  RuntimeError,
+  type Place,
+  type RuntimeErrorOptions,
+} from "./utils/errors.ts";
 export { defaultRunOptions } from "./utils/runOptions.ts";
 
 // A host's settings: their defaults' pieces, to build its own on.
@@ -46,7 +51,9 @@ export type {
   StepHook,
   SupportCall,
   SupportCode,
+  TagCompiler,
   WorldConstructor,
+  WorldFactory,
 } from "./types/supportCode.ts";
 export type {
   AttachmentBytes,

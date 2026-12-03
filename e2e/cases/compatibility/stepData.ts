@@ -1,0 +1,45 @@
+import { testCase } from "../../utils/cases.ts";
+import { tests, written } from "../../utils/expect/index.ts";
+import { compatible } from "../configs.ts";
+import { log } from "./_meta.ts";
+
+export default testCase({
+  name: "a cucumber step's data table or doc string: its last argument, as cucumber passes it",
+  config: compatible,
+  files: {
+    "features/support/log.ts": log,
+    "features/steps/cart.ts": `
+import { type DataTable, Given, Then } from "@cucumber/cucumber";
+import { log } from "../support/log.ts";
+
+Given("the items:", function (table: DataTable) {
+  log(JSON.stringify(table.hashes()));
+});
+Then("the note for {word}:", function (name: string, note: string) {
+  log(\`\${name}: \${note}\`);
+});
+`,
+    "features/cart.feature": `
+Feature: Cart
+
+  Scenario: Data
+    Given the items:
+      | name | price |
+      | ball |     2 |
+    Then the note for ball:
+      """
+      round
+      """
+`,
+  },
+  expect: [
+    tests({ "Cart > Data": "passed" }),
+    written(
+      "log.txt",
+      `
+[{"name":"ball","price":"2"}]
+ball: round
+`,
+    ),
+  ],
+});

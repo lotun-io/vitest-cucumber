@@ -127,7 +127,7 @@ export default defineConfig(
               // Any other package: Vite's scanner can't see the page's imports (behind `.feature`
               // files), so one found mid-run reloads the page; pre-bundled ones only.
               regex:
-                "^(?!\\.|node:|@cucumber/cucumber(/|$)|vitest$|vitest/browser$|uuid$|@vitest/utils/(serialize|display)$|@cucumber/(core|cucumber-expressions|messages|tag-expressions)$)",
+                "^(?!\\.|node:|@cucumber/cucumber(/|$)|vitest$|vitest/browser$|uuid$|@vitest/utils/(serialize|display|source-map)$|@cucumber/(core|cucumber-expressions|messages|tag-expressions)$|@lotun/cucumber-runtime$)",
               allowTypeImports: true,
               message:
                 "Runs in the page (browser mode): a package must be pre-bundled first, in `optimizeDeps.include` (`core/browserPlugin.ts`), or imported for its types only.",

@@ -112,6 +112,9 @@ importers:
       '@edge-runtime/vm':
         specifier: ^5.0.0
         version: 5.0.0
+      '@lotun/cucumber-runtime':
+        specifier: workspace:*
+        version: link:packages/cucumber-runtime
       '@tsconfig/node26':
         specifier: ^26.0.2
         version: 26.0.2

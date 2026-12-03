@@ -9,12 +9,12 @@ import type { Timers } from "../environment/timers.ts";
  * while their code runs (`../environment/scope.ts`: plain variables, or async context).
  */
 export interface Scope {
-  /** The running test case's World, if any. */
-  world(): object | undefined;
+  /** The running test case's World, if any (a World that is `undefined` reads as none). */
+  world(): unknown;
   /** The running BeforeAll or AfterAll hook's context, if any. */
   context(): object | undefined;
   /** Runs `run` with `world` as the World (a step, a case or step hook, a transformer). */
-  withWorld<T>(world: object, run: () => Promise<T>): Promise<T>;
+  withWorld<T>(world: unknown, run: () => Promise<T>): Promise<T>;
   /** Runs `run` with `context` as the context (a BeforeAll or AfterAll hook). */
   withContext<T>(context: object, run: () => Promise<T>): Promise<T>;
   /** A test case has ended. */

@@ -1,0 +1,22 @@
+// The plugin's options, as `cucumber()` is given them (`../config.ts`). Anywhere.
+
+/** A JSON value (`worldParameters` are taken through JSON). */
+export type JsonValue =
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
+export interface CucumberOptions {
+  /** The support code: globs of files or folders, from the project's root, in order. */
+  import: string[];
+  /** Matches the steps without running them (cucumber's `dryRun`). Default: `false`. */
+  dryRun?: boolean;
+  /** Full stacks in errors (cucumber's `backtrace`). Default: `false`. */
+  backtrace?: boolean;
+  /** The feature files' default Gherkin language. Default: `"en"`. */
+  language?: string;
+  /** A pending step fails its scenario (cucumber's `strict`). Default: `true`. */
+  strict?: boolean;
+  /** The World's parameters (`world`'s `{ parameters }`). Default: `{}`. */
+  worldParameters?: { [key: string]: JsonValue };
+  /** Support code written for other libraries, run as theirs (node mode only). Default: none. */
+  compatibility?: "@cucumber/cucumber"[];
+}

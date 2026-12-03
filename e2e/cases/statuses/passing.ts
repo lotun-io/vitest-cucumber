@@ -1,0 +1,20 @@
+import { testCase } from "../../utils/cases.ts";
+import { tests } from "../../utils/expect/index.ts";
+import { steps, support } from "./_meta.ts";
+
+export default testCase({
+  name: "a scenario whose steps pass passes",
+  files: {
+    "features/support/api.ts": support,
+    "features/steps/cart.ts": steps,
+    "features/cart.feature": `
+Feature: Cart
+
+  Scenario: Adding
+    Given an empty cart
+    When I add 2 items
+    Then the cart holds 2 items
+`,
+  },
+  expect: [tests({ "Cart > Adding": "passed" })],
+});

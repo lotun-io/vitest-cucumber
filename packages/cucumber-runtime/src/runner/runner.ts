@@ -26,8 +26,8 @@ import {
 import { resolveEnvironment } from "../environment/resolve.ts";
 import type { Run, RunOptions, ScenarioRun } from "../types/run.ts";
 import type { RuntimeEnvironment } from "../types/runtimeEnvironment.ts";
-import type { SupportCode } from "../types/supportCode.ts";
-import { pluginError } from "../utils/errors.ts";
+import type { Convention, SupportCode } from "../types/supportCode.ts";
+import { RuntimeError } from "../utils/errors.ts";
 import { defaultRunOptions } from "../utils/runOptions.ts";
 import { createClock, noDuration } from "./clock.ts";
 import { withFailures } from "./failures.ts";
@@ -49,6 +49,8 @@ export interface RuntimeOptions {
   newId?: () => string;
   /** The messages' worker id. Default: none (`""`). */
   workerId?: string;
+  /** An undefined step's snippets' syntax: cucumber's, or `@lotun/vitest-cucumber`'s. Default: cucumber's. */
+  snippets?: Convention;
 }
 
 export const createRuntime = ({
@@ -57,6 +59,7 @@ export const createRuntime = ({
   environment: host,
   newId = IdGenerator.uuid(),
   workerId = "",
+  snippets = "@cucumber",
 }: RuntimeOptions) => {
   const environment = resolveEnvironment(host);
   const clock = createClock(environment.timers);
@@ -100,12 +103,13 @@ export const createRuntime = ({
         environment.scope.withContext(context, () =>
           runUserCode({
             // Its context, if its code takes it as an argument too (its call's convention).
-            args: definition.thisFirst ? [context] : [],
+            args: definition.convention === "@lotun" ? [context] : [],
             thisArg: context,
             fn: definition.code,
             timeout: definition.timeout ?? defaultTimeout,
             uncaught: environment.uncaught,
             timers: environment.timers,
+            callback: definition.convention !== "@lotun",
           }),
         );
       const ran = await (environment.around
@@ -212,8 +216,8 @@ export const createRuntime = ({
           [testCase] = plan.testCases;
         }
         if (!testCase) {
-          throw pluginError("no test case for the scenario", {
-            internal: true,
+          throw new RuntimeError("no test case for the scenario", {
+            kind: "internal",
           });
         }
         let ran: Awaited<ReturnType<typeof runTestCase>>;
@@ -232,6 +236,7 @@ export const createRuntime = ({
             emit,
             stepOf: query.stepOf,
             environment,
+            snippets,
           });
         } catch (crash) {
           emit({

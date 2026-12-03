@@ -29,6 +29,9 @@
     ".": {
       "import": "./src/index.ts"
     },
+    "./config": {
+      "import": "./src/config.ts"
+    },
     "./storybook": {
       "import": "./src/worker/storybook/index.ts"
     },
@@ -44,6 +47,10 @@
       ".": {
         "types": "./dist/index.d.mts",
         "import": "./dist/index.mjs"
+      },
+      "./config": {
+        "types": "./dist/config.d.mts",
+        "import": "./dist/config.mjs"
       },
       "./storybook": {
         "types": "./dist/worker/storybook/index.d.mts",
@@ -63,13 +70,13 @@
   ],
   "scripts": {
     "lint": "tsc && pnpm lint:prettier && pnpm lint:eslint",
-    "lint:prettier": "prettier --check src e2e compatibility",
+    "lint:prettier": "prettier --check src e2e packages/cucumber-runtime",
     "lint:eslint": "eslint",
-    "format": "prettier --write src e2e compatibility && eslint --fix",
+    "format": "prettier --write src e2e packages/cucumber-runtime && eslint --fix",
     "build": "tsdown",
     "prepack": "pnpm build",
     "test": "vitest run --coverage --coverage.reporter=text-summary",
-    "compatibility:generate": "node compatibility/utils/generate.ts",
+    "e2e:generate": "node e2e/utils/generate.ts",
     "docs:dev": "pnpm --filter docs dev",
     "docs:build": "pnpm --filter docs build",
     "docs:storybook": "pnpm -C example/storybook build-storybook --output-dir ../../docs/public/storybook-static",
@@ -81,6 +88,9 @@
     "vitest": "^5.1.2"
   },
   "peerDependenciesMeta": {
+    "@cucumber/cucumber": {
+      "optional": true
+    },
     "storybook": {
       "optional": true
     }
@@ -91,6 +101,7 @@
     "@cucumber/cucumber": "catalog:",
     "@cucumber/gherkin-utils": "^12.0.2",
     "@edge-runtime/vm": "^5.0.0",
+    "@lotun/cucumber-runtime": "workspace:*",
     "@tsconfig/node26": "^26.0.2",
     "@types/node": "catalog:",
     "@vitest/browser-playwright": "catalog:",

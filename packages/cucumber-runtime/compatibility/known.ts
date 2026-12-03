@@ -17,7 +17,21 @@ export const leftOut: Record<string, string> = {
 };
 
 /**
- * Known differences, by sample, with why: the sample's test expects its comparison to fail (it
- * passes while it differs, and fails once it doesn't: then remove it here).
+ * Known differences, by sample in a convention (`<sample> (<convention>)`), with why: its test
+ * expects its comparison to fail (it passes while it differs, and fails once it doesn't: then
+ * remove it here).
  */
 export const knownDifferences: Record<string, string> = {};
+
+/**
+ * Samples in a convention compared with the kit's own expected messages (its reference
+ * implementation's run, `<sample>.ndjson`) instead of native cucumber's, with why: exactly, any
+ * difference fails.
+ */
+const noArityCheck =
+  "`@lotun` has no arity check: the sample's steps take fewer parameters than their expressions give, which native cucumber fails (`function has 0 arguments, should have 1`), and the kit's reference implementation, with no arity check either, runs";
+export const againstKit: Record<string, string> = {
+  "backgrounds (@lotun)": noArityCheck,
+  "multiple-features (@lotun)": noArityCheck,
+  "rules-backgrounds (@lotun)": noArityCheck,
+};

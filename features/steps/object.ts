@@ -1,16 +1,10 @@
-import { Given, Then } from "@cucumber/cucumber";
 import { expect } from "vitest";
-import type { TestWorld } from "../support/world.ts";
+import { Given, Then } from "../support/world.ts";
 
-Given(/^object is:$/, function responseContain(this: TestWorld, value) {
-  const parsed = JSON.parse(value);
-  this.object = parsed;
+Given("object is:", (world, { docString }) => {
+  world.object = JSON.parse(docString ?? "");
 });
 
-Then(
-  /^object should contain:$/,
-  function responseContain(this: TestWorld, expectedResponse) {
-    const parsedExpectedResponse = JSON.parse(expectedResponse);
-    expect(this.object).to.containSubset(parsedExpectedResponse);
-  },
-);
+Then("object should contain:", (world, { docString }) => {
+  expect(world.object).to.containSubset(JSON.parse(docString ?? ""));
+});

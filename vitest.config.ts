@@ -1,9 +1,8 @@
-import { cucumber } from "@lotun/vitest-cucumber";
-import { playwright } from "@vitest/browser-playwright";
+import { cucumber } from "@lotun/vitest-cucumber/config";
 import { defineConfig } from "vitest/config";
+import { E2ESequencer } from "./e2e/utils/sequencer.ts";
 import {
   allocatorEnv,
-  e2eMaxWorkers,
   failFeaturesSkipped,
   isPartialRun,
   nodeSourceCoverage,
@@ -23,6 +22,9 @@ export default defineConfig({
   },
   test: {
     reporters: ["default"],
+    // The e2e project's order (Vitest takes a sequencer from the root config only): by mode and
+    // config (`e2e/utils/sequencer.ts`); the unit tests' files after them, by path.
+    sequence: { sequencer: E2ESequencer },
     environment: "node",
     // The workers' allocators return freed memory at once (see `./vitest.utils.ts`).
     env: allocatorEnv,
@@ -60,17 +62,13 @@ export default defineConfig({
           },
           include: [
             "src/**/__tests__/**/*.test.ts",
-            "compatibility/**/__tests__/**/*.test.ts",
+            "e2e/**/__tests__/**/*.test.ts",
           ],
-          // What the plugin provides its workers (here none runs it).
-          globalSetup: ["src/__tests__/provide.ts"],
         },
       },
       {
         plugins: [
-          cucumber({
-            import: ["features/support/**/*.ts", "features/steps/**/*.ts"],
-          }),
+          cucumber({ import: ["features/**/*.ts"] }),
         ],
         test: {
           name: "node",
@@ -78,129 +76,32 @@ export default defineConfig({
             groupOrder: 1,
           },
           include: ["features/**/*.feature"],
+          // `features/fail/` fails on purpose (the failures to look at): left out unless the command
+          // names it (`pnpm test --project node features/fail/`).
           exclude: failFeaturesSkipped ? ["features/fail/**"] : undefined,
         },
       },
       {
-        plugins: [
-          cucumber({
-            import: ["features/support/**/*.ts", "features/steps/**/*.ts"],
-          }),
-        ],
+        // The e2e cases (`e2e/cases/`), run by their generated feature files (`e2e/<mode>/`, `pnpm
+        // e2e:generate`) in one worker, ordered by mode and config (the root's sequencer), so at most
+        // one nested Vitest is open (`e2e/support/harness.ts`). Its steps written with the plugin's
+        // own API: the plugin runs its own suite.
+        plugins: [cucumber({ import: ["e2e/steps/**/*.ts"] })],
         test: {
-          name: "browser",
-          sequence: {
-            groupOrder: 2,
-          },
-          include: ["features/**/*.feature"],
-          exclude: failFeaturesSkipped ? ["features/fail/**"] : undefined,
-          browser: {
-            enabled: true,
-            provider: playwright(),
-            instances: [
-              {
-                browser: "chromium",
-              },
-            ],
-            headless: true,
-            screenshotFailures: false,
-          },
-        },
-      },
-      {
-        // The repo's features as Storybook stories (`storybook/vite.config.ts`: each scenario a
-        // story, made as Vitest loads them), with their own support code, as `node` and `browser` run
-        // them. Its name given again: an extended file's isn't the project's.
-        extends: "./storybook/vite.config.ts",
-        test: {
-          name: "storybook",
-          // Storybook's `beforeAll` (cucumber's BeforeAll and AfterAll) runs for every stories file,
-          // even one whose stories its tags skip: `features/fail/`'s hooks, failing on purpose, would
-          // fail the run. Left out unless the command names them, as in `node` and `browser`.
-          exclude: failFeaturesSkipped ? ["../features/fail/**"] : undefined,
+          name: "e2e",
           sequence: {
             groupOrder: 3,
           },
-        },
-      },
-      {
-        // Scenarios that each run Vitest on a project of their own (see `e2e/support/world.ts`).
-        plugins: [
-          cucumber({
-            import: ["e2e/support/**/*.ts", "e2e/steps/**/*.ts"],
-          }),
-        ],
-        test: {
-          name: "e2e",
-          // A scenario's steps and hooks (cucumber's timeouts, Vitest's by default): a nested run
-          // starts its own Vite server, workers or browser.
-          testTimeout: 90_000,
-          hookTimeout: 90_000,
-          // A scenario that fails because of a known bug (e.g. Vitest's, reported upstream): it
-          // passes while it fails, and fails once the bug is fixed (its tag then removed). Retried:
-          // a bug that's a race sometimes lets a run pass.
-          tags: [
-            {
-              name: "@knownFailure",
-              fails: true,
-              retry: 2,
-              description: "Fails because of a known bug",
-            },
-          ],
-          sequence: {
-            groupOrder: 4,
-          },
-          maxWorkers: e2eMaxWorkers,
-          include: ["e2e/*.feature"],
-          // Collects the garbage after each nested Vitest closes (`collectGarbage`, `e2e/support/run.ts`):
-          // the native memory its objects hold goes back then, not as V8 gets round to it.
-          execArgv: ["--expose-gc"],
-          globalSetup: ["e2e/support/chromium.ts"],
-        },
-      },
-      {
-        // Cucumber's compatibility kit, last: a feature file per sample of the kit
-        // (`pnpm compatibility:generate`: `compatibility/utils/generate.ts`), each sample run with native
-        // cucumber and with the plugin in each mode on e2e's harness (its support code, its runs), and
-        // compared (`compatibility/steps/`). Known differences: `compatibility/utils/known.ts`.
-        plugins: [
-          cucumber({
-            import: [
-              "e2e/support/**/*.ts",
-              "e2e/steps/**/*.ts",
-              "compatibility/steps/**/*.ts",
-            ],
-          }),
-        ],
-        test: {
-          name: "cck",
-          // One worker process for many samples (not one per feature file, as e2e's): its kept
-          // Vitests (a mode's each) serve every sample's rows, the memory staying flat (measured
-          // 2026-11-24: 126 rows, one worker, 2.0 GB at most throughout; 130 s against 203 s
-          // isolated, before the kept Vitests served them).
+          include: ["e2e/**/*.feature"],
+          maxWorkers: 1,
+          fileParallelism: false,
           isolate: false,
+          // A case's run starts a nested Vitest (its Vite server, its workers).
           testTimeout: 90_000,
           hookTimeout: 90_000,
-          // As e2e's: a known difference passes while it fails (its reason the example's name); a
-          // sample left out is skipped (its reason the feature's description).
-          tags: [
-            {
-              name: "@knownFailure",
-              fails: true,
-              retry: 2,
-              description: "Fails because of a known difference",
-            },
-            { name: "@leftOut", skip: true },
-          ],
-          sequence: {
-            groupOrder: 5,
-          },
-          maxWorkers: e2eMaxWorkers,
-          include: ["compatibility/*.feature"],
-          // Collects the garbage after each nested Vitest closes (`collectGarbage`, `e2e/support/run.ts`):
-          // the native memory its objects hold goes back then, not as V8 gets round to it.
+          // Collects the garbage after each nested Vitest closes (`e2e/support/harness.ts`): the
+          // native memory its objects hold goes back then, not as V8 gets round to it.
           execArgv: ["--expose-gc"],
-          globalSetup: ["e2e/support/chromium.ts"],
         },
       },
     ],

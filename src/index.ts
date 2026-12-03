@@ -1,0 +1,36 @@
+// `@lotun/vitest-cucumber`: the support code API. The steps and hooks (typed by what the project
+// registers, `Register`), `defineSupport` once per project (the World, the parameter types),
+// `defineParameterTypes` for a step package's parameter types.
+import { TestStepResultStatus } from "@cucumber/messages";
+
+export { DataTable } from "@lotun/cucumber-runtime";
+export {
+  After,
+  AfterAll,
+  AfterStep,
+  Before,
+  BeforeAll,
+  BeforeStep,
+  defineParameterTypes,
+  defineSupport,
+  Given,
+  Then,
+  When,
+} from "./worker/support/defineSupport.ts";
+
+/** A test step result's status (`Status.FAILED`, …), as an After hook's `result` has it. */
+export const Status = TestStepResultStatus;
+
+export type {
+  Context,
+  Outcome,
+  ParameterTypeDefinition,
+  Register,
+  ScenarioHookParameter,
+  StepData,
+  StepHookParameter,
+  StepPattern,
+  Support,
+  SupportOptions,
+  SupportTypes,
+} from "./types/api.ts";

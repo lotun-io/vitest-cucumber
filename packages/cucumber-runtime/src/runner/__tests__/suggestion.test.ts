@@ -11,6 +11,7 @@ import { makeSuggestion } from "../suggestion.ts";
 const snippetsOf = (
   step: Partial<PickleStep> & { text: string },
   defined: Record<string, RegExp> = {},
+  syntax?: "@cucumber" | "@lotun",
 ) => {
   const registry = new ParameterTypeRegistry();
   for (const [name, pattern] of Object.entries(defined)) {
@@ -22,6 +23,7 @@ const snippetsOf = (
     newId: () => "id",
     generator: new CucumberExpressionGenerator(() => registry.parameterTypes),
     pickleStep: { id: "step", astNodeIds: [], ...step },
+    syntax,
   });
   return snippets.map(({ code }) => code);
 };
@@ -58,4 +60,46 @@ test("a parameter type named `world`: its parameters named as cucumber names the
   expect(
     snippetsOf({ text: "on mars with mars" }, { world: /earth|mars/ })[0],
   ).toMatch(/^Given\('on \{world\} with \{world\}', \(world, world2\) => \{\n/);
+});
+
+test("in @lotun/vitest-cucumber's syntax: double quotes, the World first, the plugin's body", () => {
+  expect(
+    snippetsOf(
+      { text: 'I pay with "card"', type: PickleStepType.ACTION },
+      {},
+      "@lotun",
+    ),
+  ).toEqual([
+    [
+      'When("I pay with {string}", (world, string) => {',
+      "  // Write code here that turns the phrase above into concrete actions",
+      '  return "pending";',
+      "});",
+    ].join("\n"),
+  ]);
+  expect(snippetsOf({ text: 'it\'s "paid"' }, {}, "@lotun")[0]).toMatch(
+    /^Given\("it's \{string\}", \(world, string\) => \{\n/,
+  );
+});
+
+test("in @lotun/vitest-cucumber's syntax: a data table or doc string destructured last, an argument named `world` named `world1`", () => {
+  expect(
+    snippetsOf(
+      { text: "I add 2 items", argument: { dataTable: { rows: [] } } },
+      {},
+      "@lotun",
+    )[0],
+  ).toMatch(
+    /^Given\("I add \{int\} items", \(world, int, \{ dataTable \}\) => \{\n/,
+  );
+  expect(
+    snippetsOf(
+      { text: "a note", argument: { docString: { content: "" } } },
+      {},
+      "@lotun",
+    )[0],
+  ).toMatch(/^Given\("a note", \(world, \{ docString \}\) => \{\n/);
+  expect(
+    snippetsOf({ text: "on mars" }, { world: /earth|mars/ }, "@lotun")[0],
+  ).toMatch(/^Given\("on \{world\}", \(world, world1\) => \{\n/);
 });

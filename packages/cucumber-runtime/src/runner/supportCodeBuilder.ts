@@ -32,9 +32,16 @@ import {
   StepDefinitionPatternType,
 } from "@cucumber/messages";
 import { parse } from "@cucumber/tag-expressions";
+import type { TagCompiler } from "../types/supportCode.ts";
 import { createSupportCodeLibrary } from "./supportCodeLibrary.ts";
 
 type Registered<T> = { id: string; order: number } & T;
+
+/** A test case hook as core takes one, and the port's one addition: its tags' compiler. */
+export type TestCaseHookOptions = NewTestCaseHook & {
+  /** Compiles its `tags` (default: cucumber's `parse`). */
+  compileTags?: TagCompiler;
+};
 
 /** A definition cucumber refuses as the support code is built: its `sourceReference`, its error the cause. */
 export class DefinitionError extends Error {
@@ -81,8 +88,8 @@ export const createSupportCodeBuilder = (
   const undefinedParameterTypes = new Map<string, Set<string>>();
   const parameterTypes: Registered<NewParameterType>[] = [];
   const steps: Registered<NewStep>[] = [];
-  const beforeHooks: Registered<NewTestCaseHook>[] = [];
-  const afterHooks: Registered<NewTestCaseHook>[] = [];
+  const beforeHooks: Registered<TestCaseHookOptions>[] = [];
+  const afterHooks: Registered<TestCaseHookOptions>[] = [];
   const beforeAllHooks: Registered<NewTestRunHook>[] = [];
   const afterAllHooks: Registered<NewTestRunHook>[] = [];
   let sequence = 0;
@@ -185,31 +192,41 @@ export const createSupportCodeBuilder = (
     );
 
   const buildTestCaseHooks = (
-    registered: readonly Registered<NewTestCaseHook>[],
+    registered: readonly Registered<TestCaseHookOptions>[],
     type: HookType,
   ): DefinedTestCaseHook[] =>
-    registered.map(({ id, order, name, tags, fn, sourceReference }) => ({
-      id,
-      order,
-      name,
-      tags: tags
-        ? {
-            raw: tags,
-            compiled: definitionAt(sourceReference, () => parse(tags)),
-          }
-        : undefined,
-      fn,
-      sourceReference,
-      toMessage() {
-        return {
-          id,
-          type,
-          name,
-          tagExpression: this.tags?.raw,
-          sourceReference,
-        };
-      },
-    }));
+    registered.map(
+      ({
+        id,
+        order,
+        name,
+        tags,
+        fn,
+        sourceReference,
+        compileTags = parse,
+      }) => ({
+        id,
+        order,
+        name,
+        tags: tags
+          ? {
+              raw: tags,
+              compiled: definitionAt(sourceReference, () => compileTags(tags)),
+            }
+          : undefined,
+        fn,
+        sourceReference,
+        toMessage() {
+          return {
+            id,
+            type,
+            name,
+            tagExpression: this.tags?.raw,
+            sourceReference,
+          };
+        },
+      }),
+    );
 
   const buildTestRunHooks = (
     registered: readonly Registered<NewTestRunHook>[],
@@ -231,11 +248,11 @@ export const createSupportCodeBuilder = (
       register(parameterTypes, options);
       return builder;
     },
-    beforeHook: (options) => {
+    beforeHook: (options: TestCaseHookOptions) => {
       register(beforeHooks, options);
       return builder;
     },
-    afterHook: (options) => {
+    afterHook: (options: TestCaseHookOptions) => {
       register(afterHooks, options);
       return builder;
     },

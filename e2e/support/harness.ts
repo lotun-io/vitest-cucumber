@@ -1,0 +1,339 @@
+// Runs Vitest on an e2e case's project (`../utils/cases.ts`, written by its steps, `../steps/`)
+// nested, in this worker's process, and gives its results (each check, `../utils/expect/`, reads
+// them). At most one Vitest open at a time: the e2e project runs one worker (`maxWorkers: 1`,
+// `isolate: false`) whose files the sequencer orders by mode, then by config
+// (`../utils/sequencer.ts`), so a Vitest is kept while consecutive cases have its mode and config,
+// and closed (its memory collected) when either changes. Each has its folder
+// (`tmp/e2e/<mode>/<config>/`, the plugin linked in its `node_modules`): a case's files are written
+// in, the previous case's removed, each change told to the kept Vitest as its watcher would
+// (`invalidateFile`).
+import { cucumber } from "@lotun/vitest-cucumber/config";
+import { existsSync } from "node:fs";
+import { mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { Writable } from "node:stream";
+import { stripVTControlCharacters } from "node:util";
+import {
+  createVitest,
+  parseCLI,
+  type TestModule,
+  type Vitest,
+} from "vitest/node";
+import type { Config, Mode } from "../utils/cases.ts";
+
+const repository = path.resolve(import.meta.dirname, "../..");
+
+/** The base config every case has, its own config's over it. */
+const base = {
+  plugin: { import: ["features/support/**/*.ts", "features/steps/**/*.ts"] },
+  vitest: { include: ["features/**/*.feature", "features/**/*.feature.md"] },
+};
+
+/** A Vitest open for a mode and a config, in its folder, and what it printed. */
+interface Open {
+  key: string;
+  dir: string;
+  vitest: Vitest;
+  output: () => string;
+  clearOutput: () => void;
+  /** The folder's own files (the config's, `package.json`): every other one is a case's. */
+  ownFiles: Set<string>;
+}
+
+let open: Open | undefined;
+
+/** Collects this process' garbage, if Node exposes `gc` (`--expose-gc`): a closed Vitest's memory. */
+const collectGarbage = () => {
+  (globalThis as { gc?: () => void }).gc?.();
+};
+
+/** Closes the open Vitest, if any. */
+export const closeVitest = async () => {
+  const current = open;
+  open = undefined;
+  if (current) {
+    await current.vitest.close();
+    collectGarbage();
+  }
+};
+
+/** A stream recording what's written to it. */
+const capture = () => {
+  let text = "";
+  const stream = new Writable({
+    write(chunk, _encoding, callback) {
+      text += String(chunk);
+      callback();
+    },
+  });
+  return { stream, text: () => text, clear: () => (text = "") };
+};
+
+/**
+ * The folder of a mode's config: the plugin linked as its `node_modules`' (a user's install), the
+ * config's files and the first case's `files` written in (as a user's are when Vitest starts: the
+ * plugin declares their tags as it sets the project up).
+ */
+const folderOf = async (
+  mode: Mode,
+  config: Config | undefined,
+  files: Record<string, string>,
+) => {
+  const dir = path.join(repository, "tmp/e2e", mode, config?.name ?? "base");
+  await rm(dir, { recursive: true, force: true });
+  await mkdir(path.join(dir, "node_modules/@lotun"), { recursive: true });
+  await symlink(
+    repository,
+    path.join(dir, "node_modules/@lotun/vitest-cucumber"),
+    "dir",
+  );
+  await writeFile(path.join(dir, "package.json"), '{ "type": "module" }\n');
+  for (const [file, content] of Object.entries({
+    ...config?.files,
+    ...files,
+  })) {
+    await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
+    await writeFile(path.join(dir, file), content);
+  }
+  return dir;
+};
+
+/** The Vitest for `mode` and `config`: the open one if it's theirs, else a new one (the open closed). */
+const vitestFor = async (
+  mode: Mode,
+  config: Config | undefined,
+  files: Record<string, string>,
+) => {
+  const key = `${mode}/${config?.name ?? "base"}`;
+  if (open?.key === key) {
+    return open;
+  }
+  await closeVitest();
+  const dir = await folderOf(mode, config, files);
+  const output = capture();
+  let vitest: Vitest | undefined;
+  try {
+    vitest = await createVitest(
+      {
+        root: dir,
+        config: false,
+        watch: false,
+        cache: false,
+        ...base.vitest,
+        ...config?.vitest,
+      },
+      { plugins: [cucumber({ ...base.plugin, ...config?.plugin })] },
+      { stdout: output.stream, stderr: output.stream },
+    );
+    await vitest.standalone();
+  } catch (error) {
+    await vitest?.close();
+    throw new StartFailed(error);
+  }
+  open = {
+    key,
+    dir,
+    vitest,
+    output: output.text,
+    clearOutput: output.clear,
+    ownFiles: new Set(
+      ["package.json", ...Object.keys(config?.files ?? {})].map((file) =>
+        path.join(dir, file),
+      ),
+    ),
+  };
+  return open;
+};
+
+/**
+ * Vitest didn't start: what it threw, the plugin's error as it's made among them (a wrong option),
+ * which a user's `vitest` prints as its "Startup Error" (its stack Vite's config loading's, not
+ * checked). Its message: the error's, without colors.
+ */
+export class StartFailed extends Error {
+  constructor(error: unknown) {
+    super(
+      stripVTControlCharacters(
+        error instanceof Error ? error.message : String(error),
+      ),
+      { cause: error },
+    );
+  }
+}
+
+/** A file of the open Vitest's folder changed: as its watcher would tell it. */
+const changed = ({ vitest }: Open, file: string) => {
+  vitest.invalidateFile(file);
+  vitest.logger.clearHighlightCache(file);
+};
+
+/** Writes a case's files into the open folder, the previous case's removed first. */
+const writeCase = async (current: Open, files: Record<string, string>) => {
+  // Whatever the last case wrote, and what its run wrote (a log, …), but the folder's own.
+  const entries = await readdir(current.dir, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  for (const entry of entries) {
+    const file = path.join(entry.parentPath, entry.name);
+    if (
+      entry.isFile() &&
+      !current.ownFiles.has(file) &&
+      !path.relative(current.dir, file).startsWith("node_modules")
+    ) {
+      await rm(file, { force: true });
+      changed(current, file);
+    }
+  }
+  for (const [name, content] of Object.entries(files)) {
+    const file = path.join(current.dir, name);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, content);
+    changed(current, file);
+  }
+};
+
+/** A test's result. */
+export interface TestResult {
+  state: string;
+  /** Its errors' messages, without colors. */
+  errors: string[];
+  /** Its line in its file (the plugin's: a scenario's, an example's). */
+  line: number | undefined;
+  tags: readonly string[];
+  /** A skipped test's note (`ctx.skip(note)`), if it has one. */
+  note: string | undefined;
+}
+
+/** A test file's result: its own errors (one that couldn't run: a parse error, …). */
+export interface FileResult {
+  state: string;
+  /** Its errors' messages, without colors. */
+  errors: string[];
+}
+
+/** An error's message, without colors. */
+const messageOf = ({ message }: { message: string }) =>
+  stripVTControlCharacters(message);
+
+/** The results of `modules` (this run's): each test's by its full name, each file's by its path. */
+const resultsOf = (modules: readonly TestModule[]) => {
+  const tests = new Map<string, TestResult>();
+  const files = new Map<string, FileResult>();
+  for (const module of modules) {
+    files.set(module.relativeModuleId.replaceAll("\\", "/"), {
+      state: module.state(),
+      errors: module.errors().map(messageOf),
+    });
+    for (const test of module.children.allTests()) {
+      const result = test.result();
+      tests.set(test.fullName, {
+        state: result.state,
+        errors: (result.errors ?? []).map(messageOf),
+        line: test.location?.line,
+        tags: test.tags,
+        note: result.state === "skipped" ? result.note : undefined,
+      });
+    }
+  }
+  return { tests, files };
+};
+
+/** What a project's run gives: its tests' and files' results, what Vitest printed (no colors). */
+export interface Run {
+  /** The project's folder (what the run wrote: `../utils/expect/written.ts`). */
+  dir: string;
+  tests: Map<string, TestResult>;
+  files: Map<string, FileResult>;
+  output: string;
+}
+
+/** A command's filter as the project's: a path from its root made absolute (`file:line` too). */
+const filterIn = (dir: string, filter: string) => {
+  const [, file = filter, line = ""] = /^(.*?)(:\d+)?$/.exec(filter) ?? [];
+  return existsSync(path.join(dir, file))
+    ? `${path.join(dir, file)}${line}`
+    : filter;
+};
+
+/** Options a kept Vitest applies per run (any other is a config's: a Vitest of its own). */
+const perRun = new Set([
+  "--",
+  "color",
+  "run",
+  "t",
+  "testNamePattern",
+  "staticParse",
+]);
+
+/**
+ * Runs Vitest in `mode` with `config` (none: the base one) on a project of `files` (by path from
+ * its root; `added` written once Vitest is running), as `command` (Vitest's command line: `vitest run` by default; `vitest list` lists the
+ * tests; its filters, `file:line` among them, and a run's `-t` per run, `--staticParse` for a
+ * list; a list's `-t` is a config's). Throws `StartFailed` if Vitest doesn't start.
+ */
+export const runVitest = async ({
+  mode,
+  config,
+  files,
+  added = {},
+  command = "vitest run",
+}: {
+  mode: Mode;
+  config: Config | undefined;
+  files: Record<string, string>;
+  added?: Record<string, string>;
+  command?: string;
+}): Promise<Run> => {
+  const { filter, options } = parseCLI(command);
+  const others = Object.keys(options).filter((option) => !perRun.has(option));
+  if (others.length > 0) {
+    throw new Error(
+      `"${command}" has options a kept Vitest can't take per run (${others.join(", ")}): give them a named config (e2e/cases/configs.ts)`,
+    );
+  }
+  const list = command.trim().split(/\s+/)[1] === "list";
+  // Vitest's static parse reads the project's resolved pattern, never the one set per run.
+  if (list && options.testNamePattern !== undefined) {
+    throw new Error(
+      `"${command}": a list's -t is a start option (Vitest's static parse reads the resolved config's): give it a named config (e2e/cases/configs.ts, \`testNamePattern\`)`,
+    );
+  }
+  const current = await vitestFor(mode, config, files);
+  await writeCase(current, { ...files, ...added });
+  current.clearOutput();
+  const exitCode = process.exitCode;
+  const { vitest } = current;
+  const filters = filter.map((each) => filterIn(current.dir, each));
+  try {
+    vitest.clearSpecificationsCache();
+    if (options.testNamePattern !== undefined) {
+      vitest.setGlobalTestNamePattern(String(options.testNamePattern));
+    }
+    const specifications = await vitest.getRelevantTestSpecifications(filters);
+    const { testModules } = list
+      ? await vitest.collect(filters, {
+          staticParse: options.staticParse as boolean | undefined,
+        })
+      : await vitest.runTestSpecifications(specifications);
+    return {
+      dir: current.dir,
+      // A kept Vitest's results hold every file it ever ran or collected: this run's only.
+      ...resultsOf(
+        testModules.filter(({ moduleId }) =>
+          specifications.some(
+            (specification) => specification.moduleId === moduleId,
+          ),
+        ),
+      ),
+      output: stripVTControlCharacters(current.output()),
+    };
+  } finally {
+    // Only the run's own: a config's pattern stays.
+    if (options.testNamePattern !== undefined) {
+      vitest.resetGlobalTestNamePattern();
+    }
+    // A nested run's failures set this process's exit code: the e2e test's own result decides.
+    process.exitCode = exitCode;
+  }
+};

@@ -1,0 +1,41 @@
+// The check of what the run printed (Vitest's reporters, the project's own output; no colors):
+// a part of it (`Then the output has:`, a doc string), or a regular expression it matches (`Then
+// the output matches:`, `/…/flags`); a part it hasn't (`Then the output doesn't have:`).
+import { checkFailed, type E2ESupport, runOf } from "../../support/world.ts";
+import type { Check } from "../cases.ts";
+import { docString, regexOf } from "../gherkin.ts";
+
+/** The run's output has `text` (or matches it). */
+export const output = (text: string | RegExp): Check => ({
+  step:
+    typeof text === "string"
+      ? ["the output has:", ...docString(text)]
+      : ["the output matches:", ...docString(String(text))],
+});
+
+/** The run's output hasn't `text`. */
+export const outputWithout = (text: string): Check => ({
+  step: ["the output doesn't have:", ...docString(text)],
+});
+
+export const defineOutput = ({ Then }: E2ESupport) => {
+  Then("the output has:", (world, { docString: text }) => {
+    const run = runOf(world);
+    if (!run.output.includes(text ?? "")) {
+      throw checkFailed(`the output doesn't have:\n${text ?? ""}`, run);
+    }
+  });
+  Then("the output doesn't have:", (world, { docString: text }) => {
+    const run = runOf(world);
+    if (run.output.includes(text ?? "")) {
+      throw checkFailed(`the output has:\n${text ?? ""}`, run);
+    }
+  });
+  Then("the output matches:", (world, { docString: text }) => {
+    const run = runOf(world);
+    const regex = regexOf(text ?? "");
+    if (!regex.test(run.output)) {
+      throw checkFailed(`the output doesn't match ${String(regex)}`, run);
+    }
+  });
+};

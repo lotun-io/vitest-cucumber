@@ -1,0 +1,16 @@
+// What the plugin provides its workers (Vitest's `provide`/`inject`). Anywhere. A module (its
+// `export {}`), so its `declare module "vitest"` augments Vitest's types: in a script it would
+// declare a module "vitest" of its own, Vitest's exports gone (under `moduleResolution: "bundler"`,
+// where a file is a module only by its imports and exports).
+export {};
+
+declare module "vitest" {
+  interface ProvidedContext {
+    vitestCucumber: {
+      /** Whether a worker runs one feature file (Vitest's `isolate`). */
+      isolate: boolean;
+      /** Whether Vitest's output has colors: cucumber's summaries have them then. */
+      colors: boolean;
+    };
+  }
+}

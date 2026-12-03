@@ -2,17 +2,22 @@ import { HookType } from "@cucumber/messages";
 import { describe, expect, test } from "vitest";
 import { createQuery } from "../query.ts";
 
+/** Every hook's definition, in `runOf`'s runs. */
+const hookSource = { uri: "features/hooks.ts", location: { line: 1 } };
+
 /** A run's query: a test case of `testSteps`, and a hook of each type in `hooks`, by id. */
 const runOf = (
   testSteps: { id: string; hookId?: string; pickleStepId?: string }[],
   hooks: Record<string, HookType | undefined> = {},
+  names: Record<string, string> = {},
 ) =>
   createQuery([
     ...Object.entries(hooks).map(([id, type]) => ({
       hook: {
         id,
         ...(type && { type }),
-        sourceReference: { uri: "features/hooks.ts", location: { line: 1 } },
+        ...(names[id] && { name: names[id] }),
+        sourceReference: hookSource,
       },
     })),
     {
@@ -25,7 +30,7 @@ const runOf = (
     },
   ]);
 
-describe("Query.testStepOf: a hook's text", () => {
+describe("Query.testStepOf: a hook's text, as cucumber's formatters title it, and its definition", () => {
   test("by the hook's type: an After hook in a scenario without steps is an After hook", () => {
     const query = runOf(
       [
@@ -34,8 +39,23 @@ describe("Query.testStepOf: a hook's text", () => {
       ],
       { before: HookType.BEFORE_TEST_CASE, after: HookType.AFTER_TEST_CASE },
     );
-    expect(query.testStepOf("s1")).toEqual({ text: "Before hook failed" });
-    expect(query.testStepOf("s2")).toEqual({ text: "After hook failed" });
+    expect(query.testStepOf("s1")).toEqual({
+      text: "Before",
+      sourceReference: hookSource,
+    });
+    expect(query.testStepOf("s2")).toEqual({
+      text: "After",
+      sourceReference: hookSource,
+    });
+  });
+
+  test("a named hook: its name after its kind", () => {
+    const query = runOf(
+      [{ id: "s1", hookId: "before" }],
+      { before: HookType.BEFORE_TEST_CASE },
+      { before: "open the shop" },
+    );
+    expect(query.testStepOf("s1").text).toBe("Before (open the shop)");
   });
 
   test("a hook without a type (older messages): by its place, around the first step", () => {
@@ -47,8 +67,8 @@ describe("Query.testStepOf: a hook's text", () => {
       ],
       { a: undefined, b: undefined },
     );
-    expect(query.testStepOf("s1")).toEqual({ text: "Before hook failed" });
-    expect(query.testStepOf("s3")).toEqual({ text: "After hook failed" });
+    expect(query.testStepOf("s1").text).toBe("Before");
+    expect(query.testStepOf("s3").text).toBe("After");
   });
 });
 
@@ -92,7 +112,7 @@ describe("a run's query on the support query (the support code's messages, read 
         testSteps: [{ id: "s", hookId: "hook" }],
       },
     });
-    expect(run.testStepOf("s")).toEqual({ text: "After hook failed" });
+    expect(run.testStepOf("s")).toEqual({ text: "After", sourceReference });
     expect(run.envelopes()).toHaveLength(1);
     expect(support.envelopes()).toHaveLength(3);
     expect(support.testStep("s")).toBeUndefined();

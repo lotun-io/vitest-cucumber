@@ -1,6 +1,7 @@
 import { IdGenerator, type Pickle } from "@cucumber/messages";
 import { describe, expect, test } from "vitest";
 import { gherkinOf as gherkinAt } from "../../__tests__/gherkinOf.ts";
+import type { DataTable } from "../../cucumber/dataTable.ts";
 import { variableScope } from "../../environment/scope.ts";
 import type { Query } from "../../types/query.ts";
 import type { FeatureGherkin, RunOptions } from "../../types/run.ts";
@@ -29,13 +30,12 @@ const lotun = (method: string, ...args: unknown[]): SupportCall => ({
 const runnerOf = (
   calls: SupportCall[],
   options: Partial<RunOptions> = {},
-  wrapper?: (code: Code, o: unknown) => Code,
   environment: RuntimeEnvironment = {},
 ) => {
   const newId = IdGenerator.incrementing();
   return createRuntime({
     workerId: "1",
-    support: buildSupportCode(calls, { newId, wrapper }),
+    support: buildSupportCode(calls, { newId }),
     newId,
     options,
     environment,
@@ -288,7 +288,6 @@ test("arguments: parameter types (their transformer's `this` the World), a data 
       }),
     ],
     {},
-    undefined,
     { scope },
   );
   expect((await runner.runScenario(...scenario(feature))).success).toBe(true);
@@ -407,9 +406,7 @@ describe("user code", () => {
     const fast = { defaultTimeouts: { test: 5, hook: 5 } };
     const resultWith = async (calls: SupportCall[]) =>
       (
-        await runnerOf(calls, {}, undefined, fast).runScenario(
-          ...scenario(feature),
-        )
+        await runnerOf(calls, {}, fast).runScenario(...scenario(feature))
       ).query.results()[0]?.result;
     expect(
       (await resultWith([call("Given", "a step", slow)]))?.message,
@@ -442,73 +439,139 @@ describe("user code", () => {
   });
 });
 
-describe('the World as a first argument too (a call\'s `convention: "@lotun"`)', () => {
-  const feature = gherkinOf(`Feature: A
-  Scenario: one
-    Given 2 items
-      | a |
-`);
+describe('a call\'s `convention: "@lotun"`', () => {
   type Cart = { parameters: unknown; items?: unknown[] };
+  const oneStep = (step: string) =>
+    gherkinOf(`Feature: A\n  Scenario: one\n    Given ${step}\n`);
 
-  test("a step: the World, then cucumber's arguments, then its callback; `this`-less, the same World as a `function`'s", async () => {
+  test("a step: the World, the expression's arguments, then `{ dataTable, docString }`, each `undefined` without one; `this` the World too", async () => {
     const seen: unknown[] = [];
     const worlds: unknown[] = [];
-    for (const code of [
-      (world: Cart, count: number, table: { raw(): unknown }) => {
-        worlds.push(world);
-        seen.push([world.parameters, count, table.raw()]);
-      },
-      async (world: Cart, count: number) => {
-        await Promise.resolve();
-        seen.push([world.parameters, count]);
-      },
-      (world: Cart, count: number, table: unknown, done: () => void) => {
-        seen.push([world.parameters, count, typeof done]);
-        setTimeout(done, 1);
-      },
+    const code = function (
+      this: Cart,
+      world: Cart,
+      count: number,
+      { dataTable, docString }: { dataTable?: DataTable; docString?: string },
+    ) {
+      worlds.push(this, world);
+      seen.push([world.parameters, count, dataTable?.raw(), docString]);
+    };
+    for (const feature of [
+      oneStep("2 items\n      | a |"),
+      oneStep('2 items\n      """\n      text\n      """'),
+      oneStep('2 items\n      | a |\n      """\n      text\n      """'),
+      oneStep("2 items"),
     ]) {
       const runner = runnerOf(
         [
           call("Before", function (this: Cart) {
             worlds.push(this);
           }),
-          // The second one takes no table: a step without one.
           lotun("Given", "{int} items", code),
         ],
         { worldParameters: { currency: "EUR" } },
       );
-      const { query } = await runner.runScenario(
-        ...scenario(
-          code.length === 2
-            ? gherkinOf("Feature: A\n  Scenario: one\n    Given 2 items\n")
-            : feature,
-        ),
-      );
+      const { query } = await runner.runScenario(...scenario(feature));
       expect(statusesOf(query)).toEqual(["hook: PASSED", "2 items: PASSED"]);
     }
     expect(seen).toEqual([
-      [{ currency: "EUR" }, 2, [["a"]]],
-      [{ currency: "EUR" }, 2],
-      [{ currency: "EUR" }, 2, "function"],
+      [{ currency: "EUR" }, 2, [["a"]], undefined],
+      [{ currency: "EUR" }, 2, undefined, "text"],
+      [{ currency: "EUR" }, 2, [["a"]], "text"],
+      [{ currency: "EUR" }, 2, undefined, undefined],
     ]);
+    // Per scenario: the Before hook's `this`, the step's `this` and its first argument.
     expect(worlds[0]).toBe(worlds[1]);
+    expect(worlds[1]).toBe(worlds[2]);
   });
 
-  test("a hook: the World, then its parameter, then its callback", async () => {
+  test("`{ dataTable, docString }`'s keys in the step's own order, the missing ones after", async () => {
+    const keys: string[][] = [];
+    const runner = runnerOf([
+      lotun("Given", "a step", (_world: Cart, data: object) => {
+        keys.push(Object.keys(data));
+      }),
+    ]);
+    for (const argument of [
+      '\n      """\n      text\n      """\n      | a |',
+      '\n      | a |\n      """\n      text\n      """',
+      '\n      """\n      text\n      """',
+    ]) {
+      await runner.runScenario(...scenario(oneStep(`a step${argument}`)));
+    }
+    expect(keys).toEqual([
+      ["docString", "dataTable"],
+      ["dataTable", "docString"],
+      ["docString", "dataTable"],
+    ]);
+  });
+
+  test("no arity check: fewer parameters, or more (`undefined`), both run", async () => {
+    const seen: unknown[] = [];
+    const runner = runnerOf([
+      lotun("Given", "{int} items", (world: Cart) => void seen.push(world)),
+      lotun(
+        "When",
+        "{int} more",
+        (_world: Cart, count: number, data: unknown, extra: unknown) =>
+          void seen.push(count, Object.values(data as object), extra),
+      ),
+    ]);
+    const { query } = await runner.runScenario(
+      ...scenario(
+        gherkinOf(
+          "Feature: A\n  Scenario: one\n    Given 2 items\n    When 3 more\n",
+        ),
+      ),
+    );
+    expect(statusesOf(query)).toEqual(["2 items: PASSED", "3 more: PASSED"]);
+    expect(seen.slice(1)).toEqual([3, [undefined, undefined], undefined]);
+  });
+
+  test("no callback form: a parameter more than it's given isn't cucumber's callback, a promise is awaited", async () => {
+    const seen: unknown[] = [];
+    const runner = runnerOf([
+      // Cucumber would take `done` for its callback and wait for it.
+      lotun(
+        "Given",
+        "{int} items",
+        (_world: Cart, _count: number, _data: unknown, done: unknown) =>
+          void seen.push(typeof done),
+      ),
+      lotun("When", "{int} more", async (_world: Cart, count: number) => {
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        seen.push(count);
+      }),
+      lotun(
+        "Before",
+        (_world: Cart, _parameter: unknown, done: unknown) =>
+          void seen.push(typeof done),
+      ),
+    ]);
+    const { query } = await runner.runScenario(
+      ...scenario(
+        gherkinOf(
+          "Feature: A\n  Scenario: one\n    Given 2 items\n    When 3 more\n",
+        ),
+      ),
+    );
+    expect(statusesOf(query)).toEqual([
+      "hook: PASSED",
+      "2 items: PASSED",
+      "3 more: PASSED",
+    ]);
+    expect(seen).toEqual(["undefined", "undefined", 3]);
+  });
+
+  test("a hook: the World, then its parameter", async () => {
     const seen: unknown[] = [];
     const runner = runnerOf([
       lotun("Before", (world: Cart) => void seen.push(["Before", world.items])),
       lotun("Before", "@none", (world: Cart) => void seen.push(world)),
       lotun(
         "After",
-        (
-          world: Cart,
-          { pickle }: { pickle: Pickle },
-          done: (error?: unknown) => void,
-        ) => {
-          seen.push(["After", world.items, pickle.name]);
-          done();
-        },
+        (world: Cart, { pickle }: { pickle: Pickle }) =>
+          void seen.push(["After", world.items, pickle.name]),
       ),
       lotun(
         "BeforeStep",
@@ -524,11 +587,7 @@ describe('the World as a first argument too (a call\'s `convention: "@lotun"`)',
         world.items = [count];
       }),
     ]);
-    const { query } = await runner.runScenario(
-      ...scenario(
-        gherkinOf("Feature: A\n  Scenario: one\n    Given 2 items\n"),
-      ),
-    );
+    const { query } = await runner.runScenario(...scenario(oneStep("2 items")));
     expect(statusesOf(query)).toEqual([
       "hook: PASSED",
       "2 items: PASSED",
@@ -542,70 +601,39 @@ describe('the World as a first argument too (a call\'s `convention: "@lotun"`)',
     ]);
   });
 
-  test("its arity counts the World; a definition function wrapper gets it too", async () => {
-    const resultOf = async (
-      calls: SupportCall[],
-      wrapper?: (code: Code, o: unknown) => Code,
-    ) =>
-      (
-        await runnerOf(calls, {}, wrapper).runScenario(
-          ...scenario(
-            gherkinOf("Feature: A\n  Scenario: one\n    Given 2 items\n"),
-          ),
-        )
-      ).query.results()[0]?.result;
-    expect(
-      (await resultOf([lotun("Given", "{int} items", (world: Cart) => world)]))
-        ?.message,
-    ).toBe(
-      "Error: function has 1 arguments, should have 2 (if synchronous or returning a promise) or 3 (if accepting a callback), the world counted",
-    );
-    expect(
-      (
-        await resultOf([
-          call("Given", "{int} items", (count: number) => count),
-          lotun(
-            "Before",
-            (world: Cart, a: unknown, b: unknown, c: unknown) =>
-              void [world, a, b, c],
-          ),
-        ])
-      )?.message,
-    ).toBe(
-      "Error: function has 4 arguments, should have 1 or 2 (if synchronous or returning a promise) or 3 (if accepting a callback), the world counted",
-    );
+  test("a definition function wrapper gets the World as `this` and a cucumber step's arguments", async () => {
     const seen: unknown[] = [];
-    expect(
-      (
-        await resultOf(
-          [
-            lotun("Given", "{int} items", (world: Cart, count: number) => {
-              seen.push([world.parameters, count]);
-            }),
-          ],
-          (code) =>
-            function (this: unknown, ...args: unknown[]) {
-              seen.push(args.length);
-              return code.apply(this, args);
-            },
-        )
-      )?.status,
-    ).toBe("PASSED");
-    // The World, the step's argument and, as every call's last one, cucumber's callback.
-    expect(seen).toEqual([3, [{}, 2]]);
+    const runner = runnerOf([
+      call(
+        "setDefinitionFunctionWrapper",
+        (code: Code) =>
+          function (this: Cart, ...args: unknown[]) {
+            seen.push(["wrapper", this.parameters, args]);
+            return code.apply(this, args);
+          },
+      ),
+      call("Given", "{int} items", function (this: Cart, count: number) {
+        seen.push(["step", count]);
+      }),
+    ]);
+    const { query } = await runner.runScenario(...scenario(oneStep("2 items")));
+    expect(statusesOf(query)).toEqual(["2 items: PASSED"]);
+    expect(seen).toEqual([
+      // Cucumber's callback last, as cucumber passes it (the code's length decides if it's used).
+      ["wrapper", {}, [2, expect.any(Function)]],
+      ["step", 2],
+    ]);
   });
 
-  test("a test run hook: its context (`context`), then its callback", async () => {
+  test("a test run hook: its context first (and as `this`), no callback", async () => {
     const seen: unknown[] = [];
     const runner = runnerOf(
       [
-        lotun(
-          "BeforeAll",
-          (context: Cart) => void seen.push(["BeforeAll", context.parameters]),
-        ),
-        lotun("AfterAll", (context: Cart, done: () => void) => {
-          seen.push(["AfterAll", context.parameters]);
-          setTimeout(done, 1);
+        lotun("BeforeAll", function (this: Cart, context: Cart) {
+          seen.push(["BeforeAll", context.parameters, this === context]);
+        }),
+        lotun("AfterAll", (context: Cart, done: unknown) => {
+          seen.push(["AfterAll", context.parameters, typeof done]);
         }),
         // Cucumber's own: one argument is its callback.
         call("AfterAll", (done: () => void) => {
@@ -618,10 +646,41 @@ describe('the World as a first argument too (a call\'s `convention: "@lotun"`)',
     expect((await runner.beforeAll()).success).toBe(true);
     expect((await runner.afterAll()).success).toBe(true);
     expect(seen).toEqual([
-      ["BeforeAll", { currency: "EUR" }],
+      ["BeforeAll", { currency: "EUR" }, true],
       ["AfterAll, cucumber's", "function"],
-      ["AfterAll", { currency: "EUR" }],
+      ["AfterAll", { currency: "EUR" }, "undefined"],
     ]);
+  });
+
+  test("a parameter type's transformer: the World first, then the match's groups (cucumber's: `this` alone)", async () => {
+    const seen: unknown[] = [];
+    const runner = runnerOf([
+      lotun("world", () => ({ prefix: "#" })),
+      lotun("defineParameterType", {
+        name: "tagged",
+        regexp: /#(\w+)/,
+        transformer: (world: { prefix: string }, name: string) =>
+          `${world.prefix}${name}`,
+      }),
+      call("defineParameterType", {
+        name: "plain",
+        regexp: /!(\w+)/,
+        transformer: function (this: { prefix: string }, name: string) {
+          return `${this.prefix}${name}`;
+        },
+      }),
+      lotun(
+        "Given",
+        "{tagged} and {plain}",
+        (_world: unknown, tagged: string, plain: string) =>
+          void seen.push(tagged, plain),
+      ),
+    ]);
+    const { query } = await runner.runScenario(
+      ...scenario(oneStep("#a and !b")),
+    );
+    expect(statusesOf(query)).toEqual(["#a and !b: PASSED"]);
+    expect(seen).toEqual(["#a", "#b"]);
   });
 
   test("the call's convention decides, not the code: a `world` parameter with cucumber's is its first argument; a `function` with `@lotun` gets the World first and as `this`", async () => {
@@ -647,6 +706,109 @@ describe('the World as a first argument too (a call\'s `convention: "@lotun"`)',
     );
     expect(statusesOf(query)).toEqual(["2 items: PASSED", "3 more: PASSED"]);
     expect(seen).toEqual([2, true, 3]);
+  });
+});
+
+describe("a `world` call's function (the plugin's `defineSupport`)", () => {
+  const feature = gherkinOf(
+    "Feature: A\n  Scenario: one\n    Given 2 items\n    Then it holds\n",
+  );
+
+  test("makes each scenario's World: given the world parameters alone (a copy), awaited, the same for its steps and hooks", async () => {
+    const options: unknown[] = [];
+    const worlds: unknown[] = [];
+    const parameters = { currency: "EUR" };
+    const runner = runnerOf(
+      [
+        lotun("world", async (given: { parameters: unknown }) => {
+          options.push(given);
+          await new Promise((resolve) => setTimeout(resolve, 1));
+          return { items: [] as number[] };
+        }),
+        lotun("Before", (world: unknown) => void worlds.push(world)),
+        lotun(
+          "Given",
+          "{int} items",
+          (world: { items: number[] }, count: number) =>
+            void world.items.push(count),
+        ),
+        // Cucumber's convention gets it as `this`.
+        call("Then", "it holds", function (this: { items: number[] }) {
+          worlds.push(this);
+          expect(this.items).toEqual([2]);
+        }),
+      ],
+      { worldParameters: parameters },
+    );
+    for (let index = 0; index < 2; index++) {
+      const { query } = await runner.runScenario(...scenario(feature));
+      expect(statusesOf(query)).toEqual([
+        "hook: PASSED",
+        "2 items: PASSED",
+        "it holds: PASSED",
+      ]);
+    }
+    expect(options).toEqual([{ parameters }, { parameters }]);
+    expect((options[0] as { parameters: unknown }).parameters).not.toBe(
+      parameters,
+    );
+    expect(worlds[0]).toBe(worlds[1]);
+    expect(worlds[2]).not.toBe(worlds[0]);
+  });
+
+  test("one that throws fails the scenario, as a World's constructor does", async () => {
+    const failure = new Error("no World");
+    const run = await runnerOf([
+      lotun("world", () => {
+        throw failure;
+      }),
+      lotun("Given", "{int} items", () => undefined),
+    ]).runScenario(...scenario(feature));
+    expect(run.success).toBe(false);
+    expect(failuresOf(run.query.testRunFinished())).toEqual([failure]);
+  });
+
+  test("never with setWorldConstructor: the World's two makers, one error at both calls, the first first", () => {
+    const Cart = class {
+      items = [];
+    };
+    const onLine = (made: SupportCall, line: number): SupportCall => ({
+      ...made,
+      location: { ...at, line },
+    });
+    const twoMakers = (first: string, second: string) =>
+      expect.objectContaining({
+        message: "the World has two makers, keep one",
+        at: [
+          { place: `${at.uri}:3`, what: first },
+          { place: `${at.uri}:7`, what: second },
+        ],
+      });
+    expect(() =>
+      buildSupportCode([
+        onLine(
+          lotun("world", () => ({})),
+          3,
+        ),
+        onLine(call("setWorldConstructor", Cart), 7),
+      ]),
+    ).toThrow(twoMakers("world", "setWorldConstructor"));
+    expect(() =>
+      buildSupportCode([
+        onLine(call("setWorldConstructor", Cart), 3),
+        onLine(
+          lotun("world", () => ({})),
+          7,
+        ),
+      ]),
+    ).toThrow(twoMakers("setWorldConstructor", "world"));
+    // Two classes: cucumber's last wins.
+    expect(() =>
+      buildSupportCode([
+        call("setWorldConstructor", Cart),
+        call("setWorldConstructor", Cart),
+      ]),
+    ).not.toThrow();
   });
 });
 
@@ -764,4 +926,70 @@ test("defaults: a runtime of its support code alone (cucumber's options, timeout
   // Cucumber's default world parameters.
   expect(seen).toEqual([{}]);
   expect((await runtime.afterAll()).success).toBe(true);
+});
+
+describe("a hook's tags compiled by its call's convention (`buildSupportCode`'s `compileTags`)", () => {
+  const feature = gherkinOf(`Feature: A
+  @smoke @slow
+  Scenario: one
+    Given a step
+`);
+  /** A host's syntax: `&&`-joined tags that must all be there. */
+  const allOf = (expression: string) => {
+    if (expression.includes(" and ")) {
+      throw new Error(`not this syntax: ${expression}`);
+    }
+    const names = expression.split("&&").map((name) => name.trim());
+    return {
+      evaluate: (tags: string[]) => names.every((name) => tags.includes(name)),
+    };
+  };
+
+  test("a `\"@lotun\"` hook's by the host's compiler, a cucumber hook's by cucumber's", async () => {
+    const order: string[] = [];
+    const runtime = createRuntime({
+      support: buildSupportCode(
+        [
+          lotun(
+            "Before",
+            "@smoke && @slow",
+            () => void order.push("lotun Before"),
+          ),
+          lotun("Before", "@smoke && @other", () => void order.push("never")),
+          lotun(
+            "BeforeStep",
+            { tags: "@slow" },
+            () => void order.push("lotun BeforeStep"),
+          ),
+          call(
+            "Before",
+            "@smoke and not @other",
+            () => void order.push("cucumber Before"),
+          ),
+          call("Given", "a step", () => void order.push("step")),
+        ],
+        { compileTags: { "@lotun": allOf } },
+      ),
+    });
+    await runtime.runScenario(...scenario(feature));
+    expect(order).toEqual([
+      "lotun Before",
+      "cucumber Before",
+      "lotun BeforeStep",
+      "step",
+    ]);
+  });
+
+  test("an expression the compiler refuses is the runtime's error, at its call, the compiler's reason on its own line", () => {
+    const build = (method: string) =>
+      buildSupportCode([lotun(method, "@a and @b", () => undefined)], {
+        compileTags: { "@lotun": allOf },
+      });
+    expect(() => build("BeforeStep")).toThrow(
+      "BeforeStep can't be defined\nnot this syntax: @a and @b",
+    );
+    expect(() => build("Before")).toThrow(
+      "Before can't be defined\nnot this syntax: @a and @b",
+    );
+  });
 });

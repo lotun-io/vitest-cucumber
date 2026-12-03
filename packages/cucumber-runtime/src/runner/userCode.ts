@@ -1,6 +1,7 @@
 // Runs a step's or hook's code as cucumber's user code runner does (a port of 13.3.0's
 // `lib/user_code_runner.ts`): a function that takes one more argument than it's given gets a
-// callback (any value but `null` or `undefined` is its error); one that returns a promise is awaited;
+// callback (any value but `null` or `undefined` is its error), unless `callback` is off (a
+// `"@lotun"` definition's: no callback form); one that returns a promise is awaited;
 // both is cucumber's error; anything else is its result as it is. An async one also fails on an
 // uncaught error while it runs (the environment's: `RuntimeEnvironment["uncaught"]`), and on its
 // timeout (`timeout` < 0: none), on the runtime's timers. A thrown non-Error becomes its text for the result (`error`, for
@@ -50,6 +51,7 @@ export const runUserCode = async ({
   timeout,
   uncaught,
   timers,
+  callback = true,
 }: {
   args: readonly unknown[];
   thisArg: unknown;
@@ -57,22 +59,26 @@ export const runUserCode = async ({
   timeout: number;
   uncaught: Uncaught;
   timers: Timers;
+  /** Whether the code may take cucumber's callback (default: it may). */
+  callback?: boolean;
 }): Promise<UserCodeOutcome> => {
   const {
     promise: callbackPromise,
     resolve,
     reject,
   } = Promise.withResolvers<unknown>();
-  const argsArray = [
-    ...args,
-    (error: unknown, result: unknown) => {
-      if (error !== undefined && error !== null) {
-        reject(error);
-      } else {
-        resolve(result);
-      }
-    },
-  ];
+  const argsArray = callback
+    ? [
+        ...args,
+        (error: unknown, result: unknown) => {
+          if (error !== undefined && error !== null) {
+            reject(error);
+          } else {
+            resolve(result);
+          }
+        },
+      ]
+    : [...args];
   let returned: unknown;
   try {
     returned = fn.apply(thisArg, argsArray);
@@ -82,7 +88,7 @@ export const runUserCode = async ({
       failure: { value: thrown },
     };
   }
-  const callbackInterface = fn.length === argsArray.length;
+  const callbackInterface = callback && fn.length === argsArray.length;
   const promiseInterface = isThenable(returned);
   if (callbackInterface && promiseInterface) {
     const error = new Error(

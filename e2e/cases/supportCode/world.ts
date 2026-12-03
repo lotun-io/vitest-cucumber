@@ -1,0 +1,44 @@
+import { testCase } from "../../utils/cases.ts";
+import { tests } from "../../utils/expect/index.ts";
+import { api } from "./_meta.ts";
+
+export default testCase({
+  name: "defineSupport's world function makes each scenario's World, its promise awaited",
+  files: {
+    "features/support/api.ts": api(`{
+  world: async ({ parameters }) => {
+    await Promise.resolve();
+    return { items: [] as string[], parameters };
+  },
+}`),
+    "features/steps/steps.ts": `
+import { expect } from "vitest";
+import { Given, Then } from "../support/api.ts";
+
+Given("I add an {word}", (world, item) => {
+  world.items.push(item);
+});
+Then("the cart holds {string}", (world, items) => {
+  expect(world.items.join(", ")).toBe(items);
+  expect(world.parameters).toEqual({});
+});
+`,
+    "features/world.feature": `
+Feature: World
+
+  Scenario: One
+    Given I add an apple
+    Then the cart holds "apple"
+
+  Scenario: Another, with a World of its own
+    Given I add an orange
+    Then the cart holds "orange"
+`,
+  },
+  expect: [
+    tests({
+      "World > One": "passed",
+      "World > Another, with a World of its own": "passed",
+    }),
+  ],
+});

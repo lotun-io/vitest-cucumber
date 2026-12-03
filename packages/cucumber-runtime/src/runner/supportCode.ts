@@ -3,31 +3,40 @@
 // with its validation (`./validateArguments.ts`). Steps, `Before`/`After`, `BeforeAll`/`AfterAll`
 // and parameter types go to the plugin's port of the builder of cucumber's composition library,
 // `@cucumber/core` (`./supportCodeBuilder.ts`: a definition cucumber refuses as it builds is that
-// definition's error, made the plugin's at its call here). What core doesn't have stays here, for
+// definition's error, made the runtime's at its call here). A refused call is a `RuntimeError` at
+// the call (`at`, its place and method; `callStack`, its recorded stack). What core doesn't have stays here, for
 // the runtime (`./runner.ts`,
 // `./testCaseRunner.ts`): `BeforeStep` and `AfterStep`, each definition's timeout and wrapper options,
-// the definition function wrapper (applied to every definition, as cucumber does), whether its code
-// takes the World as its first argument too (its call's `convention`) and the World class (the
-// default timeout is the host's: `setDefaultTimeout` isn't supported, refused here with
-// `setParallelCanAssign`). Each call's location is the host's (`SupportCall["location"]`).
+// the definition function wrapper (`setDefinitionFunctionWrapper`'s, the last call's: applied to every
+// `"@cucumber"` definition, before or after it, as cucumber applies it as it finalizes; never to a
+// `"@lotun"` one), how its code is
+// called (its call's `convention`: a `"@lotun"` parameter type's transformer given the World first
+// here) and the World: `setWorldConstructor`'s class, or a `world` call's function (the plugin's
+// `defineSupport`: never both, the World's two makers one error at both calls; two
+// `setWorldConstructor`s, cucumber's last wins). The default timeout is the host's: `setDefaultTimeout` isn't supported,
+// refused here with `setParallelCanAssign`. Each call's location is the host's
+// (`SupportCall["location"]`).
 import { IdGenerator, type SourceReference } from "@cucumber/messages";
 import { parse } from "@cucumber/tag-expressions";
 import type {
   Code,
+  Convention,
   Definition,
   StepHook,
   SupportCall,
   SupportCode,
+  TagCompiler,
   WorldConstructor,
+  WorldFactory,
 } from "../types/supportCode.ts";
 import { cucumberExpressionReason } from "../utils/cucumberExpressionReason.ts";
-import { locatedError, pluginError } from "../utils/errors.ts";
+import { type Place, RuntimeError } from "../utils/errors.ts";
 import { createQuery } from "./query.ts";
 import {
   createSupportCodeBuilder,
   DefinitionError,
 } from "./supportCodeBuilder.ts";
-import { validateArguments } from "./validateArguments.ts";
+import { invalidArgument } from "./validateArguments.ts";
 
 type Options = Record<string, unknown>;
 
@@ -45,57 +54,96 @@ const unsupportedMethods = new Map([
   ],
 ]);
 
+/** A support code call: its method, its place (`path:line`), its recorded stack. */
+interface Call {
+  method: string;
+  where: string;
+  stack: string | undefined;
+}
+
+/** The runtime's error at `call`: `message`, the call its place, its stack the call's. */
+const errorAt = ({ method, where, stack }: Call, message: string) =>
+  new RuntimeError(message, {
+    at: [{ place: where, what: method }],
+    callStack: stack,
+  });
+
 /**
- * The plugin's error for a definition cucumber refuses (`method`'s, called at `where`): cucumber's
- * reason (an expression's: the line under its pointer), the call on a line of its own.
+ * The error for a definition cucumber refuses (`call`'s): its sentence, then on the next line
+ * cucumber's reason (an expression's: the line under its pointer).
  */
-const definitionError = (method: string, where: string, cause: unknown) =>
-  locatedError(
-    `${method} can't be defined (${cucumberExpressionReason(cause)})`,
-    [where],
+const definitionError = (call: Call, cause: unknown) =>
+  errorAt(
+    call,
+    `${call.method} can't be defined\n${cucumberExpressionReason(cause)}`,
   );
 
-/** A step hook's `tags` (`method`'s, called at `where`) parsed, or the plugin's error at the call. */
-const tagsOf = (method: string, tags: string, where: string) => {
+/** A step hook's `tags` (`call`'s) compiled, or the error at the call. */
+const tagsOf = (tags: string, call: Call, compileTags: TagCompiler) => {
   try {
-    return parse(tags);
+    return compileTags(tags);
   } catch (error) {
-    throw definitionError(method, where, error);
+    throw definitionError(call, error);
   }
 };
 
 /**
- * Builds the support code from `calls`, in order. `wrapper` is `setDefinitionFunctionWrapper`'s
- * function, if any. Throws the
- * plugin's error for a call it refuses, at the call (one cucumber refuses as it builds:
- * `definitionError`); anything else cucumber throws as it builds, `the support code can't be built`
- * (its cause cucumber's error).
+ * A parameter type's transformer as cucumber calls it (`this` the World, then the match's groups):
+ * a `"@lotun"` call's function given the World first too; anything else as it is.
+ */
+const transformerOf = (
+  transformer: unknown,
+  convention: SupportCall["convention"],
+) => {
+  if (convention === "@lotun" && typeof transformer === "function") {
+    const code = transformer as Code;
+    return function (this: unknown, ...match: string[]) {
+      return code.call(this, this, ...match);
+    };
+  }
+  return transformer as ((...match: string[]) => unknown) | undefined;
+};
+
+/**
+ * Builds the support code from `calls`, in order. Throws a `RuntimeError` for a call it refuses, at the call (one cucumber refuses
+ * as it builds: `definitionError`); anything else cucumber throws as it builds, `the support code
+ * can't be built` (its cause cucumber's error).
  */
 export const buildSupportCode = (
   calls: readonly SupportCall[],
   {
     newId = IdGenerator.uuid(),
-    wrapper,
+    compileTags = {},
   }: {
     /** The messages' ids. Default: random UUIDs. */
     newId?: IdGenerator.NewId;
-    wrapper?: (code: Code, wrapperOptions: unknown) => Code;
+    /** A hook's tags' compiler, by its call's convention. Default: cucumber's `parse`. */
+    compileTags?: Partial<Record<Convention, TagCompiler>>;
   } = {},
 ): SupportCode => {
   const builder = createSupportCodeBuilder(newId);
-  /** Each call's method and place, by the `sourceReference` its definition is given. */
-  const calledAt = new Map<
-    SourceReference,
-    { method: string; where: string }
-  >();
+  /** Each call, by the `sourceReference` its definition is given. */
+  const calledAt = new Map<SourceReference, Call>();
   const definitions = new Map<unknown, Definition>();
   const beforeStepHooks: StepHook[] = [];
   const afterStepHooks: StepHook[] = [];
   let World: WorldConstructor | undefined;
+  let makeWorld: WorldFactory | undefined;
+  /** The call that made the World's maker (a `world` or `setWorldConstructor` call), if any. */
+  let worldMadeAt: Place | undefined;
 
-  /** Cucumber's `wrapCode`: the wrapper's code, with the original's length. */
-  const wrap = (code: Code, wrapperOptions?: unknown): Code => {
-    if (!wrapper) {
+  // The last `setDefinitionFunctionWrapper`'s, as cucumber keeps one (unchecked, as cucumber takes it).
+  const wrapper = calls.findLast(
+    ({ method }) => method === "setDefinitionFunctionWrapper",
+  )?.args[0] as ((code: Code, wrapperOptions: unknown) => Code) | undefined;
+
+  /** Cucumber's `wrapCode` (a `"@cucumber"` definition's): the wrapper's code, with the original's length. */
+  const wrap = (
+    code: Code,
+    convention: Convention,
+    wrapperOptions?: unknown,
+  ): Code => {
+    if (!wrapper || convention !== "@cucumber") {
       return code;
     }
     const wrapped = wrapper(code, wrapperOptions);
@@ -115,19 +163,40 @@ export const buildSupportCode = (
     return handle;
   };
 
-  for (const { method, args, location, stack, convention } of calls) {
-    /** Whether its code takes `this` as its first argument too. */
-    const thisFirst = convention === "@lotun";
+  for (const {
+    method,
+    args,
+    location,
+    stack,
+    convention = "@cucumber",
+  } of calls) {
+    const compile = compileTags[convention] ?? parse;
     try {
       // Its line only, as cucumber writes a definition's (`getDefinitionLineAndUri`).
       const uri = location?.uri ?? "unknown";
       const line = location?.line ?? 0;
       const sourceReference: SourceReference = { uri, location: { line } };
       const where = `${uri}:${String(line)}`;
-      calledAt.set(sourceReference, { method, where });
+      const call: Call = { method, where, stack };
+      calledAt.set(sourceReference, call);
+      /** Throws the error at the call for its first invalid argument, if any. */
+      const validate = (
+        validated: Parameters<typeof invalidArgument>[0]["args"],
+        fnName: Parameters<typeof invalidArgument>[0]["fnName"],
+      ) => {
+        const problem = invalidArgument({ args: validated, fnName, method });
+        if (problem !== undefined) {
+          throw errorAt(call, problem);
+        }
+      };
+      /** The World's two makers: one error at both calls, the first made first. */
+      const twoMakers = (first: Place) =>
+        new RuntimeError("the World has two makers, keep one", {
+          at: [first, { place: where, what: method }],
+        });
       const instead = unsupportedMethods.get(method);
       if (instead !== undefined) {
-        throw locatedError(`${method} isn't supported, ${instead}`, [where]);
+        throw errorAt(call, `${method} isn't supported, ${instead}`);
       }
       /** A hook's `(options, code)`, `(code)` or, with tags, `(tags, code)`, as cucumber reads them. */
       const hookArgs = (withTags: boolean) => {
@@ -148,38 +217,29 @@ export const buildSupportCode = (
           code = options;
           options = {};
         }
-        validateArguments({
-          args: { code, pattern, options: options as Options },
-          fnName: "defineStep",
-          method,
-          location: where,
-        });
+        validate({ code, pattern, options: options as Options }, "defineStep");
         const { timeout, wrapperOptions } = options as Options;
         builder.step({
           pattern: pattern as string | RegExp,
           fn: handleOf({
-            code: wrap(code as Code, wrapperOptions),
+            code: wrap(code as Code, convention, wrapperOptions),
             timeout: timeout as number | undefined,
-            thisFirst,
+            convention,
           }),
           sourceReference,
         });
       } else if (method === "Before" || method === "After") {
         const { options, code } = hookArgs(true);
-        validateArguments({
-          args: { code, options },
-          fnName: "defineTestCaseHook",
-          method,
-          location: where,
-        });
+        validate({ code, options }, "defineTestCaseHook");
         const hook = {
           fn: handleOf({
-            code: wrap(code),
+            code: wrap(code, convention),
             timeout: options.timeout as number | undefined,
-            thisFirst,
+            convention,
           }),
           name: options.name as string | undefined,
           tags: options.tags as string | undefined,
+          compileTags: compile,
           sourceReference,
         };
         if (method === "Before") {
@@ -189,34 +249,24 @@ export const buildSupportCode = (
         }
       } else if (method === "BeforeStep" || method === "AfterStep") {
         const { options, code } = hookArgs(true);
-        validateArguments({
-          args: { code, options },
-          fnName: "defineTestStepHook",
-          method,
-          location: where,
-        });
+        validate({ code, options }, "defineTestStepHook");
         // `null` and `""` no filter, as cucumber's (`PickleTagFilter`): the validation lets both by.
         const tags: unknown = options.tags;
         (method === "BeforeStep" ? beforeStepHooks : afterStepHooks).push({
-          code: wrap(code),
+          code: wrap(code, convention),
           timeout: options.timeout as number | undefined,
-          thisFirst,
+          convention,
           ...(typeof tags === "string" &&
-            tags !== "" && { tags: tagsOf(method, tags, where) }),
+            tags !== "" && { tags: tagsOf(tags, call, compile) }),
         });
       } else if (method === "BeforeAll" || method === "AfterAll") {
         const { options, code } = hookArgs(false);
-        validateArguments({
-          args: { code, options },
-          fnName: "defineTestRunHook",
-          method,
-          location: where,
-        });
+        validate({ code, options }, "defineTestRunHook");
         const hook = {
           fn: handleOf({
-            code: wrap(code),
+            code: wrap(code, convention),
             timeout: options.timeout as number | undefined,
-            thisFirst,
+            convention,
           }),
           name: options.name as string | undefined,
           sourceReference,
@@ -237,8 +287,7 @@ export const buildSupportCode = (
         builder.parameterType({
           name: name as string,
           regexp: regexp as RegExp | string | RegExp[] | string[],
-          transformer: transformer as
-            ((...match: string[]) => unknown) | undefined,
+          transformer: transformerOf(transformer, convention),
           // Cucumber's defaults (`build_parameter_type.ts`).
           useForSnippets:
             typeof useForSnippets === "boolean" ? useForSnippets : true,
@@ -249,18 +298,36 @@ export const buildSupportCode = (
           sourceReference,
         });
       } else if (method === "setWorldConstructor") {
-        // The user's class, as cucumber takes it (unchecked).
+        if (makeWorld && worldMadeAt) {
+          throw twoMakers(worldMadeAt);
+        }
+        // The user's class, as cucumber takes it (unchecked); a second one replaces it.
         World = args[0] as WorldConstructor;
+        worldMadeAt = { place: where, what: method };
+      } else if (method === "setDefinitionFunctionWrapper") {
+        // Read before the calls (`wrapper`): it wraps the definitions before it too.
+      } else if (method === "world") {
+        if (World && worldMadeAt) {
+          throw twoMakers(worldMadeAt);
+        }
+        // The host's own (the plugin's `defineSupport`): checked there.
+        makeWorld = args[0] as WorldFactory;
+        worldMadeAt = { place: where, what: method };
       } else {
-        throw pluginError(`no support code method "${method}"`, {
-          internal: true,
+        throw new RuntimeError(`no support code method "${method}"`, {
+          kind: "internal",
         });
       }
     } catch (error) {
-      // An error at the call, as node mode has it: the call's frames (its first line, the stack's
-      // own `Error`, replaced by the error's). Not the plugin's located errors (`locatedError`),
-      // which have none: their message says where.
-      if (error instanceof Error && error.stack && stack) {
+      // Anything else thrown at the call (not the runtime's own errors, which say where): the
+      // call's frames, as node mode has it (its first line, the stack's own `Error`, replaced by
+      // the error's).
+      if (
+        !(error instanceof RuntimeError) &&
+        error instanceof Error &&
+        error.stack &&
+        stack
+      ) {
         error.stack = [
           `${error.name}: ${error.message}`,
           ...stack.split("\n").slice(1),
@@ -271,8 +338,8 @@ export const buildSupportCode = (
   }
 
   /**
-   * The support code, built: cucumber compiles each definition here. One it refuses is the plugin's
-   * error at its call (`calledAt`); anything else, cucumber's error under the plugin's.
+   * The support code, built: cucumber compiles each definition here. One it refuses is the error at
+   * its call (`calledAt`); anything else, cucumber's error the cause of the runtime's.
    */
   const build = () => {
     try {
@@ -283,10 +350,9 @@ export const buildSupportCode = (
           ? calledAt.get(error.sourceReference)
           : undefined;
       if (error instanceof DefinitionError && call) {
-        throw definitionError(call.method, call.where, error.cause);
+        throw definitionError(call, error.cause);
       }
-      throw pluginError("the support code can't be built", {
-        quiet: true,
+      throw new RuntimeError("the support code can't be built", {
         cause: error,
       });
     }
@@ -298,8 +364,8 @@ export const buildSupportCode = (
     definitionOf: (fn) => {
       const definition = definitions.get(fn);
       if (!definition) {
-        throw pluginError("a definition the support code didn't define", {
-          internal: true,
+        throw new RuntimeError("a definition the support code didn't define", {
+          kind: "internal",
         });
       }
       return definition;
@@ -307,5 +373,6 @@ export const buildSupportCode = (
     beforeStepHooks,
     afterStepHooks,
     ...(World && { World }),
+    ...(makeWorld && { makeWorld }),
   };
 };

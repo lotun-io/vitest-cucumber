@@ -36,7 +36,7 @@ export default defineConfig([
     format: "esm",
     outDir: "dist",
     // Declarations for what users can import only: the exports `package.json` types.
-    dts: { entry: typedEntries },
+    dts: { entry: typedEntries, tsc: { eager: true } },
     // The declarations written by hand (`src/types/*.d.mts`: cucumber's types as the plugin's give
     // them, an ambient declaration), as they are: an entry's output is a module's (`export {}`
     // added), which an ambient declaration can't be. The entries' declarations refer to them

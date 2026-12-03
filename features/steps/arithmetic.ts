@@ -1,86 +1,66 @@
-import {
-  DataTable,
-  defineStep,
-  Given,
-  Then,
-  When,
-  world,
-} from "@cucumber/cucumber";
+import { DataTable } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
-import type { TestWorld } from "../support/world.ts";
+import { Given, Then, When } from "../support/world.ts";
 
-Given("a value of {int}", function valueOf(this: TestWorld, n: number) {
-  this.value = n;
+Given("a value of {int}", (world, n) => {
+  world.value = n;
 });
 
-When("I double it", function double(this: TestWorld) {
-  this.value *= 2;
+When("I double it", (world) => {
+  world.value *= 2;
 });
 
-When("I add {int}", function add(this: TestWorld, n: number) {
-  this.value += n;
+When("I add {int}", (world, n) => {
+  world.value += n;
 });
 
-Then(
-  "the value should be {int}",
-  function shouldBe(this: TestWorld, expected: number) {
-    expect(this.value).toBe(expected);
-  },
-);
-
-Then(
-  "the world value should be {int}",
-  function worldValue(this: TestWorld, expected: number) {
-    expect(this.value).toBe(expected);
-  },
-);
-
-// `When`/`defineStep` are aliases of `Given` — prove they register too.
-When("the value is doubled", function doubled(this: TestWorld) {
-  this.value *= 2;
+Then("the value should be {int}", (world, expected) => {
+  expect(world.value).toBe(expected);
 });
 
-defineStep("the value is incremented", function incremented(this: TestWorld) {
-  this.value += 1;
+Then("the world value should be {int}", (world, expected) => {
+  expect(world.value).toBe(expected);
 });
 
-// Arrow function: no `this` binding, so reach the World via the `world` export.
-Given("an arrow value of {int}", (n: number) => {
-  (world as unknown as TestWorld).value = n;
+// `When` and `Then` are `Given`'s aliases: they register too.
+When("the value is doubled", (world) => {
+  world.value *= 2;
 });
 
-// A real DataTable instance (rebuilt in the browser from its serialized rows).
-Given(
-  "the following values:",
-  function fromTable(this: TestWorld, table: DataTable) {
-    expect(table).toBeInstanceOf(DataTable);
-    const [row] = table.hashes();
-    this.value = Number(row.value);
-  },
-);
+Then("the value is incremented", (world) => {
+  world.value += 1;
+});
 
-// Exercises every DataTable accessor (raw/rows/hashes/rowsHash/transpose) so the
-// browser-side DataTable port is covered end-to-end.
-Given(
-  "a table with every accessor:",
-  function everyAccessor(this: TestWorld, table: DataTable) {
-    expect(table.raw()).toEqual([
-      ["key", "value"],
-      ["a", "1"],
-      ["b", "2"],
-    ]);
-    expect(table.rows()).toEqual([
-      ["a", "1"],
-      ["b", "2"],
-    ]);
-    expect(table.hashes()).toEqual([
-      { key: "a", value: "1" },
-      { key: "b", value: "2" },
-    ]);
-    expect(table.rowsHash()).toEqual({ key: "value", a: "1", b: "2" });
-    expect(table.transpose().raw()).toEqual([
-      ["key", "a", "b"],
-      ["value", "1", "2"],
-    ]);
-  },
-);
+Given("an arrow value of {int}", (world, n) => {
+  world.value = n;
+});
+
+// A real DataTable instance, the step's last argument.
+Given("the following values:", (world, { dataTable }) => {
+  expect(dataTable).toBeInstanceOf(DataTable);
+  const [row] = dataTable?.hashes() ?? [];
+  world.value = Number(row?.value);
+});
+
+// Every DataTable accessor (raw, rows, hashes, rowsHash, transpose).
+Given("a table with every accessor:", (_world, { dataTable }) => {
+  const table = dataTable ?? new DataTable([]);
+  expect(table.raw()).toEqual([
+    ["key", "value"],
+    ["a", "1"],
+    ["b", "2"],
+  ]);
+  expect(table.rows()).toEqual([
+    ["a", "1"],
+    ["b", "2"],
+  ]);
+  expect(table.hashes()).toEqual([
+    { key: "a", value: "1" },
+    { key: "b", value: "2" },
+  ]);
+  expect(table.rowsHash()).toEqual({ key: "value", a: "1", b: "2" });
+  expect(table.transpose().raw()).toEqual([
+    ["key", "a", "b"],
+    ["value", "1", "2"],
+  ]);
+});

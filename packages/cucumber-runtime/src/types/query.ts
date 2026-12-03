@@ -9,6 +9,7 @@ import type {
   Location,
   ParameterType,
   PickleStep,
+  SourceReference,
   Step,
   StepDefinition,
   Suggestion,
@@ -61,12 +62,13 @@ export interface Query {
   pickleStepOf(testStepId: string | undefined): PickleStep | undefined;
   /**
    * A test step's text as the feature file reads (keyword included, an outline's with the example's
-   * values) and its Gherkin location. A hook's text is `Before hook failed` or `After hook failed`,
-   * with no location: its errors' own frames point at the hook.
+   * values) and its Gherkin location; a hook's, its kind and name as cucumber's formatters title it
+   * (`Before`, `After (close the shop)`) and its definition's `sourceReference`.
    */
   testStepOf(testStepId: string | undefined): {
     text: string;
     location?: Location;
+    sourceReference?: SourceReference;
   };
   /** The texts of the undefined steps (an outline's with its example's values). */
   undefinedStepTexts(): string[];

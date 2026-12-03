@@ -1,21 +1,17 @@
 // The definitions `../summaries.feature` needs: an ambiguous step, pending steps, steps whose
 // parameter types aren't defined, and failing hooks (tagged: that feature's only).
-import { After, Before, Given } from "@cucumber/cucumber";
-import type { TestWorld } from "../support/world.ts";
+import { After, Before, Given } from "../support/world.ts";
 
 Given(/^an ambiguous summary step$/, () => {});
 Given(/^an ambiguous (summary) step$/, () => {});
 
 Given("a pending summary step", () => "pending");
 
-Given(
-  "a pending summary step with an attachment",
-  async function attached(this: TestWorld) {
-    await this.attach("some text", "text/plain");
-    this.log("a log line");
-    return "pending";
-  },
-);
+Given("a pending summary step with an attachment", async (world) => {
+  await world.attach("some text", "text/plain");
+  world.log("a log line");
+  return "pending" as const;
+});
 
 // No `flavor`, `topping`, `size` or `container` parameter type: cucumber leaves these out (their
 // steps are undefined) and names each one's first missing type.

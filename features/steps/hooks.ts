@@ -1,3 +1,3 @@
-import { Given } from "@cucumber/cucumber";
+import { Given } from "../support/world.ts";
 
 Given("a skipped step", () => "skipped");

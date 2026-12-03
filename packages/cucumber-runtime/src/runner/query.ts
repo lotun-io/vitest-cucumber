@@ -13,6 +13,7 @@ import type {
   ParameterType,
   PickleStep,
   RuleChild,
+  SourceReference,
   Step,
   StepDefinition,
   Suggestion,
@@ -144,12 +145,16 @@ export const createQuery = (
 
   /**
    * A test step's text as the feature file reads (keyword included, an outline's with the example's
-   * values) and its Gherkin location. A hook's text is `Before hook failed` or `After hook failed`,
-   * with no location: its errors' own frames point at the hook.
+   * values) and its Gherkin location; a hook's, its kind and name as cucumber's formatters title it
+   * (`Before`, `After (close the shop)`) and its definition's `sourceReference`.
    */
   const testStepOf = (
     testStepId: string | undefined,
-  ): { text: string; location?: Location } => {
+  ): {
+    text: string;
+    location?: Location;
+    sourceReference?: SourceReference;
+  } => {
     const pickleStep = pickleStepOf(testStepId);
     if (pickleStep) {
       const step = stepOf(pickleStep);
@@ -163,7 +168,8 @@ export const createQuery = (
     const entry =
       testStepId === undefined ? undefined : testSteps.get(testStepId);
     const hookId = entry?.testStep.hookId;
-    const type = hookId === undefined ? undefined : from.hook(hookId)?.type;
+    const hook = hookId === undefined ? undefined : from.hook(hookId);
+    const type = hook?.type;
     const before = type
       ? type.startsWith("BEFORE")
       : !entry ||
@@ -171,7 +177,11 @@ export const createQuery = (
           ({ pickleStepId }, index) =>
             pickleStepId !== undefined && index < entry.index,
         );
-    return { text: `${before ? "Before" : "After"} hook failed` };
+    const kind = before ? "Before" : "After";
+    return {
+      text: hook?.name ? `${kind} (${hook.name})` : kind,
+      ...(hook && { sourceReference: hook.sourceReference }),
+    };
   };
 
   /** The texts of the undefined steps (an outline's with its example's values). */

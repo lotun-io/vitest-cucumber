@@ -15,6 +15,7 @@ import {
 } from "@cucumber/messages";
 import { createRuntime } from "../src/runner/runner.ts";
 import { buildSupportCode } from "../src/runner/supportCode.ts";
+import type { Convention } from "../src/types/supportCode.ts";
 import { recordSupport } from "./fakeCucumber.ts";
 import { filesOf, retryOf } from "./samples.ts";
 
@@ -36,8 +37,14 @@ const featuresOf = (sample: string, newId: IdGenerator.NewId) =>
       return envelopes;
     });
 
-/** Runs `sample` with the runtime: its success and its messages. */
-export const runSample = async (sample: string) => {
+/**
+ * Runs `sample` with the runtime, its support code in `convention` (`./fakeCucumber.ts`): its success
+ * and its messages.
+ */
+export const runSample = async (
+  sample: string,
+  convention: Convention = "@cucumber",
+) => {
   const newId = IdGenerator.uuid();
   const { support: supportFiles } = filesOf(sample);
   const retry = retryOf(sample);
@@ -56,9 +63,12 @@ export const runSample = async (sample: string) => {
 
   const calls = await recordSupport(async () => {
     for (const file of supportFiles) {
-      await import(/* @vite-ignore */ file);
+      // A module of its own per convention: one already imported records nothing again.
+      await import(
+        /* @vite-ignore */ `${file}?convention=${convention.slice(1)}`
+      );
     }
-  });
+  }, convention);
   const support = buildSupportCode(calls, { newId });
   const runtime = createRuntime({ support, newId, options: { strict: true } });
 

@@ -1,13 +1,12 @@
 // Cucumber's validation of a definition's arguments (13.3.0's
 // `lib/support_code_library_builder/validate_arguments.ts`): its checks, in its order, for each kind
-// of definition; the messages are the plugin's (`locatedError`: what's wrong, then the call's
-// location on a line of its own). Its options check refuses `null` too: cucumber's
+// of definition; the messages are the runtime's (what's wrong, then what to do: its caller throws
+// it as the call's error, `./supportCode.ts`). Its options check refuses `null` too: cucumber's
 // `typeof options === "object"` lets it by and its next check reads `options.timeout`, a bare
 // TypeError (`Given("x", null, fn)`, `Before(null, fn)`); cucumber's types take an object or a
 // function. One check is the plugin's own: a BeforeAll or AfterAll hook's
 // `on` is `"WORKER"` (Vitest's workers run them; a `"COORDINATOR"` hook, once per run, has no
 // coordinator to run it). Anywhere.
-import { locatedError } from "../utils/errors.ts";
 
 type Args = {
   code?: unknown;
@@ -90,23 +89,18 @@ const validations = {
 } satisfies Record<string, Validation[]>;
 
 /**
- * Throws the plugin's error for the first invalid argument of a call to `method` (a definition of
- * kind `fnName`), at `location` (the call's `path:line`).
+ * What's wrong with the first invalid argument of a call to `method` (a definition of kind
+ * `fnName`), or `undefined` if they're all valid.
  */
-export const validateArguments = ({
+export const invalidArgument = ({
   args,
   fnName,
   method,
-  location,
 }: {
   args: Args;
   fnName: keyof typeof validations;
   method: string;
-  location: string;
-}) => {
-  for (const { predicate, message } of validations[fnName]) {
-    if (!predicate(args)) {
-      throw locatedError(message(method, args), [location]);
-    }
-  }
-};
+}) =>
+  validations[fnName]
+    .find(({ predicate }) => !predicate(args))
+    ?.message(method, args);

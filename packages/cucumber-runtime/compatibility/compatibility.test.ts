@@ -1,14 +1,15 @@
 // Cucumber's compatibility kit on the runtime: each sample run by native cucumber and by the runtime
-// (`./runSample.ts`), their messages compared (`./compare.ts`) and their verdicts (cucumber's exit
+// (`./runSample.ts`), in each convention (cucumber's, and `"@lotun"`, the sample's code adapted:
+// `./fakeCucumber.ts`), their messages compared (`./compare.ts`) and their verdicts (cucumber's exit
 // code, the runtime's success). Plain tests, the plugin not involved: a broken runtime doesn't check
 // itself. Native runs first, all of them, in parallel (their cache: `./native.ts`); the runtime's
 // one sample at a time (its support code loads through one recorder: `./fakeCucumber.ts`).
 import { beforeAll, describe, expect, test } from "vitest";
 import { compareMessages } from "./compare.ts";
-import { knownDifferences, leftOut } from "./known.ts";
+import { againstKit, knownDifferences, leftOut } from "./known.ts";
 import { nativeRun } from "./native.ts";
 import { runSample } from "./runSample.ts";
-import { samples } from "./samples.ts";
+import { kitMessages, samples } from "./samples.ts";
 
 const run = samples().filter((sample) => !(sample in leftOut));
 
@@ -30,22 +31,38 @@ describe.each(Object.entries(leftOut))("%s", (_sample, reason) => {
   test.skip(reason, () => undefined);
 });
 
-test.for(run)("%s", async (sample) => {
+/** Each sample in both conventions: cucumber's, and the plugin's (its code adapted). */
+const runs = run.flatMap((sample) =>
+  (["@cucumber", "@lotun"] as const).map(
+    (convention) => [sample, convention] as const,
+  ),
+);
+
+test.for(runs)("%s (%s)", async ([sample, convention]) => {
   const native = natives.get(sample);
   if (!native) {
     throw new Error(`no native run of ${sample}`);
   }
-  const runtime = await runSample(sample);
+  const runtime = await runSample(sample, convention);
+  const name = `${sample} (${convention})`;
+  // The kit's own expected run where native cucumber's can't be (`againstKit`), its verdict its
+  // `testRunFinished`'s.
+  const kit = name in againstKit ? kitMessages(sample) : undefined;
+  const expected = kit ?? native.messages;
+  const success = kit
+    ? kit.find((envelope) => envelope.testRunFinished)?.testRunFinished?.success
+    : native.exitCode === 0;
   const differences = [
-    ...(runtime.success === (native.exitCode === 0)
+    ...(runtime.success === success
       ? []
       : [
-          `verdict: native exit ${String(native.exitCode)}, runtime success ${String(runtime.success)}`,
+          `verdict: ${kit ? "the kit's" : "native"} success ${String(success)}, runtime success ${String(runtime.success)}`,
         ]),
-    ...compareMessages(native.messages, runtime.messages),
+    ...compareMessages(expected, runtime.messages),
   ];
-  if (sample in knownDifferences) {
-    expect(differences, knownDifferences[sample]).not.toEqual([]);
+  const known = knownDifferences[name];
+  if (known !== undefined) {
+    expect(differences, known).not.toEqual([]);
   } else {
     expect(
       differences.slice(0, 5),

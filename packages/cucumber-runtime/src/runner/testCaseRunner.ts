@@ -11,8 +11,10 @@
 // the World.
 // A step runs between the `BeforeStep` hooks that apply (by tags) and the `AfterStep` hooks (in
 // reverse), unless a BeforeStep hook failed. Each definition gets cucumber's parameters (a step: its
-// arguments' values, then its data table or doc string; a hook: its hook parameter), after the World
-// if its code takes it as its first argument too (its call's convention), and its arity check. An
+// arguments' values, then its data table or doc string; a hook: its hook parameter) and its arity
+// check, or, a `"@lotun"` call's, the World first, a step's `{ dataTable, docString }` always, no
+// arity check (its
+// call's convention). The World is a `world` call's function's, if there's one (awaited). An
 // attempt is the host's (its number and whether more remain), its `willBeRetried` cucumber's (a
 // host's retries stop when it's false). An undefined step's suggestion is cucumber's
 // (`./suggestion.ts`).
@@ -25,7 +27,9 @@ import {
   type Envelope,
   type GherkinDocument,
   type Pickle,
+  type PickleDocString,
   type PickleStep,
+  type PickleTable,
   type Step,
   type TestStepResult,
 } from "@cucumber/messages";
@@ -38,13 +42,14 @@ import type {
   Uncaught,
 } from "../types/runtimeEnvironment.ts";
 import type {
+  Convention,
   Definition,
   StepHook,
   SupportCode,
   WorldConstructor,
 } from "../types/supportCode.ts";
 import type { IWorldOptions } from "../types/world.ts";
-import { pluginError } from "../utils/errors.ts";
+import { RuntimeError } from "../utils/errors.ts";
 import { createClock, noDuration, type Clock } from "./clock.ts";
 import { withFailures } from "./failures.ts";
 import { formatSimpleError } from "./formatError.ts";
@@ -69,6 +74,8 @@ interface TestCaseRun {
   stepOf(pickleStep: PickleStep): Step | undefined;
   /** The host's settings, with the defaults (`../types/runtimeEnvironment.ts`). */
   environment: ResolvedEnvironment;
+  /** An undefined step's snippets' syntax (`./suggestion.ts`). */
+  snippets: Convention;
 }
 
 /**
@@ -88,24 +95,51 @@ const hookInvocation = (hookParameter: object): Invocation => ({
 });
 
 /**
- * The arguments `definition`'s code is called with for `invocation`, and the lengths it may have:
- * cucumber's, or each with the World before them, one more (its call's convention, `"@lotun"`).
+ * The arguments `definition`'s code is called with for `invocation`, and whether it may: cucumber's,
+ * with its arity check (`lengths`, or one more with its callback); a `"@lotun"` call's with the World
+ * first, always (no arity check, no callback).
  */
 const callOf = (
-  { code, thisFirst }: Definition,
+  { code, convention }: Definition,
   { parameters, lengths }: Invocation,
   world: unknown,
 ) => {
-  const first = thisFirst ? 1 : 0;
-  const sync = lengths.map((length) => length + first);
-  const callback = Math.max(...sync) + 1;
+  if (convention === "@lotun") {
+    return {
+      args: [world, ...parameters],
+      valid: true,
+      invalidCodeLengthMessage: () => "",
+    };
+  }
+  const callback = Math.max(...lengths) + 1;
   return {
-    args: thisFirst ? [world, ...parameters] : parameters,
-    valid: [...sync, callback].includes(code.length),
-    /** Cucumber's `buildInvalidCodeLengthMessage`; with the World, saying it's counted. */
+    args: parameters,
+    valid: [...lengths, callback].includes(code.length),
+    /** Cucumber's `buildInvalidCodeLengthMessage`. */
     invalidCodeLengthMessage: () =>
-      `function has ${String(code.length)} arguments, should have ${sync.join(" or ")} (if synchronous or returning a promise) or ${String(callback)} (if accepting a callback)${thisFirst ? ", the world counted" : ""}`,
+      `function has ${String(code.length)} arguments, should have ${lengths.join(" or ")} (if synchronous or returning a promise) or ${String(callback)} (if accepting a callback)`,
   };
+};
+
+/**
+ * A `"@lotun"` step's last argument, always passed: its data table and its doc string, each
+ * `undefined` if it has none (a step may have both). Its keys in the step's own order (Gherkin's), the
+ * missing ones after.
+ */
+const lotunStepData = (
+  stepArguments: readonly (PickleTable | PickleDocString)[],
+) => {
+  const data: { dataTable?: DataTable; docString?: string } = {};
+  for (const argument of stepArguments) {
+    if ("rows" in argument) {
+      data.dataTable = new DataTable(argument);
+    } else {
+      data.docString = argument.content;
+    }
+  }
+  data.dataTable ??= undefined;
+  data.docString ??= undefined;
+  return data;
 };
 
 const skipped = (): TestStepResult => ({
@@ -158,6 +192,7 @@ const callDefinition = async ({
     timeout: definition.timeout ?? defaultTimeout,
     uncaught,
     timers,
+    callback: definition.convention !== "@lotun",
   });
 };
 
@@ -214,6 +249,7 @@ export const runTestCase = async (
     emit,
     stepOf,
     environment,
+    snippets,
   } = run;
   const defaultTimeout = environment.defaultTimeouts.test;
   const clock = createClock(environment.timers);
@@ -238,16 +274,20 @@ export const runTestCase = async (
       },
     });
   });
-  // The user's World or cucumber's, made with the test case's options.
+  // A `world` call's function's World (given the parameters alone, awaited), else the user's
+  // class's or cucumber's, made with the test case's options.
+  const parameters = structuredClone(run.worldParameters);
   const World: WorldConstructor = support.World ?? DefaultWorld;
-  const world = new World({
-    // Cucumber's `attach` is overloaded (text, `Buffer`, stream); the manager implements them in one
-    // signature, as cucumber's own does, which TypeScript can't match to the overloads.
-    attach: attachments.create.bind(attachments) as IWorldOptions["attach"],
-    log: attachments.log.bind(attachments),
-    link: attachments.link.bind(attachments),
-    parameters: structuredClone(run.worldParameters),
-  });
+  const world = support.makeWorld
+    ? await support.makeWorld({ parameters })
+    : new World({
+        // Cucumber's `attach` is overloaded (text, `Buffer`, stream); the manager implements them
+        // in one signature, as cucumber's own does, which TypeScript can't match to the overloads.
+        attach: attachments.create.bind(attachments) as IWorldOptions["attach"],
+        log: attachments.log.bind(attachments),
+        link: attachments.link.bind(attachments),
+        parameters,
+      });
 
   const testStepResults: TestStepResult[] = [];
   const worstResult = (): TestStepResult =>
@@ -351,6 +391,7 @@ export const runTestCase = async (
           newId,
           generator: support.library.getExpressionGenerator(),
           pickleStep,
+          syntax: snippets,
         }),
       });
       return {
@@ -388,9 +429,13 @@ export const runTestCase = async (
             prepared.args.map((arg) => arg.getValue(world)),
           );
           parameters.push(
-            ...prepared.stepArguments.map((argument) =>
-              "rows" in argument ? new DataTable(argument) : argument.content,
-            ),
+            ...(definition.convention === "@lotun"
+              ? [lotunStepData(prepared.stepArguments)]
+              : prepared.stepArguments.map((argument) =>
+                  "rows" in argument
+                    ? new DataTable(argument)
+                    : argument.content,
+                )),
           );
           return { parameters, lengths: [parameters.length] };
         },
@@ -460,8 +505,8 @@ export const runTestCase = async (
           const prepared = testStep.prepare();
           // A hook's step is always prepared (only a pickle's step can be undefined or ambiguous).
           if (prepared.type !== "prepared") {
-            throw pluginError(`a hook's step that is ${prepared.type}`, {
-              internal: true,
+            throw new RuntimeError(`a hook's step that is ${prepared.type}`, {
+              kind: "internal",
             });
           }
           const definition = support.definitionOf(prepared.fn);
@@ -474,12 +519,14 @@ export const runTestCase = async (
           ({ id }) => id === message.pickleStepId,
         );
         if (!pickleStep) {
-          throw pluginError("a test step of a step its pickle hasn't", {
-            internal: true,
+          throw new RuntimeError("a test step of a step its pickle hasn't", {
+            kind: "internal",
           });
         }
         const outcome = await runStep(testStep, pickleStep);
         didWeRunStepsYet = true;
+        // Every step's, as cucumber's: a step skipped after a failure clears it, so an After hook
+        // gets the failing step's error only if it was the last (cucumber-js#3029).
         error = outcome.error;
         testStepResult = outcome.result;
       }

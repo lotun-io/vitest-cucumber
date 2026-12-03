@@ -2,6 +2,7 @@
 // is tested against), as they are in the kit's folder: each sample's feature files, its support
 // code (written for the kit's reference implementation, `@cucumber/fake-cucumber`) and its
 // arguments.
+import type { Envelope } from "@cucumber/messages";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -47,3 +48,19 @@ export const filesOf = (sample: string) => {
       .map((name) => path.join(folder, name)),
   };
 };
+
+/**
+ * A sample's messages as the kit expects them (its `<sample>.ndjson`, its reference implementation's
+ * run), each feature file's `uri` as the runs here name it (`features/<name>`, not the kit's
+ * `samples/<sample>/<name>`).
+ */
+export const kitMessages = (sample: string): Envelope[] =>
+  readFileSync(path.join(kit, sample, `${sample}.ndjson`), "utf8")
+    .split("\n")
+    .filter((line) => line !== "")
+    .map(
+      (line) =>
+        JSON.parse(
+          line.replaceAll(`"samples/${sample}/`, '"features/'),
+        ) as Envelope,
+    );
