@@ -2,16 +2,21 @@
 // `lib/user_code_runner.ts`): a function that takes one more argument than it's given gets a
 // callback (any value but `null` or `undefined` is its error), unless `callback` is off (a
 // `"@lotun"` definition's: no callback form); one that returns a promise is awaited;
-// both is cucumber's error; anything else is its result as it is. An async one also fails on an
-// uncaught error while it runs (the environment's: `RuntimeEnvironment["uncaught"]`), and on its
-// timeout (`timeout` < 0: none), on the runtime's timers. A thrown non-Error becomes its text for the result (`error`, for
-// cucumber's message: `textOf`, as cucumber's `util.format`); `failure` is the real failure, which the test's error is built from: the value
-// the code itself threw, rejected with or passed its callback, or cucumber's own error (both
-// interfaces, a timeout). Anywhere.
+// both is cucumber's error; anything else is its result as it is. An async one is waited for until
+// it ends or is stopped, whichever comes first: by an uncaught error while it runs (the
+// environment's: `RuntimeEnvironment["uncaught"]`), its timeout (`timeout` < 0: none; on the
+// runtime's timers, cucumber's message), or its run's abort (`signal`: its `reason`). Stopped, it
+// fails at once, its code left running (as after cucumber's timeout: nothing can stop it), and
+// what it listened to removed (as cucumber unregisters its uncaught error handler once its race,
+// timeout included, settles), so a late error of its code is the host's. An aborted run calls no
+// more code (the call fails with the reason, its code not called). A thrown non-Error becomes its
+// text for the result (`error`, for cucumber's message: `textOf`, as cucumber's `util.format`);
+// `failure` is the real failure, which the test's error is built from: the value the code itself
+// threw, rejected with, passed its callback or threw uncaught, the abort's reason, or cucumber's own
+// error (both interfaces, a timeout). Anywhere.
 import { inspect } from "@vitest/utils/display";
 import type { Timers } from "../environment/timers.ts";
 import type { Uncaught } from "../types/runtimeEnvironment.ts";
-import { wrapPromiseWithTimeout } from "./timeout.ts";
 
 /**
  * A thrown value that isn't an error, as its text: cucumber's `util.format` (a string as it is, any
@@ -44,6 +49,19 @@ export type UserCodeOutcome =
   | { result: unknown; failure?: undefined }
   | { error: Error | string; failure: { value: unknown } };
 
+/** A failure's outcome: `thrown` as its error (`null` and `undefined` cucumber's own text). */
+const failed = (thrown: unknown): UserCodeOutcome => ({
+  error:
+    thrown === undefined || thrown === null
+      ? new Error("Promise rejected without a reason")
+      : errorOf(thrown),
+  failure: { value: thrown },
+});
+
+/** An aborted run's call: it fails with the abort's reason, its code not called. */
+export const abortedOutcome = (signal: AbortSignal | undefined) =>
+  signal?.aborted ? failed(signal.reason) : undefined;
+
 export const runUserCode = async ({
   args,
   thisArg,
@@ -51,6 +69,7 @@ export const runUserCode = async ({
   timeout,
   uncaught,
   timers,
+  signal,
   callback = true,
 }: {
   args: readonly unknown[];
@@ -59,9 +78,15 @@ export const runUserCode = async ({
   timeout: number;
   uncaught: Uncaught;
   timers: Timers;
+  /** Its run's abort: the call fails with its reason (none: it can't be aborted). */
+  signal?: AbortSignal | undefined;
   /** Whether the code may take cucumber's callback (default: it may). */
   callback?: boolean;
 }): Promise<UserCodeOutcome> => {
+  const aborted = abortedOutcome(signal);
+  if (aborted) {
+    return aborted;
+  }
   const {
     promise: callbackPromise,
     resolve,
@@ -106,28 +131,36 @@ export const runUserCode = async ({
   } else {
     return { result: returned };
   }
-  /** The code's own failure, if it failed before its timeout. */
-  let own: { value: unknown } | undefined;
-  let final = uncaught.race(running).catch((value: unknown) => {
-    own = { value };
-    throw value;
-  });
-  if (timeout >= 0) {
-    final = wrapPromiseWithTimeout(
-      final,
-      timeout,
-      `function timed out, ensure the ${callbackInterface ? "callback is executed" : "promise resolves"} within ${String(timeout)} milliseconds`,
-      timers,
-    );
+  // What stops waiting for it: an uncaught error, its timeout, its run's abort.
+  const { promise: stopped, reject: stop } = Promise.withResolvers<never>();
+  const unlisten = uncaught(stop);
+  const timer =
+    timeout >= 0
+      ? timers.setTimeout(() => {
+          stop(
+            new Error(
+              `function timed out, ensure the ${callbackInterface ? "callback is executed" : "promise resolves"} within ${String(timeout)} milliseconds`,
+            ),
+          );
+        }, timeout)
+      : undefined;
+  const abort = () => {
+    stop(signal?.reason);
+  };
+  signal?.addEventListener("abort", abort);
+  // Aborted by its own synchronous part (no event comes after it).
+  if (signal?.aborted) {
+    abort();
   }
   try {
-    return { result: await final };
+    return { result: await Promise.race([running, stopped]) };
   } catch (thrown) {
-    const error =
-      thrown === undefined || thrown === null
-        ? new Error("Promise rejected without a reason")
-        : errorOf(thrown);
-    // The code's own failure, else cucumber's (its timeout).
-    return { error, failure: own ?? { value: thrown } };
+    return failed(thrown);
+  } finally {
+    unlisten?.();
+    if (timeout >= 0) {
+      timers.clearTimeout(timer);
+    }
+    signal?.removeEventListener("abort", abort);
   }
 };

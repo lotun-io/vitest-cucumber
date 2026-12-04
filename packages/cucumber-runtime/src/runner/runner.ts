@@ -24,7 +24,7 @@ import {
   type TestStepResult,
 } from "@cucumber/messages";
 import { resolveEnvironment } from "../environment/resolve.ts";
-import type { Run, RunOptions, ScenarioRun } from "../types/run.ts";
+import type { DataTables, Run, RunOptions, ScenarioRun } from "../types/run.ts";
 import type { RuntimeEnvironment } from "../types/runtimeEnvironment.ts";
 import type { Convention, SupportCode } from "../types/supportCode.ts";
 import { RuntimeError } from "../utils/errors.ts";
@@ -51,6 +51,13 @@ export interface RuntimeOptions {
   workerId?: string;
   /** An undefined step's snippets' syntax: cucumber's, or `@lotun/vitest-cucumber`'s. Default: cucumber's. */
   snippets?: Convention;
+  /** Each convention's data table class (`DataTables`). Default: the runtime's `DataTable`. */
+  dataTables?: DataTables;
+  /**
+   * Whether a World's `attach`, `log` and `link` make attachments (cucumber's messages), as
+   * cucumber's do; else they make none (`../cucumber/noAttachments.ts`). Default: they do.
+   */
+  attachments?: boolean;
 }
 
 export const createRuntime = ({
@@ -60,6 +67,8 @@ export const createRuntime = ({
   newId = IdGenerator.uuid(),
   workerId = "",
   snippets = "@cucumber",
+  dataTables = {},
+  attachments = true,
 }: RuntimeOptions) => {
   const environment = resolveEnvironment(host);
   const clock = createClock(environment.timers);
@@ -154,18 +163,13 @@ export const createRuntime = ({
     hooks: readonly DefinedTestRunHook[],
   ): Promise<Run> => {
     const { query, emit } = startRun();
-    try {
-      let success = true;
-      for (const hook of hooks) {
-        if (!(await runTestRunHook(hook, { label, emit }))) {
-          success = false;
-        }
+    let success = true;
+    for (const hook of hooks) {
+      if (!(await runTestRunHook(hook, { label, emit }))) {
+        success = false;
       }
-      return { success, query };
-    } finally {
-      // A call left running (a timed-out hook) fails nothing of the next run.
-      environment.uncaught.stopAll();
     }
+    return { success, query };
   };
 
   return {
@@ -181,6 +185,9 @@ export const createRuntime = ({
     /**
      * Runs one attempt of `pickle`, of `document`, as cucumber's test case runner runs an attempt:
      * a retry's test case its previous attempt's (`testCase`, sent with it), else its own, assembled.
+     * `signal` aborts it: the Before hook, BeforeStep hook or step running then, or the next one,
+     * fails with its reason at once, as on its timeout (its code left running), and the attempt
+     * goes on as after any failure, its After and AfterStep hooks run (`./testCaseRunner.ts`).
      */
     runScenario: async (
       document: GherkinDocument,
@@ -189,10 +196,12 @@ export const createRuntime = ({
         attempt = 0,
         moreAttemptsRemaining = false,
         testCase: retried,
+        signal,
       }: {
         attempt?: number;
         moreAttemptsRemaining?: boolean;
         testCase?: TestCase;
+        signal?: AbortSignal;
       } = {},
     ): Promise<ScenarioRun> => {
       const { query, emit } = startRun([
@@ -200,68 +209,66 @@ export const createRuntime = ({
         { pickle },
         ...(retried ? [{ testCase: retried.toMessage() }] : []),
       ]);
-      try {
-        let testCase = retried;
-        if (!testCase) {
-          const plan = makeTestPlan(
-            {
-              gherkinDocument: document,
-              pickles: [pickle],
-              supportCodeLibrary: support.library,
-              testRunStartedId: "",
-            },
-            { newId },
-          );
-          plan.toEnvelopes().forEach(emit);
-          [testCase] = plan.testCases;
-        }
-        if (!testCase) {
-          throw new RuntimeError("no test case for the scenario", {
-            kind: "internal",
-          });
-        }
-        let ran: Awaited<ReturnType<typeof runTestCase>>;
-        try {
-          ran = await runTestCase({
+      let testCase = retried;
+      if (!testCase) {
+        const plan = makeTestPlan(
+          {
             gherkinDocument: document,
-            pickle,
-            testCase,
-            support,
-            worldParameters,
-            skip: dryRun,
-            newId,
-            workerId,
-            attempt,
-            moreAttemptsRemaining,
-            emit,
-            stepOf: query.stepOf,
-            environment,
-            snippets,
-          });
-        } catch (crash) {
-          emit({
-            testRunFinished: withFailures(
-              {
-                testRunStartedId: "",
-                success: false,
-                timestamp: clock.timestamp(),
-                exception: formatSimpleError(errorOf(crash)).exception,
-              },
-              [crash],
-            ),
-          });
-          return { success: false, query, willBeRetried: false, testCase };
-        }
-        return {
-          success: !shouldCauseFailure(ran.status, { dryRun, strict }),
-          query,
-          willBeRetried: ran.willBeRetried,
-          testCase,
-        };
-      } finally {
-        // A call left running (a timed-out step) fails nothing of the next run.
-        environment.uncaught.stopAll();
+            pickles: [pickle],
+            supportCodeLibrary: support.library,
+            testRunStartedId: "",
+          },
+          { newId },
+        );
+        plan.toEnvelopes().forEach(emit);
+        [testCase] = plan.testCases;
       }
+      if (!testCase) {
+        throw new RuntimeError("no test case for the scenario", {
+          kind: "internal",
+        });
+      }
+      let ran: Awaited<ReturnType<typeof runTestCase>>;
+      try {
+        ran = await runTestCase({
+          gherkinDocument: document,
+          pickle,
+          testCase,
+          support,
+          worldParameters,
+          skip: dryRun,
+          newId,
+          workerId,
+          attempt,
+          moreAttemptsRemaining,
+          signal,
+          emit,
+          stepOf: query.stepOf,
+          environment,
+          snippets,
+          dataTables,
+          attachments,
+        });
+      } catch (crash) {
+        emit({
+          testRunFinished: withFailures(
+            {
+              testRunStartedId: "",
+              success: false,
+              timestamp: clock.timestamp(),
+              exception: formatSimpleError(errorOf(crash)).exception,
+            },
+            [crash],
+          ),
+        });
+        return { success: false, query, willBeRetried: false, testCase };
+      }
+      return {
+        success: !shouldCauseFailure(ran.status, { dryRun, strict }),
+        query,
+        willBeRetried: ran.willBeRetried,
+        testCase,
+      };
     },
   };
 };

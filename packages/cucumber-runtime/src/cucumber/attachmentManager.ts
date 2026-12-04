@@ -33,7 +33,7 @@ export interface IAttachment {
 type IAttachFunction = (attachment: IAttachment) => void;
 
 /** Whether `data` is a stream: a web `ReadableStream`, or any async iterable (a Node `Readable`). */
-const isStream = (data: unknown): data is AttachmentStream =>
+export const isStream = (data: unknown): data is AttachmentStream =>
   typeof data === "object" &&
   data !== null &&
   (Symbol.asyncIterator in data ||

@@ -2,7 +2,11 @@
 // (`Then the file "…" is:`, a doc string; its last newline the step's, as the files' are).
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { checkFailed, type E2ESupport, runOf } from "../../support/world.ts";
+import {
+  checkFailed,
+  type E2ESupport,
+  runOf,
+} from "../../features/support/world.ts";
 import type { Check } from "../cases.ts";
 import { docString, quoted } from "../gherkin.ts";
 

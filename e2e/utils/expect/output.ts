@@ -1,7 +1,11 @@
 // The check of what the run printed (Vitest's reporters, the project's own output; no colors):
 // a part of it (`Then the output has:`, a doc string), or a regular expression it matches (`Then
 // the output matches:`, `/…/flags`); a part it hasn't (`Then the output doesn't have:`).
-import { checkFailed, type E2ESupport, runOf } from "../../support/world.ts";
+import {
+  checkFailed,
+  type E2ESupport,
+  runOf,
+} from "../../features/support/world.ts";
 import type { Check } from "../cases.ts";
 import { docString, regexOf } from "../gherkin.ts";
 

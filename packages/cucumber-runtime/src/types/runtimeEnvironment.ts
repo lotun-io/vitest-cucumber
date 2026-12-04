@@ -21,12 +21,14 @@ export interface Scope {
   endTestCase(): void;
 }
 
-/** How an async definition's run is failed by an uncaught error while it runs (`../runner/uncaught.ts`). */
-export interface Uncaught {
-  race(running: PromiseLike<unknown>): Promise<unknown>;
-  /** Ends what a run left behind (a call that never ended, e.g. a timed-out step). */
-  stopAll(): void;
-}
+/**
+ * How the runtime hears of an uncaught error while an async definition runs (which then fails it:
+ * `../runner/userCode.ts`): listens, calling `fail` with each, and returns how to stop listening, or
+ * nothing if there are no uncaught errors to hear.
+ */
+export type Uncaught = (
+  fail: (error: unknown) => void,
+) => (() => void) | undefined;
 
 /** What a host may set; each setting has a default. */
 export interface RuntimeEnvironment {

@@ -69,9 +69,16 @@ const loadRuntime = async ({
   return createRuntime({
     support,
     options,
-    environment: nodeEnvironment(),
+    environment: nodeEnvironment,
     // Snippets as the plugin's API writes a step (`(world, …) => …`).
     snippets: "@lotun",
+    // Cucumber's code's tables cucumber's own class (`instanceof` with the one it imports).
+    dataTables: options.compatibility.includes("@cucumber/cucumber")
+      ? { "@cucumber": (await import("@cucumber/cucumber")).DataTable }
+      : {},
+    // A World's `attach`, `log` and `link` make nothing: the plugin reads no messages, a project
+    // annotates its Vitest tests itself.
+    attachments: false,
   });
 };
 

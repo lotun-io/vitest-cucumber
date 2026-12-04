@@ -2,8 +2,9 @@
 // its own, `../cases/configs.ts`), `meta` (a topic's `_meta.ts`: its description) and `testCase` (a
 // case file's default export: its name, its project, its checks, `expect`, from `./expect/`).
 // Plain data: the generator (`./generate.ts`, the topics read by `./topics.ts`) writes them as
-// feature files, whose steps (`../steps/`) run them on the harness (`../support/harness.ts`).
+// feature files, whose steps (`../features/steps/`) run them on the harness (`../features/support/harness.ts`).
 import type { CucumberOptions } from "@lotun/vitest-cucumber/config";
+import type { Plugin } from "vitest/config";
 import type { TestUserConfig } from "vitest/node";
 
 /** The modes a case runs in (each a generated feature file's folder). */
@@ -19,6 +20,15 @@ export interface Config {
   vitest?: TestUserConfig;
   /** Files the config needs (a setup file, …), by path from the project's root. */
   files?: Record<string, string>;
+  /** Vite plugins of the project's own, after the plugin's (`cucumber()`), as a user lists them. */
+  plugins?: readonly Plugin[];
+  /**
+   * The project's own Vitest config file, by path from its root (one of `files`): Vitest loads it,
+   * and nothing of the base config is given (its `include`, its `cucumber()`): the file has its own.
+   */
+  configFile?: string;
+  /** Vitest's root, by path from the project's root (a package of a monorepo). Default: the project's. */
+  root?: string;
 }
 
 /** A Vitest test's state, as Vitest reports it. */
@@ -34,6 +44,21 @@ export type Placeholder = `<${string}>`;
 export interface Check {
   /** Its step's text (its keyword the generator's), then its data's lines (a table, a doc string). */
   step: string[];
+}
+
+/** A change of a watched project (a `watch` case's): a file saved, or deleted; its run's checks. */
+export interface Change {
+  /** The file, by path from the project's root. */
+  file: string;
+  /** Its new text (as a case's files are written); none: it's deleted. */
+  text?: string;
+  /**
+   * A file saved again once the run this change starts runs a test (an edit during a run): Vitest
+   * lets that run finish, then runs again with it. `expect` is then the later run's.
+   */
+  whileItRuns?: { file: string; text: string };
+  /** What the run it starts is checked for, in order: one or more. */
+  expect: Check[];
 }
 
 export interface Case {
@@ -56,11 +81,17 @@ export interface Case {
   /**
    * Vitest's command line, as a user types it (`vitest run features/cart.feature:5`, `vitest list
    * -t Adding`): its filters, `-t`, `--staticParse`; any other option is a config's. Default:
-   * `vitest run`.
+   * `vitest run`. A `watch` case's: `vitest` and its filters only (`vitest features/cart.feature`),
+   * kept for every rerun.
    */
   command?: string;
   /** What its run is checked for, in order (`./expect/`): one or more. */
   expect: Check[];
+  /**
+   * Vitest in watch mode (no `command`): `expect` its first run's checks, then each change, in
+   * order, with its own run's.
+   */
+  watch?: Change[];
   /**
    * Its variants, a Scenario Outline's rows (each the same columns): its name, files and `expect`
    * name them as `<column>`, which Gherkin fills in. A feature file of its project may then have
@@ -102,6 +133,14 @@ export const config = (name: string, definition: Omit<Config, "name">) => {
   if (!camelCase.test(name)) {
     throw new Error(`the config name "${name}" isn't camelCase`);
   }
+  if (
+    definition.configFile !== undefined &&
+    definition.files?.[definition.configFile] === undefined
+  ) {
+    throw new Error(
+      `the config "${name}"'s config file ${definition.configFile} isn't one of its files`,
+    );
+  }
   return {
     name,
     ...definition,
@@ -113,8 +152,35 @@ export const config = (name: string, definition: Omit<Config, "name">) => {
 export const meta = (definition: Meta) => definition;
 
 /** A case (its file's default export). */
-export const testCase = (definition: Case) => ({
-  ...definition,
-  files: filesOf(definition.files),
-  ...(definition.added && { added: filesOf(definition.added) }),
-});
+export const testCase = (definition: Case) => {
+  if (
+    definition.watch &&
+    definition.command !== undefined &&
+    !/^vitest(\s+[^\s-][^\s]*)*$/.test(definition.command.trim())
+  ) {
+    throw new Error(
+      `the case "${definition.name}" watches: its command is \`vitest\` and its filters only ("${definition.command}")`,
+    );
+  }
+  return {
+    ...definition,
+    files: filesOf(definition.files),
+    ...(definition.added && { added: filesOf(definition.added) }),
+    ...(definition.watch && {
+      watch: definition.watch.map((change) => ({
+        ...change,
+        ...(change.text !== undefined && {
+          text: filesOf({ [change.file]: change.text })[change.file],
+        }),
+        ...(change.whileItRuns && {
+          whileItRuns: {
+            file: change.whileItRuns.file,
+            text: filesOf({
+              [change.whileItRuns.file]: change.whileItRuns.text,
+            })[change.whileItRuns.file] as string,
+          },
+        }),
+      })),
+    }),
+  };
+};

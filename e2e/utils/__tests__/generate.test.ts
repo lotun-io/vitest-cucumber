@@ -8,7 +8,10 @@ test("the e2e feature files are the generator's (`pnpm e2e:generate`)", async ()
   expect(await writtenFiles()).toEqual([...files.keys()].sort());
   for (const [file, content] of files) {
     expect(
-      await readFile(path.join(import.meta.dirname, "../..", file), "utf8"),
+      await readFile(
+        path.join(import.meta.dirname, "../../features", file),
+        "utf8",
+      ),
       file,
     ).toBe(content);
   }

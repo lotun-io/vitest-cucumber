@@ -24,67 +24,38 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("a window's (or a worker's) `error`: an uncaught error while it runs fails it; its listener removed after", async () => {
+test("a window's (or a worker's) `error`: each uncaught error to `fail` until it stops", () => {
   const { listeners, throwUncaught } = windowLike();
-  const uncaught = detectedUncaught();
-  const raced = uncaught.race(new Promise(() => {}));
+  const fail = vi.fn();
+  const stop = detectedUncaught(fail);
   expect(listeners.count).toBe(1);
   const error = new Error("Thrown in a timer");
   throwUncaught(error);
-  await expect(raced).rejects.toBe(error);
+  expect(fail).toHaveBeenCalledWith(error);
+  stop?.();
   expect(listeners.count).toBe(0);
 });
 
-test("its own outcome otherwise; no listener after", async () => {
-  const { listeners } = windowLike();
-  await expect(detectedUncaught().race(Promise.resolve("value"))).resolves.toBe(
-    "value",
-  );
-  expect(listeners.count).toBe(0);
-});
-
-test("an `error` event without an error isn't one", async () => {
+test("an `error` event without an error isn't one", () => {
   const { throwUncaught } = windowLike();
-  let finish = () => {};
-  const raced = detectedUncaught().race(
-    new Promise<void>((resolve) => {
-      finish = resolve;
-    }),
-  );
+  const fail = vi.fn();
+  const stop = detectedUncaught(fail);
   throwUncaught(undefined);
-  finish();
-  await expect(raced).resolves.toBeUndefined();
-});
-
-test("a call that never ends: `stopAll` removes its listener", () => {
-  const { listeners } = windowLike();
-  const uncaught = detectedUncaught();
-  void uncaught.race(new Promise(() => {}));
-  expect(listeners.count).toBe(1);
-  uncaught.stopAll();
-  expect(listeners.count).toBe(0);
+  stop?.();
+  expect(fail).not.toHaveBeenCalled();
 });
 
 // Node: `process`' `uncaughtException`, its listeners counted (an uncaught error emitted here would
 // be the test run's own).
-test("no window, a `process` (Node): its `uncaughtException`, listened to while the call runs", async () => {
+test("no window, a `process` (Node): its `uncaughtException`, listened to until it stops", () => {
   const before = process.listenerCount("uncaughtException");
-  const uncaught = detectedUncaught();
-  let finish = () => {};
-  const raced = uncaught.race(
-    new Promise<void>((resolve) => {
-      finish = resolve;
-    }),
-  );
+  const stop = detectedUncaught(() => {});
   expect(process.listenerCount("uncaughtException")).toBe(before + 1);
-  finish();
-  await raced;
+  stop?.();
   expect(process.listenerCount("uncaughtException")).toBe(before);
 });
 
-test("neither: the call as it is", async () => {
+test("neither: no way to hear one", () => {
   vi.stubGlobal("process", undefined);
-  await expect(detectedUncaught().race(Promise.resolve("value"))).resolves.toBe(
-    "value",
-  );
+  expect(detectedUncaught(() => {})).toBeUndefined();
 });

@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 import { E2ESequencer } from "./e2e/utils/sequencer.ts";
 import {
   allocatorEnv,
+  e2eMaxWorkers,
   failFeaturesSkipped,
   isPartialRun,
   nodeSourceCoverage,
@@ -67,9 +68,7 @@ export default defineConfig({
         },
       },
       {
-        plugins: [
-          cucumber({ import: ["features/**/*.ts"] }),
-        ],
+        plugins: [cucumber({ import: ["features/**/*.ts"] })],
         test: {
           name: "node",
           sequence: {
@@ -82,24 +81,33 @@ export default defineConfig({
         },
       },
       {
-        // The e2e cases (`e2e/cases/`), run by their generated feature files (`e2e/<mode>/`, `pnpm
-        // e2e:generate`) in one worker, ordered by mode and config (the root's sequencer), so at most
-        // one nested Vitest is open (`e2e/support/harness.ts`). Its steps written with the plugin's
-        // own API: the plugin runs its own suite.
-        plugins: [cucumber({ import: ["e2e/steps/**/*.ts"] })],
+        // The e2e cases (`e2e/cases/`), run by their generated feature files (`e2e/features/<mode>/`,
+        // `pnpm e2e:generate`), ordered by mode and config (the root's sequencer), in parallel
+        // (`e2eMaxWorkers`: a nested Vitest open per worker, in the worker's folders,
+        // `e2e/features/support/harness.ts`). Each file in a process of its own (`isolate`,
+        // Vitest's default; the user's call 2026-12-03, replacing `isolate: false`): its nested
+        // Vitests' memory, native memory too, goes back as the process ends, at the cost of a
+        // nested Vitest's start per file. Its steps written with the plugin's own API: the plugin
+        // runs its own suite.
+        plugins: [
+          cucumber({
+            import: [
+              "e2e/features/steps/**/*.ts",
+              "e2e/features/support/**/*.ts",
+            ],
+          }),
+        ],
         test: {
           name: "e2e",
           sequence: {
             groupOrder: 3,
           },
-          include: ["e2e/**/*.feature"],
-          maxWorkers: 1,
-          fileParallelism: false,
-          isolate: false,
+          include: ["e2e/features/**/*.feature"],
+          maxWorkers: e2eMaxWorkers,
           // A case's run starts a nested Vitest (its Vite server, its workers).
           testTimeout: 90_000,
           hookTimeout: 90_000,
-          // Collects the garbage after each nested Vitest closes (`e2e/support/harness.ts`): the
+          // Collects the garbage after each nested Vitest closes (`e2e/features/support/harness.ts`): the
           // native memory its objects hold goes back then, not as V8 gets round to it.
           execArgv: ["--expose-gc"],
         },

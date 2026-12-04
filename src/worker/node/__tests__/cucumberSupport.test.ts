@@ -175,13 +175,15 @@ test("every method's call recorded as it's made, in order, at its line; paramete
   ]);
 });
 
-test("a call's stack: from the user's call, as it is (cucumber's frames kept)", async () => {
+test("a call's stack: from the user's call, cucumber's frames on top left out", async () => {
   const [call] = await recorded(() => {
     cucumber.Given("a step", () => undefined);
   });
-  expect(
-    call?.stack?.split("\n").some((line) => line.includes(`${uri}:`)),
-  ).toBe(true);
+  const frames = call?.stack
+    ?.split("\n")
+    .filter((line) => /^\s*at /.test(line));
+  expect(frames?.[0]).toContain(at('cucumber.Given("a step"'));
+  expect(call?.stack).not.toContain("@cucumber/cucumber");
 });
 
 test("cucumber's own checks and errors, as the call is made", async () => {

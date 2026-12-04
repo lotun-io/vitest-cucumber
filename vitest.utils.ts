@@ -131,8 +131,8 @@ export const nodeSourceCoverage = (directory: string): Plugin => {
 
 // The e2e and compatibility projects' workers (e2e's `isolate: true`: a process per feature file,
 // the native memory its Vitests leave behind given back as it ends; cck's `isolate: false`): each
-// keeps a Vitest per mode for the default config (`e2e/support/kept.ts`), runs any other in a new
-// Vitest closed after it (`e2e/support/runVitest.ts`), one scenario's at a time. A worker drives
+// keeps a nested Vitest while consecutive scenarios share a mode and a config
+// (`e2e/features/support/harness.ts`), one scenario's at a time. A worker drives
 // more than its own process (a nested Vitest's pages in the run's Chromium, Storybook's builds and
 // dev servers, Rolldown's threads): too many overload a machine (workers fail to start, imports
 // fail, steps time out), and Vitest's default (a CPU thread each, but one) runs out of memory

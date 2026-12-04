@@ -17,7 +17,10 @@
 // call's convention). The World is a `world` call's function's, if there's one (awaited). An
 // attempt is the host's (its number and whether more remain), its `willBeRetried` cucumber's (a
 // host's retries stop when it's false). An undefined step's suggestion is cucumber's
-// (`./suggestion.ts`).
+// (`./suggestion.ts`). The host's abort (`signal`) fails the Before hook, BeforeStep hook or step
+// that's running, or the next one, as its timeout would (`./userCode.ts`), so cucumber's flow goes
+// on as after any failure: later steps and Before hooks skipped, After and AfterStep hooks run (never
+// aborted: what cleans up still runs, as after cucumber's timeout).
 // Anywhere.
 import type { AssembledTestCase, AssembledTestStep } from "@cucumber/core";
 import {
@@ -35,8 +38,10 @@ import {
 } from "@cucumber/messages";
 import { AttachmentManager } from "../cucumber/attachmentManager.ts";
 import { DataTable } from "../cucumber/dataTable.ts";
+import { noAttachments } from "../cucumber/noAttachments.ts";
 import { World as DefaultWorld } from "../cucumber/world.ts";
 import type { Timers } from "../environment/timers.ts";
+import type { DataTables } from "../types/run.ts";
 import type {
   ResolvedEnvironment,
   Uncaught,
@@ -54,7 +59,12 @@ import { createClock, noDuration, type Clock } from "./clock.ts";
 import { withFailures } from "./failures.ts";
 import { formatSimpleError } from "./formatError.ts";
 import { makeSuggestion } from "./suggestion.ts";
-import { errorOf, runUserCode, type UserCodeOutcome } from "./userCode.ts";
+import {
+  abortedOutcome,
+  errorOf,
+  runUserCode,
+  type UserCodeOutcome,
+} from "./userCode.ts";
 
 interface TestCaseRun {
   gherkinDocument: GherkinDocument;
@@ -69,6 +79,8 @@ interface TestCaseRun {
   /** Its attempt, Vitest's, and whether more remain (cucumber's `willBeRetried`). */
   attempt: number;
   moreAttemptsRemaining: boolean;
+  /** The host's abort, if it has one (`runScenario`'s `signal`). */
+  signal: AbortSignal | undefined;
   emit(envelope: Envelope): void;
   /** A pickle step's Gherkin step (the run's query's: its keyword labels the step in `around`). */
   stepOf(pickleStep: PickleStep): Step | undefined;
@@ -76,6 +88,10 @@ interface TestCaseRun {
   environment: ResolvedEnvironment;
   /** An undefined step's snippets' syntax (`./suggestion.ts`). */
   snippets: Convention;
+  /** Each convention's data table class (`DataTables`; the runtime's `DataTable` by default). */
+  dataTables: DataTables;
+  /** Whether the World's `attach`, `log` and `link` make attachments (`RuntimeOptions`). */
+  attachments: boolean;
 }
 
 /**
@@ -128,11 +144,12 @@ const callOf = (
  */
 const lotunStepData = (
   stepArguments: readonly (PickleTable | PickleDocString)[],
+  Table: new (table: PickleTable) => unknown,
 ) => {
-  const data: { dataTable?: DataTable; docString?: string } = {};
+  const data: { dataTable?: unknown; docString?: string } = {};
   for (const argument of stepArguments) {
     if ("rows" in argument) {
-      data.dataTable = new DataTable(argument);
+      data.dataTable = new Table(argument);
     } else {
       data.docString = argument.content;
     }
@@ -156,6 +173,8 @@ interface DefinitionCall {
   uncaught: Uncaught;
   timers: Timers;
   clock: Clock;
+  /** Its run's abort, for a definition it applies to (`./userCode.ts`). */
+  signal: AbortSignal | undefined;
 }
 
 /** Calls a definition's code with its arguments: what it did (`./userCode.ts`). */
@@ -166,7 +185,13 @@ const callDefinition = async ({
   defaultTimeout,
   uncaught,
   timers,
+  signal,
 }: DefinitionCall): Promise<UserCodeOutcome> => {
+  // Aborted: not even its arguments made (a parameter type's transformer is user code too).
+  const aborted = abortedOutcome(signal);
+  if (aborted) {
+    return aborted;
+  }
   let invocation: Invocation;
   try {
     invocation = await invocationOf();
@@ -192,6 +217,7 @@ const callDefinition = async ({
     timeout: definition.timeout ?? defaultTimeout,
     uncaught,
     timers,
+    signal,
     callback: definition.convention !== "@lotun",
   });
 };
@@ -250,6 +276,9 @@ export const runTestCase = async (
     stepOf,
     environment,
     snippets,
+    dataTables,
+    attachments: attaching,
+    signal,
   } = run;
   const defaultTimeout = environment.defaultTimeouts.test;
   const clock = createClock(environment.timers);
@@ -281,11 +310,18 @@ export const runTestCase = async (
   const world = support.makeWorld
     ? await support.makeWorld({ parameters })
     : new World({
-        // Cucumber's `attach` is overloaded (text, `Buffer`, stream); the manager implements them
-        // in one signature, as cucumber's own does, which TypeScript can't match to the overloads.
-        attach: attachments.create.bind(attachments) as IWorldOptions["attach"],
-        log: attachments.log.bind(attachments),
-        link: attachments.link.bind(attachments),
+        ...(attaching
+          ? {
+              // Cucumber's `attach` is overloaded (text, `Buffer`, stream); the manager implements
+              // them in one signature, as cucumber's own does, which TypeScript can't match to the
+              // overloads.
+              attach: attachments.create.bind(
+                attachments,
+              ) as IWorldOptions["attach"],
+              log: attachments.log.bind(attachments),
+              link: attachments.link.bind(attachments),
+            }
+          : noAttachments),
         parameters,
       });
 
@@ -309,12 +345,13 @@ export const runTestCase = async (
 
   /**
    * Runs one of the test case's definitions, keeping its failure with the running test step's; a
-   * step's inside the platform's `around`, with its `label` (`RuntimeEnvironment["around"]`).
+   * step's inside the platform's `around`, with its `label` (`RuntimeEnvironment["around"]`);
+   * `abortable` (a Before hook's, a BeforeStep hook's, a step's) with the host's abort.
    */
   const invoke = async (
     definition: Definition,
     invocationOf: DefinitionCall["invocationOf"],
-    label?: string,
+    { label, abortable }: { label?: string; abortable: boolean },
   ) => {
     // Cucumber's `world` is the test case's while its definitions run (their arguments' too).
     const call = () =>
@@ -327,6 +364,7 @@ export const runTestCase = async (
           uncaught: environment.uncaught,
           timers: environment.timers,
           clock,
+          signal: abortable ? signal : undefined,
         }),
       );
     const outcome = await (label !== undefined && environment.around
@@ -349,11 +387,21 @@ export const runTestCase = async (
   const resultForHook = (result: TestStepResult | undefined) =>
     result && structuredClone(result);
 
+  /**
+   * Runs a step's BeforeStep hooks (`abortable`) or AfterStep hooks (with its result, if it ran;
+   * never aborted).
+   */
   const runStepHooks = async (
     testStepId: string,
     hooks: readonly StepHook[],
     pickleStep: PickleStep,
-    stepResult?: { result: TestStepResult; error?: unknown },
+    {
+      abortable,
+      stepResult,
+    }: {
+      abortable: boolean;
+      stepResult?: { result: TestStepResult; error?: unknown } | undefined;
+    },
   ) => {
     const hookParameter = {
       gherkinDocument,
@@ -366,11 +414,14 @@ export const runTestCase = async (
     };
     const results: TestStepResult[] = [];
     for (const hook of hooks) {
-      const { result } = await invoke(hook, () =>
-        hookInvocation({
-          ...hookParameter,
-          result: resultForHook(hookParameter.result),
-        }),
+      const { result } = await invoke(
+        hook,
+        () =>
+          hookInvocation({
+            ...hookParameter,
+            result: resultForHook(hookParameter.result),
+          }),
+        { abortable },
       );
       results.push(result);
     }
@@ -417,6 +468,7 @@ export const runTestCase = async (
       testStep.id,
       beforeStepHooks,
       pickleStep,
+      { abortable: true },
     );
     let stepResult: { result: TestStepResult; error?: unknown } | undefined;
     if (
@@ -428,23 +480,28 @@ export const runTestCase = async (
           const parameters = await Promise.all(
             prepared.args.map((arg) => arg.getValue(world)),
           );
+          const Table = dataTables[definition.convention] ?? DataTable;
           parameters.push(
             ...(definition.convention === "@lotun"
-              ? [lotunStepData(prepared.stepArguments)]
+              ? [lotunStepData(prepared.stepArguments, Table)]
               : prepared.stepArguments.map((argument) =>
-                  "rows" in argument
-                    ? new DataTable(argument)
-                    : argument.content,
+                  "rows" in argument ? new Table(argument) : argument.content,
                 )),
           );
           return { parameters, lengths: [parameters.length] };
         },
-        `${stepOf(pickleStep)?.keyword ?? ""}${pickleStep.text}`,
+        {
+          label: `${stepOf(pickleStep)?.keyword ?? ""}${pickleStep.text}`,
+          abortable: true,
+        },
       );
       stepResults.push(stepResult.result);
     }
     stepResults = stepResults.concat(
-      await runStepHooks(testStep.id, afterStepHooks, pickleStep, stepResult),
+      await runStepHooks(testStep.id, afterStepHooks, pickleStep, {
+        abortable: false,
+        stepResult,
+      }),
     );
     const finalStepResult = getWorstTestStepResult(stepResults);
     finalStepResult.duration = stepResults.reduce(
@@ -510,8 +567,11 @@ export const runTestCase = async (
             });
           }
           const definition = support.definitionOf(prepared.fn);
-          ({ result: testStepResult } = await invoke(definition, () =>
-            hookInvocation(hookParameter),
+          // A Before hook with the host's abort; an After hook never.
+          ({ result: testStepResult } = await invoke(
+            definition,
+            () => hookInvocation(hookParameter),
+            { abortable: isBeforeHook },
           ));
         }
       } else {
@@ -525,9 +585,12 @@ export const runTestCase = async (
         }
         const outcome = await runStep(testStep, pickleStep);
         didWeRunStepsYet = true;
-        // Every step's, as cucumber's: a step skipped after a failure clears it, so an After hook
-        // gets the failing step's error only if it was the last (cucumber-js#3029).
-        error = outcome.error;
+        // A step's that ran (it has one: a skipped, undefined or ambiguous step hasn't), so an
+        // After hook gets the failing step's error wherever it is: cucumber-js#3032's fix of
+        // cucumber-js#3029 (cucumber 13.3.0 kept every step's, a skipped one's clearing it).
+        if ("error" in outcome) {
+          error = outcome.error;
+        }
         testStepResult = outcome.result;
       }
       currentTestStepId = undefined;

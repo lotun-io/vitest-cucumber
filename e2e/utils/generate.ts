@@ -1,10 +1,14 @@
 // The e2e suite's feature files, generated from the cases (`../cases/`), readable as any feature
-// file: per mode, a file per topic with its cases on the base config (`<mode>/<topic>.feature`), a
+// file, in `../features/`: per mode, a file per topic with its cases on the base config
+// (`<mode>/<topic>.feature`), a
 // file per named config with every topic's cases on it (`<mode>/config/<config>.feature`, each
 // scenario named `<topic>: <case>`), a scenario per case (a Scenario Outline for one with
 // `examples`, a row each): its files (`Given the file "…":`; a file every scenario of a feature of
-// two or more has, the same, in its Background), the run (`When I run Vitest in <mode> mode`, `When I run "<command>" in <mode> mode`) and
-// its checks (`Then …`, `And …`: `./expect/`), the steps (`../steps/`) doing each. Printed by
+// two or more has, the same, in its Background), the run (`When I run Vitest in <mode> mode`, `When I run "<command>" in <mode> mode`;
+// a `watch` case's `When I start Vitest in watch mode in <mode> mode` (`When I start "<command>" in
+// watch mode in <mode> mode` with its filters), then each change, `When I
+// save the file "…":` or `When I delete the file "…"`, with its own checks) and its checks
+// (`Then …`, `And …`: `./expect/`), the steps (`../features/steps/`) doing each. Printed by
 // Cucumber's formatter, as `pnpm lint:prettier` checks them. Committed; `pnpm e2e:generate` writes
 // them (stale ones removed), and a unit test fails while one isn't what this writes
 // (`./__tests__/generate.test.ts`).
@@ -19,12 +23,12 @@ import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as configs from "../cases/configs.ts";
-import { type Case, type Mode, modes } from "./cases.ts";
+import { type Case, type Check, type Mode, modes } from "./cases.ts";
 import { docString, quoted, row } from "./gherkin.ts";
 import { loadTopics } from "./topics.ts";
 
-/** `e2e/`: the generated files' paths are relative to it. */
-const root = path.dirname(import.meta.dirname);
+/** `e2e/features/`: the generated files' paths are relative to it (each mode's folder there). */
+const root = path.join(path.dirname(import.meta.dirname), "features");
 
 /** A scenario to write: its name, its case. */
 interface Scenario {
@@ -63,6 +67,13 @@ const sharedFiles = (scenarios: readonly Scenario[]) => {
   );
 };
 
+/** Checks as steps: `Then` the first, `And` the others. */
+const checkSteps = (checks: readonly Check[]) =>
+  checks.flatMap(({ step: [text, ...data] }, index) => [
+    `${index === 0 ? "Then" : "And"} ${text ?? ""}`,
+    ...data,
+  ]);
+
 /** A scenario's steps after the Background's (`shared` files it has there). */
 const scenarioSteps = (
   { testCase }: Scenario,
@@ -81,12 +92,29 @@ const scenarioSteps = (
       `${index === 0 && files.length === 0 ? "Given" : "And"} the file ${quoted(file)}, added once Vitest is running:`,
       ...docString(content, mediaTypeOf(file)),
     ]),
-    testCase.command === undefined
-      ? `When I run Vitest in ${mode} mode`
-      : `When I run ${quoted(testCase.command)} in ${mode} mode`,
-    ...testCase.expect.flatMap(({ step: [text, ...data] }, index) => [
-      `${index === 0 ? "Then" : "And"} ${text ?? ""}`,
-      ...data,
+    testCase.watch
+      ? testCase.command === undefined
+        ? `When I start Vitest in watch mode in ${mode} mode`
+        : `When I start ${quoted(testCase.command)} in watch mode in ${mode} mode`
+      : testCase.command === undefined
+        ? `When I run Vitest in ${mode} mode`
+        : `When I run ${quoted(testCase.command)} in ${mode} mode`,
+    ...checkSteps(testCase.expect),
+    ...(testCase.watch ?? []).flatMap(({ file, text, whileItRuns, expect }) => [
+      ...(text === undefined
+        ? [`When I delete the file ${quoted(file)}`]
+        : whileItRuns
+          ? [
+              `When I save the file ${quoted(file)}, its run not waited for:`,
+              ...docString(text, mediaTypeOf(file)),
+              `And I save the file ${quoted(whileItRuns.file)} while that run runs:`,
+              ...docString(whileItRuns.text, mediaTypeOf(whileItRuns.file)),
+            ]
+          : [
+              `When I save the file ${quoted(file)}:`,
+              ...docString(text, mediaTypeOf(file)),
+            ]),
+      ...checkSteps(expect),
     ]),
   ];
 };
@@ -121,6 +149,11 @@ const examplesOf = ({ name, testCase }: Scenario) => {
     ...Object.values(testCase.files),
     ...Object.values(testCase.added ?? {}),
     ...testCase.expect.flatMap(({ step }) => step),
+    ...(testCase.watch ?? []).flatMap(({ text = "", whileItRuns, expect }) => [
+      text,
+      whileItRuns?.text ?? "",
+      ...expect.flatMap(({ step }) => step),
+    ]),
   ].join("\n");
   for (const column of columns) {
     if (!used.includes(`<${column}>`)) {
@@ -150,6 +183,9 @@ const examplesOf = ({ name, testCase }: Scenario) => {
     ),
   ];
 };
+
+/** What Vitest reads a test file's environment from (`detectCodeBlock`), anywhere in its text. */
+const environmentComment = /@(?:vitest|jest)-environment\s/;
 
 /** Cucumber's formatter's text of `text` (a feature file's). */
 const formatted = (text: string) =>
@@ -188,24 +224,34 @@ const featureFile = ({
     ),
   ];
   const sharedNames = new Set(shared.map(([file]) => file));
+  const body = [
+    `Feature: ${title}`,
+    ...(description === undefined
+      ? []
+      : description.split("\n").map((line) => `  ${line}`)),
+    ...(background.length > 0 ? ["Background:", ...background] : []),
+    ...scenarios.flatMap((scenario) => [
+      `${scenario.testCase.examples ? "Scenario Outline" : "Scenario"}: ${scenario.name}`,
+      ...scenarioSteps(scenario, mode, sharedNames),
+      ...examplesOf(scenario),
+    ]),
+  ].join("\n");
   return formatted(
     [
       `# Generated by \`pnpm e2e:generate\` from ${source}: don't edit it.`,
-      `Feature: ${title}`,
-      ...(description === undefined
-        ? []
-        : description.split("\n").map((line) => `  ${line}`)),
-      ...(background.length > 0 ? ["Background:", ...background] : []),
-      ...scenarios.flatMap((scenario) => [
-        `${scenario.testCase.examples ? "Scenario Outline" : "Scenario"}: ${scenario.name}`,
-        ...scenarioSteps(scenario, mode, sharedNames),
-        ...examplesOf(scenario),
-      ]),
+      // Vitest takes a test file's environment from the first `@vitest-environment <name>` in its
+      // text, wherever it is: a case's feature file quoting one would be this file's own.
+      ...(environmentComment.test(body)
+        ? [
+            "# @vitest-environment node (this file's own: its cases quote others)",
+          ]
+        : []),
+      body,
     ].join("\n"),
   );
 };
 
-/** Every generated feature file's text, by its path from `e2e/`. */
+/** Every generated feature file's text, by its path from `e2e/features/`. */
 export const generatedFiles = async () => {
   for (const [exported, config] of Object.entries(configs)) {
     if (config.name !== exported) {
@@ -265,7 +311,7 @@ export const generatedFiles = async () => {
   return files;
 };
 
-/** The generated feature files on disk now, by path from `e2e/`. */
+/** The generated feature files on disk now, by path from `e2e/features/`. */
 export const writtenFiles = async () => {
   const files: string[] = [];
   for (const mode of modes) {

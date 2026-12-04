@@ -12,7 +12,7 @@ const cucumberTimeout = 5000;
 
 export const resolveEnvironment = ({
   scope = variableScope(),
-  uncaught = detectedUncaught(),
+  uncaught = detectedUncaught,
   timers = currentTimers(),
   defaultTimeouts = { test: cucumberTimeout, hook: cucumberTimeout },
   around,

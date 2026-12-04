@@ -1,0 +1,79 @@
+import { testCase } from "../../utils/cases.ts";
+import { tests, written } from "../../utils/expect/index.ts";
+import { compatible } from "../configs.ts";
+import { feature, log } from "./_meta.ts";
+
+export default testCase({
+  name: "cucumber's `world` and `context`: the test case's World in steps, hooks and transformers (the plugin's too, across awaits), the run's context in BeforeAll and AfterAll, cucumber's error elsewhere",
+  config: compatible,
+  files: {
+    "features/support/log.ts": log,
+    "features/support/api.ts": `
+import { defineSupport } from "@lotun/vitest-cucumber";
+
+export const { Given } = defineSupport();
+`,
+    "features/support/hooks.ts": `
+import { AfterAll, Before, BeforeAll, context, world } from "@cucumber/cucumber";
+import { log } from "./log.ts";
+
+BeforeAll(() => {
+  log(\`BeforeAll context \${JSON.stringify(context.parameters)}\`);
+  try {
+    log(String(world.items));
+  } catch (error) {
+    log(\`BeforeAll world: \${(error as Error).message}\`);
+  }
+});
+Before(() => {
+  world.items.push("from Before");
+});
+AfterAll(() => {
+  log(\`AfterAll context \${JSON.stringify(context.parameters)}\`);
+});
+`,
+    "features/steps/cart.ts": `
+import { defineParameterType, setWorldConstructor, Then, When, world } from "@cucumber/cucumber";
+import { Given } from "../support/api.ts";
+import { log } from "../support/log.ts";
+
+class Cart {
+  items: string[] = [];
+}
+setWorldConstructor(Cart);
+
+defineParameterType({
+  name: "color",
+  regexp: /red|blue/,
+  transformer: (color: string) => \`\${color} (\${world.constructor.name})\`,
+});
+
+// The plugin's own step: cucumber's \`world\` is its World too.
+Given("an empty cart", async () => {
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  log(\`Given \${JSON.stringify(world.items)}\`);
+});
+When("I add a {color} ball", async (color: string) => {
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  world.items.push(color);
+});
+Then("the cart has {int} item(s)", (count: number) => {
+  log(\`Then \${JSON.stringify(world.items)} \${String(count)}\`);
+});
+`,
+    "features/cart.feature": feature,
+  },
+  expect: [
+    tests({ "Cart > Adding": "passed" }),
+    written(
+      "log.txt",
+      `
+BeforeAll context {}
+BeforeAll world: Attempted to access \`world\` from incorrect scope; only applicable to steps and case-level hooks
+Given ["from Before"]
+Then ["from Before","red (Cart)"] 1
+AfterAll context {}
+`,
+    ),
+  ],
+});

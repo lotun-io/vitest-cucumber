@@ -1,11 +1,12 @@
-// After's error is the last step's, as cucumber's (reported: cucumber-js#3029). If cucumber fixes it,
-// port the fix (`packages/cucumber-runtime/src/runner/testCaseRunner.ts`) and expect it here.
+// After's error is the failing step's, a step skipped after it keeping it: cucumber-js#3032's fix of
+// cucumber-js#3029 (cucumber 13.3.0 gives the last step's, a skipped one's none), ported before its
+// release (`packages/cucumber-runtime/src/runner/testCaseRunner.ts`).
 import { testCase } from "../../utils/cases.ts";
 import { tests, written } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
-  name: "a failing step skips the steps after it (no step hooks for them); After gets the last step's error, as cucumber's",
+  name: "a failing step skips the steps after it (no step hooks for them); After gets the failing step's error",
   files: project(
     `
 import { After, AfterStep, log } from "./api.ts";
@@ -47,7 +48,7 @@ AfterStep step a PASSED -
 AfterStep a step fails FAILED the step failed
 After FAILED the step failed
 AfterStep a step fails FAILED the step failed
-After FAILED -
+After FAILED the step failed
 `,
     ),
   ],

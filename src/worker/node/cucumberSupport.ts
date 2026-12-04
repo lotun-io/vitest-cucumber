@@ -9,65 +9,64 @@
 // its place the first frame outside cucumber's package). Cucumber's methods run as they are (its
 // checks, its errors); the runtime refuses what the plugin doesn't support (`setDefaultTimeout`,
 // `setParallelCanAssign`, a coordinator's hook) at the recorded call. Relies on cucumber's
-// builder's fields (13.3.0, `lib/support_code_library_builder/index.js`;
-// `__tests__/cucumberSupport.test.ts` pins them). Node mode only: browser mode can't run cucumber.
+// builder's fields (13.3.0, `lib/support_code_library_builder/index.js`): typed by cucumber's public
+// types (`supportCodeLibraryBuilder`'s), so a field renamed or removed, or a config's or the
+// registry's shape changed, is a compile error; what a field holds, or a new field `reset()`
+// assigns, `__tests__/cucumberSupport.test.ts` pins. Node mode only: browser mode can't run cucumber.
+import type { supportCodeLibraryBuilder } from "@cucumber/cucumber";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { slash } from "../../utils/slash.ts";
 import { record } from "../support/recording.ts";
 
-/** A step's or hook's config, as cucumber pushes it. */
-interface Config {
-  code: unknown;
-  options: unknown;
-  /** A step's: its method's (`"Unknown"`: `defineStep`). */
-  keyword?: string;
-  pattern?: unknown;
-}
+/** Cucumber's support code builder (its public `supportCodeLibraryBuilder`). */
+type Builder = typeof supportCodeLibraryBuilder;
 
-/** A parameter type, as cucumber's registry keeps it (`@cucumber/cucumber-expressions`'). */
-interface ParameterType {
-  name: string;
-  regexpStrings: string[];
-  transformFn: unknown;
-  useForSnippets: boolean;
-  preferForRegexpMatch: boolean;
-}
+/** A step's config, as cucumber pushes it (its public `defineStep`'s). */
+type StepConfig = ReturnType<Parameters<Builder["defineStep"]>[1]>[number];
 
-/** Cucumber's registry of parameter types: how cucumber defines one. */
-interface Registry {
-  defineSourcedParameterType(
-    type: ParameterType,
-    source: unknown,
-    order: number,
-  ): void;
-}
+/** A hook's config, as cucumber pushes it (its public `define…Hook`s'). */
+type HookConfig =
+  | ReturnType<Parameters<Builder["defineTestCaseHook"]>[0]>[number]
+  | ReturnType<Parameters<Builder["defineTestStepHook"]>[0]>[number]
+  | ReturnType<Parameters<Builder["defineTestRunHook"]>[0]>[number];
 
-/** Cucumber's support code builder (`supportCodeLibraryBuilder`): what the plugin reads of it. */
-type Builder = Record<string, unknown> & {
-  reset(cwd: string, newId: () => string): void;
-};
+/** Cucumber's registry of parameter types (its public `finalize()`'s library's). */
+type Registry = ReturnType<Builder["finalize"]>["parameterTypeRegistry"];
 
-/** Every field `reset()` assigns, and `status`: cucumber's state, swapped. */
-const fields = [
-  "status",
-  "cwd",
-  "newId",
-  "originalCoordinates",
-  "afterTestCaseHookDefinitionConfigs",
-  "afterTestRunHookDefinitionConfigs",
-  "afterTestStepHookDefinitionConfigs",
-  "beforeTestCaseHookDefinitionConfigs",
-  "beforeTestRunHookDefinitionConfigs",
-  "beforeTestStepHookDefinitionConfigs",
-  "definitionFunctionWrapper",
-  "definitionOrder",
-  "defaultTimeout",
-  "parameterTypeRegistry",
-  "stepDefinitionConfigs",
-  "parallelCanAssign",
-  "World",
-] as const;
+/**
+ * Cucumber's state, swapped: every field `reset()` assigns, and `status`. Private fields, read by
+ * name (`builder["…"]`): a name cucumber's types no longer have is a compile error; their values
+ * are untyped (`any`), each cast where it's used.
+ */
+const stateOf = (builder: Builder) => ({
+  status: builder["status"],
+  cwd: builder["cwd"],
+  newId: builder["newId"],
+  originalCoordinates: builder["originalCoordinates"],
+  afterTestCaseHookDefinitionConfigs:
+    builder["afterTestCaseHookDefinitionConfigs"],
+  afterTestRunHookDefinitionConfigs:
+    builder["afterTestRunHookDefinitionConfigs"],
+  afterTestStepHookDefinitionConfigs:
+    builder["afterTestStepHookDefinitionConfigs"],
+  beforeTestCaseHookDefinitionConfigs:
+    builder["beforeTestCaseHookDefinitionConfigs"],
+  beforeTestRunHookDefinitionConfigs:
+    builder["beforeTestRunHookDefinitionConfigs"],
+  beforeTestStepHookDefinitionConfigs:
+    builder["beforeTestStepHookDefinitionConfigs"],
+  definitionFunctionWrapper: builder["definitionFunctionWrapper"],
+  definitionOrder: builder["definitionOrder"],
+  defaultTimeout: builder["defaultTimeout"],
+  parameterTypeRegistry: builder["parameterTypeRegistry"],
+  stepDefinitionConfigs: builder["stepDefinitionConfigs"],
+  parallelCanAssign: builder["parallelCanAssign"],
+  World: builder["World"],
+});
+
+/** One of cucumber's state's fields. */
+type Field = keyof ReturnType<typeof stateOf>;
 
 /** Each hook array, by its method. */
 const hooks = {
@@ -77,7 +76,7 @@ const hooks = {
   afterTestStepHookDefinitionConfigs: "AfterStep",
   beforeTestRunHookDefinitionConfigs: "BeforeAll",
   afterTestRunHookDefinitionConfigs: "AfterAll",
-} as const;
+} as const satisfies Partial<Record<Field, string>>;
 
 /** Each setter's field, by its method. */
 const setters = {
@@ -85,7 +84,11 @@ const setters = {
   definitionFunctionWrapper: "setDefinitionFunctionWrapper",
   defaultTimeout: "setDefaultTimeout",
   parallelCanAssign: "setParallelCanAssign",
-} as const;
+} as const satisfies Partial<Record<Field, keyof Builder["methods"]>>;
+
+/** The keys of `object`, typed as its own. */
+const keysOf = <T extends object>(object: T) =>
+  Object.keys(object) as (keyof T)[];
 
 /** Cucumber's package folder, with `/` (its frames aren't a call's place). */
 const cucumberFolder = () =>
@@ -103,39 +106,45 @@ export const withCucumberSupport = async (
   cwd: string,
   importSupport: () => Promise<void>,
 ) => {
-  const { supportCodeLibraryBuilder } = await import("@cucumber/cucumber");
-  const builder = supportCodeLibraryBuilder as unknown as Builder;
+  const { supportCodeLibraryBuilder: builder } =
+    await import("@cucumber/cucumber");
   const recorded = {
     convention: "@cucumber",
     library: cucumberFolder(),
   } as const;
-  const own = Object.fromEntries(
-    fields.map((field) => [field, builder[field]]),
-  );
+  const own = stateOf(builder);
   builder.reset(cwd, () => "");
+  const state = stateOf(builder);
 
-  /** `array` (`reset()`'s) recording each config cucumber pushes (`method`'s, else its step keyword's). */
-  const pushRecorded = (array: Config[], method?: string) => {
+  /** `array` (`reset()`'s) recording each config cucumber pushes, by `recordOne`. */
+  const pushRecorded = <C>(
+    array: C[],
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+    recordOne: (config: C, below: Function) => void,
+  ) => {
     array.push = function push(...configs) {
       const length = Array.prototype.push.apply(array, configs);
-      for (const { keyword, pattern, options, code } of configs) {
-        if (method) {
-          record(method, [options, code], push, recorded);
-        } else {
-          const step = keyword === "Unknown" ? "defineStep" : String(keyword);
-          record(step, [pattern, options, code], push, recorded);
-        }
+      for (const config of configs) {
+        recordOne(config, push);
       }
       return length;
     };
   };
-  pushRecorded(builder.stepDefinitionConfigs as Config[]);
-  for (const [field, method] of Object.entries(hooks)) {
-    pushRecorded(builder[field] as Config[], method);
+  pushRecorded(
+    state.stepDefinitionConfigs as StepConfig[],
+    ({ keyword, pattern, options, code }, below) => {
+      const method = keyword === "Unknown" ? "defineStep" : keyword;
+      record(method, [pattern, options, code], below, recorded);
+    },
+  );
+  for (const field of keysOf(hooks)) {
+    pushRecorded(state[field] as HookConfig[], ({ options, code }, below) => {
+      record(hooks[field], [options, code], below, recorded);
+    });
   }
 
   // `reset()`'s registry: each parameter type recorded once cucumber has defined it.
-  const registry = builder.parameterTypeRegistry as Registry;
+  const registry = state.parameterTypeRegistry as Registry;
   const define = registry.defineSourcedParameterType.bind(registry);
   registry.defineSourcedParameterType = function defineSourced(
     type,
@@ -146,7 +155,7 @@ export const withCucumberSupport = async (
     const options = {
       name: type.name,
       regexp: type.regexpStrings,
-      transformer: type.transformFn,
+      transformer: type["transformFn"],
       useForSnippets: type.useForSnippets,
       preferForRegexpMatch: type.preferForRegexpMatch,
     };
@@ -154,8 +163,9 @@ export const withCucumberSupport = async (
   };
 
   // The setters' fields: each assignment recorded (cucumber's setters only assign).
-  for (const [field, method] of Object.entries(setters)) {
-    let value = builder[field];
+  for (const field of keysOf(setters)) {
+    const method = setters[field];
+    let value: unknown = state[field];
     Object.defineProperty(builder, field, {
       configurable: true,
       enumerable: true,

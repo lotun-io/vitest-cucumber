@@ -3,7 +3,7 @@ import { fileError, output, tests } from "../../utils/expect/index.ts";
 import { compatible } from "../configs.ts";
 
 export default testCase({
-  name: "a cucumber call the plugin doesn't support is its feature file's error, at the call: <call>",
+  name: "a cucumber call the plugin doesn't support is its feature file's error, its frames the call's (none of cucumber's): <call>",
   config: compatible,
   examples: [
     {
@@ -37,6 +37,9 @@ Feature: Any
   expect: [
     tests({ "Any > One": "skipped" }),
     fileError("features/any.feature", "[@lotun/vitest-cucumber] <error>"),
+    output(
+      "[@lotun/vitest-cucumber] <error>\n ❯ features/support/steps.ts:3:1\n",
+    ),
     output("      3| <call>\n       | ^"),
   ],
 });

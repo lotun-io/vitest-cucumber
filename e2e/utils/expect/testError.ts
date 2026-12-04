@@ -6,7 +6,7 @@ import {
   type E2ESupport,
   runOf,
   type World,
-} from "../../support/world.ts";
+} from "../../features/support/world.ts";
 import type { Check } from "../cases.ts";
 import { docString, quoted, regexOf, row } from "../gherkin.ts";
 

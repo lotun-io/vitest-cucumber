@@ -1,7 +1,7 @@
 // The checks a case's `expect` lists, each a kind of its own (its function, the step the
 // generator writes for it, the step's definition): a new kind a file here, its steps defined in
 // `defineChecks`.
-import type { E2ESupport } from "../../support/world.ts";
+import type { E2ESupport } from "../../features/support/world.ts";
 import { defineFileError } from "./fileError.ts";
 import { defineListed } from "./listed.ts";
 import { defineOutput } from "./output.ts";

@@ -11,7 +11,10 @@
 // message: a JSON or JUnit report would keep the codes). The module makes it again with that text,
 // its name the original's, and no stack (`stack: ""`: no frame for a host to map; its own would be
 // the module's first line, which Vitest reads as the feature file's and shows as its code frame),
-// thrown in a `describe`'s body: thrown as the module is imported, Vitest's browser tester wraps it
+// unless the error is about a place of its file (`thrownAt`: a tag that can't be read): it's made
+// at that line and column of the module, which has no source map, so Vitest reads its frame as
+// the feature file's own place and shows it as the code frame (but on the file's first line,
+// where the module's `describe` opens: no frame), thrown in a `describe`'s body: thrown as the module is imported, Vitest's browser tester wraps it
 // ("Failed to import test file", ours its cause), while the runner takes a suite's error as the
 // file's own in a worker and in a page alike. Main's.
 import { serializeError } from "@vitest/utils/error";
@@ -41,17 +44,45 @@ export const vitestPrinter =
       : text;
   };
 
+/** A place in a feature file (1-based). */
+interface Place {
+  line: number;
+  column: number;
+}
+
+/** The place each error thrown at one is about (`thrownAt`). */
+const places = new WeakMap<object, Place>();
+
+/** `error`, about `place` of its feature file: its failing module throws it there. */
+export const thrownAt = <E extends Error>(error: E, place: Place) => {
+  places.set(error, place);
+  return error;
+};
+
 /**
  * The code of a test module that fails with `error` and no tests: a suite whose body throws it, made
- * again from its text (`print`), its name, no stack. The suite's name is never shown: no suite is
- * made, its body throws first.
+ * again from its text (`print`), its name, no stack; at its place (`thrownAt`), its own stack, the
+ * error made at that line and column. The suite's name is never shown: no suite is made, its body
+ * throws first.
  */
 export const failingSuiteCode = (error: unknown, print: ErrorPrinter) => {
   const name = error instanceof Error ? error.name : "Error";
+  const opening = `import { describe } from "vitest"; describe("feature", () => {`;
+  const made = `new Error(${stringify(print(error))})`;
+  const place =
+    typeof error === "object" && error ? places.get(error) : undefined;
+  if (place && place.line > 1) {
+    return [
+      `${opening} throw Object.assign(`,
+      ...Array.from({ length: place.line - 2 }, () => ""),
+      `${" ".repeat(place.column - 1)}${made}, { name: ${stringify(name)} });`,
+      "});",
+    ].join("\n");
+  }
   return [
     `import { describe } from "vitest";`,
     `describe("feature", () => {`,
-    `  throw Object.assign(new Error(${stringify(print(error))}), { name: ${stringify(name)}, stack: "" });`,
+    `  throw Object.assign(${made}, { name: ${stringify(name)}, stack: "" });`,
     "});",
   ].join("\n");
 };

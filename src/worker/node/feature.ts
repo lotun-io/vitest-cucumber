@@ -47,26 +47,34 @@ export const feature = ({
       { tags }: { tags: string[] },
       { line }: { line: number },
     ) => {
+      // Never concurrent, whatever the config's `sequence.concurrent`: the support code's module
+      // state, the worker's globals and its mocks are shared by every scenario the worker runs.
       // Destructured: Vitest reads a fixture test's first parameter for the fixtures it uses.
-      featureTest(name, { tags }, async ({ cucumberWorker, skip }) => {
-        const run = await cucumberWorker.runtime
-          .runScenario(gherkin.document, pickleAt(line))
-          .catch((error: unknown) => {
-            // A bug of the runtime's (a run's own failures are its results).
-            throw shownError(error);
+      featureTest(
+        name,
+        { tags, concurrent: false },
+        async ({ cucumberWorker, skip, signal }) => {
+          // Vitest's abort (its timeout, a bail, a cancelled run): the running step or Before hook
+          // fails at once, the After hooks still run, nothing waits for its code (Vitest doesn't).
+          const run = await cucumberWorker.runtime
+            .runScenario(gherkin.document, pickleAt(line), { signal })
+            .catch((error: unknown) => {
+              // A bug of the runtime's (a run's own failures are its results).
+              throw shownError(error);
+            });
+          const outcome = outcomeOf(run, {
+            root,
+            uri,
+            colors: inject("vitestCucumber").colors,
           });
-        const outcome = outcomeOf(run, {
-          root,
-          uri,
-          colors: inject("vitestCucumber").colors,
-        });
-        if ("failures" in outcome) {
-          throw thrownFor(outcome.failures, "the scenario failed");
-        }
-        if ("skip" in outcome) {
-          skip(outcome.skip);
-        }
-      });
+          if ("failures" in outcome) {
+            throw thrownFor(outcome.failures, "the scenario failed");
+          }
+          if ("skip" in outcome) {
+            skip(outcome.skip);
+          }
+        },
+      );
     },
   };
 };

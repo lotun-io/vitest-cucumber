@@ -3,13 +3,14 @@
 // support files; the runtime gives back the calls (node mode's: `../../worker/node/feature.ts`). Every other
 // line of the file is a line of the module: a suite's `describe`, a scenario's `scenarioTest`, else
 // empty (`./treeCalls.ts`), so each call is on its Gherkin line. A feature file that doesn't parse
-// (every parse error at its place), or has a tag that can't be read (`./gherkinTags.ts`): its error
-// thrown, the plugin's, which its caller makes the module that fails with it
+// (every parse error at its place), or has a tag that can't be read (`./gherkinTags.ts`, thrown at
+// the tag): its error thrown, the plugin's, which its caller makes the module that fails with it
 // (`../utils/failingModule.ts`).
 import type { ParseError } from "@cucumber/messages";
 import type { Feature, RunOptions } from "../../types/feature.ts";
 import { pluginError } from "../../utils/errors.ts";
 import { importSupportCode } from "../support/importSupportCode.ts";
+import { thrownAt } from "../utils/failingModule.ts";
 import { ownModule } from "../utils/ownModule.ts";
 import { stringify } from "../utils/stringify.ts";
 import { tagError } from "./gherkinTags.ts";
@@ -63,12 +64,15 @@ export const featureModule = ({
       { stack: "" },
     );
   }
-  // A tag that can't be read (`./gherkinTags.ts`): the file's error, at the tag.
+  // A tag that can't be read (`./gherkinTags.ts`): the file's error, at the tag (its code frame too).
   const badTag = tagError(plan.gherkin.document);
   if (badTag) {
-    throw pluginError(badTag.message, {
-      at: [{ place: `${uri}:${String(badTag.line)}` }],
-    });
+    throw thrownAt(
+      pluginError(badTag.message, {
+        at: [{ place: `${uri}:${String(badTag.line)}` }],
+      }),
+      badTag,
+    );
   }
   const feature: Feature = { cwd, uri, gherkin: plan.gherkin, options };
   const code = treeCalls({

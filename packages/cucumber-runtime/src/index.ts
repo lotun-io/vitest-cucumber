@@ -24,15 +24,14 @@ export { defaultRunOptions } from "./utils/runOptions.ts";
 export { asyncScope, variableScope } from "./environment/scope.ts";
 export { currentTimers, type Timers } from "./environment/timers.ts";
 export { detectedUncaught } from "./environment/uncaught.ts";
-export { createUncaught } from "./runner/uncaught.ts";
 
 // What the support code uses while it runs.
 export { DataTable } from "./cucumber/dataTable.ts";
 export { World } from "./cucumber/world.ts";
-export { wrapPromiseWithTimeout } from "./runner/timeout.ts";
 
 export type { Finished, Query } from "./types/query.ts";
 export type {
+  DataTables,
   FeatureGherkin,
   Run,
   RunOptions,

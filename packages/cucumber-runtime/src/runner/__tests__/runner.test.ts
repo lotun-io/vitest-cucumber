@@ -1,14 +1,14 @@
 import { IdGenerator, type Pickle } from "@cucumber/messages";
 import { describe, expect, test } from "vitest";
 import { gherkinOf as gherkinAt } from "../../__tests__/gherkinOf.ts";
-import type { DataTable } from "../../cucumber/dataTable.ts";
+import { DataTable } from "../../cucumber/dataTable.ts";
 import { variableScope } from "../../environment/scope.ts";
 import type { Query } from "../../types/query.ts";
 import type { FeatureGherkin, RunOptions } from "../../types/run.ts";
 import type { RuntimeEnvironment } from "../../types/runtimeEnvironment.ts";
 import type { Code, SupportCall } from "../../types/supportCode.ts";
 import { failuresOf } from "../failures.ts";
-import { createRuntime } from "../runner.ts";
+import { createRuntime, type RuntimeOptions } from "../runner.ts";
 import { buildSupportCode } from "../supportCode.ts";
 
 const uri = "features/a.feature";
@@ -31,6 +31,7 @@ const runnerOf = (
   calls: SupportCall[],
   options: Partial<RunOptions> = {},
   environment: RuntimeEnvironment = {},
+  more: Pick<RuntimeOptions, "dataTables" | "attachments"> = {},
 ) => {
   const newId = IdGenerator.incrementing();
   return createRuntime({
@@ -39,6 +40,7 @@ const runnerOf = (
     newId,
     options,
     environment,
+    ...more,
   });
 };
 
@@ -92,8 +94,9 @@ describe("a scenario", () => {
       call("Then", "a later step", () => void order.push("never")),
     ]);
     const run = await runner.runScenario(...scenario(feature));
-    // As cucumber's: an After hook's `error` is the last step's, here a skipped one's (none).
-    expect(order).toEqual(["Before", "step", "After FAILED no error"]);
+    // An After hook's `error` is the failing step's, a step skipped after it keeping it
+    // (cucumber-js#3032's fix of cucumber-js#3029).
+    expect(order).toEqual(["Before", "step", "After FAILED error"]);
     expect(statusesOf(run.query)).toEqual([
       "hook: PASSED",
       "a step: PASSED",
@@ -357,6 +360,69 @@ test("the World's attach/log/link: attachments of the running step", async () =>
   });
 });
 
+test("`attachments: false`: the World's attach/log/link make nothing, nothing checked; a stream's promise resolved, its callback called later, the stream unread", async () => {
+  const events: string[] = [];
+  let read = false;
+  const stream = {
+    async *[Symbol.asyncIterator]() {
+      read = true;
+      yield "x";
+    },
+  };
+  const runner = runnerOf(
+    [
+      call(
+        "Given",
+        "it attaches",
+        async function (this: {
+          log(text: string): unknown;
+          link(url: string): unknown;
+          attach(...args: unknown[]): unknown;
+        }) {
+          events.push(`log ${String(this.log("hello"))}`);
+          events.push(`link ${String(this.link("https://example.com"))}`);
+          // Cucumber's manager throws at both (no media type, not attachable data).
+          events.push(`bytes ${String(this.attach(new Uint8Array([1])))}`);
+          events.push(`number ${String(this.attach(1))}`);
+          const promise = this.attach(stream, "text/plain");
+          events.push(`stream ${String(promise instanceof Promise)}`);
+          await promise;
+          await new Promise<void>((resolve) => {
+            events.push(
+              `callback returns ${String(
+                this.attach(stream, "text/plain", () => {
+                  events.push("callback called");
+                  resolve();
+                }),
+              )}`,
+            );
+          });
+        },
+      ),
+    ],
+    {},
+    {},
+    { attachments: false },
+  );
+  const run = await runner.runScenario(
+    ...scenario(
+      gherkinOf("Feature: A\n  Scenario: one\n    Given it attaches\n"),
+    ),
+  );
+  expect(statusesOf(run.query)).toEqual(["it attaches: PASSED"]);
+  expect(events).toEqual([
+    "log undefined",
+    "link undefined",
+    "bytes undefined",
+    "number undefined",
+    "stream true",
+    "callback returns undefined",
+    "callback called",
+  ]);
+  expect(read).toBe(false);
+  expect(run.query.attachments()).toEqual([]);
+});
+
 describe("user code", () => {
   const feature = gherkinOf(`Feature: A
   Scenario: one
@@ -437,6 +503,47 @@ describe("user code", () => {
       "Error: function has 2 arguments, should have 0 (if synchronous or returning a promise) or 1 (if accepting a callback)",
     );
   });
+});
+
+test("a step's data table: its convention's class (`dataTables`), else the runtime's `DataTable`", async () => {
+  class CucumberTable {
+    readonly table: unknown;
+    constructor(table: unknown) {
+      this.table = table;
+    }
+  }
+  const tables: unknown[] = [];
+  const runner = runnerOf(
+    [
+      call("Given", "cucumber's", (table: unknown) => void tables.push(table)),
+      lotun(
+        "Given",
+        "the plugin's",
+        (_world: unknown, { dataTable }: { dataTable: unknown }) =>
+          void tables.push(dataTable),
+      ),
+    ],
+    {},
+    {},
+    { dataTables: { "@cucumber": CucumberTable } },
+  );
+  const { query } = await runner.runScenario(
+    ...scenario(
+      gherkinOf(
+        "Feature: A\n  Scenario: one\n    Given cucumber's\n      | a |\n    Given the plugin's\n      | b |\n",
+      ),
+    ),
+  );
+  expect(statusesOf(query)).toEqual([
+    "cucumber's: PASSED",
+    "the plugin's: PASSED",
+  ]);
+  expect(tables[0]).toBeInstanceOf(CucumberTable);
+  expect((tables[0] as CucumberTable).table).toMatchObject({
+    rows: [{ cells: [{ value: "a" }] }],
+  });
+  expect(tables[1]).toBeInstanceOf(DataTable);
+  expect((tables[1] as DataTable).raw()).toEqual([["b"]]);
 });
 
 describe('a call\'s `convention: "@lotun"`', () => {
@@ -809,6 +916,185 @@ describe("a `world` call's function (the plugin's `defineSupport`)", () => {
         call("setWorldConstructor", Cart),
       ]),
     ).not.toThrow();
+  });
+});
+
+describe("an abort (`runScenario`'s `signal`)", () => {
+  const feature = gherkinOf(`Feature: A
+  Scenario: one
+    Given a step
+    When a slow step
+    Then a later step
+`);
+  /** A hook parameter's error, as the order shows it. */
+  const shown = (error: unknown, reason: unknown) =>
+    error === reason ? "the reason" : String(error);
+
+  test("a step running: it fails at once with the reason, its code left running; later steps skipped, AfterStep and After hooks run (never aborted)", async () => {
+    const order: string[] = [];
+    const reason = new Error("aborted");
+    const controller = new AbortController();
+    const runner = runnerOf([
+      call(
+        "BeforeStep",
+        ({ pickleStep }: { pickleStep: { text: string } }) =>
+          void order.push(`BeforeStep ${pickleStep.text}`),
+      ),
+      call(
+        "AfterStep",
+        ({
+          pickleStep,
+          error,
+        }: {
+          pickleStep: { text: string };
+          error?: unknown;
+        }) =>
+          void order.push(
+            `AfterStep ${pickleStep.text} ${shown(error, reason)}`,
+          ),
+      ),
+      // Async, after the abort: it still runs to its end.
+      call("After", async ({ error }: { error?: unknown }) => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        order.push(`After ${shown(error, reason)}`);
+      }),
+      call("Given", "a step", () => void order.push("step")),
+      call("When", "a slow step", () => {
+        order.push("slow step");
+        setTimeout(() => {
+          controller.abort(reason);
+        }, 1);
+        return new Promise(() => {});
+      }),
+      call("Then", "a later step", () => void order.push("never")),
+    ]);
+    const run = await runner.runScenario(...scenario(feature), {
+      signal: controller.signal,
+    });
+    expect(order).toEqual([
+      "BeforeStep a step",
+      "step",
+      "AfterStep a step undefined",
+      "BeforeStep a slow step",
+      "slow step",
+      "AfterStep a slow step the reason",
+      "After the reason",
+    ]);
+    expect(statusesOf(run.query)).toEqual([
+      "a step: PASSED",
+      "a slow step: FAILED",
+      "a later step: SKIPPED",
+      "hook: PASSED",
+    ]);
+    const failed = run.query
+      .results()
+      .find(({ result }) => result.status === "FAILED");
+    expect(failuresOf(failed?.result)).toEqual([reason]);
+    expect(run.success).toBe(false);
+  });
+
+  test("aborted before: no code runs but what cleans up (a Before hook fails with the reason, no transformer or step called), After hooks run", async () => {
+    const order: string[] = [];
+    const reason = new Error("aborted");
+    const controller = new AbortController();
+    controller.abort(reason);
+    const runner = runnerOf([
+      call("Before", () => void order.push("never: Before")),
+      call("BeforeStep", () => void order.push("never: BeforeStep")),
+      call(
+        "After",
+        ({ error }: { error?: unknown }) =>
+          void order.push(`After ${shown(error, reason)}`),
+      ),
+      call("Given", "a step", () => void order.push("never: step")),
+    ]);
+    const run = await runner.runScenario(...scenario(feature), {
+      signal: controller.signal,
+    });
+    // As after any Before hook's failure: the steps skipped, After gets no step's error.
+    expect(order).toEqual(["After undefined"]);
+    expect(statusesOf(run.query)).toEqual([
+      "hook: FAILED",
+      "a step: SKIPPED",
+      "a slow step: UNDEFINED",
+      "a later step: UNDEFINED",
+      "hook: PASSED",
+    ]);
+    const failed = run.query
+      .results()
+      .find(({ result }) => result.status === "FAILED");
+    expect(failuresOf(failed?.result)).toEqual([reason]);
+
+    // No Before hook: the first step fails, its transformer not called either.
+    const transforms: string[] = [];
+    const stepsOnly = runnerOf([
+      call("defineParameterType", {
+        name: "thing",
+        regexp: /a/,
+        transformer: () => void transforms.push("never"),
+      }),
+      call("Given", "{thing} step", () => void order.push("never: step")),
+    ]);
+    const stepRun = await stepsOnly.runScenario(...scenario(feature), {
+      signal: controller.signal,
+    });
+    expect(statusesOf(stepRun.query)[0]).toBe("a step: FAILED");
+    expect(transforms).toEqual([]);
+  });
+
+  test("a call's uncaught error listener, its timeout and its abort listener removed as it's stopped (a timeout, an abort), its code still running", async () => {
+    let listening = 0;
+    const uncaught = () => {
+      listening++;
+      return () => {
+        listening--;
+      };
+    };
+    const controller = new AbortController();
+    let aborts = 0;
+    const signal = new Proxy(controller.signal, {
+      get: (target, key) => {
+        const value: unknown = Reflect.get(target, key, target);
+        if (key === "addEventListener") {
+          aborts++;
+        } else if (key === "removeEventListener") {
+          aborts--;
+        }
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const pending = () => new Promise(() => {});
+    const timedOut = await runnerOf(
+      [call("Given", "a step", { timeout: 5 }, pending)],
+      {},
+      { uncaught },
+    ).runScenario(...scenario(feature), { signal });
+    expect(statusesOf(timedOut.query)[0]).toBe("a step: FAILED");
+    expect([listening, aborts]).toEqual([0, 0]);
+    const aborted = runnerOf(
+      [call("Given", "a step", pending)],
+      {},
+      {
+        uncaught,
+      },
+    ).runScenario(...scenario(feature), { signal });
+    setTimeout(() => {
+      controller.abort(new Error("aborted"));
+    }, 1);
+    expect(statusesOf((await aborted).query)[0]).toBe("a step: FAILED");
+    expect([listening, aborts]).toEqual([0, 0]);
+  });
+
+  test("aborted by a step's own synchronous part: it fails all the same", async () => {
+    const controller = new AbortController();
+    const reason = new Error("aborted");
+    const run = await runnerOf([
+      call("Given", "a step", () => {
+        controller.abort(reason);
+        return new Promise(() => {});
+      }),
+    ]).runScenario(...scenario(feature), { signal: controller.signal });
+    expect(statusesOf(run.query)[0]).toBe("a step: FAILED");
   });
 });
 

@@ -85,7 +85,7 @@ Feature: Cart
     ]);
   });
 
-  test("pieces split by a space aren't joined: the first tag that can't be read, at its line", () => {
+  test("pieces split by a space aren't joined: the first tag that can't be read, at its place", () => {
     const split = planned(`Feature: F
 
   @ok @tag(! @smoke)
@@ -96,6 +96,7 @@ Feature: Cart
       message:
         'Tag name "@tag(!" is invalid. Tag names cannot contain "!", "*", "&", "|", "(", or ")".',
       line: 3,
+      column: 7,
     });
   });
 });

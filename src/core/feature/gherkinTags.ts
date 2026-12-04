@@ -18,10 +18,11 @@ import type {
 } from "@cucumber/messages";
 import { invalidTagReason } from "./tagNames.ts";
 
-/** A tag as written (Gherkin's pieces joined back), with its line and its pieces' ids. */
+/** A tag as written (Gherkin's pieces joined back), with its place and its pieces' ids. */
 export interface WrittenTag {
   text: string;
   line: number;
+  column: number;
   ids: string[];
 }
 
@@ -45,7 +46,7 @@ const joined = (tags: readonly Tag[]): WrittenTag[] => {
       continue;
     }
     open = undefined;
-    const tag = { text: name, line, ids: [id] };
+    const tag = { text: name, line, column, ids: [id] };
     written.push(tag);
     if (name.startsWith("@tag(") && !name.endsWith(")")) {
       open = { tag, line, end: column + name.length };
@@ -95,10 +96,10 @@ export const readTag = (text: string): ReadTag => {
 
 /** The first tag of `document` that can't be read, and where. */
 export const tagError = (document: GherkinDocument | undefined) => {
-  for (const { text, line } of writtenTagsOf(document)) {
+  for (const { text, line, column } of writtenTagsOf(document)) {
     const read = readTag(text);
     if (read.error !== undefined) {
-      return { message: read.error, line };
+      return { message: read.error, line, column };
     }
   }
   return undefined;
