@@ -35,17 +35,18 @@ const methods = {
   AfterAll: definer("AfterAll"),
 } as unknown as Registered;
 
-export const {
-  Given,
-  When,
-  Then,
-  Before,
-  After,
-  BeforeStep,
-  AfterStep,
-  BeforeAll,
-  AfterAll,
-} = methods;
+// Each typed as `Registered`'s, written out: the declarations keep the reference, resolved in the
+// project's program (its `Register`). Destructured, the build wrote the types resolved as it
+// built them, `Register` empty there: every World `unknown` in the packed package.
+export const Given: Registered["Given"] = methods.Given;
+export const When: Registered["When"] = methods.When;
+export const Then: Registered["Then"] = methods.Then;
+export const Before: Registered["Before"] = methods.Before;
+export const After: Registered["After"] = methods.After;
+export const BeforeStep: Registered["BeforeStep"] = methods.BeforeStep;
+export const AfterStep: Registered["AfterStep"] = methods.AfterStep;
+export const BeforeAll: Registered["BeforeAll"] = methods.BeforeAll;
+export const AfterAll: Registered["AfterAll"] = methods.AfterAll;
 
 export const defineSupport = <
   Parameters = unknown,

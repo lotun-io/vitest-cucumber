@@ -13,7 +13,8 @@ throw new Error("broken support");
   },
   expect: [
     fileError("features/errors.feature", "broken support"),
-    output("❯ features/steps/broken.ts:1:7\n"),
+    // WebKit names a module's top-level frame (`module code`) and puts a `new`'s column after it.
+    output(/❯ (?:module code )?features\/steps\/broken\.ts:1:\d+\n/),
     outputWithout("importSupport"),
   ],
 });

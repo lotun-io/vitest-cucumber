@@ -3,29 +3,25 @@ Feature: The notIsolated config
 
   Background:
     Given the config "notIsolated"
-
-  Scenario: hooks: without isolate, BeforeAll runs once for every feature file of the worker, AfterAll once at its end
-    Given the file "features/support/api.ts":
+    And the file "features/support/api.ts":
       """ts
-      import { appendFileSync } from "node:fs";
-      import { fileURLToPath } from "node:url";
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
         defineSupport({ world: () => ({ name: "" }) });
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
       
       const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
       
       export const log = (line: string) => {
         appendFileSync(logFile, `${line}\n`);
       };
-      """
-    And the file "features/support/hooks.ts":
-      """ts
-      import { AfterAll, BeforeAll, log } from "./api.ts";
-      
-      BeforeAll(() => log("BeforeAll"));
-      AfterAll(() => log("AfterAll"));
       """
     And the file "features/steps/steps.ts":
       """ts
@@ -52,6 +48,15 @@ Feature: The notIsolated config
         Scenario: Two
           Given step b
       """
+
+  Scenario: hooks: without isolate, BeforeAll runs once for every feature file of the worker, AfterAll once at its end
+    Given the file "features/support/hooks.ts":
+      """ts
+      import { AfterAll, BeforeAll, log } from "./api.ts";
+      
+      BeforeAll(() => log("BeforeAll"));
+      AfterAll(() => log("AfterAll"));
+      """
     When I run Vitest in node mode
     Then the tests are:
       | TEST    | STATE  |
@@ -63,4 +68,46 @@ Feature: The notIsolated config
       step a
       step b
       AfterAll
+      """
+
+  Scenario: hooks: without isolate, a failing AfterAll hook is the run's error at the worker's end, its files' scenarios passed
+    Given the file "features/support/hooks.ts":
+      """ts
+      import { AfterAll } from "./api.ts";
+      
+      AfterAll(() => {
+        throw new Error("the shop won't close");
+      });
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST    | STATE  |
+      | A > One | passed |
+      | B > Two | passed |
+    And the output has:
+      """
+      the shop won't close
+      """
+
+  Scenario: hooks: without isolate, a failing BeforeAll hook fails every feature file of its worker
+    Given the file "features/support/hooks.ts":
+      """ts
+      import { BeforeAll } from "./api.ts";
+      
+      BeforeAll(() => {
+        throw new Error("no database");
+      });
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST    | STATE   |
+      | A > One | skipped |
+      | B > Two | skipped |
+    And the file "features/a.feature" fails with:
+      """
+      no database
+      """
+    And the file "features/b.feature" fails with:
+      """
+      no database
       """

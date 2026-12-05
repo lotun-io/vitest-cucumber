@@ -23,6 +23,7 @@ Feature: Hooks
   },
   expect: [
     testError("Hooks > A throwing hook", "After (close the shop)"),
-    output("❯ features/steps/steps.ts:5:1\n"),
+    // WebKit names a module's top-level frame: `module code`.
+    output(/❯ (?:module code )?features\/steps\/steps\.ts:5:1\n/),
   ],
 });

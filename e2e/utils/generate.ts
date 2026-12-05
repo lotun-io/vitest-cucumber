@@ -23,17 +23,43 @@ import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as configs from "../cases/configs.ts";
-import { type Case, type Check, type Mode, modes } from "./cases.ts";
+import {
+  type Case,
+  type Check,
+  defaultModes,
+  type Mode,
+  modes,
+  textIn,
+} from "./cases.ts";
 import { docString, quoted, row } from "./gherkin.ts";
 import { loadTopics } from "./topics.ts";
 
 /** `e2e/features/`: the generated files' paths are relative to it (each mode's folder there). */
 const root = path.join(path.dirname(import.meta.dirname), "features");
 
-/** A scenario to write: its name, its case. */
+/** A case in a mode: its files' texts the mode's. */
+type ModeCase = Omit<Case, "files" | "added"> & {
+  files: Record<string, string>;
+  added?: Record<string, string>;
+};
+
+/** `testCase` in `mode`: each file's text the mode's. */
+const caseIn = (testCase: Case, mode: Mode): ModeCase => {
+  const textsIn = (files: Case["files"]) =>
+    Object.fromEntries(
+      Object.entries(files).map(([file, text]) => [file, textIn(text, mode)]),
+    );
+  return {
+    ...testCase,
+    files: textsIn(testCase.files),
+    ...(testCase.added && { added: textsIn(testCase.added) }),
+  };
+};
+
+/** A scenario to write: its name, its case in its feature file's mode. */
 interface Scenario {
   name: string;
-  testCase: Case;
+  testCase: ModeCase;
 }
 
 /** A camelCase name as a title: `supportCode`, `Support code`. */
@@ -264,16 +290,28 @@ export const generatedFiles = async () => {
   const files = new Map<string, string>();
   for (const mode of modes) {
     const byConfig = new Map<string, Scenario[]>();
-    for (const { name: topic, description, cases } of topics) {
+    for (const {
+      name: topic,
+      description,
+      modes: topicModes,
+      cases,
+    } of topics) {
       const base: Scenario[] = [];
-      for (const testCase of cases) {
-        const { name } = testCase;
-        if (testCase.expect.length === 0) {
+      for (const definition of cases) {
+        const { name } = definition;
+        if (definition.expect.length === 0) {
           throw new Error(`the case "${name}" of ${topic} checks nothing`);
         }
-        if (!(testCase.modes ?? modes).includes(mode)) {
+        const ofTopic = topicModes ?? defaultModes;
+        if (definition.modes?.some((each) => !ofTopic.includes(each))) {
+          throw new Error(
+            `the case "${name}" of ${topic} runs in a mode its topic doesn't (${ofTopic.join(", ")})`,
+          );
+        }
+        if (!(definition.modes ?? ofTopic).includes(mode)) {
           continue;
         }
+        const testCase = caseIn(definition, mode);
         if (testCase.config) {
           const scenarios = byConfig.get(testCase.config.name) ?? [];
           scenarios.push({ name: `${topic}: ${name}`, testCase });

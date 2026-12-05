@@ -7,10 +7,10 @@
     "lint": "tsc"
   },
   "devDependencies": {
-    "@cucumber/cucumber": "catalog:",
     "@lotun/vitest-cucumber": "catalog:",
     "@playwright/test": "catalog:",
     "@tsconfig/node26": "catalog:",
+    "@types/node": "^26.6.11",
     "playwright": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

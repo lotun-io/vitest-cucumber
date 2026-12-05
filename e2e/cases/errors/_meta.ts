@@ -2,7 +2,8 @@ import { meta } from "../../utils/cases.ts";
 
 export default meta({
   description:
-    "A scenario's errors as Vitest prints them: a step's at its Gherkin line, then the user's code,\nwithout the plugin's frames (cucumber's backtrace keeps them).",
+    "A scenario's errors as Vitest prints them: a step's at its Gherkin line, then the user's code,\nwithout the plugin's frames (cucumber's backtrace keeps them). In each browser engine too: their\nstacks differ.",
+  modes: ["node", "browser", "browser-firefox", "browser-webkit"],
 });
 
 // The files its cases share: steps that fail (their errors the user's), hooks that fail.

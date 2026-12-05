@@ -1,4 +1,4 @@
-import { cucumber } from "@lotun/vitest-cucumber";
+import { cucumber } from "@lotun/vitest-cucumber/config";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({

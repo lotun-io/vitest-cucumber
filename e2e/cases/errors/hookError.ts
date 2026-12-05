@@ -18,7 +18,8 @@ Feature: Hooked
     tests({
       "Hooked > Hook fails": { state: "failed", error: "the hook failed" },
     }),
-    output("features/steps/steps.ts:19:9"),
+    // A `new`'s column is the engine's (WebKit's after it).
+    output(/features\/steps\/steps\.ts:19:\d+/),
     outputWithout("❯ features/hooked.feature:"),
   ],
 });

@@ -1,12 +1,13 @@
 import { testCase } from "../../utils/cases.ts";
 import { tests, written } from "../../utils/expect/index.ts";
-import { steps, support } from "./_meta.ts";
+import { logModule, steps, support } from "./_meta.ts";
 
 export default testCase({
   name: "without `retry`, a scenario is attempted once",
   files: {
     "features/support/api.ts": support,
     "features/steps/attempts.ts": steps,
+    "features/support/log.ts": logModule,
     "features/cart.feature": `
 Feature: Cart
 

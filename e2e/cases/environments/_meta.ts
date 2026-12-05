@@ -1,6 +1,7 @@
 import { meta } from "../../utils/cases.ts";
 
 export default meta({
+  modes: ["node"],
   description:
     "Node mode runs a feature in each of Vitest's test environments (`node`, `jsdom`, `happy-dom`, `edge-runtime`),\nfor the whole run (`environment`) or a feature file of its own: Vitest reads a `@vitest-environment` comment from\nthe file's text, a Gherkin comment too. A DOM environment's `document` is the steps' and hooks'.",
 });

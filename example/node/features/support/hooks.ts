@@ -1,7 +1,10 @@
-import { After } from "@cucumber/cucumber";
-import type { ShopWorld } from "./world.ts";
+import { After } from "@lotun/vitest-cucumber";
+import { TestRunner } from "vitest";
 
-// After each scenario, its cart as it ended, attached to its test.
-After((world: ShopWorld) => {
-  world.attach(JSON.stringify(world.cart.lines), "application/json");
+// After each scenario, its cart as it ended, on its test (a Vitest annotation).
+After(async (world) => {
+  await TestRunner.getCurrentTest()?.context.annotate("the cart as it ended", "cart", {
+    contentType: "application/json",
+    body: JSON.stringify(world.cart.lines),
+  });
 });

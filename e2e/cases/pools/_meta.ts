@@ -2,6 +2,7 @@ import { type Config, meta, testCase } from "../../utils/cases.ts";
 import { tests } from "../../utils/expect/index.ts";
 
 export default meta({
+  modes: ["node"],
   description:
     "Each of Vitest's pools (`forks`, `threads`, `vmForks`, `vmThreads`) runs a project's features the same: the\nplugin's steps and World, cucumber's code (`compatibility`: its `world` and `context`, its `DataTable`), a\ncucumber step's own timeout under a setup file's fake timers, the steps keeping the fakes; two feature files.",
 });

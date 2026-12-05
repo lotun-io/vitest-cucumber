@@ -133,7 +133,7 @@ export const startWatching = async ({
   let vitest: Vitest | undefined;
   try {
     vitest = await createVitest(
-      vitestOptions(dir, config, {
+      vitestOptions(mode, dir, config, {
         watch: true,
         reporters: ["default", recorder as never],
       }),

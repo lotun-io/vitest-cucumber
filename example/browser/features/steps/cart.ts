@@ -1,7 +1,7 @@
 // The steps run in the page itself (Vitest's browser mode): the cart is the page's, so they keep
-// nothing on the World and take only their arguments. They use the page as Vitest's own browser
-// tests do (`page`, `expect.element`).
-import { Given, Then, When } from "@cucumber/cucumber";
+// nothing on the World (no `defineSupport`: its first argument, unused). They use the page as
+// Vitest's own browser tests do (`page`, `expect.element`).
+import { Given, Then, When } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
 import { page } from "vitest/browser";
 import { renderCart } from "../../src/cart.ts";
@@ -13,31 +13,31 @@ const line = (product: string) => page.getByRole("listitem", { name: product });
 const amount = (label: string) =>
   page.getByText(label, { exact: true }).element().nextElementSibling?.textContent;
 
-Given("a cart with:", (lines: string) => {
-  renderCart(document.body, JSON.parse(lines));
+Given("a cart with:", (_world, { docString }) => {
+  renderCart(document.body, JSON.parse(docString ?? "[]"));
 });
 
-When("I change the quantity of {string} to {int}", async (product: string, quantity: number) => {
+When("I change the quantity of {string} to {int}", async (_world, product, quantity) => {
   await line(product).getByRole("spinbutton", { name: "Quantity" }).fill(String(quantity));
 });
 
-When("I remove {string}", async (product: string) => {
+When("I remove {string}", async (_world, product) => {
   await line(product).getByRole("button", { name: "Remove" }).click();
 });
 
-Then("the subtotal is {}", (price: string) => {
+Then("the subtotal is {}", (_world, price) => {
   expect(amount("Subtotal")).toBe(price);
 });
 
-Then("shipping is {}", (price: string) => {
+Then("shipping is {}", (_world, price) => {
   expect(amount("Shipping")).toBe(price);
 });
 
-Then("the total is {}", (price: string) => {
+Then("the total is {}", (_world, price) => {
   expect(amount("Total")).toBe(price);
 });
 
-Then("the cart has {int} item(s)", async (count: number) => {
+Then("the cart has {int} item(s)", async (_world, count) => {
   await expect
     .element(page.getByRole("heading", { name: `My cart (${String(count)} ${count === 1 ? "item" : "items"})` }))
     .toBeVisible();

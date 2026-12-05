@@ -1,50 +1,44 @@
 // The steps drive the cart page from Node with Playwright (`world.page`), as an end-to-end test does.
-import { Given, Then, When } from "@cucumber/cucumber";
-import { expect } from "@playwright/test";
+import { Given, Then, When } from "@lotun/vitest-cucumber";
+import { expect, type Page } from "@playwright/test";
 import { cartUrl } from "../support/cart.ts";
-import type { PlaywrightWorld } from "../support/world.ts";
 
 /** The cart's line of `product`. */
-const line = (world: PlaywrightWorld, product: string) =>
-  world.page.getByRole("listitem", { name: product });
+const line = (page: Page, product: string) => page.getByRole("listitem", { name: product });
 
 /** The amount the summary shows for `label` (Subtotal, Shipping, Total). */
-const amount = (world: PlaywrightWorld, label: string) =>
-  world.page.locator(`dt:text-is("${label}") + dd`);
+const amount = (page: Page, label: string) => page.locator(`dt:text-is("${label}") + dd`);
 
-Given("a cart with:", async (world: PlaywrightWorld, lines: string) => {
-  await world.page.goto(cartUrl(JSON.parse(lines)));
+Given("a cart with:", async ({ page }, { docString }) => {
+  await page.goto(cartUrl(JSON.parse(docString ?? "[]")));
 });
 
-When(
-  "I change the quantity of {string} to {int}",
-  async (world: PlaywrightWorld, product: string, quantity: number) => {
-    await line(world, product).getByRole("spinbutton", { name: "Quantity" }).fill(String(quantity));
-  },
-);
-
-When("I remove {string}", async (world: PlaywrightWorld, product: string) => {
-  await line(world, product).getByRole("button", { name: "Remove" }).click();
+When("I change the quantity of {string} to {int}", async ({ page }, product, quantity) => {
+  await line(page, product).getByRole("spinbutton", { name: "Quantity" }).fill(String(quantity));
 });
 
-Then("the subtotal is {}", async (world: PlaywrightWorld, price: string) => {
-  await expect(amount(world, "Subtotal")).toHaveText(price);
+When("I remove {string}", async ({ page }, product) => {
+  await line(page, product).getByRole("button", { name: "Remove" }).click();
 });
 
-Then("shipping is {}", async (world: PlaywrightWorld, price: string) => {
-  await expect(amount(world, "Shipping")).toHaveText(price);
+Then("the subtotal is {}", async ({ page }, price) => {
+  await expect(amount(page, "Subtotal")).toHaveText(price);
 });
 
-Then("the total is {}", async (world: PlaywrightWorld, price: string) => {
-  await expect(amount(world, "Total")).toHaveText(price);
+Then("shipping is {}", async ({ page }, price) => {
+  await expect(amount(page, "Shipping")).toHaveText(price);
 });
 
-Then("the cart has {int} item(s)", async (world: PlaywrightWorld, count: number) => {
+Then("the total is {}", async ({ page }, price) => {
+  await expect(amount(page, "Total")).toHaveText(price);
+});
+
+Then("the cart has {int} item(s)", async ({ page }, count) => {
   await expect(
-    world.page.getByRole("heading", { name: `My cart (${String(count)} ${count === 1 ? "item" : "items"})` }),
+    page.getByRole("heading", { name: `My cart (${String(count)} ${count === 1 ? "item" : "items"})` }),
   ).toBeVisible();
 });
 
-Then("the cart is empty", async (world: PlaywrightWorld) => {
-  await expect(world.page.getByText("Your cart is empty")).toBeVisible();
+Then("the cart is empty", async ({ page }) => {
+  await expect(page.getByText("Your cart is empty")).toBeVisible();
 });

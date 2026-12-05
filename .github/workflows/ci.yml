@@ -50,8 +50,9 @@ jobs:
         with:
           path: ${{ github.workspace }}/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-      # Not cached: the browsers, and on Linux their system packages. Chromium's headless shell
-      # only (`--only-shell`): every run here is headless, the full browser never used.
+      # Not cached: the browsers (Chromium, Firefox, WebKit: e2e's engines), and on Linux their
+      # system packages. Chromium's headless shell only (`--only-shell`): every run here is
+      # headless, the full browser never used.
       - if: steps.browsers.outputs.cache-hit != 'true'
         run: pnpm exec playwright install --with-deps --only-shell
       # Cached: only Linux's system packages (macOS and Windows need none).
@@ -78,9 +79,9 @@ jobs:
       - name: Install packed tarball into example workspaces
         working-directory: example
         run: pnpm -r add "../../lotun-vitest-cucumber-$(node -p "require('../package.json').version").tgz"
-      # The examples typecheck against the packed package: their hooks are arrow functions taking
-      # the World, which only the plugin's types of cucumber's hooks allow (the build kept each
-      # entry's reference to that declaration and shipped it as it is).
+      # The examples typecheck against the packed package: their steps' and hooks' World is the type
+      # their `defineSupport` registers (`Register`), which only the shipped declarations' own
+      # reference to it gives (resolved at build time, every World was `unknown`: 2026-12-05).
       - working-directory: example
         run: pnpm lint
       # One browser build for every example: they share one Playwright version (the examples'

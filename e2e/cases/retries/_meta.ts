@@ -1,4 +1,7 @@
 import { meta } from "../../utils/cases.ts";
+import { logModule } from "../logModule.ts";
+
+export { logModule };
 
 export default meta({
   description:
@@ -6,7 +9,7 @@ export default meta({
 });
 
 // The files its cases share: a step that passes from a given attempt on, logging each attempt
-// (`log.txt`, at the project's root).
+// (`log.txt`, at the project's root: `../logModule.ts`).
 export const support = `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
@@ -14,17 +17,15 @@ export const { Given, When } = defineSupport();
 `;
 
 export const steps = `
-import { appendFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { Given } from "../support/api.ts";
+import { log } from "../support/log.ts";
 
-const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
 const attempts = new Map<string, number>();
 
 Given("{string} passes on attempt {int}", (_world, name, passing) => {
   const attempt = (attempts.get(name) ?? 0) + 1;
   attempts.set(name, attempt);
-  appendFileSync(logFile, \`\${name} \${String(attempt)}\\n\`);
+  log(\`\${name} \${String(attempt)}\`);
   if (attempt < passing) {
     throw new Error(\`\${name}: attempt \${String(attempt)} failed\`);
   }

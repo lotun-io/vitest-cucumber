@@ -1,4 +1,5 @@
 import { meta } from "../../utils/cases.ts";
+import { logModule } from "../logModule.ts";
 
 export default meta({
   description:
@@ -6,20 +7,14 @@ export default meta({
 });
 
 // The files its cases share: a World with its scenario's name, a log of what ran (`log.txt`, at
-// the project's root), a step logging itself.
+// the project's root: `../logModule.ts`), a step logging itself.
 export const support = `
-import { appendFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
   defineSupport({ world: () => ({ name: "" }) });
 
-const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
-
-export const log = (line: string) => {
-  appendFileSync(logFile, \`\${line}\\n\`);
-};
+export { log } from "./log.ts";
 `;
 
 export const steps = `
@@ -36,6 +31,7 @@ Given("a step fails", () => {
 /** The project's support code and steps, its hooks (`hooks`) and `files`. */
 export const project = (hooks: string, files: Record<string, string>) => ({
   "features/support/api.ts": support,
+  "features/support/log.ts": logModule,
   "features/support/hooks.ts": hooks,
   "features/steps/steps.ts": steps,
   ...files,

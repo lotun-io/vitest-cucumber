@@ -18,18 +18,24 @@ import {
 } from "../../utils/errors.ts";
 import { isError } from "../errors/errorKinds.ts";
 import type { Failure } from "../errors/serializedErrors.ts";
-import { errorAt, type StepFrame } from "../errors/stacks.ts";
+import { type CallFrame, errorAt, type StepFrame } from "../errors/stacks.ts";
+import { placeKey } from "../platform/locate.ts";
 import { summaryOf } from "../summary/summary.ts";
 
 /** What a run's outcome asks of its test: to fail, to be skipped (with a note), or nothing. */
 export type Outcome =
   { failures: Failure[] } | { skip: string | undefined } | Record<never, never>;
 
-/** A scenario's run's: its project's root and feature file (with `/`), whether its summary has colors. */
+/**
+ * A scenario's run's: its project's root and feature file (with `/`), whether its summary has
+ * colors, each definition's call's recorded frame by its place (`../platform/locate.ts`'s
+ * `callFramesOf`).
+ */
 export interface ScenarioOf {
   root: string;
   uri: string;
   colors: boolean;
+  callFrames: ReadonlyMap<string, string>;
 }
 
 /** A file's path: `uri` from the project's `root`, or already absolute (a definition outside it). */
@@ -38,29 +44,33 @@ const pathOf = (root: string, uri: string) =>
 
 /**
  * A test step's text, whether it's a hook's, and its frame (none without `scenario`): a step's at
- * its line in the feature file, a hook's at its definition.
+ * its line in the feature file, a hook's its definition's call's as recorded (else at its place).
  */
 const stepAt = (
   query: Query,
   testStepId: string | undefined,
   scenario: ScenarioOf | undefined,
-): { text: string; hook: boolean; frame?: StepFrame } => {
+): { text: string; hook: boolean; frame?: StepFrame | CallFrame } => {
   const { text, location, sourceReference } = query.testStepOf(testStepId);
   const hook = location === undefined && sourceReference !== undefined;
   const at = location
     ? { uri: scenario?.uri, location }
     : { uri: sourceReference?.uri, location: sourceReference?.location };
-  return scenario && at.uri !== undefined && at.location
-    ? {
-        text,
-        hook,
-        frame: {
-          file: pathOf(scenario.root, at.uri),
-          line: at.location.line,
-          column: at.location.column ?? 1,
-        },
-      }
-    : { text, hook };
+  if (!scenario || at.uri === undefined || !at.location) {
+    return { text, hook };
+  }
+  const { line, column = 1 } = at.location;
+  const call = hook
+    ? scenario.callFrames.get(placeKey(at.uri, line, column))
+    : undefined;
+  return {
+    text,
+    hook,
+    frame:
+      call === undefined
+        ? { file: pathOf(scenario.root, at.uri), line, column }
+        : { call },
+  };
 };
 
 /**
@@ -74,7 +84,7 @@ const failureOf = (
   // A runtime's error (a run that crashed: a bug of its) is the plugin's.
   const value = shownError(failure);
   return isError(value)
-    ? { value, ...(frame && !hook && { frame }) }
+    ? { value, ...(frame && !hook && "file" in frame && { frame }) }
     : { value: errorAt(text, frame, value) };
 };
 

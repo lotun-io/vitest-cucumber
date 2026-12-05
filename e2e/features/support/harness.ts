@@ -8,13 +8,16 @@
 // in, the previous case's removed, each change told to the kept Vitest as its watcher would
 // (`invalidateFile`).
 import { cucumber } from "@lotun/vitest-cucumber/config";
-import { existsSync } from "node:fs";
+import { playwright } from "@vitest/browser-playwright";
+import { appendFileSync, existsSync } from "node:fs";
 import { mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Writable } from "node:stream";
 import { pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
+import { inject } from "vitest";
 import {
+  type BrowserCommand,
   type CliOptions,
   createVitest,
   parseCLI,
@@ -22,7 +25,14 @@ import {
   type Vitest,
 } from "vitest/node";
 import { sourcePattern } from "../../../vitest.utils.ts";
-import type { Config, Mode } from "../../utils/cases.ts";
+import type {} from "../../utils/browsers.ts";
+import {
+  type Config,
+  engineOf,
+  hostOf,
+  type Mode,
+  textIn,
+} from "../../utils/cases.ts";
 
 const repository = path.resolve(import.meta.dirname, "../../..");
 
@@ -40,8 +50,32 @@ export const base = {
 };
 
 /**
- * A nested Vitest's options in `dir` with `config` (over the base ones) and `options` (the harness's
- * own). The plugin's modules are loaded by Node, as a user's install loads them from `node_modules`
+ * The harness's browser command `appendLog`: `line` appended to the project's `log.txt` (a case's
+ * log module in the page, `../../cases/logModule.ts`), as it comes.
+ */
+const appendLog: BrowserCommand<[line: string]> = ({ project }, line) => {
+  appendFileSync(path.join(project.config.root, "log.txt"), `${line}\n`);
+};
+
+/**
+ * Browser mode's options in `mode`: its engine, the run's own (`../../utils/browsers.ts`, connected
+ * to), headless, no screenshot of a failure (its path in the output), the harness's command.
+ */
+const browserOptions = (mode: Mode) => ({
+  enabled: true,
+  headless: true,
+  provider: playwright({
+    connectOptions: { wsEndpoint: inject("browserEndpoints")[engineOf(mode)] },
+  }),
+  instances: [{ browser: engineOf(mode) }],
+  screenshotFailures: false,
+  commands: { appendLog },
+});
+
+/**
+ * A nested Vitest's options in `mode`, in `dir` with `config` (over the base ones) and `options`
+ * (the harness's own); browser mode's browser (`browserOptions`, the config's browser options over
+ * it) unless its config file has its own. The plugin's modules are loaded by Node, as a user's install loads them from `node_modules`
  * (`sourcePattern`: the repository's `src/` is outside `node_modules`, Vitest would inline them;
  * the e2e project's own config has the same). While this repository's coverage collects its
  * subprocesses' (`NODE_V8_COVERAGE`, set as the worker's coverage starts), its workers write theirs
@@ -50,10 +84,13 @@ export const base = {
  *
  * A vm pool (`vmForks`, `vmThreads`) loads an external module itself, a `.ts` one without stripping
  * its types (a `SyntaxError`: the repository's only, a user's plugin is JavaScript): `src/` is left
- * to Vite there, and its workers' coverage isn't collected (counted as Node's types stripping
- * places them, an inlined module's would land on other lines).
+ * to Vite there, and its workers write no coverage (`NODE_V8_COVERAGE` emptied in their `env`): an
+ * inlined module's counts, read as Node's type stripping places them, land on other lines, and
+ * merged with the other rows' they wiped those (`vmThreads`' threads run in this process and wrote
+ * theirs as they ended: 88.6% statements on 2026-12-04, `errorAt` never counted).
  */
 export const vitestOptions = (
+  mode: Mode,
   dir: string,
   config: Config | undefined,
   options: CliOptions,
@@ -71,6 +108,14 @@ export const vitestOptions = (
     ...options,
     ...(config?.configFile === undefined && base.vitest),
     ...config?.vitest,
+    // The harness's browser, a config's own browser options over it (its instances, …).
+    ...(config?.configFile === undefined &&
+      hostOf(mode) === "browser" && {
+        browser: { ...browserOptions(mode), ...config?.vitest?.browser },
+      }),
+    ...(vmPool && {
+      env: { ...config?.vitest?.env, NODE_V8_COVERAGE: "" },
+    }),
     server: {
       ...config?.vitest?.server,
       deps: {
@@ -164,7 +209,12 @@ export const folderOf = async (
   );
   await writeFile(path.join(dir, "package.json"), '{ "type": "module" }\n');
   for (const [file, content] of Object.entries({
-    ...config?.files,
+    ...Object.fromEntries(
+      Object.entries(config?.files ?? {}).map(([name, text]) => [
+        name,
+        textIn(text, mode),
+      ]),
+    ),
     ...files,
   })) {
     await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
@@ -189,7 +239,7 @@ const vitestFor = async (
   let vitest: Vitest | undefined;
   try {
     vitest = await createVitest(
-      vitestOptions(dir, config, { watch: false }),
+      vitestOptions(mode, dir, config, { watch: false }),
       { plugins: pluginsOf(config) },
       { stdout: output.stream, stderr: output.stream },
     );

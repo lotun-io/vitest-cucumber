@@ -1,6 +1,7 @@
 import { meta } from "../../utils/cases.ts";
 
 export default meta({
+  modes: ["node"],
   description:
     "Cucumber's own support code (`compatibility: [\"@cucumber/cucumber\"]`, node mode): `@cucumber/cucumber`'s\nmethods as cucumber runs them (`this` the World, its tag expressions, its checks), with the plugin's own\nin one order, and what the plugin doesn't support refused at the call.",
 });

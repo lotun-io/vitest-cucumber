@@ -352,7 +352,7 @@ Feature: The compatible config
       AfterAll {}
       """
 
-  Scenario: compatibility: cucumber's `world` and `context`: the test case's World in steps, hooks and transformers (the plugin's too, across awaits), the run's context in BeforeAll and AfterAll, cucumber's error elsewhere
+  Scenario: compatibility: cucumber's `world` and `context`: the test case's World in steps, hooks and transformers (the plugin's too, across awaits; whatever is done to it done to the World), the run's context in BeforeAll and AfterAll, cucumber's error elsewhere
     Given the file "features/support/log.ts":
       """ts
       import { appendFileSync } from "node:fs";
@@ -418,6 +418,14 @@ Feature: The compatible config
       });
       Then("the cart has {int} item(s)", (count: number) => {
         log(`Then ${JSON.stringify(world.items)} ${String(count)}`);
+        // Whatever is done to it is done to the World.
+        world.checked = true;
+        Object.defineProperty(world, "note", { value: "kept", configurable: true, enumerable: true });
+        log(
+          `its World: ${String("items" in world)} ${String(world instanceof Cart)} ${Object.keys(world).join(",")} ${String(Object.isExtensible(world))}`,
+        );
+        delete world.note;
+        log(`note deleted: ${String(!("note" in world))}`);
       });
       """
     And the file "features/cart.feature":
@@ -440,6 +448,8 @@ Feature: The compatible config
       BeforeAll world: Attempted to access `world` from incorrect scope; only applicable to steps and case-level hooks
       Given ["from Before"]
       Then ["from Before","red (Cart)"] 1
+      its World: true true items,checked,note true
+      note deleted: true
       AfterAll context {}
       """
 

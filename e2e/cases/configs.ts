@@ -2,7 +2,7 @@
 import type { CucumberOptions } from "@lotun/vitest-cucumber/config";
 import path from "node:path";
 import type { Plugin } from "vitest/config";
-import { config } from "../utils/cases.ts";
+import { byMode, config } from "../utils/cases.ts";
 
 /** A Vite plugin's `configureVitest`. */
 type ConfigureVitest = Extract<
@@ -29,6 +29,55 @@ export const removingOnly = config("removingOnly", {
 /** Vitest's `isolate: false`, one worker: its feature files share their worker. */
 export const notIsolated = config("notIsolated", {
   vitest: { isolate: false, maxWorkers: 1 },
+});
+
+/** The project's own `include`: `specs/`' feature files only. */
+export const specsInclude = config("specsInclude", {
+  vitest: { include: ["specs/**/*.feature"] },
+});
+
+/** Feature files and Vitest's own test files in one project. */
+export const withTestFiles = config("withTestFiles", {
+  vitest: { include: ["features/**/*.feature", "specs/**/*.test.ts"] },
+});
+
+/** Browser mode's two pages (two workers): a file runs in one while the other is gone. */
+export const twoPages = config("twoPages", { vitest: { maxWorkers: 2 } });
+
+/** Browser mode's two instances of one browser, named: each runs every feature file. */
+export const twoInstances = config("twoInstances", {
+  vitest: {
+    browser: {
+      instances: [
+        { browser: "chromium", name: "one" },
+        { browser: "chromium", name: "two" },
+      ],
+    },
+  },
+});
+
+/** The project's own `onStackTrace`: its `src/helpers.ts` frames left out. */
+export const userStackFilter = config("userStackFilter", {
+  vitest: {
+    onStackTrace: (_error, frame) => !frame.file.includes("src/helpers.ts"),
+  },
+});
+
+/** Vitest's V8 coverage of the project's `src/` and support code, its json report. */
+export const coverageReport = config("coverageReport", {
+  vitest: {
+    coverage: {
+      enabled: true,
+      provider: "v8",
+      include: ["src/**/*.ts", "features/**/*.ts"],
+      reporter: ["json"],
+    },
+  },
+});
+
+/** Vitest's `bail` at the first failure, one worker. */
+export const bailOne = config("bailOne", {
+  vitest: { bail: 1, maxWorkers: 1 },
 });
 
 /** Cucumber's `backtrace`: errors with every frame, the plugin's too. */
@@ -114,6 +163,12 @@ vi.useFakeTimers();
 export const compatibleNotIsolated = config("compatibleNotIsolated", {
   plugin: { compatibility: ["@cucumber/cucumber"] },
   vitest: { isolate: false, maxWorkers: 1 },
+});
+
+/** Cucumber's code run as cucumber's, two workers. */
+export const compatibleTwoWorkers = config("compatibleTwoWorkers", {
+  plugin: { compatibility: ["@cucumber/cucumber"] },
+  vitest: { maxWorkers: 2 },
 });
 
 /**
@@ -204,16 +259,49 @@ export const configFile = config("configFile", {
   files: { "vitest.config.ts": ownConfigFile("bye") },
 });
 
-/** A package of a monorepo: its own config file, the plugin's support code in it. */
-const packageConfig = (name: string) => `
+/**
+ * A project's own config file: the plugin's support code in it, `test` its options (lines of
+ * `test: { … }`). In browser mode its own browser too (a Chromium of its own, not the run's: Vitest
+ * gives a project of a config file no `provider` or `instances` from the command line).
+ */
+const projectConfigFile = (test: string) => {
+  const text = (imports: string, browser: string) => `
 import { cucumber } from "@lotun/vitest-cucumber/config";
-import { defineConfig } from "vitest/config";
+${imports}import { defineConfig } from "vitest/config";
 
 export default defineConfig(() => ({
   plugins: [cucumber({ import: ["features/**/*.ts"] })],
-  test: { name: "${name}", include: ["features/**/*.feature"] },
+  test: {${test}${browser}
+  },
 }));
 `;
+  return byMode({
+    node: text("", ""),
+    browser: text(
+      'import { playwright } from "@vitest/browser-playwright";\n',
+      `
+    browser: {
+      enabled: true,
+      headless: true,
+      provider: playwright(),
+      instances: [{ browser: "chromium" }],
+      screenshotFailures: false,
+    },`,
+    ),
+  });
+};
+
+/** A package of a monorepo: its own config file. */
+const packageConfig = (name: string) =>
+  projectConfigFile(`
+    name: "${name}",
+    include: ["features/**/*.feature"],`);
+
+/** A config file without an `include` of its own: Vitest's default (`*.test.ts`, …). */
+export const defaultInclude = config("defaultInclude", {
+  configFile: "vitest.config.ts",
+  files: { "vitest.config.ts": projectConfigFile("") },
+});
 
 /** Two packages' files: each its config file. */
 const packages = {
@@ -234,9 +322,92 @@ export default defineConfig(() => ({ test: { projects: ["packages/*"] } }));
   },
 });
 
-/** A monorepo's package as Vitest's root (\`vitest --root packages/a\`): its own config file. */
+/** A monorepo's package as Vitest's root (`vitest --root packages/a`): its own config file. */
 export const packageRoot = config("packageRoot", {
   configFile: "packages/a/vitest.config.ts",
   root: "packages/a",
   files: packages,
+});
+
+/** A Chromium of a config file's own (Vitest gives it none from the command line). */
+const ownBrowser = `{
+      enabled: true,
+      headless: true,
+      provider: playwright(),
+      instances: [{ browser: "chromium" }],
+      screenshotFailures: false,
+    }`;
+
+/**
+ * One `cucumber()` in the root config, its projects extending it: one in node mode, one in the
+ * browser, whatever the run's mode (its own Chromium).
+ */
+export const extendingProjects = config("extendingProjects", {
+  configFile: "vitest.config.ts",
+  files: {
+    "vitest.config.ts": `
+import { cucumber } from "@lotun/vitest-cucumber/config";
+import { playwright } from "@vitest/browser-playwright";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig(() => ({
+  plugins: [cucumber({ import: ["features/**/*.ts"] })],
+  test: {
+    projects: [
+      {
+        extends: true,
+        test: { name: "in-node", include: ["features/node/**/*.feature"] },
+      },
+      {
+        extends: true,
+        test: {
+          name: "in-browser",
+          include: ["features/browser/**/*.feature"],
+          browser: ${ownBrowser},
+        },
+      },
+    ],
+  },
+}));
+`,
+  },
+});
+
+/** One `cucumber()` in the root config, its projects of other roots extending it (a browser in browser mode). */
+export const projectRoots = config("projectRoots", {
+  configFile: "vitest.config.ts",
+  files: {
+    "vitest.config.ts": byMode({
+      node: `
+import { cucumber } from "@lotun/vitest-cucumber/config";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig(() => ({
+  plugins: [cucumber({ import: ["features/**/*.ts"] })],
+  test: {
+    projects: [
+      { extends: true, test: { name: "a", root: "packages/a", include: ["features/**/*.feature"] } },
+      { extends: true, test: { name: "b", root: "packages/b", include: ["features/**/*.feature"] } },
+    ],
+  },
+}));
+`,
+      browser: `
+import { cucumber } from "@lotun/vitest-cucumber/config";
+import { playwright } from "@vitest/browser-playwright";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig(() => ({
+  plugins: [cucumber({ import: ["features/**/*.ts"] })],
+  test: {
+    browser: ${ownBrowser},
+    projects: [
+      { extends: true, test: { name: "a", root: "packages/a", include: ["features/**/*.feature"] } },
+      { extends: true, test: { name: "b", root: "packages/b", include: ["features/**/*.feature"] } },
+    ],
+  },
+}));
+`,
+    }),
+  },
 });

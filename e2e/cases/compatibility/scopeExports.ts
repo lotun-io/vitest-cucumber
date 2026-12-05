@@ -4,7 +4,7 @@ import { compatible } from "../configs.ts";
 import { feature, log } from "./_meta.ts";
 
 export default testCase({
-  name: "cucumber's `world` and `context`: the test case's World in steps, hooks and transformers (the plugin's too, across awaits), the run's context in BeforeAll and AfterAll, cucumber's error elsewhere",
+  name: "cucumber's `world` and `context`: the test case's World in steps, hooks and transformers (the plugin's too, across awaits; whatever is done to it done to the World), the run's context in BeforeAll and AfterAll, cucumber's error elsewhere",
   config: compatible,
   files: {
     "features/support/log.ts": log,
@@ -59,6 +59,14 @@ When("I add a {color} ball", async (color: string) => {
 });
 Then("the cart has {int} item(s)", (count: number) => {
   log(\`Then \${JSON.stringify(world.items)} \${String(count)}\`);
+  // Whatever is done to it is done to the World.
+  world.checked = true;
+  Object.defineProperty(world, "note", { value: "kept", configurable: true, enumerable: true });
+  log(
+    \`its World: \${String("items" in world)} \${String(world instanceof Cart)} \${Object.keys(world).join(",")} \${String(Object.isExtensible(world))}\`,
+  );
+  delete world.note;
+  log(\`note deleted: \${String(!("note" in world))}\`);
 });
 `,
     "features/cart.feature": feature,
@@ -72,6 +80,8 @@ BeforeAll context {}
 BeforeAll world: Attempted to access \`world\` from incorrect scope; only applicable to steps and case-level hooks
 Given ["from Before"]
 Then ["from Before","red (Cart)"] 1
+its World: true true items,checked,note true
+note deleted: true
 AfterAll context {}
 `,
     ),

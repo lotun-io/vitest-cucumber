@@ -1,4 +1,5 @@
 import { cucumber } from "@lotun/vitest-cucumber/config";
+import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 import { E2ESequencer } from "./e2e/utils/sequencer.ts";
 import {
@@ -81,6 +82,25 @@ export default defineConfig({
         },
       },
       {
+        // The same features in the page (browser mode), as `node` runs them.
+        plugins: [cucumber({ import: ["features/**/*.ts"] })],
+        test: {
+          name: "browser",
+          sequence: {
+            groupOrder: 2,
+          },
+          include: ["features/**/*.feature"],
+          exclude: failFeaturesSkipped ? ["features/fail/**"] : undefined,
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright(),
+            instances: [{ browser: "chromium" }],
+            screenshotFailures: false,
+          },
+        },
+      },
+      {
         // The e2e cases (`e2e/cases/`), run by their generated feature files (`e2e/features/<mode>/`,
         // `pnpm e2e:generate`), ordered by mode and config (the root's sequencer), in parallel
         // (`e2eMaxWorkers`: a nested Vitest open per worker, in the worker's folders,
@@ -103,6 +123,8 @@ export default defineConfig({
             groupOrder: 3,
           },
           include: ["e2e/features/**/*.feature"],
+          // A browser server per engine for the run, every nested browser mode Vitest's.
+          globalSetup: ["e2e/utils/browsers.ts"],
           maxWorkers: e2eMaxWorkers,
           // A case's run starts a nested Vitest (its Vite server, its workers).
           testTimeout: 90_000,

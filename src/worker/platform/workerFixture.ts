@@ -4,7 +4,8 @@
 // the file's (BeforeAll failed: every file fails without running its scenarios, as cucumber skips
 // them). The AfterAll hooks: with `isolate` (a worker runs one file), in that file's own
 // `afterAll`, their error the file's; else at the fixture's cleanup (the worker's end), where
-// Vitest reports one error. Collecting (`vitest list`) runs none of it.
+// Vitest reports one error. Collecting (`vitest list`) runs none of it. Every host's (a page is a
+// worker: with `isolate`, one per file); what differs is its host's (`./host.ts`).
 import {
   buildSupportCode,
   createRuntime,
@@ -18,14 +19,23 @@ import { pluginError, shownError } from "../../utils/errors.ts";
 import { parseVitestTagExpression } from "../../utils/vitestTagExpression.ts";
 import { thrownFor } from "../errors/serializedErrors.ts";
 import { outcomeOf } from "../scenario/outcome.ts";
-import { startRecording, stopRecording } from "../support/recording.ts";
-import { withCucumberSupport } from "./cucumberSupport.ts";
-import { nodeEnvironment } from "./environment.ts";
+import {
+  type Recorded,
+  startRecording,
+  stopRecording,
+} from "../support/recording.ts";
+import type { Host } from "./host.ts";
+import { callFramesOf, locateCalls } from "./locate.ts";
+import { timersError } from "./realTimers.ts";
 
-/** What a feature module gives the worker: its feature, and how to import the support files. */
+/**
+ * What a feature module gives the worker: its feature, and how to import the support files; and
+ * its host's.
+ */
 export interface FeatureSource {
   feature: Feature;
   importSupport: () => Promise<void>;
+  host: Host;
 }
 
 /** The worker's state: the last feature file's source, whether AfterAll ran (once per worker). */
@@ -40,22 +50,30 @@ const throwFailure = (run: Run, what: string) => {
 };
 
 /**
- * The support code, recorded as its files are imported (cucumber's calls too, with
- * `compatibility`), and a runtime on it.
+ * The support code, recorded as its files are imported (its host's way: cucumber's calls too, with
+ * node mode's `compatibility`), each call located, and a runtime on it; each call's recorded frame
+ * by its place (a hook's error's).
  */
 const loadRuntime = async ({
-  feature: { cwd, options },
+  feature,
   importSupport,
-}: FeatureSource): Promise<Runtime> => {
-  startRecording(cwd);
-  let calls;
-  try {
-    await (options.compatibility.includes("@cucumber/cucumber")
-      ? withCucumberSupport(cwd, importSupport)
-      : importSupport());
-  } finally {
-    calls = stopRecording();
+  host,
+}: FeatureSource): Promise<{
+  runtime: Runtime;
+  callFrames: ReadonlyMap<string, string>;
+}> => {
+  if (timersError) {
+    throw timersError;
   }
+  const { cwd, options } = feature;
+  startRecording();
+  let recorded: Recorded;
+  try {
+    await host.loadSupport(feature, importSupport);
+  } finally {
+    recorded = stopRecording();
+  }
+  const calls = await locateCalls(recorded, host.locate(cwd));
   let support;
   try {
     support = buildSupportCode(calls, {
@@ -66,20 +84,18 @@ const loadRuntime = async ({
     // A call it refuses: the runtime's error, the plugin's (at the call).
     throw shownError(error);
   }
-  return createRuntime({
+  const runtime = createRuntime({
     support,
     options,
-    environment: nodeEnvironment,
+    environment: host.environment,
     // Snippets as the plugin's API writes a step (`(world, …) => …`).
     snippets: "@lotun",
-    // Cucumber's code's tables cucumber's own class (`instanceof` with the one it imports).
-    dataTables: options.compatibility.includes("@cucumber/cucumber")
-      ? { "@cucumber": (await import("@cucumber/cucumber")).DataTable }
-      : {},
+    dataTables: await host.dataTables(feature),
     // A World's `attach`, `log` and `link` make nothing: the plugin reads no messages, a project
     // annotates its Vitest tests itself.
     attachments: false,
   });
+  return { runtime, callFrames: callFramesOf(calls) };
 };
 
 /** Runs the AfterAll hooks, unless they ran. */
@@ -100,10 +116,10 @@ export const featureTest = test.extend(
     if (!source) {
       throw pluginError("the worker has no feature file", { internal: true });
     }
-    const runtime = await loadRuntime(source);
+    const { runtime, callFrames } = await loadRuntime(source);
     const beforeAll = await runtime.beforeAll();
     onCleanup(() => runAfterAll(runtime));
-    return { runtime, beforeAll };
+    return { runtime, beforeAll, callFrames };
   },
 );
 

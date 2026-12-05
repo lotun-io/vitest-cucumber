@@ -1,7 +1,7 @@
 import { testCase } from "../../utils/cases.ts";
 import { tests, written } from "../../utils/expect/index.ts";
 import { retried } from "../configs.ts";
-import { steps, support } from "./_meta.ts";
+import { logModule, steps, support } from "./_meta.ts";
 
 export default testCase({
   name: "a scenario that passes on a later attempt passes; one that fails every attempt fails with its last attempt's error",
@@ -9,6 +9,7 @@ export default testCase({
   files: {
     "features/support/api.ts": support,
     "features/steps/attempts.ts": steps,
+    "features/support/log.ts": logModule,
     "features/cart.feature": `
 Feature: Cart
 

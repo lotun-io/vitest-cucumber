@@ -11,21 +11,30 @@ Feature: The retried config
       """
     And the file "features/steps/attempts.ts":
       """ts
-      import { appendFileSync } from "node:fs";
-      import { fileURLToPath } from "node:url";
       import { Given } from "../support/api.ts";
+      import { log } from "../support/log.ts";
       
-      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
       const attempts = new Map<string, number>();
       
       Given("{string} passes on attempt {int}", (_world, name, passing) => {
         const attempt = (attempts.get(name) ?? 0) + 1;
         attempts.set(name, attempt);
-        appendFileSync(logFile, `${name} ${String(attempt)}\n`);
+        log(`${name} ${String(attempt)}`);
         if (attempt < passing) {
           throw new Error(`${name}: attempt ${String(attempt)} failed`);
         }
       });
+      """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
       """
 
   Scenario: retries: a scenario that passes on a later attempt passes; one that fails every attempt fails with its last attempt's error

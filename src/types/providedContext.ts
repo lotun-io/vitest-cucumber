@@ -13,6 +13,8 @@ declare module "vitest" {
       colors: boolean;
       /** Support code written for other libraries (the plugin's `compatibility`): the setup file's. */
       compatibility: RunOptions["compatibility"];
+      /** Vitest's `maxWorkers`: cucumber's `CUCUMBER_TOTAL_WORKERS` (`compatibility`, node mode). */
+      maxWorkers: number;
     };
   }
 }

@@ -7,12 +7,17 @@ Feature: Hooks
   Background:
     Given the file "features/support/api.ts":
       """ts
-      import { appendFileSync } from "node:fs";
-      import { fileURLToPath } from "node:url";
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
         defineSupport({ world: () => ({ name: "" }) });
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
       
       const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
       
@@ -30,6 +35,89 @@ Feature: Hooks
       Given("a step fails", () => {
         throw new Error("the step failed");
       });
+      """
+
+  Scenario: a failing BeforeAll hook's AggregateError: its own message, then each of its errors at its line, an expect's with its diff
+    Given the file "features/support/hooks.ts":
+      """ts
+      import { expect } from "vitest";
+      import { BeforeAll } from "./api.ts";
+      
+      BeforeAll(() => {
+        const errors: unknown[] = [];
+        try {
+          expect({ a: 1 }).toEqual({ a: 2 });
+        } catch (error) {
+          errors.push(error);
+        }
+        errors.push(new TypeError("second failure"));
+        throw new AggregateError(errors, "both failed");
+      });
+      """
+    And the file "features/run.feature":
+      """gherkin
+      Feature: Run
+      
+        Scenario: One
+          Given step a
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST      | STATE   |
+      | Run > One | skipped |
+    And the output has:
+      """
+      both failed
+      """
+    And the output has:
+      """
+      AssertionError: expected { a: 1 } to deeply equal { a: 2 }
+      """
+    And the output has:
+      """
+      -   "a": 2,
+      +   "a": 1,
+      """
+    And the output has:
+      """
+      TypeError: second failure
+      """
+    And the output has:
+      """
+      features/support/hooks.ts:7:22
+      """
+    And the output has:
+      """
+      features/support/hooks.ts:11:15
+      """
+
+  Scenario: a failing BeforeAll hook's error has its cause
+    Given the file "features/support/hooks.ts":
+      """ts
+      import { BeforeAll } from "./api.ts";
+      
+      BeforeAll(() => {
+        throw new Error("no shop", { cause: new TypeError("the database is down") });
+      });
+      """
+    And the file "features/run.feature":
+      """gherkin
+      Feature: Run
+      
+        Scenario: One
+          Given step a
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST      | STATE   |
+      | Run > One | skipped |
+    And the output has:
+      """
+      Error: no shop
+      """
+    And the output has:
+      """
+      Caused by: TypeError: the database is down
       """
 
   Scenario Outline: a Before hook returning <outcome> makes its scenario <state>, its steps not run, its After hooks given <status>
@@ -88,6 +176,35 @@ Feature: Hooks
       step a
       After 2
       After 1
+      """
+
+  Scenario: a failing AfterAll hook is its feature file's error, once its scenarios passed, at the hook's line
+    Given the file "features/support/hooks.ts":
+      """ts
+      import { AfterAll } from "./api.ts";
+      
+      AfterAll(() => {
+        throw new Error("the shop won't close");
+      });
+      """
+    And the file "features/run.feature":
+      """gherkin
+      Feature: Run
+      
+        Scenario: One
+          Given step a
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST      | STATE  |
+      | Run > One | passed |
+    And the file "features/run.feature" fails with:
+      """
+      the shop won't close
+      """
+    And the output has:
+      """
+      features/support/hooks.ts:4:9
       """
 
   Scenario: a failing Before hook fails its scenario: its steps skipped, its After hooks run
@@ -261,4 +378,36 @@ Feature: Hooks
       After 1 Two PASSED
       AfterAll 2
       AfterAll 1
+      """
+
+  Scenario: several failing AfterAll hooks: each one's error, every hook run
+    Given the file "features/support/hooks.ts":
+      """ts
+      import { AfterAll } from "./api.ts";
+      
+      AfterAll(() => {
+        throw new Error("first AfterAll failed");
+      });
+      AfterAll(() => {
+        throw new RangeError("second AfterAll failed");
+      });
+      """
+    And the file "features/run.feature":
+      """gherkin
+      Feature: Run
+      
+        Scenario: One
+          Given step a
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST      | STATE  |
+      | Run > One | passed |
+    And the output has:
+      """
+      Error: first AfterAll failed
+      """
+    And the output has:
+      """
+      RangeError: second AfterAll failed
       """

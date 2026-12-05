@@ -1,6 +1,6 @@
-// A feature file's test module. Its first line, before its own call, imports the worker's feature
+// A feature file's test module. Its first line, before its own call, imports its mode's feature
 // runtime and gives it the feature (its Gherkin, as plain data) and a function importing the
-// support files; the runtime gives back the calls (node mode's: `../../worker/node/feature.ts`). Every other
+// support files; the runtime gives back the calls (`../../worker/platform/feature.ts`). Every other
 // line of the file is a line of the module: a suite's `describe`, a scenario's `scenarioTest`, else
 // empty (`./treeCalls.ts`), so each call is on its Gherkin line. A feature file that doesn't parse
 // (every parse error at its place), or has a tag that can't be read (`./gherkinTags.ts`, thrown at
@@ -11,14 +11,10 @@ import type { Feature, RunOptions } from "../../types/feature.ts";
 import { pluginError } from "../../utils/errors.ts";
 import { importSupportCode } from "../support/importSupportCode.ts";
 import { thrownAt } from "../utils/failingModule.ts";
-import { ownModule } from "../utils/ownModule.ts";
 import { stringify } from "../utils/stringify.ts";
 import { tagError } from "./gherkinTags.ts";
 import type { Plan } from "./plan.ts";
 import { treeCalls } from "./treeCalls.ts";
-
-/** The feature runtime (node mode's: `../../worker/node/feature.ts`). */
-const runtime = ownModule("worker/node/feature");
 
 /**
  * A parse error as the plugin lists it: Gherkin's message without its `(line:column): ` (when it's
@@ -35,6 +31,7 @@ const parseErrorText = (uri: string, { message, source }: ParseError) => {
 };
 
 export const featureModule = ({
+  runtime,
   cwd,
   file,
   uri,
@@ -43,6 +40,8 @@ export const featureModule = ({
   options,
   supportFiles,
 }: {
+  /** The mode's feature runtime (`../../worker/node/feature.ts`, `../../worker/browser/feature.ts`). */
+  runtime: string;
   /** The project's root. */
   cwd: string;
   /** The feature file's path (its map's source). */

@@ -1,5 +1,5 @@
 // The e2e topics (`../cases/<topic>/`): a folder each, its `_meta.ts` (`meta`, its default export:
-// its description; its named exports the files its cases share) and a case per file (`testCase`,
+// its description, its modes; its named exports the files its cases share) and a case per file (`testCase`,
 // its default export, its name its own), in its files' order; a file named `_…` isn't a case. Read
 // in Node, by the generator (`./generate.ts`).
 import { readdir } from "node:fs/promises";
@@ -20,7 +20,9 @@ const topicOf = async (name: string): Promise<Topic> => {
   if (!camelCase.test(name)) {
     throw new Error(`the topic folder e2e/cases/${name} isn't camelCase`);
   }
-  const { description } = await defaultOf<Meta>(path.join(dir, "_meta.ts"));
+  const { description, modes } = await defaultOf<Meta>(
+    path.join(dir, "_meta.ts"),
+  );
   const files = (await readdir(dir))
     .filter((file) => file.endsWith(".ts") && !file.startsWith("_"))
     .sort();
@@ -41,7 +43,7 @@ const topicOf = async (name: string): Promise<Topic> => {
     names.add(testCase.name);
     cases.push(testCase);
   }
-  return { name, description, cases };
+  return { name, description, ...(modes && { modes }), cases };
 };
 
 /** Every topic, by its folder's name. */

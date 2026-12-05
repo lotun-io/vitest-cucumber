@@ -7,9 +7,60 @@ import type { CucumberOptions } from "@lotun/vitest-cucumber/config";
 import type { Plugin } from "vitest/config";
 import type { TestUserConfig } from "vitest/node";
 
-/** The modes a case runs in (each a generated feature file's folder). */
-export type Mode = "node";
-export const modes: readonly Mode[] = ["node"];
+/**
+ * The modes a case runs in (each a generated feature file's folder): node mode, browser mode in
+ * each of Playwright's engines (`browser` Chromium's).
+ */
+export type Mode = "node" | "browser" | "browser-firefox" | "browser-webkit";
+export const modes: readonly Mode[] = [
+  "node",
+  "browser",
+  "browser-firefox",
+  "browser-webkit",
+];
+
+/**
+ * A case's modes unless its topic names its own: node and Chromium's. The other engines' rows only
+ * where they differ in what the plugin reads (a page's stacks: `errors`; `engines`).
+ */
+export const defaultModes: readonly Mode[] = ["node", "browser"];
+
+/** Where a mode's tests run: Vitest's worker or a page. */
+export type Host = "node" | "browser";
+
+export const hostOf = (mode: Mode): Host =>
+  mode === "node" ? "node" : "browser";
+
+/** A Playwright engine. */
+export type Engine = "chromium" | "firefox" | "webkit";
+
+/** A browser mode's engine. */
+export const engineOf = (mode: Mode): Engine =>
+  mode === "browser-firefox"
+    ? "firefox"
+    : mode === "browser-webkit"
+      ? "webkit"
+      : "chromium";
+
+/**
+ * A file's text in each host (`byMode`): what only one can run (Node's file system, the page's
+ * commands), the same file of each mode's project.
+ */
+export interface ModeTexts {
+  byMode: Record<Host, string>;
+}
+
+/** A case's file: its text, or its text in each mode (`byMode`). */
+export type FileText = string | ModeTexts;
+
+/** A file's text in each mode. */
+export const byMode = (texts: Record<Host, string>): ModeTexts => ({
+  byMode: texts,
+});
+
+/** A file's text in `mode`. */
+export const textIn = (text: FileText, mode: Mode) =>
+  typeof text === "string" ? text : text.byMode[hostOf(mode)];
 
 /** A named config: what needs a Vitest of its own. */
 export interface Config {
@@ -18,8 +69,8 @@ export interface Config {
   plugin?: Partial<CucumberOptions>;
   /** Vitest's test options, over the base ones (`include`). */
   vitest?: TestUserConfig;
-  /** Files the config needs (a setup file, …), by path from the project's root. */
-  files?: Record<string, string>;
+  /** Files the config needs (a setup file, …), by path from the project's root; a text per mode (`byMode`). */
+  files?: Record<string, FileText>;
   /** Vite plugins of the project's own, after the plugin's (`cucumber()`), as a user lists them. */
   plugins?: readonly Plugin[];
   /**
@@ -66,15 +117,15 @@ export interface Case {
   name: string;
   /**
    * The project's files, by path from its root (`features/…`, its support code): each text from
-   * the line after its backtick (`testCase` drops that first newline).
+   * the line after its backtick (`testCase` drops that first newline); a text per mode (`byMode`).
    */
-  files: Record<string, string>;
+  files: Record<string, FileText>;
   /**
    * Files written only once its Vitest is running (a user's new file, as a watcher sees it): their
    * tags never read as the project was set up.
    */
   added?: Record<string, string>;
-  /** The modes it runs in. Default: every mode. */
+  /** The modes it runs in. Default: its topic's (`Meta`'s `modes`), else `defaultModes`. */
   modes?: readonly Mode[];
   /** Its named config. Default: the base one (the mode's kept Vitest). */
   config?: Config;
@@ -104,12 +155,15 @@ export interface Case {
 export interface Meta {
   /** Its feature files' description. */
   description: string;
+  /** The modes its cases run in (a case's own `modes` a choice among them). Default: `defaultModes`. */
+  modes?: readonly Mode[];
 }
 
 /** A topic: its folder's name, its `_meta.ts`, its cases in their files' order. */
 export interface Topic {
   name: string;
   description: string;
+  modes?: readonly Mode[];
   cases: Case[];
 }
 
@@ -121,13 +175,21 @@ export const camelCase = /^[a-z][a-zA-Z0-9]*$/;
  * Files as written in a case (each text starting on the line after its backtick, so it reads as
  * the file does): their first newlines dropped, each ending with one newline.
  */
-const filesOf = (files: Record<string, string>) =>
+/** A file's text as written in a case: its first newlines dropped, ending with one newline. */
+const trimmed = (text: string) => `${text.replace(/^\n+/, "").trimEnd()}\n`;
+
+const filesOf = <T extends FileText>(files: Record<string, T>) =>
   Object.fromEntries(
     Object.entries(files).map(([file, text]) => [
       file,
-      `${text.replace(/^\n+/, "").trimEnd()}\n`,
+      typeof text === "string"
+        ? trimmed(text)
+        : byMode({
+            node: trimmed(text.byMode.node),
+            browser: trimmed(text.byMode.browser),
+          }),
     ]),
-  );
+  ) as Record<string, T>;
 
 export const config = (name: string, definition: Omit<Config, "name">) => {
   if (!camelCase.test(name)) {

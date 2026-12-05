@@ -27,6 +27,7 @@ Feature: Hooks
 Pending steps:
   Before (open the shop) # features/steps/steps.ts:5`,
     ),
-    output("❯ features/steps/steps.ts:5:1\n"),
+    // WebKit names a module's top-level frame: `module code`.
+    output(/❯ (?:module code )?features\/steps\/steps\.ts:5:1\n/),
   ],
 });

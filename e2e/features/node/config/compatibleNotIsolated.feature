@@ -34,3 +34,53 @@ Feature: The compatibleNotIsolated config
       | TEST      | STATE  |
       | A > Named | passed |
       | B > Named | passed |
+
+  Scenario: compatibility: cucumber's parallel workers' environment: CUCUMBER_PARALLEL, CUCUMBER_WORKER_ID from 0, CUCUMBER_TOTAL_WORKERS Vitest's maxWorkers, as the support code loads
+    Given the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
+      """
+    And the file "features/steps/env.ts":
+      """ts
+      import { Given } from "@cucumber/cucumber";
+      import { log } from "../support/log.ts";
+      
+      const { CUCUMBER_PARALLEL, CUCUMBER_WORKER_ID, CUCUMBER_TOTAL_WORKERS } = process.env;
+      log(`loaded: ${String(CUCUMBER_PARALLEL)} ${String(CUCUMBER_WORKER_ID)} ${String(CUCUMBER_TOTAL_WORKERS)}`);
+      
+      Given("the worker's environment", () => {
+        log(`step: ${String(process.env.CUCUMBER_WORKER_ID)}`);
+      });
+      """
+    And the file "features/a.feature":
+      """gherkin
+      Feature: A
+      
+        Scenario: Reading
+          Given the worker's environment
+      """
+    And the file "features/b.feature":
+      """gherkin
+      Feature: B
+      
+        Scenario: Reading
+          Given the worker's environment
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST        | STATE  |
+      | A > Reading | passed |
+      | B > Reading | passed |
+    And the file "log.txt" is:
+      """
+      loaded: true 0 1
+      step: 0
+      step: 0
+      """

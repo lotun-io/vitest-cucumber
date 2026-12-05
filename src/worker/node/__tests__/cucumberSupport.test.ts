@@ -5,8 +5,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { slash } from "../../../utils/slash.ts";
+import { locateCalls } from "../../platform/locate.ts";
 import { startRecording, stopRecording } from "../../support/recording.ts";
 import { withCucumberSupport } from "../cucumberSupport.ts";
+import { nodeHost } from "../host.ts";
 
 const cwd = slash(path.resolve(import.meta.dirname, "../../../.."));
 const uri = "src/worker/node/__tests__/cucumberSupport.test.ts";
@@ -19,16 +21,16 @@ const at = (text: string) =>
       .findIndex((line) => line.includes(text)) + 1,
   )}`;
 
-/** The calls `define` makes, recorded with cucumber's observed. */
+/** The calls `define` makes, recorded with cucumber's observed, each located as node mode does. */
 const recorded = async (define: () => void) => {
-  startRecording(cwd);
+  startRecording();
   try {
     await withCucumberSupport(cwd, () => Promise.resolve().then(define));
   } catch (error) {
     stopRecording();
     throw error;
   }
-  return stopRecording();
+  return locateCalls(stopRecording(), nodeHost.locate(cwd));
 };
 
 /** A call's method, its arguments (a function as its name) and its line. */

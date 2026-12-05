@@ -7,12 +7,17 @@ Feature: The shortTimeout config
   Scenario: hooks: Vitest's timeout aborts the running step: the later steps skipped, AfterStep and After hooks run with Vitest's error
     Given the file "features/support/api.ts":
       """ts
-      import { appendFileSync } from "node:fs";
-      import { fileURLToPath } from "node:url";
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
         defineSupport({ world: () => ({ name: "" }) });
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
       
       const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
       

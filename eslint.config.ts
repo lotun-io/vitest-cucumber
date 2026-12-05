@@ -1,6 +1,20 @@
 import pluginN from "eslint-plugin-n";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
+import { pageExcluded, pagePackages } from "./src/core/browser/pageModules.ts";
+
+/**
+ * The packages page code may import as values: the pre-bundled ones and the plugin's own (loaded by
+ * path, `pageModules.ts`), and Vitest's, which its page serves.
+ */
+const pageImports = [
+  ...pagePackages,
+  ...pageExcluded,
+  "vitest",
+  "vitest/browser",
+]
+  .map((name) => name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  .join("|");
 
 export default defineConfig(
   // Build output: Storybook's static builds (`storybook/`, `example/`), the docs site's (`docs/`);
@@ -126,11 +140,10 @@ export default defineConfig(
             {
               // Any other package: Vite's scanner can't see the page's imports (behind `.feature`
               // files), so one found mid-run reloads the page; pre-bundled ones only.
-              regex:
-                "^(?!\\.|node:|@cucumber/cucumber(/|$)|vitest$|vitest/browser$|uuid$|@vitest/utils/(serialize|display|source-map)$|@cucumber/(core|cucumber-expressions|messages|tag-expressions)$|@lotun/cucumber-runtime$)",
+              regex: `^(?!\\.|node:|@cucumber/cucumber(/|$)|(${pageImports})$)`,
               allowTypeImports: true,
               message:
-                "Runs in the page (browser mode): a package must be pre-bundled first, in `optimizeDeps.include` (`core/browserPlugin.ts`), or imported for its types only.",
+                "Runs in the page (browser mode): a package must be pre-bundled first, in `pagePackages` (`core/browser/pageModules.ts`), or imported for its types only.",
             },
             {
               group: ["@cucumber/cucumber/*"],
