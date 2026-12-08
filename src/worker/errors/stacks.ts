@@ -4,7 +4,7 @@
 // definition: its call's frame as recorded (`CallFrame`), which Vitest maps as it maps the call's
 // stack (in the page, the served module's place, mapped by main; a frame written at the
 // definition's own place would be mapped again). Anywhere.
-import { ffOrSafariFrame, v8Frame } from "../../utils/stackFrames.ts";
+import { framesOf, v8Frame } from "../../utils/stackFrames.ts";
 
 /** A frame at a line of a feature file: its path (absolute), line and column. */
 export interface StepFrame {
@@ -55,16 +55,11 @@ export const errorAt = (
  * frames gets it after its text. The engine's own frames stay as they are.
  */
 export const withStepFrame = (stack: string, frame: StepFrame) => {
-  const lines = stack.split("\n");
-  const v8Start = lines.findIndex((line) => v8Frame.test(line));
-  if (v8Start !== -1) {
-    return [
-      ...lines.slice(0, v8Start),
-      v8LineOf(frame),
-      ...lines.slice(v8Start),
-    ].join("\n");
+  const { v8, header, frames } = framesOf(stack);
+  if (v8) {
+    return [...header, v8LineOf(frame), ...frames].join("\n");
   }
-  if (lines.some((line) => ffOrSafariFrame.test(line))) {
+  if (frames.length > 0) {
     return `${ffOrSafariLineOf(frame)}\n${stack}`;
   }
   return `${stack}\n${v8LineOf(frame)}`;

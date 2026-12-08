@@ -75,8 +75,10 @@ Feature: Errors
     And the output has:
       """
       Caused by: AggregateError: [ECONNREFUSED]
-      
-      Caused by errors:
+      """
+    And the output has:
+      """
+      Caused by: 
         Error: connect ECONNREFUSED ::1:59321
         Error: connect ECONNREFUSED 127.0.0.1:59321
       """
@@ -128,9 +130,15 @@ Feature: Errors
       Caused by: Error: the order failed [Circular]
       """
     And the test "Circular > A cyclic AggregateError" fails with the errors:
-      | ERROR                                                                        |
-      | loop\n\nCaused by errors:\n  Error: first\n  AggregateError: loop [Circular] |
-      | first                                                                        |
+      | ERROR |
+      | loop  |
+      | first |
+    And the output has:
+      """
+      Caused by: 
+        Error: first
+        AggregateError: loop [Circular]
+      """
     And the output doesn't have:
       """
       RangeError
@@ -339,11 +347,22 @@ Feature: Errors
       """
     When I run Vitest in storybook-firefox mode
     Then the test "Nested > Nested AggregateErrors" fails with the errors:
-      | ERROR                                                              |
-      | top\n\nCaused by errors:\n  AggregateError: nested\n  Error: outer |
-      | nested\n\nCaused by errors:\n  Error: inner                        |
-      | inner                                                              |
-      | outer                                                              |
+      | ERROR  |
+      | top    |
+      | nested |
+      | inner  |
+      | outer  |
+    And the output has:
+      """
+      Caused by: 
+        AggregateError: nested
+        Error: outer
+      """
+    And the output has:
+      """
+      Caused by: 
+        Error: inner
+      """
     And the output has:
       """
       Caused by: Error: why outer
@@ -970,18 +989,20 @@ Feature: Errors
       """
     When I run Vitest in storybook-firefox mode
     Then the test "Aggregate > Two failed" fails with the errors:
-      | ERROR                                                            |
-      | two failed\n\nCaused by errors:\n  Error: first\n  Error: second |
-      | first                                                            |
-      | second                                                           |
+      | ERROR      |
+      | two failed |
+      | first      |
+      | second     |
     And the output has:
       """
       AggregateError: two failed
-      
-      Caused by errors:
+       ❯ features/aggregate.feature:4:5
+      """
+    And the output has:
+      """
+      Caused by: 
         Error: first
         Error: second
-       ❯ features/aggregate.feature:4:5
       """
     And the output has:
       """

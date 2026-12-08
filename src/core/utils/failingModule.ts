@@ -8,7 +8,7 @@
 // fields kept, a cause's printed as "Serialized Error" whatever `verbose` says, the user's call
 // 2026-12-03; the printer renames each cause it prints in place, `Caused by: <name>`, so never the
 // original), by the plugin's tree (`../../utils/errorTree.ts`: Vitest prints each error with its
-// cause chain, an AggregateError's members follow under `Caused by errors:`, each printed the same
+// cause chain, an AggregateError's members follow under `Caused by:`, each printed the same
 // way without a code frame; a cycle cut), without colors (the text is the worker's error's
 // message: a JSON or JUnit report would keep the codes). The module makes it again with that text,
 // its name the original's, and no stack (`stack: ""`: no frame for a host to map; its own would be

@@ -1,3 +1,5 @@
+import { diffOf } from "@lotun/vitest-cucumber/internal/platform";
+import { stripVTControlCharacters } from "node:util";
 import { expect, test, vi } from "vitest";
 import { storybookExpressionOf as expressionOf } from "../../utils/storybookPlaceholders.ts";
 import {
@@ -74,7 +76,7 @@ test("a step of the running story: Storybook's `step` gets the Gherkin step's la
   );
 });
 
-test("its code failed: the real error is thrown inside the story's step (Storybook marks it failed), and the outcome is still the runtime's, not thrown", async () => {
+test("its code failed: the story's step gets its copy as an `Error` (its name, message, stack), not the error itself (Storybook writes on what it gets: a nested step's `callId`), and the outcome is still the runtime's, not thrown", async () => {
   const thrown: unknown[] = [];
   const step = async (_label: string, play: () => Promise<void>) => {
     try {
@@ -89,11 +91,61 @@ test("its code failed: the real error is thrown inside the story's step (Storybo
       around("When it fails", () => Promise.resolve(failed)),
     ),
   ).toBe(failed);
-  expect(thrown).toEqual([failure]);
-  expect(thrown[0]).toBe(failure);
+  const [standIn] = thrown as Error[];
+  expect(standIn).not.toBe(failure);
+  expect(standIn).toBeInstanceOf(Error);
+  expect(standIn).toMatchObject({
+    name: "Error",
+    message: "boom",
+    stack: failure.stack,
+  });
+  expect("callId" in (standIn ?? {})).toBe(false);
 });
 
-test("its code failed an assertion: its diff made from its values first, and the story's step gets a stand-in Storybook can't diff again (no values, no `showDiff`), the rest its", async () => {
+test("its code failed an assertion: the story's step gets its copy, its values the originals (Storybook's `processError` diffs them there, writing on the copy), the rest its (`callId` among them); the error itself untouched", async () => {
+  const thrown: unknown[] = [];
+  const step = async (_label: string, play: () => Promise<void>) => {
+    try {
+      await play();
+    } catch (error) {
+      thrown.push(error);
+      throw error;
+    }
+  };
+  const actual = new Set([2]);
+  const assertion = Object.assign(new Error("expected 2 to be 3"), {
+    name: "AssertionError",
+    actual,
+    expected: new Set([3]),
+    showDiff: true,
+  });
+  Object.defineProperty(assertion, "callId", { value: "story--1-expect" });
+  const failedAssertion = { failure: { value: assertion } };
+  expect(
+    await inStory({ step }, () =>
+      around("Then it adds up", () => Promise.resolve(failedAssertion)),
+    ),
+  ).toBe(failedAssertion);
+  const [copy] = thrown as Error[];
+  expect(copy).not.toBe(assertion);
+  expect(copy).toBeInstanceOf(Error);
+  expect(copy).toMatchObject({
+    name: "AssertionError",
+    message: "expected 2 to be 3",
+    stack: assertion.stack,
+    callId: "story--1-expect",
+    showDiff: true,
+  });
+  expect(Reflect.get(copy ?? {}, "actual")).toBe(actual);
+  // What Storybook's `processError` makes of it (the same function, the same rule).
+  expect(stripVTControlCharacters(String(diffOf(copy ?? {})))).toContain(
+    "  Set {\n-   3,\n+   2,\n  }",
+  );
+  expect("diff" in assertion).toBe(false);
+  expect(assertion.actual).toBe(actual);
+});
+
+test('an assertion Storybook\'s `expect` diffed already (its values text): the copy keeps that diff, without the values Storybook would diff again (`Expected: "3"`)', async () => {
   const thrown: unknown[] = [];
   const step = async (_label: string, play: () => Promise<void>) => {
     try {
@@ -105,30 +157,20 @@ test("its code failed an assertion: its diff made from its values first, and the
   };
   const assertion = Object.assign(new Error("expected 2 to be 3"), {
     name: "AssertionError",
-    actual: 2,
-    expected: 3,
+    actual: "2",
+    expected: "3",
     showDiff: true,
+    diff: "- 3\n+ 2",
   });
-  Object.defineProperty(assertion, "callId", { value: "story--1-expect" });
-  const failedAssertion = { failure: { value: assertion } };
-  expect(
-    await inStory({ step }, () =>
-      around("Then it adds up", () => Promise.resolve(failedAssertion)),
+  await inStory({ step }, () =>
+    around("Then it adds up", () =>
+      Promise.resolve({ failure: { value: assertion } }),
     ),
-  ).toBe(failedAssertion);
-  expect(String(Reflect.get(assertion, "diff"))).toContain("- 3");
-  const [standIn] = thrown as Error[];
-  expect(standIn).not.toBe(assertion);
-  expect(standIn).toBeInstanceOf(Error);
-  expect(standIn).toMatchObject({
-    name: "AssertionError",
-    message: "expected 2 to be 3",
-    stack: assertion.stack,
-    callId: "story--1-expect",
-    diff: Reflect.get(assertion, "diff"),
-  });
+  );
+  const [copy = {}] = thrown as object[];
+  expect(Reflect.get(copy, "diff")).toBe("- 3\n+ 2");
   expect(
-    ["actual", "expected", "showDiff"].filter((key) => key in (standIn ?? {})),
+    ["actual", "expected", "showDiff"].filter((key) => key in copy),
   ).toEqual([]);
 });
 

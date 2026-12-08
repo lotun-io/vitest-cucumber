@@ -75,7 +75,7 @@ describe("errorText", () => {
     expect(given).toHaveLength(1);
   });
 
-  test("an AggregateError's members: under `Caused by errors:`, each printed the same way a level deeper, without a code frame", async () => {
+  test("an AggregateError's members: under `Caused by:`, each printed the same way a level deeper, without a code frame", async () => {
     given.length = 0;
     const error = new AggregateError(
       [new Error("first", { cause: new Error("why first") }), "second"],
@@ -87,7 +87,7 @@ describe("errorText", () => {
         " ❯ two failed.ts:1:1",
         "  | its code",
         "",
-        "Caused by errors:",
+        "Caused by:",
         "  Error: first",
         "   ❯ first.ts:1:1",
         "",
@@ -111,11 +111,11 @@ describe("errorText", () => {
         " ❯ top.ts:1:1",
         "  | its code",
         "",
-        "Caused by errors:",
+        "Caused by:",
         "  AggregateError: nested",
         "   ❯ nested.ts:1:1",
         "",
-        "  Caused by errors:",
+        "  Caused by:",
         "    Error: inner",
         "     ❯ inner.ts:1:1",
         "",
@@ -142,7 +142,7 @@ describe("errorText", () => {
         "Caused by: AggregateError: [ECONNREFUSED]",
         " ❯ [ECONNREFUSED].ts:1:1",
         "",
-        "Caused by errors:",
+        "Caused by:",
         "  Error: connect ECONNREFUSED ::1:59321",
         "   ❯ connect ECONNREFUSED ::1:59321.ts:1:1",
         "",
@@ -164,7 +164,7 @@ describe("errorText", () => {
         " ❯ two failed.ts:1:1",
         "  | its code",
         "",
-        "Caused by errors:",
+        "Caused by:",
         "  Error: first",
         "   ❯ first.ts:1:1",
         "",
@@ -197,7 +197,7 @@ describe("errorText", () => {
         " ❯ loop.ts:1:1",
         "  | its code",
         "",
-        "Caused by errors:",
+        "Caused by:",
         "  Error: first",
         "   ❯ first.ts:1:1",
         "",
@@ -211,6 +211,47 @@ describe("errorText", () => {
     );
     expect(await errorText(top, print)).toContain(
       "  Caused by: Error: top [Circular]",
+    );
+  });
+
+  test("an AggregateError told by the original (its copy has no class): a subclass's members printed, its empty message its fallback", async () => {
+    class ValidationError extends AggregateError {
+      constructor(errors: unknown[], message: string) {
+        super(errors, message);
+        this.name = "ValidationError";
+      }
+    }
+    expect(
+      await errorText(
+        new ValidationError([new Error("first")], "invalid"),
+        print,
+      ),
+    ).toBe(
+      [
+        "ValidationError: invalid",
+        " ❯ invalid.ts:1:1",
+        "  | its code",
+        "",
+        "Caused by:",
+        "  Error: first",
+        "   ❯ first.ts:1:1",
+      ].join("\n"),
+    );
+    given.length = 0;
+    await errorText(new ValidationError([], ""), print);
+    expect(Reflect.get(firstGiven(), "message")).toBe("0 errors");
+  });
+
+  test("a member or a cause that isn't an error: as Vitest's `inspect` writes it (a cycle, a BigInt), text as it is", async () => {
+    const cyclic: Record<string, unknown> = { a: 1 };
+    cyclic.self = cyclic;
+    expect(
+      await errorText(
+        new AggregateError([cyclic, { n: 1n }, "boom"], "values"),
+        print,
+      ),
+    ).toMatch(
+      /\n\nCaused by:\n {2}\{ a: 1, self: \[Circular\] \}\n\n {2}\{ n: 1n \}\n\n {2}boom$/,
     );
   });
 
@@ -284,9 +325,7 @@ describe("detailsText", () => {
         }),
         print,
       ),
-    ).toBe(
-      "Caused by errors:\n  Error: first\n   ❯ first.ts:1:1\n\nCaused by: why",
-    );
+    ).toBe("Caused by:\n  Error: first\n   ❯ first.ts:1:1\n\nCaused by: why");
     expect(await detailsText(new Error("alone"), print)).toBe("");
     expect(await detailsText("not an error", print)).toBe("");
   });

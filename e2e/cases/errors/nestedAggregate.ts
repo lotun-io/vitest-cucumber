@@ -29,11 +29,13 @@ Feature: Nested
   expect: [
     expect.vitest(
       expect.testErrors("Nested > Nested AggregateErrors", [
-        "top\n\nCaused by errors:\n  AggregateError: nested\n  Error: outer",
-        "nested\n\nCaused by errors:\n  Error: inner",
+        "top",
+        "nested",
         "inner",
         "outer",
       ]),
+      expect.output("Caused by: \n  AggregateError: nested\n  Error: outer\n"),
+      expect.output("Caused by: \n  Error: inner\n"),
       expect.output("Caused by: Error: why outer"),
     ),
     expect.storybook.ui(

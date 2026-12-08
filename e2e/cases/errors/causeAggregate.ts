@@ -35,8 +35,9 @@ Feature: Cause
         "connect ECONNREFUSED ::1:59321",
         "connect ECONNREFUSED 127.0.0.1:59321",
       ]),
+      expect.output("Caused by: AggregateError: [ECONNREFUSED]\n"),
       expect.output(
-        "Caused by: AggregateError: [ECONNREFUSED]\n\nCaused by errors:\n  Error: connect ECONNREFUSED ::1:59321\n  Error: connect ECONNREFUSED 127.0.0.1:59321\n",
+        "Caused by: \n  Error: connect ECONNREFUSED ::1:59321\n  Error: connect ECONNREFUSED 127.0.0.1:59321\n",
       ),
       expect.outputWithout("Serialized Error: { errors"),
     ),

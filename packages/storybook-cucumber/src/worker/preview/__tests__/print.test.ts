@@ -1,6 +1,7 @@
+import type { ChainPrinter } from "@lotun/vitest-cucumber/internal/platform";
 import { expect, test } from "vitest";
 import { withDetails } from "../details.ts";
-import { rawPrinter } from "../print.ts";
+import { diffedPrinter, rawPrinter } from "../print.ts";
 
 const v8Frames = [
   "    at Object.<anonymous> (http://localhost:6006/assets/steps-D1.js:1:200)",
@@ -62,10 +63,53 @@ test("a static build's AggregateError (no stack): its members printed by the pag
     "the scenario failed with 2 errors",
   );
   error.stack = "";
-  await withDetails(error, rawPrinter);
-  expect(error.message).toMatch(
-    /^the scenario failed with 2 errors\n\nCaused by errors:\n {2}Error: first\n {6}at Object\.<anonymous> \(http:\/\/localhost:6006\/assets\/steps-D1\.js:1:200\)\n/,
+  const thrown = (await withDetails(error, rawPrinter)) as Error;
+  expect(thrown.message).toMatch(
+    /^the scenario failed with 2 errors\n\nCaused by:\n {2}Error: first\n {6}at Object\.<anonymous> \(http:\/\/localhost:6006\/assets\/steps-D1\.js:1:200\)\n/,
   );
-  expect(error.message).toContain("\n\n  Error: the After hook failed\n");
-  expect(error.stack).toBe("");
+  expect(thrown.message).toContain("\n\n  Error: the After hook failed\n");
+  expect(thrown.stack).toBe("");
+  expect(error.message).toBe("the scenario failed with 2 errors");
+});
+
+test("the preview's printing: each error's diff made in the page from its values (`diffOf`), the printer given the diff and no values (the dev server gets JSON); the user's errors untouched", async () => {
+  const assertion = () =>
+    Object.assign(new Error("expected 2 to be 3"), {
+      name: "AssertionError",
+      actual: new Set([2]),
+      expected: new Set([3]),
+      showDiff: true,
+    });
+  const member = assertion();
+  const cause = assertion();
+  const error = new AggregateError(
+    [member, new Error("plain")],
+    "the scenario failed with 2 errors",
+    { cause },
+  );
+  error.stack = "";
+  const given: object[] = [];
+  const print: ChainPrinter = (each, options) => {
+    for (let link: unknown = each; typeof link === "object" && link;) {
+      given.push({ ...link });
+      link = Reflect.get(link, "cause");
+    }
+    return rawPrinter(each, options);
+  };
+  const { message } = (await withDetails(error, diffedPrinter(print))) as Error;
+  expect(message).toMatch(
+    /\n {2}AssertionError: expected 2 to be 3\n[^]*\n\n {2}- Expected\n {2}\+ Received\n\n {2} {2}Set \{\n {2}- {3}3,\n {2}\+ {3}2,\n {2} {2}\}\n/,
+  );
+  expect(message).toMatch(
+    /\n\nCaused by: AssertionError: expected 2 to be 3\n[^]*\n\n- Expected\n\+ Received\n\n {2}Set \{\n- {3}3,\n\+ {3}2,\n {2}\}\n/,
+  );
+  expect(
+    given.flatMap((each) =>
+      ["actual", "expected", "showDiff"].filter((key) => key in each),
+    ),
+  ).toEqual([]);
+  for (const original of [member, cause]) {
+    expect("diff" in original).toBe(false);
+    expect(original.actual).toBeInstanceOf(Set);
+  }
 });

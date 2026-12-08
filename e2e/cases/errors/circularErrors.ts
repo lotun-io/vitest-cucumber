@@ -37,9 +37,12 @@ Feature: Circular
       expect.output("Caused by: Error: the cart didn't load\n"),
       expect.output("Caused by: Error: the order failed [Circular]\n"),
       expect.testErrors("Circular > A cyclic AggregateError", [
-        "loop\n\nCaused by errors:\n  Error: first\n  AggregateError: loop [Circular]",
+        "loop",
         "first",
       ]),
+      expect.output(
+        "Caused by: \n  Error: first\n  AggregateError: loop [Circular]\n",
+      ),
       expect.outputWithout("RangeError"),
     ),
     expect.storybook.ui(

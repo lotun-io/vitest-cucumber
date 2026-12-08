@@ -3,11 +3,7 @@
 // (`./vitest/storyHost.ts`) runs a step's code as a step of the story (`aroundStep`: Storybook's
 // Interactions panel). One instance per page: every import resolves to this file. Browser-safe.
 
-import {
-  hasDiff,
-  shownFailure,
-  withDiffs,
-} from "@lotun/vitest-cucumber/internal/platform";
+import { copyOf, shownFailure } from "@lotun/vitest-cucumber/internal/platform";
 
 /** Storybook's `mount`: renders the story (the renderer's arguments, e.g. React's element, or none). */
 type StoryMount = (...args: unknown[]) => Promise<unknown>;
@@ -99,41 +95,23 @@ const storyStepOf = (play: Play | undefined) => {
 };
 
 /**
- * Error `error` as Storybook's `step` gets it: if it has its diff, a stand-in (its prototype, its
- * own properties, `callId` among them, its stack by value) without `expected`, `actual` and
- * `showDiff`. The instrumenter gives an `AssertionError` that passes an instrumented call to
- * `processError` again, which would diff the text the first pass left (`Expected: "3"`) on the
- * user's error; with neither value it keeps the diff.
+ * What Storybook's `step` gets for a step's error `error`: its copy (`copyOf`, the one every printer
+ * prints from) as an `Error` (the instrumenter handles nothing else). Never the error itself: at
+ * each instrumented call the instrumenter runs `processError` on an `AssertionError` (its diff and
+ * its values' text written on it, its cause replaced by a copy) and writes a nested step's `callId`
+ * on any error, and the error is still the run's failure (a story test's host copies it after:
+ * Vitest's diff, with the project's `test.diff`). On the copy it diffs the original values (the
+ * copy's), or keeps a diff Storybook's `expect` made, the copy then without the values it would
+ * diff again (`Expected: "3"`).
  */
-const undiffable = (error: object): object => {
-  if (!hasDiff(error)) {
-    return error;
-  }
-  const descriptors: PropertyDescriptorMap =
-    Object.getOwnPropertyDescriptors(error);
-  delete descriptors.expected;
-  delete descriptors.actual;
-  delete descriptors.showDiff;
-  const standIn: object = Object.create(
-    Object.getPrototypeOf(error) as object | null,
-    descriptors,
-  );
-  // V8's `stack` is an accessor that answers only on its error, Firefox's is the prototype's.
-  Object.defineProperty(standIn, "stack", {
-    value: Reflect.get(error, "stack"),
-    writable: true,
-    configurable: true,
-  });
-  return standIn;
-};
+const stepError = (error: object): Error =>
+  Object.assign(new Error(), copyOf(error).copy);
 
 /**
  * A step's code, as a step of the running story (the runtime's `aroundTestStep`): the Interactions
  * panel shows the Gherkin step, its own interactions nested in it, failed if its code failed (its
  * error as the plugin shows it, `shownFailure`, thrown in the story's step, which marks it; the
- * runtime has its outcome already). Its assertions' diffs are made first (`withDiffs`: a story
- * test's host and the preview print them from the error), and the step's thrown error can't be
- * diffed again (`undiffable`).
+ * runtime has its outcome already), as its copy (`stepError`: the error itself untouched).
  * Storybook's instrumented `step` doesn't give back its function's result: it's kept here.
  */
 export const aroundStep = async <T extends { failure?: { value: unknown } }>(
@@ -151,10 +129,9 @@ export const aroundStep = async <T extends { failure?: { value: unknown } }>(
     await step(label, async () => {
       const outcome = await once();
       if (outcome.failure) {
-        withDiffs(outcome.failure.value);
         // The error the plugin shows: Storybook's instrumenter marks a step failed only for an
         // Error (`throw "boom"` would leave it active).
-        throw undiffable(shownFailure(outcome.failure.value, { text: label }));
+        throw stepError(shownFailure(outcome.failure.value, { text: label }));
       }
     });
   } catch (error) {

@@ -16,13 +16,14 @@ Feature: Aggregate
   expect: [
     expect.vitest(
       expect.testErrors("Aggregate > Two failed", [
-        "two failed\n\nCaused by errors:\n  Error: first\n  Error: second",
+        "two failed",
         "first",
         "second",
       ]),
       expect.output(
-        "AggregateError: two failed\n\nCaused by errors:\n  Error: first\n  Error: second\n ❯ features/aggregate.feature:4:5\n",
+        "AggregateError: two failed\n ❯ features/aggregate.feature:4:5\n",
       ),
+      expect.output("Caused by: \n  Error: first\n  Error: second\n"),
       expect.output("Error: first\n ❯ features/aggregate.feature:4:5\n"),
       expect.output("Error: second\n ❯ features/aggregate.feature:4:5\n"),
     ),

@@ -14,18 +14,23 @@ const thrownOf = (value: unknown): Record<string, unknown>[] => {
 const messagesOf = (thrown: Record<string, unknown>[]) =>
   thrown.map(({ message }) => message);
 
-test("an AggregateError's members at every depth: each a failure, depth first, each copy listing its members", () => {
+/** `error`'s cause, as a record. */
+const causeOf = (error: Record<string, unknown> | undefined) =>
+  error?.cause as Record<string, unknown> | undefined;
+
+/** The list an AggregateError's copy has as its cause: its message. */
+const listOf = (error: Record<string, unknown> | undefined) =>
+  causeOf(error)?.message;
+
+test("an AggregateError's members at every depth: each a failure, depth first, each copy's cause the list of its members", () => {
   const error = new AggregateError(
     [new AggregateError([new Error("inner")], "nested"), new Error("outer")],
     "top",
   );
   const thrown = thrownOf(error);
-  expect(messagesOf(thrown)).toEqual([
-    "top\n\nCaused by errors:\n  AggregateError: nested\n  Error: outer",
-    "nested\n\nCaused by errors:\n  Error: inner",
-    "inner",
-    "outer",
-  ]);
+  expect(messagesOf(thrown)).toEqual(["top", "nested", "inner", "outer"]);
+  expect(listOf(thrown[0])).toBe("\n  AggregateError: nested\n  Error: outer");
+  expect(listOf(thrown[1])).toBe("\n  Error: inner");
   expect(thrown.some((copy) => "errors" in copy)).toBe(false);
   expect(thrown.every((copy) => !(copy instanceof AggregateError))).toBe(true);
   expect(
@@ -35,7 +40,23 @@ test("an AggregateError's members at every depth: each a failure, depth first, e
   ).toBe(true);
 });
 
-test("a cause that's an AggregateError: it stays the cause, listing its members, which follow as failures", () => {
+test("the list: a cause without a name (Vitest prints it `Caused by:`) nor frames, the AggregateError's own cause after it; its copy's stack as it was", () => {
+  const why = new Error("why");
+  const [head] = thrownOf(
+    new AggregateError([new Error("first")], "two failed", { cause: why }),
+  );
+  const list = causeOf(head);
+  expect(list).toEqual({
+    message: "\n  Error: first",
+    stack: "",
+    cause: expect.objectContaining({ message: "why" }),
+  });
+  expect(String(head?.stack)).toMatch(
+    /^AggregateError: two failed\n {4}at .*cart\.feature:4:5\)?\n {4}at /,
+  );
+});
+
+test("a cause that's an AggregateError: it stays the cause, its list its cause, its members failures after its error", () => {
   const refused = new AggregateError(
     [
       new Error("connect ECONNREFUSED ::1:59321"),
@@ -50,47 +71,18 @@ test("a cause that's an AggregateError: it stays the cause, listing its members,
     "connect ECONNREFUSED ::1:59321",
     "connect ECONNREFUSED 127.0.0.1:59321",
   ]);
-  const cause = thrown[0]?.cause as Record<string, unknown>;
-  expect(cause.message).toBe(
-    "[ECONNREFUSED]\n\nCaused by errors:\n  Error: connect ECONNREFUSED ::1:59321\n  Error: connect ECONNREFUSED 127.0.0.1:59321",
+  const cause = causeOf(thrown[0]);
+  expect(cause?.message).toBe("[ECONNREFUSED]");
+  expect(listOf(cause)).toBe(
+    "\n  Error: connect ECONNREFUSED ::1:59321\n  Error: connect ECONNREFUSED 127.0.0.1:59321",
   );
-  expect("errors" in cause).toBe(false);
+  expect(cause && "errors" in cause).toBe(false);
 });
 
 test("an AggregateError without a message: its count, then its list", () => {
-  expect(
-    messagesOf(thrownOf(new AggregateError([new Error("a"), new Error("b")]))),
-  ).toEqual([
-    "2 errors\n\nCaused by errors:\n  Error: a\n  Error: b",
-    "a",
-    "b",
-  ]);
-});
-
-test("an AggregateError's copy: a V8 stack's header made `Name: message` again (a reporter printing `stack` shows the list), the step's frame after it; a Firefox or Safari stack left as it is", () => {
-  const [head] = thrownOf(
-    new AggregateError([new Error("first"), new Error("second")], "two failed"),
-  );
-  expect(String(head?.stack)).toMatch(
-    /^AggregateError: two failed\n\nCaused by errors:\n {2}Error: first\n {2}Error: second\n {4}at .*cart\.feature:4:5\)?\n {4}at /,
-  );
-  const refused = new AggregateError([new Error("refused")]);
-  Object.assign(refused, { code: "ECONNREFUSED" });
-  const cause = thrownOf(new TypeError("fetch failed", { cause: refused }))[0]
-    ?.cause as Record<string, unknown>;
-  expect(String(cause.stack)).toMatch(
-    /^AggregateError: \[ECONNREFUSED\]\n\nCaused by errors:\n {2}Error: refused\n {4}at /,
-  );
-  // A message that's its name's text: the header made again, not the name replaced.
-  const named = new AggregateError([new Error("first")], "AggregateError");
-  expect(String(thrownOf(named)[0]?.stack)).toMatch(
-    /^AggregateError: AggregateError\n\nCaused by errors:\n {2}Error: first\n {4}at /,
-  );
-  const firefox = new AggregateError([new Error("first")], "two failed");
-  firefox.stack = "@http://localhost/steps.ts:3:9\n";
-  expect(thrownOf(firefox)[0]?.stack).toBe(
-    "@/root/features/cart.feature:4:5\n@http://localhost/steps.ts:3:9\n",
-  );
+  const [head] = thrownOf(new AggregateError([new Error("a"), new Error("b")]));
+  expect(head?.message).toBe("2 errors");
+  expect(listOf(head)).toBe("\n  Error: a\n  Error: b");
 });
 
 test("an AggregateError told by the original (its copy has no class): a subclass with a name of its own, with errors or any values as members, or none; an error with an `errors` array of its own isn't one", () => {
@@ -103,27 +95,21 @@ test("an AggregateError told by the original (its copy has no class): a subclass
   const subclass = thrownOf(
     new ValidationError([new Error("first")], "invalid"),
   );
-  expect(messagesOf(subclass)).toEqual([
-    "invalid\n\nCaused by errors:\n  Error: first",
-    "first",
-  ]);
-  expect(String(subclass[0]?.stack)).toMatch(
-    /^ValidationError: invalid\n\nCaused by errors:\n {2}Error: first\n {4}at /,
-  );
+  expect(messagesOf(subclass)).toEqual(["invalid", "first"]);
+  expect(listOf(subclass[0])).toBe("\n  Error: first");
   const mixed = thrownOf(
     new ValidationError(["boom", new Error("real")], "mixed"),
   );
-  expect(mixed[0]?.message).toBe(
-    "mixed\n\nCaused by errors:\n  boom\n  Error: real",
-  );
-  const empty = thrownOf(new ValidationError([], ""));
-  expect(messagesOf(empty)).toEqual(["0 errors"]);
-  expect("errors" in (empty[0] ?? {})).toBe(false);
+  expect(listOf(mixed[0])).toBe("\n  boom\n  Error: real");
+  const [empty = {}] = thrownOf(new ValidationError([], ""));
+  expect(empty.message).toBe("0 errors");
+  expect(["errors", "cause"].filter((key) => key in empty)).toEqual([]);
   // As a member: listed with its fallback too.
   expect(
-    thrownOf(new AggregateError([new ValidationError([], "")], "top"))[0]
-      ?.message,
-  ).toBe("top\n\nCaused by errors:\n  ValidationError: 0 errors");
+    listOf(
+      thrownOf(new AggregateError([new ValidationError([], "")], "top"))[0],
+    ),
+  ).toBe("\n  ValidationError: 0 errors");
   // A library's validation error (yup's shape): its own error, its `errors` left to Vitest.
   const yup = Object.assign(new Error("2 errors occurred"), {
     name: "ValidationError",
@@ -150,10 +136,22 @@ test("a cyclic cause: cut where it repeats, the repeated error its header and `[
 test("a cyclic member: listed `[Circular]`, not spread again", () => {
   const error = new AggregateError([new Error("first")], "loop");
   error.errors.push(error);
-  expect(messagesOf(thrownOf(error))).toEqual([
-    "loop\n\nCaused by errors:\n  Error: first\n  AggregateError: loop [Circular]",
-    "first",
-  ]);
+  const thrown = thrownOf(error);
+  expect(messagesOf(thrown)).toEqual(["loop", "first"]);
+  expect(listOf(thrown[0])).toBe(
+    "\n  Error: first\n  AggregateError: loop [Circular]",
+  );
+});
+
+test("a member that isn't an error: listed as Vitest's `inspect` writes it (a cycle, a BigInt), text as it is", () => {
+  const cyclic: Record<string, unknown> = { a: 1 };
+  cyclic.self = cyclic;
+  const [head] = thrownOf(
+    new AggregateError([cyclic, { n: 1n }, "boom"], "values"),
+  );
+  expect(listOf(head)).toBe(
+    "\n  { a: 1, self: [Circular] }\n  { n: 1n }\n  boom",
+  );
 });
 
 test("a member shared by two aggregates: listed in both, spread once", () => {
@@ -167,8 +165,8 @@ test("a member shared by two aggregates: listed in both, spread once", () => {
   expect(
     messagesOf(thrown).filter((message) => message === "shared"),
   ).toHaveLength(1);
-  expect(messagesOf(thrown)).toContain(
-    "b\n\nCaused by errors:\n  Error: shared",
+  expect(listOf(thrown.find(({ message }) => message === "b"))).toBe(
+    "\n  Error: shared",
   );
 });
 

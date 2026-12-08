@@ -61,7 +61,7 @@ test("the printed text: no colors, its first line's name left out, its end trimm
   );
 });
 
-test("an AggregateError cause: Vitest prints the chain down to it, then each member without a code frame, under `Caused by errors:`", async () => {
+test("an AggregateError cause: Vitest prints the chain down to it, then each member without a code frame, under `Caused by:`", async () => {
   const calls: { error: unknown; showCodeFrame: boolean }[] = [];
   const vitest = {
     logger: {
@@ -90,7 +90,7 @@ test("an AggregateError cause: Vitest prints the chain down to it, then each mem
       "",
       "Caused by: AggregateError: two folders failed",
       "",
-      "Caused by errors:",
+      "Caused by:",
       "  Error: EACCES: features/a",
       "",
       "  Error: EACCES: features/b",
