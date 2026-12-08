@@ -55,19 +55,25 @@ export interface RuntimeEnvironment {
    */
   defaultTimeouts?: { test: number; hook: number };
   /**
-   * Runs a definition's code inside `around`, if the host has it (e.g. a step of a host's own
-   * report): a step's (`label` its text as the feature file reads, keyword included) or a BeforeAll
-   * or AfterAll hook's (`BeforeAll`, `AfterAll`). A case or step hook's isn't. `run` gives the
-   * definition's outcome, its `failure` the real error, if it failed (`../runner/userCode.ts`).
+   * Runs a step's code inside it, if the host has it (e.g. a step of a host's own report): `label`
+   * the step's text as the feature file reads, keyword included. A case or step hook's code isn't.
    */
-  around?<T extends { failure?: { value: unknown } }>(
-    label: string,
-    run: () => Promise<T>,
-  ): Promise<T>;
+  aroundTestStep?: Around;
+  /** Runs a BeforeAll or AfterAll hook's code inside it, if the host has it: `label` `BeforeAll`, `AfterAll`. */
+  aroundTestRunHook?: Around;
 }
+
+/**
+ * Runs a definition's code (`run`, which gives its outcome, its `failure` the real error if it
+ * failed: `../runner/userCode.ts`) inside the host's own (`label` names it), giving its outcome back.
+ */
+export type Around = <T extends { failure?: { value: unknown } }>(
+  label: string,
+  run: () => Promise<T>,
+) => Promise<T>;
 
 /** What the runtime runs with: the host's settings, the defaults for the rest. */
 export interface ResolvedEnvironment
   extends
-    Required<Omit<RuntimeEnvironment, "around">>,
-    Pick<RuntimeEnvironment, "around"> {}
+    Required<Omit<RuntimeEnvironment, "aroundTestStep" | "aroundTestRunHook">>,
+    Pick<RuntimeEnvironment, "aroundTestStep" | "aroundTestRunHook"> {}

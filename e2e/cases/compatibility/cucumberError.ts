@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { fileError, output, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { compatible } from "../configs.ts";
 
 export default testCase({
@@ -20,11 +20,13 @@ Feature: Any
 `,
   },
   expect: [
-    tests({ "Any > One": "skipped" }),
-    fileError(
-      "features/any.feature",
-      "features/support/steps.ts:4: Invalid first argument: should be a string or regular expression",
+    expect.vitest(
+      expect.tests({ "Any > One": "skipped" }),
+      expect.fileError(
+        "features/any.feature",
+        "features/support/steps.ts:4: Invalid first argument: should be a string or regular expression",
+      ),
+      expect.output("      4| Given(42, function () {});\n       | ^"),
     ),
-    output("      4| Given(42, function () {});\n       | ^"),
   ],
 });

@@ -2,8 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 import { Cart } from "./Cart";
 
-// The cart's stories: its features (`features/cart/`) run their scenarios on them, and its docs
-// page lists those features under the stories (`.storybook/DocsPage.tsx`).
+// The cart's stories: its features (`features/cart/`) run their scenarios on them.
 const meta = {
   title: "Shop/Cart",
   component: Cart,

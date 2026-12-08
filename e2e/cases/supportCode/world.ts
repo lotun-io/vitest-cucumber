@@ -1,5 +1,5 @@
-import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { testCase, withExpect } from "../../utils/cases.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { api } from "./_meta.ts";
 
 export default testCase({
@@ -11,7 +11,7 @@ export default testCase({
     return { items: [] as string[], parameters };
   },
 }`),
-    "features/steps/steps.ts": `
+    "features/steps/steps.ts": withExpect(`
 import { expect } from "vitest";
 import { Given, Then } from "../support/api.ts";
 
@@ -22,7 +22,7 @@ Then("the cart holds {string}", (world, items) => {
   expect(world.items.join(", ")).toBe(items);
   expect(world.parameters).toEqual({});
 });
-`,
+`),
     "features/world.feature": `
 Feature: World
 
@@ -36,9 +36,23 @@ Feature: World
 `,
   },
   expect: [
-    tests({
-      "World > One": "passed",
-      "World > Another, with a World of its own": "passed",
-    }),
+    expect.vitest(
+      expect.tests({
+        "World > One": "passed",
+        "World > Another, with a World of its own": "passed",
+      }),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-world--one": {
+          status: "passed",
+          steps: ["✓ Given I add an apple", '✓ Then the cart holds "apple"'],
+        },
+        "empty-feature-world--another-with-a-world-of-its-own": {
+          status: "passed",
+          steps: ["✓ Given I add an orange", '✓ Then the cart holds "orange"'],
+        },
+      }),
+    ),
   ],
 });

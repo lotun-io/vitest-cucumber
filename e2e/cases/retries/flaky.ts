@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests, written } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { retried } from "../configs.ts";
 import { logModule, steps, support } from "./_meta.ts";
 
@@ -21,22 +21,24 @@ Feature: Cart
 `,
   },
   expect: [
-    tests({
-      "Cart > Flaky": "passed",
-      "Cart > Broken": {
-        state: "failed",
-        error: "broken: attempt 3 failed",
-      },
-    }),
-    written(
-      "log.txt",
-      `
+    expect.vitest(
+      expect.tests({
+        "Cart > Flaky": "passed",
+        "Cart > Broken": {
+          state: "failed",
+          error: "broken: attempt 3 failed",
+        },
+      }),
+      expect.written(
+        "log.txt",
+        `
 flaky 1
 flaky 2
 broken 1
 broken 2
 broken 3
 `,
+      ),
     ),
   ],
 });

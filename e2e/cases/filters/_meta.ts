@@ -3,6 +3,7 @@ import { meta } from "../../utils/cases.ts";
 export default meta({
   description:
     "Vitest's filters on feature files: `file:line` at a scenario's, an example's, an outline's or a\nrule's line, `-t`, `--tags-filter`, and `vitest list` with each.",
+  modes: ["node", "browser", "storybook"],
 });
 
 // The files its cases share: a cart's scenarios, an outline and a rule (its lines: Adding 5,

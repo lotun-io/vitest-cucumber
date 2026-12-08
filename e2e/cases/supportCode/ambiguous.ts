@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { api } from "./_meta.ts";
 
 export default testCase({
@@ -20,8 +20,22 @@ Feature: Ambiguous
 `,
   },
   expect: [
-    tests({
-      "Ambiguous > Two matches": { state: "failed", error: "Ambiguous steps:" },
-    }),
+    expect.vitest(
+      expect.tests({
+        "Ambiguous > Two matches": {
+          state: "failed",
+          error: "Ambiguous steps:",
+        },
+      }),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-ambiguous--two-matches": {
+          status: "failed",
+          steps: [],
+          error: "Ambiguous steps:",
+        },
+      }),
+    ),
   ],
 });

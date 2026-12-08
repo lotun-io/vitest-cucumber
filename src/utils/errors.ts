@@ -1,6 +1,8 @@
 // The plugin's own errors: the one place that writes the plugin's prefix (every sentence the plugin
 // writes: config, feature file, support code, a run's, a bug's; never a user's error, a thrown
-// value's step text or a summary), the places an error is about, a bug's report link. An error's
+// value's step text or a summary), the places an error is about, a bug's report link. A package
+// built on the plugin (Storybook's addon, `@lotun/storybook-cucumber`) writes its own errors here
+// too, its name theirs (`owner`): the user reads which package to look at. An error's
 // frames: the user's call's (its recorded stack: Vitest's code frame of the call), else none when it
 // names places (a multi-place error: no frame is the right one), else where it's made (a config
 // error: Vite's loading; a bug: its own). The runtime's errors (`RuntimeError`) become the plugin's
@@ -9,36 +11,48 @@
 import type { Place, RuntimeError } from "@lotun/cucumber-runtime";
 import { framesOf } from "./stackFrames.ts";
 
-const prefix = "[@lotun/vitest-cucumber] ";
+/** The plugin's package: an error's owner unless it says another. */
+const plugin = "@lotun/vitest-cucumber";
+
+/** An owner's prefix: its name in brackets. */
+const prefixOf = (owner: string) => `[${owner}] `;
+
+/** The prefix of the plugin's and of every package built on it (their scope's). */
+const ownPrefix = /^\[@lotun\/[a-z-]+\] /;
 
 /** Where the plugin's bugs are reported. */
 const issues = "https://github.com/lotun-io/vitest-cucumber/issues";
 
 /**
- * The plugin's message: `message`'s first line (its sentence) after the plugin's name, `ending`
- * after it; its other lines (a reason someone else wrote: a parser's, cucumber's) each indented
- * under it, as its places are.
+ * `owner`'s message: `message`'s first line (its sentence) after the owner's name, `ending` after
+ * it; its other lines (a reason someone else wrote: a parser's, cucumber's) each indented under it,
+ * as its places are.
  */
-const messageOf = (message: string, ending = "") => {
+const messageOf = (owner: string, message: string, ending = "") => {
   const [sentence = "", ...rest] = message.split("\n");
   return [
-    `${prefix}${sentence}${ending}`,
+    `${prefixOf(owner)}${sentence}${ending}`,
     ...rest.map((line) => `  ${line}`),
   ].join("\n");
 };
 
-/** Whether `error` is the plugin's own (its message after the plugin's name). */
+/**
+ * Whether `error` is the plugin's own, or a package's built on it (its message after its name),
+ * not a bug.
+ */
 export const isPluginError = (error: unknown): error is Error =>
-  error instanceof Error && error.message.startsWith(prefix);
+  error instanceof Error && ownPrefix.test(error.message);
 
-/** The plugin's message: `message` after its name (`messageOf`). */
-export const pluginMessage = (message: string) => messageOf(message);
+/** `owner`'s message (the plugin's unless it says another): `message` after its name. */
+export const pluginMessage = (message: string, owner = plugin) =>
+  messageOf(owner, message);
 
-/** The plugin's message for a bug of its own: `message`, its sentence asking to report it. */
-export const internalMessage = (message: string) =>
+/** `owner`'s message for a bug of its own: `message`, its sentence asking to report it. */
+export const internalMessage = (message: string, owner = plugin) =>
   messageOf(
+    owner,
     message,
-    ` (a bug in @lotun/vitest-cucumber, please report it at ${issues})`,
+    ` (a bug in ${owner}, please report it at ${issues})`,
   );
 
 /** What a place's `what` says in the plugin's words: a call's method, as the user wrote it. */
@@ -83,18 +97,26 @@ export interface PluginErrorOptions {
   stack?: string;
   /** A bug of the plugin's: its message asks to report it. */
   internal?: boolean;
+  /** The package whose error it is, its name the message's prefix. Default: the plugin's. */
+  owner?: string;
 }
 
 /**
- * An error of the plugin's: `message` after its name (`pluginMessage`; a bug's, `internalMessage`:
- * its sentence its first line, a reason on the lines after it), then its places (`at`); its frames
- * `stack`'s, else as `PluginErrorOptions["stack"]` says.
+ * An error of the plugin's, or of `owner`: `message` after its name (`pluginMessage`; a bug's,
+ * `internalMessage`: its sentence its first line, a reason on the lines after it), then its places
+ * (`at`); its frames `stack`'s, else as `PluginErrorOptions["stack"]` says.
  */
 export const pluginError = (
   message: string,
-  { cause, at = [], stack, internal = false }: PluginErrorOptions = {},
+  {
+    cause,
+    at = [],
+    stack,
+    internal = false,
+    owner = plugin,
+  }: PluginErrorOptions = {},
 ) => {
-  const text = `${internal ? internalMessage(message) : pluginMessage(message)}${
+  const text = `${internal ? internalMessage(message, owner) : pluginMessage(message, owner)}${
     at.length > 0 ? placesText(at) : ""
   }`;
   const error = new Error(text, cause === undefined ? undefined : { cause });

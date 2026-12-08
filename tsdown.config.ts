@@ -10,8 +10,7 @@ const {
 
 /**
  * The source of each export's declarations: the exports with a `types` condition
- * (`./dist/<path>.d.mts`, made from `src/<path>.ts`). An export without one gets none: Storybook's
- * preset, which only Storybook loads, as JavaScript (as Storybook's addon template exports its own).
+ * (`./dist/<path>.d.mts`, made from `src/<path>.ts`). An export without one gets none.
  */
 const typedEntries = Object.entries(publishConfig.exports).flatMap(
   ([subpath, { types }]) => {
@@ -44,9 +43,5 @@ export default defineConfig([
     copy: [{ from: "src/types/*.d.mts", to: "dist/types" }],
     sourcemap: true,
     unbundle: true,
-    // No constant inlined across modules: the preview's support module (a placeholder whose code the
-    // preset serves, `worker/storybook/preview/support.ts`) must stay a real import, its values read
-    // where they're used (inlined, the page never sees the served code).
-    inputOptions: { optimization: { inlineConst: false } },
   },
 ]);

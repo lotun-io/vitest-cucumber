@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
@@ -42,11 +42,33 @@ Feature: Hooks
 `,
   }),
   expect: [
-    tests({
-      "Hooks > Smoke": "passed",
-      "Hooks > Smoke and slow": "passed",
-      "Hooks > A wildcard": "passed",
-      "Hooks > None": "passed",
-    }),
+    expect.vitest(
+      expect.tests({
+        "Hooks > Smoke": "passed",
+        "Hooks > Smoke and slow": "passed",
+        "Hooks > A wildcard": "passed",
+        "Hooks > None": "passed",
+      }),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-hooks--smoke": {
+          status: "passed",
+          steps: ['✓ Then the hooks were: "smoke, cart"'],
+        },
+        "empty-feature-hooks--smoke-and-slow": {
+          status: "passed",
+          steps: ['✓ Then the hooks were: "cart"'],
+        },
+        "empty-feature-hooks--a-wildcard": {
+          status: "passed",
+          steps: ['✓ Then the hooks were: "cart, ui"'],
+        },
+        "empty-feature-hooks--none": {
+          status: "passed",
+          steps: ['✓ Then the hooks were: ""'],
+        },
+      }),
+    ),
   ],
 });

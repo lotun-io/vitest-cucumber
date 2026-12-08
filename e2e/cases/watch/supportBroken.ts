@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { fileError, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { api, cart, checkout, steps } from "./_meta.ts";
 
 export default testCase({
@@ -13,14 +13,18 @@ throw new Error("no checkout yet");
     "features/cart.feature": cart,
   },
   expect: [
-    tests({ "Cart > Checking out": "skipped" }),
-    fileError("features/cart.feature", "no checkout yet"),
+    expect.vitest(
+      expect.tests({ "Cart > Checking out": "skipped" }),
+      expect.fileError("features/cart.feature", "no checkout yet"),
+    ),
   ],
   watch: [
     {
       file: "features/steps/checkout.ts",
       text: checkout(),
-      expect: [tests({ "Cart > Checking out": "passed" })],
+      expect: [
+        expect.vitest(expect.tests({ "Cart > Checking out": "passed" })),
+      ],
     },
   ],
 });

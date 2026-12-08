@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { output } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { feature, steps } from "./_meta.ts";
 
 export default testCase({
@@ -9,8 +9,13 @@ export default testCase({
     "features/errors.feature": feature,
   },
   expect: [
-    output(
-      /❯ features\/errors\.feature:4:5\n(?: +\d*\|.*\n)*? +4\| +Given a step that fails\n(?: +\d*\|.*\n)+ ❯ .*features\/steps\/steps\.ts:7:13\n/,
+    expect.vitest(
+      expect.output(
+        /❯ features\/errors\.feature:4:5\n(?: +\d*\|.*\n)*? +4\| +Given a step that fails\n(?: +\d*\|.*\n)+ ❯ .*features\/steps\/steps\.ts:7:13\n/,
+      ),
+    ),
+    expect.storybook.build(
+      expect.skipped("a static build's frames are its built assets'"),
     ),
   ],
 });

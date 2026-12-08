@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { steps, support } from "./_meta.ts";
 
 export default testCase({
@@ -28,6 +28,11 @@ Feature: Cart
     { environment: "edge-runtime" },
   ],
   expect: [
-    tests({ "Cart > Adding": "passed", "Cart > Adding again": "passed" }),
+    expect.vitest(
+      expect.tests({
+        "Cart > Adding": "passed",
+        "Cart > Adding again": "passed",
+      }),
+    ),
   ],
 });

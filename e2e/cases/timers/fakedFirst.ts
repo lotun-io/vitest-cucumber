@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { fileError } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { fakedFirst } from "../configs.ts";
 
 export default testCase({
@@ -24,9 +24,11 @@ Feature: Timers
 `,
   },
   expect: [
-    fileError(
-      "features/timers.feature",
-      "[@lotun/vitest-cucumber] timers faked before the plugin's setup file: a step's own timeout can't fire",
+    expect.vitest(
+      expect.fileError(
+        "features/timers.feature",
+        "[@lotun/vitest-cucumber] timers faked before the plugin's setup file: a step's own timeout can't fire",
+      ),
     ),
   ],
 });

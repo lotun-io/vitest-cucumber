@@ -1,5 +1,5 @@
-import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { testCase, withExpect } from "../../utils/cases.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { api } from "./_meta.ts";
 
 export default testCase({
@@ -14,14 +14,14 @@ export default testCase({
     },
   },
 }`),
-    "features/steps/steps.ts": `
+    "features/steps/steps.ts": withExpect(`
 import { expect } from "vitest";
 import { Given } from "../support/api.ts";
 
 Given("a {color} apple", (_world, color) => {
   expect(color).toBe("fruit:red");
 });
-`,
+`),
     "features/types.feature": `
 Feature: Types
 
@@ -29,5 +29,15 @@ Feature: Types
     Given a red apple
 `,
   },
-  expect: [tests({ "Types > A color": "passed" })],
+  expect: [
+    expect.vitest(expect.tests({ "Types > A color": "passed" })),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-types--a-color": {
+          status: "passed",
+          steps: ["✓ Given a red apple"],
+        },
+      }),
+    ),
+  ],
 });

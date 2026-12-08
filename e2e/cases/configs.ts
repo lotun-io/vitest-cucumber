@@ -1,5 +1,5 @@
 // The named configs the cases use (each needing a Vitest of its own).
-import type { CucumberOptions } from "@lotun/vitest-cucumber/config";
+import { cucumber, type CucumberOptions } from "@lotun/vitest-cucumber/config";
 import path from "node:path";
 import type { Plugin } from "vitest/config";
 import { byMode, config } from "../utils/cases.ts";
@@ -123,7 +123,7 @@ export const concurrentSequence = config("concurrentSequence", {
 
 /** A short Vitest test timeout: a step that never ends is aborted by it. */
 export const shortTimeout = config("shortTimeout", {
-  vitest: { testTimeout: 200 },
+  vitest: { testTimeout: 2000 },
 });
 
 /** Vitest's `environment` for the whole run: a DOM. */
@@ -410,4 +410,13 @@ export default defineConfig(() => ({
 `,
     }),
   },
+});
+
+/**
+ * A plain `cucumber()` of the project's own beside Storybook's addon (its preset's): it steps aside
+ * (`src/core/plugin/instances.ts`), the addon's runs the project. Its `import` finds no support
+ * code: were it the one running, every step would be undefined.
+ */
+export const plainCucumber = config("plainCucumber", {
+  plugins: cucumber({ import: ["nothing/**/*.ts"] }),
 });

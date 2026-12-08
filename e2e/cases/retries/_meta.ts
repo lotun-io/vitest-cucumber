@@ -6,6 +6,7 @@ export { logModule };
 export default meta({
   description:
     "Vitest retries a scenario's test (`retry`, or a Gherkin tag's own Vitest definition): each attempt runs the\nscenario again, its hooks and steps, whatever failed it (an undefined or pending step too: cucumber\nwouldn't retry it), its error the last attempt's.",
+  modes: ["node", "browser", "storybook"],
 });
 
 // The files its cases share: a step that passes from a given attempt on, logging each attempt

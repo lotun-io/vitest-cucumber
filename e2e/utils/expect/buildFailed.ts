@@ -1,0 +1,53 @@
+// The check of a `storybook build` that failed (a broken feature: the indexer throws, the build
+// stops; `expect.storybook.build(…)` only, a build failing as a whole): a part of what it printed (`Then
+// storybook build fails with:`, a doc string), or a regular expression it matches (`Then storybook
+// build fails matching:`, `/…/flags`). Compared flat: Storybook prints its messages wrapped to its
+// width behind a `│` gutter (`can't be linked to\n│  stories`), a wrap no different from a line
+// break, so the output's and the text's every run of whitespace and `│` is one space.
+import type { E2ESupport, World } from "../../features/support/world.ts";
+import type { Check } from "../cases.ts";
+import { docString, regexOf } from "../gherkin.ts";
+
+/** `storybook build` failed, its output having `text` (or matching it), both flat. */
+export const buildFailed = (text: string | RegExp): Check<"build"> => ({
+  reads: "build",
+  step:
+    typeof text === "string"
+      ? ["storybook build fails with:", ...docString(text)]
+      : ["storybook build fails matching:", ...docString(String(text))],
+});
+
+/** `text` flat: each run of whitespace and Storybook's `│` gutter one space. */
+const flat = (text: string) => text.replace(/[\s│]+/g, " ").trim();
+
+/** What the failed build printed (it built: the stories it read, as the failure). */
+const failedBuildOf = ({ buildError: output, preview }: World) => {
+  if (output === undefined) {
+    throw new Error(
+      preview
+        ? `storybook build built; its stories: ${[...preview.stories.keys()].join(", ") || "none"}`
+        : "no build before this step (`When I build its Storybook`)",
+    );
+  }
+  return { output, flatOutput: flat(output) };
+};
+
+export const defineBuildFailed = ({ Then }: E2ESupport) => {
+  Then("storybook build fails with:", (world, { docString: text }) => {
+    const { output, flatOutput } = failedBuildOf(world);
+    if (!flatOutput.includes(flat(text ?? ""))) {
+      throw new Error(
+        `storybook build's output doesn't have:\n${text ?? ""}\n\nits output:\n${output}`,
+      );
+    }
+  });
+  Then("storybook build fails matching:", (world, { docString: text }) => {
+    const { output, flatOutput } = failedBuildOf(world);
+    const regex = regexOf(text ?? "");
+    if (!regex.test(flatOutput)) {
+      throw new Error(
+        `storybook build's output doesn't match ${String(regex)}\n\nits output:\n${output}`,
+      );
+    }
+  });
+};

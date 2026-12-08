@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { testError } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { steps } from "./_meta.ts";
 
 export default testCase({
@@ -17,9 +17,10 @@ Feature: Undefined
 `,
   },
   expect: [
-    testError(
-      "Undefined > Nobody defined them",
-      `And a step nobody defined
+    expect.vitest(
+      expect.testError(
+        "Undefined > Nobody defined them",
+        `And a step nobody defined
 
 Undefined steps:
   And a step nobody defined
@@ -43,6 +44,17 @@ When("I add {float} items:", (world, float, { dataTable }) => {
   return "pending";
 });
 `,
+      ),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-undefined--nobody-defined-them": {
+          status: "failed",
+          steps: ["✓ Given the total is 3"],
+          error:
+            "And a step nobody defined\n\nUndefined steps:\n  And a step nobody defined\n  When I add 2 items:\n    | apple |\n\nYou can implement missing steps with the snippets below:",
+        },
+      }),
     ),
   ],
 });

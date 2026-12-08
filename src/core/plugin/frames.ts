@@ -30,6 +30,9 @@ const packageFolder = (name: string) => {
 /** This package's folder (this module: `src/core/plugin/`, or `dist/core/plugin/` once built). */
 const ownFolder = fileURLToPath(new URL("../../../", import.meta.url));
 
+/** A folder as `internalFolders` has it: with `/`, ending with one. */
+const folderPrefix = (folder: string) => `${slash(folder).replace(/\/$/, "")}/`;
+
 /** The internal folders, each with `/` and ending with one. */
 export const internalFolders = [
   path.join(ownFolder, "src"),
@@ -43,12 +46,17 @@ export const internalFolders = [
   ].map(packageFolder),
 ]
   .filter((folder) => folder !== undefined)
-  .map((folder) => `${slash(folder).replace(/\/$/, "")}/`);
+  .map((folder) => folderPrefix(folder));
 
-/** Whether `file` (a frame's) is internal. */
-export const isInternalFile = (file: string) => {
+/** Whether `file` (a frame's) is internal: in the plugin's folders, or in one of `others`. */
+export const isInternalFile = (
+  file: string,
+  others: readonly string[] = [],
+) => {
   const slashed = slash(file);
-  return internalFolders.some((folder) => slashed.startsWith(folder));
+  return [...internalFolders, ...others.map(folderPrefix)].some((folder) =>
+    slashed.startsWith(folder),
+  );
 };
 
 /** Vitest's frame filter (its `onStackTrace` option). */
@@ -56,13 +64,14 @@ type FrameFilter = NonNullable<TestProject["config"]["onStackTrace"]>;
 
 /**
  * The project's `onStackTrace`: the user's own first (its `false` leaves a frame out), then, if
- * `filtering`, ours. Vitest asks frame by frame, in order, once per error, so each error has a
+ * `filtering`, ours (a plugin built on this one's folder, `others`, internal too). Vitest asks frame by frame, in order, once per error, so each error has a
  * state: `open` (only the user's frames so far), `cut` (past the first internal one, or a feature
  * file's below the first), `keep` (its first frame was internal).
  */
 export const frameFilterOf = (
   onStackTrace: FrameFilter | undefined,
   filtering: boolean,
+  others: readonly string[] = [],
 ): FrameFilter => {
   const states = new WeakMap<object, "open" | "cut" | "keep">();
   return (error, frame) => {
@@ -77,7 +86,7 @@ export const frameFilterOf = (
       return state === "keep";
     }
     const internal =
-      isInternalFile(frame.file) ||
+      isInternalFile(frame.file, others) ||
       (state === "open" && isFeatureFile(frame.file));
     if (!internal) {
       states.set(error, "open");

@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 
 export default testCase({
   name: "without compatibility, none of cucumber's parallel workers' environment variables is set",
@@ -23,5 +23,5 @@ Feature: A
     Given the worker's environment
 `,
   },
-  expect: [tests({ "A > Reading": "passed" })],
+  expect: [expect.vitest(expect.tests({ "A > Reading": "passed" }))],
 });

@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { compatibleTwoWorkers } from "../configs.ts";
 
 const feature = (name: string) => `
@@ -27,10 +27,12 @@ Given("the worker's environment", () => {
     "features/c.feature": feature("C"),
   },
   expect: [
-    tests({
-      "A > Reading": "passed",
-      "B > Reading": "passed",
-      "C > Reading": "passed",
-    }),
+    expect.vitest(
+      expect.tests({
+        "A > Reading": "passed",
+        "B > Reading": "passed",
+        "C > Reading": "passed",
+      }),
+    ),
   ],
 });

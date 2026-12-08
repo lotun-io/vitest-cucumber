@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { output, testErrors } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { steps } from "./_meta.ts";
 
 export default testCase({
@@ -14,9 +14,26 @@ Feature: Aggregate
 `,
   },
   expect: [
-    testErrors("Aggregate > Two failed", ["two failed", "first", "second"]),
-    output("AggregateError: two failed\n ❯ features/aggregate.feature:4:5\n"),
-    output("Error: first\n ❯ features/aggregate.feature:4:5\n"),
-    output("Error: second\n ❯ features/aggregate.feature:4:5\n"),
+    expect.vitest(
+      expect.testErrors("Aggregate > Two failed", [
+        "two failed",
+        "first",
+        "second",
+      ]),
+      expect.output(
+        "AggregateError: two failed\n ❯ features/aggregate.feature:4:5\n",
+      ),
+      expect.output("Error: first\n ❯ features/aggregate.feature:4:5\n"),
+      expect.output("Error: second\n ❯ features/aggregate.feature:4:5\n"),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-aggregate--two-failed": {
+          status: "failed",
+          steps: ["✗ Given a step that throws an AggregateError"],
+          error: "two failed",
+        },
+      }),
+    ),
   ],
 });

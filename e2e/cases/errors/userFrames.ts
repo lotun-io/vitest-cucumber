@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { output, outputWithout, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { feature, steps } from "./_meta.ts";
 
 export default testCase({
@@ -9,11 +9,16 @@ export default testCase({
     "features/errors.feature": feature,
   },
   expect: [
-    tests({
-      "Errors > Failing": { state: "failed", error: "expected 2 to be 3" },
-    }),
-    output("features/steps/steps.ts:7:13"),
-    outputWithout("cucumber-runtime/"),
-    outputWithout("src/worker/"),
+    expect.vitest(
+      expect.tests({
+        "Errors > Failing": { state: "failed", error: "expected 2 to be 3" },
+      }),
+      expect.output("features/steps/steps.ts:7:13"),
+      expect.outputWithout("cucumber-runtime/"),
+      expect.outputWithout("src/worker/"),
+    ),
+    expect.storybook.build(
+      expect.skipped("a static build's frames are its built assets'"),
+    ),
   ],
 });

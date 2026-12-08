@@ -3,7 +3,7 @@
 // in a config would replace it). Vitest asks for a setup file by its path, which Vite serves only
 // inside `allow`: the plugin's setup file (`../../worker/browser/setupFile.ts`) is outside it where
 // the plugin isn't in the project's workspace (linked from elsewhere, or a monorepo package's own
-// workspace without it). The plugin's other page modules are imported by modules Vite
+// workspace without it). The plugin's other browser modules are imported by modules Vite
 // transformed, which it serves wherever they are.
 import { slash } from "../../utils/slash.ts";
 import { ownRoot } from "../utils/ownModule.ts";

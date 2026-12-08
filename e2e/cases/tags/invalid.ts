@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { fileError, output, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
@@ -36,12 +36,17 @@ Feature: Invalid
 `,
   }),
   expect: [
-    tests({}),
-    fileError(
-      "features/invalid.feature",
-      "[@lotun/vitest-cucumber] <error>\n  features/invalid.feature:3",
+    expect.vitest(
+      expect.tests({}),
+      expect.fileError(
+        "features/invalid.feature",
+        "[@lotun/vitest-cucumber] <error>\n  features/invalid.feature:3",
+      ),
+      expect.output(" ❯ features/invalid.feature:3:3\n"),
+      expect.output("      3|   <tag>\n       |   ^"),
     ),
-    output(" ❯ features/invalid.feature:3:3\n"),
-    output("      3|   <tag>\n       |   ^"),
+    expect.storybook.build(
+      expect.buildFailed("[@lotun/vitest-cucumber] <error>"),
+    ),
   ],
 });

@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { fileError, output, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { compatible } from "../configs.ts";
 
 export default testCase({
@@ -29,13 +29,15 @@ Feature: Any
 `,
   },
   expect: [
-    tests({ "Any > One": "skipped" }),
-    fileError(
-      "features/any.feature",
-      "[@lotun/vitest-cucumber] setDefaultTimeout isn't supported, set Vitest's testTimeout and hookTimeout instead",
-    ),
-    output(
-      'instead\n ❯ node_modules/timeout-steps/index.js:3:1\n ❯ features/support/steps.ts:1:1\n      1| import "timeout-steps";\n       | ^',
+    expect.vitest(
+      expect.tests({ "Any > One": "skipped" }),
+      expect.fileError(
+        "features/any.feature",
+        "[@lotun/vitest-cucumber] setDefaultTimeout isn't supported, set Vitest's testTimeout and hookTimeout instead",
+      ),
+      expect.output(
+        'instead\n ❯ node_modules/timeout-steps/index.js:3:1\n ❯ features/support/steps.ts:1:1\n      1| import "timeout-steps";\n       | ^',
+      ),
     ),
   ],
 });

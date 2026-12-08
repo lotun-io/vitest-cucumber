@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { steps, support } from "./_meta.ts";
 
 export default testCase({
@@ -16,5 +16,19 @@ Feature: Cart
     Then the cart holds 2 items
 `,
   },
-  expect: [tests({ "Cart > Adding": "passed" })],
+  expect: [
+    expect.vitest(expect.tests({ "Cart > Adding": "passed" })),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-cart--adding": {
+          status: "passed",
+          steps: [
+            "✓ Given an empty cart",
+            "✓ When I add 2 items",
+            "✓ Then the cart holds 2 items",
+          ],
+        },
+      }),
+    ),
+  ],
 });

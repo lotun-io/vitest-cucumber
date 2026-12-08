@@ -8,12 +8,16 @@
 import type { Reporter, TestProject } from "vitest/node";
 import type { FeaturePlans } from "../feature/plans.ts";
 import { isFeatureFile } from "../utils/featureFile.ts";
-import { declareTags } from "./tags.ts";
+import { declareTags, type TagsOf } from "./tags.ts";
 
-/** The reporter starting each run of `project`, whose feature files `plans` plans. */
+/**
+ * The reporter starting each run of `project`, whose feature files `plans` plans (their tags
+ * `tagsOf`'s).
+ */
 export const runStartReporter = (
   project: TestProject,
   plans: FeaturePlans,
+  tagsOf: TagsOf,
 ): Reporter => ({
   onTestRunStart: async (specifications) => {
     plans.cache.clear();
@@ -27,6 +31,6 @@ export const runStartReporter = (
     for (const feature of features) {
       project.vitest.invalidateFile(feature);
     }
-    await declareTags(project, features, plans);
+    await declareTags(project, features, tagsOf);
   },
 });

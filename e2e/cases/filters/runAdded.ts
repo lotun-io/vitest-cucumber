@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { steps, support } from "./_meta.ts";
 
 export default testCase({
@@ -19,5 +19,5 @@ Feature: Added
     Then a step passes
 `,
   },
-  expect: [tests({ "Added > Paying": "passed" })],
+  expect: [expect.vitest(expect.tests({ "Added > Paying": "passed" }))],
 });

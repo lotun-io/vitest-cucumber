@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { output, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { twoPages } from "../configs.ts";
 
 export default testCase({
@@ -31,7 +31,12 @@ Feature: Next
 `,
   },
   expect: [
-    tests({ "Reload > Reloading": "pending", "Next > Passing": "passed" }),
-    output('features/reload.feature" was reloaded during a test.'),
+    expect.vitest(
+      expect.tests({
+        "Reload > Reloading": "pending",
+        "Next > Passing": "passed",
+      }),
+      expect.output('features/reload.feature" was reloaded during a test.'),
+    ),
   ],
 });

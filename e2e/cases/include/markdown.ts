@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { features } from "./_meta.ts";
 
 export default testCase({
@@ -21,10 +21,12 @@ export default testCase({
 `,
   },
   expect: [
-    tests({
-      "A > In features": "passed",
-      "Cart > Without smoke": { state: "passed", tags: ["dev", "@fast"] },
-      "Cart > Inherited": { state: "passed", tags: ["@smoke", "dev"] },
-    }),
+    expect.vitest(
+      expect.tests({
+        "A > In features": "passed",
+        "Cart > Without smoke": { state: "passed", tags: ["dev", "@fast"] },
+        "Cart > Inherited": { state: "passed", tags: ["@smoke", "dev"] },
+      }),
+    ),
   ],
 });

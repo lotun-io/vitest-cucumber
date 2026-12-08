@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { output, outputWithout, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { steps } from "./_meta.ts";
 
 export default testCase({
@@ -15,11 +15,15 @@ Feature: Hooked
 `,
   },
   expect: [
-    tests({
-      "Hooked > Hook fails": { state: "failed", error: "the hook failed" },
-    }),
-    // A `new`'s column is the engine's (WebKit's after it).
-    output(/features\/steps\/steps\.ts:19:\d+/),
-    outputWithout("❯ features/hooked.feature:"),
+    expect.vitest(
+      expect.tests({
+        "Hooked > Hook fails": { state: "failed", error: "the hook failed" },
+      }),
+      expect.output(/features\/steps\/steps\.ts:19:\d+/),
+      expect.outputWithout("❯ features/hooked.feature:"),
+    ),
+    expect.storybook.build(
+      expect.skipped("a static build's frames are its built assets'"),
+    ),
   ],
 });

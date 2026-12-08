@@ -11,7 +11,11 @@ import type { Check } from "../cases.ts";
 import { docString, quoted, regexOf, row } from "../gherkin.ts";
 
 /** The test named `name` (its full name) failed, an error of it `error` (or matching it). */
-export const testError = (name: string, error: string | RegExp): Check => ({
+export const testError = (
+  name: string,
+  error: string | RegExp,
+): Check<"vitest"> => ({
+  reads: "vitest",
   step:
     typeof error === "string"
       ? [`the test ${quoted(name)} fails with:`, ...docString(error)]
@@ -22,7 +26,11 @@ export const testError = (name: string, error: string | RegExp): Check => ({
 });
 
 /** The test named `name` failed with `errors`, all of them, in order (each message whole). */
-export const testErrors = (name: string, errors: readonly string[]): Check => ({
+export const testErrors = (
+  name: string,
+  errors: readonly string[],
+): Check<"vitest"> => ({
+  reads: "vitest",
   step: [
     `the test ${quoted(name)} fails with the errors:`,
     row(["ERROR"]),

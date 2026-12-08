@@ -1,5 +1,5 @@
 import { type Config, meta, testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 
 export default meta({
   modes: ["node"],
@@ -67,13 +67,15 @@ Feature: Timeout
 `,
     },
     expect: [
-      tests({
-        "Cart > Adding": "passed",
-        "Timeout > Never ending": {
-          state: "failed",
-          error:
-            "function timed out, ensure the promise resolves within 200 milliseconds",
-        },
-      }),
+      expect.vitest(
+        expect.tests({
+          "Cart > Adding": "passed",
+          "Timeout > Never ending": {
+            state: "failed",
+            error:
+              "function timed out, ensure the promise resolves within 200 milliseconds",
+          },
+        }),
+      ),
     ],
   });

@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { listed } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { removingOnly } from "../configs.ts";
 import { files } from "./_meta.ts";
 
@@ -8,5 +8,5 @@ export default testCase({
   config: removingOnly,
   command: "vitest list",
   files,
-  expect: [listed({ "Cart > Removing": { line: 8 } })],
+  expect: [expect.vitest(expect.listed({ "Cart > Removing": { line: 8 } }))],
 });

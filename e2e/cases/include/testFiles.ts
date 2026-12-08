@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { withTestFiles } from "../configs.ts";
 import { features } from "./_meta.ts";
 
@@ -16,5 +16,9 @@ test("adds", () => {
 });
 `,
   },
-  expect: [tests({ "A > In features": "passed", adds: "passed" })],
+  expect: [
+    expect.vitest(
+      expect.tests({ "A > In features": "passed", adds: "passed" }),
+    ),
+  ],
 });

@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests, written } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { compatible } from "../configs.ts";
 import { log } from "./_meta.ts";
 
@@ -47,16 +47,18 @@ Feature: Cart
 `,
   },
   expect: [
-    tests({ "Cart > Attaching": "passed" }),
-    written(
-      "log.txt",
-      `
+    expect.vitest(
+      expect.tests({ "Cart > Attaching": "passed" }),
+      expect.written(
+        "log.txt",
+        `
 Before log: undefined
 link: undefined
 buffer: undefined
 stream's promise resolved
 stream's callback called
 `,
+      ),
     ),
   ],
 });

@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { fileError, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { steps } from "./_meta.ts";
 
 export default testCase({
@@ -17,7 +17,9 @@ Feature: A
 `,
   },
   expect: [
-    tests({ "A > Passing": "passed" }),
-    fileError("features/empty.feature", /No test found in suite/),
+    expect.vitest(
+      expect.tests({ "A > Passing": "passed" }),
+      expect.fileError("features/empty.feature", /No test found in suite/),
+    ),
   ],
 });

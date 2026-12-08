@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { fileError, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { compatible } from "../configs.ts";
 
 export default testCase({
@@ -24,12 +24,14 @@ Feature: Any
 `,
   },
   expect: [
-    tests({ "Any > One": "skipped" }),
-    fileError(
-      "features/any.feature",
-      `[@lotun/vitest-cucumber] the World has two makers, keep one
+    expect.vitest(
+      expect.tests({ "Any > One": "skipped" }),
+      expect.fileError(
+        "features/any.feature",
+        `[@lotun/vitest-cucumber] the World has two makers, keep one
   features/support/api.ts:3   # defineSupport's world
   features/support/world.ts:3 # setWorldConstructor`,
+      ),
     ),
   ],
 });

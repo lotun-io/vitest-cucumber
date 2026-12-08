@@ -2,7 +2,7 @@
 // plugin made again, with its new options), every file run. The plugin follows the new Vitest: a
 // support file saved after it still reruns the feature files.
 import { testCase, textIn } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { configFile } from "../configs.ts";
 
 /** The project's config file, its greeting "hello" (its own says "bye"). */
@@ -41,15 +41,17 @@ Feature: Greeting
 `,
   },
   expect: [
-    tests({
-      "Greeting > Hello": { state: "failed", error: "greeted with: bye" },
-    }),
+    expect.vitest(
+      expect.tests({
+        "Greeting > Hello": { state: "failed", error: "greeted with: bye" },
+      }),
+    ),
   ],
   watch: [
     {
       file: "vitest.config.ts",
       text: hello,
-      expect: [tests({ "Greeting > Hello": "passed" })],
+      expect: [expect.vitest(expect.tests({ "Greeting > Hello": "passed" }))],
     },
     {
       file: "features/steps/greeting.ts",
@@ -58,12 +60,14 @@ Feature: Greeting
         '=== "hello"',
       ),
       expect: [
-        tests({
-          "Greeting > Hello": {
-            state: "failed",
-            error: "after the restart, greeted with: hello",
-          },
-        }),
+        expect.vitest(
+          expect.tests({
+            "Greeting > Hello": {
+              state: "failed",
+              error: "after the restart, greeted with: hello",
+            },
+          }),
+        ),
       ],
     },
   ],

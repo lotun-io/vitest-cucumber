@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { api, steps } from "./_meta.ts";
 
 export default testCase({
@@ -14,7 +14,7 @@ Feature: Cart
     Given an empty cart
 `,
   },
-  expect: [tests({ "Cart > Empty": "passed" })],
+  expect: [expect.vitest(expect.tests({ "Cart > Empty": "passed" }))],
   watch: [
     {
       file: "features/cart.feature",
@@ -28,7 +28,12 @@ Feature: Cart
     Given a full cart
 `,
       expect: [
-        tests({ "Cart > Still empty": "passed", "Cart > Undefined": "failed" }),
+        expect.vitest(
+          expect.tests({
+            "Cart > Still empty": "passed",
+            "Cart > Undefined": "failed",
+          }),
+        ),
       ],
     },
   ],

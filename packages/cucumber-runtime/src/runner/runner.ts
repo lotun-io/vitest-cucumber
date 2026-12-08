@@ -85,7 +85,7 @@ export const createRuntime = ({
       label,
       emit,
     }: {
-      /** `BeforeAll` or `AfterAll` (`RuntimeEnvironment["around"]`). */
+      /** `BeforeAll` or `AfterAll` (`RuntimeEnvironment["aroundTestRunHook"]`). */
       label: string;
       emit: (envelope: Envelope) => void;
     },
@@ -121,8 +121,8 @@ export const createRuntime = ({
             callback: definition.convention !== "@lotun",
           }),
         );
-      const ran = await (environment.around
-        ? environment.around(label, call)
+      const ran = await (environment.aroundTestRunHook
+        ? environment.aroundTestRunHook(label, call)
         : call());
       const duration = stop();
       if (ran.failure) {

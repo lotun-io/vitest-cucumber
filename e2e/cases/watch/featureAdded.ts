@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { api, cart, checkout, steps } from "./_meta.ts";
 
 export default testCase({
@@ -10,7 +10,7 @@ export default testCase({
     "features/steps/checkout.ts": checkout(),
     "features/cart.feature": cart,
   },
-  expect: [tests({ "Cart > Checking out": "passed" })],
+  expect: [expect.vitest(expect.tests({ "Cart > Checking out": "passed" }))],
   watch: [
     {
       file: "features/wishlist.feature",
@@ -22,7 +22,11 @@ Feature: Wishlist
   Scenario: Saving for later
     Given an empty cart
 `,
-      expect: [tests({ "Wishlist > Saving for later": "passed" })],
+      expect: [
+        expect.vitest(
+          expect.tests({ "Wishlist > Saving for later": "passed" }),
+        ),
+      ],
     },
   ],
 });

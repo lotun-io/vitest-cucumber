@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { testError } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 
 export default testCase({
   name: "the summary lists the pending steps, the ambiguous ones, then the undefined ones with their missing types and snippets",
@@ -25,9 +25,10 @@ Feature: Order
 `,
   },
   expect: [
-    testError(
-      "Order > Every status",
-      `Given a step that isn't done
+    expect.vitest(
+      expect.testError(
+        "Order > Every status",
+        `Given a step that isn't done
 
 Pending steps:
   Given a step that isn't done # features/steps/steps.ts:5
@@ -56,6 +57,17 @@ Given("a plum", (world) => {
   // Write code here that turns the phrase above into concrete actions
   return "pending";
 });`,
+      ),
+    ),
+    expect.storybook.build(
+      expect.stories({
+        "empty-feature-order--every-status": {
+          status: "failed",
+          steps: ["✓ Given a step that isn't done"],
+          error:
+            /^Given a step that isn't done\n\nPending steps:\n  Given a step that isn't done # assets\/[\w-]+\.js:\d+\n\nAmbiguous steps:\n  And an apple\n      Multiple matching step definitions found:\n        • an apple # assets\/[\w-]+\.js:\d+\n        • \^an\? apple\$ # assets\/[\w-]+\.js:\d+\n\nUndefined steps:\n  And a red pear\n  And a plum\n/,
+        },
+      }),
     ),
   ],
 });

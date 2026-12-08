@@ -38,6 +38,7 @@ export type {
   ScenarioRun,
 } from "./types/run.ts";
 export type {
+  Around,
   RuntimeEnvironment,
   Scope,
   Uncaught,

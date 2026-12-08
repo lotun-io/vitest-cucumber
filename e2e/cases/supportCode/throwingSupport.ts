@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { fileError, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { api } from "./_meta.ts";
 
 export default testCase({
@@ -23,8 +23,24 @@ Feature: B
 `,
   },
   expect: [
-    tests({ "A > One": "skipped", "B > Two": "skipped" }),
-    fileError("features/a.feature", "no shop configured"),
-    fileError("features/b.feature", "no shop configured"),
+    expect.vitest(
+      expect.tests({ "A > One": "skipped", "B > Two": "skipped" }),
+      expect.fileError("features/a.feature", "no shop configured"),
+      expect.fileError("features/b.feature", "no shop configured"),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-a--one": {
+          status: "failed",
+          steps: [],
+          error: "no shop configured",
+        },
+        "empty-feature-b--two": {
+          status: "failed",
+          steps: [],
+          error: "no shop configured",
+        },
+      }),
+    ),
   ],
 });

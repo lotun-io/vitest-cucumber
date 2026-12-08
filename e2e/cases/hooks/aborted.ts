@@ -2,7 +2,7 @@
 // ends fails at once with Vitest's error, its code left running, the later steps skipped, its
 // AfterStep and After hooks run with that error.
 import { testCase } from "../../utils/cases.ts";
-import { tests, written } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { shortTimeout } from "../configs.ts";
 import { project } from "./_meta.ts";
 
@@ -37,18 +37,23 @@ Feature: Aborted
     },
   ),
   expect: [
-    tests({
-      "Aborted > Never ending": {
-        state: "failed",
-        error: "Test timed out in 200ms",
-      },
-    }),
-    written(
-      "log.txt",
-      `
-AfterStep a step that never ends FAILED Test timed out in 200ms.
-After FAILED Test timed out in 200ms.
+    expect.vitest(
+      expect.tests({
+        "Aborted > Never ending": {
+          state: "failed",
+          error: "Test timed out in 2000ms",
+        },
+      }),
+      expect.written(
+        "log.txt",
+        `
+AfterStep a step that never ends FAILED Test timed out in 2000ms.
+After FAILED Test timed out in 2000ms.
 `,
+      ),
+    ),
+    expect.storybook.ui(
+      expect.skipped("Vitest's test timeout, the preview has none"),
     ),
   ],
 });

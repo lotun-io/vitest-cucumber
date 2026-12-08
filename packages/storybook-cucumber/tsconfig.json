@@ -1,0 +1,6 @@
+{
+  // The root's options (Node 24's lib, `nodenext`, `.ts` imports), this package's files only.
+  "extends": "../../tsconfig.json",
+  "include": ["src/**/*.ts", "tsdown.config.ts"],
+  "exclude": []
+}

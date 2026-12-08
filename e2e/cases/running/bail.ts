@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { bailOne } from "../configs.ts";
 import { steps } from "./_meta.ts";
 
@@ -19,6 +19,11 @@ Feature: A
 `,
   },
   expect: [
-    tests({ "A > Failing": "failed", "A > After the failure": "pending" }),
+    expect.vitest(
+      expect.tests({
+        "A > Failing": "failed",
+        "A > After the failure": "pending",
+      }),
+    ),
   ],
 });

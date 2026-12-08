@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
@@ -8,14 +8,25 @@ export default testCase({
     "features/named.feature": `
 Feature: Named
 
-  @tag(dev) @tag(@smoke)
+  @tag(wip) @tag(@smoke)
   Scenario: Named tags
     Then a step passes
 `,
   }),
   expect: [
-    tests({
-      "Named > Named tags": { state: "passed", tags: ["dev", "@smoke"] },
-    }),
+    expect.vitest(
+      expect.tests({
+        "Named > Named tags": { state: "passed", tags: ["wip", "@smoke"] },
+      }),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-named--named-tags": {
+          status: "passed",
+          tags: ["dev", "test", "wip", "@smoke"],
+          steps: ["✓ Then a step passes"],
+        },
+      }),
+    ),
   ],
 });

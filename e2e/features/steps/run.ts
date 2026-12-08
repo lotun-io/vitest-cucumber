@@ -5,7 +5,13 @@ import { defineSupport } from "@lotun/vitest-cucumber";
 import * as configs from "../../cases/configs.ts";
 import { type Config, type Mode, modes } from "../../utils/cases.ts";
 import { defineChecks } from "../../utils/expect/index.ts";
+import { defaultLinksOf } from "../support/defaultLinks.ts";
 import { closeVitest, runVitest, StartFailed } from "../support/harness.ts";
+import {
+  BuildFailed,
+  buildStorybook,
+  closePreviewBrowser,
+} from "../support/storybookPreview.ts";
 import {
   changeWatched,
   changeWhileRunning,
@@ -16,7 +22,7 @@ import {
 import { newWorld, type World } from "../support/world.ts";
 
 const support = defineSupport({ world: newWorld });
-const { Given, When, AfterAll } = support;
+const { Given, When, Before, AfterAll } = support;
 
 /** A mode by its name. */
 const modeOf = (name: string) => {
@@ -32,6 +38,11 @@ Given("the config {string}", (world, name) => {
     throw new Error(`no config "${name}" in e2e/cases/configs.ts`);
   }
   world.config = config;
+});
+
+// In a Storybook mode, whether the case gets the default links: from its definition, not a step.
+Before(async (world, { gherkinDocument, pickle }) => {
+  world.defaultLinks = await defaultLinksOf(gherkinDocument, pickle);
 });
 
 // A doc string loses its text's last newline: written back.
@@ -55,6 +66,7 @@ const run = async (world: World, mode: string, command?: string) => {
       config: world.config,
       files: world.files,
       added: world.added,
+      defaultLinks: world.defaultLinks,
       ...(command !== undefined && { command }),
     });
   } catch (error) {
@@ -120,10 +132,27 @@ When("I delete the file {string}", async (world, file) => {
   world.run = await changeWatched(file, undefined);
 });
 
+// The `storybook-build` mode: `storybook build`, then each feature story read in the built preview.
+When("I build its Storybook", async (world) => {
+  try {
+    world.preview = await buildStorybook({
+      config: world.config,
+      files: world.files,
+      defaultLinks: world.defaultLinks,
+    });
+  } catch (error) {
+    if (!(error instanceof BuildFailed)) {
+      throw error;
+    }
+    world.buildError = error.message;
+  }
+});
+
 defineChecks(support);
 
 // The last Vitest open, closed as the worker's run ends.
 AfterAll(async () => {
   await closeWatching();
   await closeVitest();
+  await closePreviewBrowser();
 });

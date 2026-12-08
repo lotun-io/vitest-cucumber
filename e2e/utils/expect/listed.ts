@@ -22,12 +22,15 @@ const columns = {
 } satisfies Record<string, (expected: ListedExpected) => string>;
 
 /** Every test `vitest list` lists, by its full name (`Feature > Scenario`). */
-export const listed = (expected: Record<string, ListedExpected>): Check => {
+export const listed = (
+  expected: Record<string, ListedExpected>,
+): Check<"vitest"> => {
   const entries = Object.entries(expected);
   const used = Object.entries(columns).filter(([, read]) =>
     entries.some(([, expectation]) => read(expectation) !== ""),
   );
   return {
+    reads: "vitest",
     step: [
       "the listed tests are:",
       row(["TEST", ...used.map(([column]) => column)]),

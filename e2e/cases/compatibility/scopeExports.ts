@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests, written } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { compatible } from "../configs.ts";
 import { feature, log } from "./_meta.ts";
 
@@ -72,10 +72,11 @@ Then("the cart has {int} item(s)", (count: number) => {
     "features/cart.feature": feature,
   },
   expect: [
-    tests({ "Cart > Adding": "passed" }),
-    written(
-      "log.txt",
-      `
+    expect.vitest(
+      expect.tests({ "Cart > Adding": "passed" }),
+      expect.written(
+        "log.txt",
+        `
 BeforeAll context {}
 BeforeAll world: Attempted to access \`world\` from incorrect scope; only applicable to steps and case-level hooks
 Given ["from Before"]
@@ -84,6 +85,7 @@ its World: true true items,checked,note true
 note deleted: true
 AfterAll context {}
 `,
+      ),
     ),
   ],
 });

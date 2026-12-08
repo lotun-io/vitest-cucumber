@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { notStrict } from "../configs.ts";
 import { steps, support } from "./_meta.ts";
 
@@ -17,11 +17,24 @@ Feature: Cart
 `,
   },
   expect: [
-    tests({
-      "Cart > Pending": {
-        state: "skipped",
-        note: "pending step: Then it isn't done yet",
-      },
-    }),
+    expect.vitest(
+      expect.tests({
+        "Cart > Pending": {
+          state: "skipped",
+          note: "pending step: Then it isn't done yet",
+        },
+      }),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-cart--pending": {
+          status: "passed",
+          steps: [
+            "✓ Then it isn't done yet",
+            "✓ Skipped: pending step: Then it isn't done yet",
+          ],
+        },
+      }),
+    ),
   ],
 });

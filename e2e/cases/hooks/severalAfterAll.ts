@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { output, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
@@ -25,8 +25,15 @@ Feature: Run
     },
   ),
   expect: [
-    tests({ "Run > One": "passed" }),
-    output("Error: first AfterAll failed"),
-    output("RangeError: second AfterAll failed"),
+    expect.vitest(
+      expect.tests({ "Run > One": "passed" }),
+      expect.output("Error: first AfterAll failed"),
+      expect.output("RangeError: second AfterAll failed"),
+    ),
+    expect.storybook.ui(
+      expect.skipped(
+        "AfterAll runs as the page closes, after Storybook's UI showed its stories",
+      ),
+    ),
   ],
 });

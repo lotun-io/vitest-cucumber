@@ -1,24 +1,73 @@
-// The checks a case's `expect` lists, each a kind of its own (its function, the step the
-// generator writes for it, the step's definition): a new kind a file here, its steps defined in
-// `defineChecks`.
+// A case's checks (`expect`, as Vitest's, the e2e cases' only import from here): each check a kind
+// of its own (its function, the step the generator writes for it, the step's definition; a new kind
+// a file here, its steps defined in `defineChecks`), and the groups that say where they run, one of
+// them around every check of a case:
+//
+//   expect: [
+//     expect.vitest(expect.tests({ … }), expect.written("log.txt", `…`)),
+//     expect.storybook.ui(expect.stories({ … })),
+//     expect.storybook.build(expect.buildFailed("…")),
+//   ]
+//
+// `expect.vitest`: every mode Vitest runs (node mode, browser mode, story tests); `expect.storybook`
+// Storybook's own UI: `.ui` all its modes, `.build` `storybook build`'s alone (later `.dev`). A group
+// takes only the checks of what its modes have (`Check`'s `reads`): Vitest's results and output,
+// Storybook's stories, a failed build's output; a project's file (`written`) and a skip (`skipped`)
+// in any.
 import type { E2ESupport } from "../../features/support/world.ts";
-import { defineCoverage } from "./coverage.ts";
-import { defineFileError } from "./fileError.ts";
-import { defineListed } from "./listed.ts";
-import { defineOutput } from "./output.ts";
-import { defineStarted } from "./started.ts";
-import { defineTestError } from "./testError.ts";
-import { defineTests } from "./tests.ts";
-import { defineWritten } from "./written.ts";
+import {
+  type Check,
+  type Group,
+  type Mode,
+  type Reads,
+  storybookUIModes,
+  vitestModes,
+} from "../cases.ts";
+import { buildFailed, defineBuildFailed } from "./buildFailed.ts";
+import { coverage, defineCoverage } from "./coverage.ts";
+import { defineFileError, fileError } from "./fileError.ts";
+import { defineListed, listed } from "./listed.ts";
+import { defineOutput, output, outputWithout } from "./output.ts";
+import { defineSkipped, skipped } from "./skipped.ts";
+import { defineStarted, startError } from "./started.ts";
+import { defineStories, stories } from "./stories.ts";
+import { defineTestError, testError, testErrors } from "./testError.ts";
+import { defineTests, tests } from "./tests.ts";
+import { defineWritten, written } from "./written.ts";
 
-export { coverage } from "./coverage.ts";
-export { fileError } from "./fileError.ts";
-export { listed, type ListedExpected } from "./listed.ts";
-export { output, outputWithout } from "./output.ts";
-export { startError } from "./started.ts";
-export { testError, testErrors } from "./testError.ts";
-export { tests, type TestExpected } from "./tests.ts";
-export { written } from "./written.ts";
+export type { ListedExpected } from "./listed.ts";
+export type { StoryExpected } from "./stories.ts";
+export type { TestExpected } from "./tests.ts";
+
+/** A group of `modes`, taking the checks that read `R`. */
+const group =
+  <R extends Reads>(modes: readonly Mode[]) =>
+  (...checks: Check<R>[]): Group => ({ modes, checks });
+
+/** A case's checks, and the groups each goes in (`Case`'s `expect`). */
+export const expect = {
+  tests,
+  testError,
+  testErrors,
+  fileError,
+  output,
+  outputWithout,
+  listed,
+  startError,
+  coverage,
+  stories,
+  buildFailed,
+  written,
+  skipped,
+  /** Every mode Vitest runs: node mode, browser mode, story tests. */
+  vitest: group<"vitest" | "any">(vitestModes),
+  storybook: {
+    /** Every mode of Storybook's own UI (`storybook build`, later `storybook dev`). */
+    ui: group<"storybook" | "any">(storybookUIModes),
+    /** `storybook build` alone (its places the built assets', a failed build). */
+    build: group<"storybook" | "build" | "any">(["storybook-build"]),
+  },
+};
 
 /** Every check's steps, on the e2e steps' API (`../../steps/run.ts`). */
 export const defineChecks = (api: E2ESupport) => {
@@ -30,4 +79,7 @@ export const defineChecks = (api: E2ESupport) => {
   defineWritten(api);
   defineStarted(api);
   defineCoverage(api);
+  defineStories(api);
+  defineBuildFailed(api);
+  defineSkipped(api);
 };

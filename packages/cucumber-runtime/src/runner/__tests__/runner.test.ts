@@ -5,7 +5,10 @@ import { DataTable } from "../../cucumber/dataTable.ts";
 import { variableScope } from "../../environment/scope.ts";
 import type { Query } from "../../types/query.ts";
 import type { FeatureGherkin, RunOptions } from "../../types/run.ts";
-import type { RuntimeEnvironment } from "../../types/runtimeEnvironment.ts";
+import type {
+  Around,
+  RuntimeEnvironment,
+} from "../../types/runtimeEnvironment.ts";
 import type { Code, SupportCall } from "../../types/supportCode.ts";
 import { failuresOf } from "../failures.ts";
 import { createRuntime, type RuntimeOptions } from "../runner.ts";
@@ -1151,14 +1154,21 @@ test("BeforeAll and AfterAll: the world parameters as `this.parameters`, AfterAl
   ).toEqual([[], [failure]]);
 });
 
-test("the platform's `around`: each step as the feature reads it, and BeforeAll, with its failure", async () => {
+test("the host's `aroundTestStep` and `aroundTestRunHook`: each step as the feature reads it, and BeforeAll, with its failure", async () => {
   const feature = gherkinOf(`Feature: A
   Scenario: one
     Given a step
     When a failing step
 `);
   const failure = new Error("Step failed");
-  const seen: { label: string; failure?: unknown }[] = [];
+  const seen: { around: string; label: string; failure?: unknown }[] = [];
+  const around =
+    (name: string): Around =>
+    async (label, run) => {
+      const outcome = await run();
+      seen.push({ around: name, label, failure: outcome.failure?.value });
+      return outcome;
+    };
   const newId = IdGenerator.incrementing();
   const runner = createRuntime({
     workerId: "1",
@@ -1175,20 +1185,17 @@ test("the platform's `around`: each step as the feature reads it, and BeforeAll,
     ),
     newId,
     environment: {
-      around: async (label, run) => {
-        const outcome = await run();
-        seen.push({ label, failure: outcome.failure?.value });
-        return outcome;
-      },
+      aroundTestStep: around("step"),
+      aroundTestRunHook: around("hook"),
     },
   });
   await runner.beforeAll();
   await runner.runScenario(...scenario(feature));
   // A case hook (Before) isn't a step of its own.
   expect(seen).toEqual([
-    { label: "BeforeAll", failure: undefined },
-    { label: "Given a step", failure: undefined },
-    { label: "When a failing step", failure },
+    { around: "hook", label: "BeforeAll", failure: undefined },
+    { around: "step", label: "Given a step", failure: undefined },
+    { around: "step", label: "When a failing step", failure },
   ]);
 });
 

@@ -1,9 +1,5 @@
 Feature: Simple scenarios, failing
 
-  Background:
-    Given the stories of "src/Empty.stories.ts"
-    And the "default" story
-
   Scenario: A single passing step
     Given a value of 42
     Then the value should be 43

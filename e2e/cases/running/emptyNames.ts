@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { steps } from "./_meta.ts";
 
 export default testCase({
@@ -23,9 +23,11 @@ Feature:
 `,
   },
   expect: [
-    tests({
-      Scenario: "passed",
-      "Rule > Scenario Outline > Example": "passed",
-    }),
+    expect.vitest(
+      expect.tests({
+        Scenario: "passed",
+        "Rule > Scenario Outline > Example": "passed",
+      }),
+    ),
   ],
 });

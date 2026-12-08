@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { fileError, output, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { compatible } from "../configs.ts";
 
 export default testCase({
@@ -35,11 +35,16 @@ Feature: Any
 `,
   },
   expect: [
-    tests({ "Any > One": "skipped" }),
-    fileError("features/any.feature", "[@lotun/vitest-cucumber] <error>"),
-    output(
-      "[@lotun/vitest-cucumber] <error>\n ❯ features/support/steps.ts:3:1\n",
+    expect.vitest(
+      expect.tests({ "Any > One": "skipped" }),
+      expect.fileError(
+        "features/any.feature",
+        "[@lotun/vitest-cucumber] <error>",
+      ),
+      expect.output(
+        "[@lotun/vitest-cucumber] <error>\n ❯ features/support/steps.ts:3:1\n",
+      ),
+      expect.output("      3| <call>\n       | ^"),
     ),
-    output("      3| <call>\n       | ^"),
   ],
 });

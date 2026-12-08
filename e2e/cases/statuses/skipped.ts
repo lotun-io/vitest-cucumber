@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { steps, support } from "./_meta.ts";
 
 export default testCase({
@@ -15,11 +15,24 @@ Feature: Cart
 `,
   },
   expect: [
-    tests({
-      "Cart > Skipped": {
-        state: "skipped",
-        note: "skipped step: Then it's skipped",
-      },
-    }),
+    expect.vitest(
+      expect.tests({
+        "Cart > Skipped": {
+          state: "skipped",
+          note: "skipped step: Then it's skipped",
+        },
+      }),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-cart--skipped": {
+          status: "passed",
+          steps: [
+            "✓ Then it's skipped",
+            "✓ Skipped: skipped step: Then it's skipped",
+          ],
+        },
+      }),
+    ),
   ],
 });

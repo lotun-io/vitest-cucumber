@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { fakeTimersNotIsolated } from "../configs.ts";
 
 const feature = (name: string) => `
@@ -24,5 +24,7 @@ Then("the timers are fake", () => {
     "features/a.feature": feature("A"),
     "features/b.feature": feature("B"),
   },
-  expect: [tests({ "A > Fake": "passed", "B > Fake": "passed" })],
+  expect: [
+    expect.vitest(expect.tests({ "A > Fake": "passed", "B > Fake": "passed" })),
+  ],
 });

@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { compatible } from "../configs.ts";
 
 export default testCase({
@@ -19,12 +19,14 @@ Feature: Cart
 `,
   },
   expect: [
-    tests({
-      "Cart > Arity": {
-        state: "failed",
-        error:
-          "function has 3 arguments, should have 1 (if synchronous or returning a promise) or 2 (if accepting a callback)",
-      },
-    }),
+    expect.vitest(
+      expect.tests({
+        "Cart > Arity": {
+          state: "failed",
+          error:
+            "function has 3 arguments, should have 1 (if synchronous or returning a promise) or 2 (if accepting a callback)",
+        },
+      }),
+    ),
   ],
 });

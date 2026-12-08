@@ -15,11 +15,13 @@ export const resolveEnvironment = ({
   uncaught = detectedUncaught,
   timers = currentTimers(),
   defaultTimeouts = { test: cucumberTimeout, hook: cucumberTimeout },
-  around,
+  aroundTestStep,
+  aroundTestRunHook,
 }: RuntimeEnvironment = {}): ResolvedEnvironment => ({
   scope,
   uncaught,
   timers,
   defaultTimeouts,
-  ...(around && { around }),
+  ...(aroundTestStep && { aroundTestStep }),
+  ...(aroundTestRunHook && { aroundTestRunHook }),
 });

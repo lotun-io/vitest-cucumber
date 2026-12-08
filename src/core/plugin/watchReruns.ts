@@ -18,7 +18,18 @@ export const rerunEveryFeature = async (state: VitestState | undefined) => {
     return;
   }
   const files = await Promise.all([...state.projects].map(featureFilesOf));
-  for (const file of new Set(files.flat())) {
-    state.vitest.watcher.onFileChange(file);
+  rerunFeatures(state, files.flat());
+};
+
+/**
+ * Takes the feature `files` as changed (their modules out of date by what a plugin built on this
+ * one reads: `./extension.ts`), if there's an open Vitest.
+ */
+export const rerunFeatures = (
+  state: VitestState | undefined,
+  files: readonly string[],
+) => {
+  for (const file of new Set(files)) {
+    state?.vitest.watcher.onFileChange(file);
   }
 };

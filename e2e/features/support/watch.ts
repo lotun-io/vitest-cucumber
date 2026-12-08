@@ -16,7 +16,7 @@ import {
   type Vitest,
 } from "vitest/node";
 import { fileEventsHandled } from "../../../src/core/plugin/fileEvents.ts";
-import type { Config, Mode } from "../../utils/cases.ts";
+import { type Config, isStorybook, type Mode } from "../../utils/cases.ts";
 import {
   capture,
   closeVitest,
@@ -82,6 +82,9 @@ export const startWatching = async ({
 }): Promise<Run> => {
   await closeVitest();
   await closeWatching();
+  if (isStorybook(mode)) {
+    throw new Error("watch mode isn't run in Storybook's modes yet (M3)");
+  }
   const dir = await folderOf(mode, config, files, "watch");
   const output = capture();
   // The runs started so far, and those not ended yet, in order: Vitest runs one at a time, so runs
@@ -137,7 +140,7 @@ export const startWatching = async ({
         watch: true,
         reporters: ["default", recorder as never],
       }),
-      { plugins: pluginsOf(config) },
+      { plugins: pluginsOf(mode, dir, config) },
       { stdout: output.stream, stderr: output.stream },
     );
     const filters = parseCLI(command).filter.map((filter) =>

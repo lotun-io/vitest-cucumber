@@ -7,6 +7,7 @@ packages:
 # Dependencies more than one example has, one version each (`"catalog:"` in their `package.json`).
 catalog:
   "@cucumber/cucumber": ^13.3.0
+  "@lotun/storybook-cucumber": 1.0.0-beta.12
   "@lotun/vitest-cucumber": 1.0.0-beta.10
   "@tsconfig/node26": ^26.0.2
   "@vitest/browser": ^5.1.2
@@ -23,4 +24,5 @@ allowBuilds:
   esbuild: true
 
 minimumReleaseAgeExclude:
+  - "@lotun/storybook-cucumber"
   - "@lotun/vitest-cucumber"

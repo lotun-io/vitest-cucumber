@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { startError } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { unknownCompatibility } from "../configs.ts";
 import { feature } from "./_meta.ts";
 
@@ -8,8 +8,10 @@ export default testCase({
   config: unknownCompatibility,
   files: { "features/any.feature": feature },
   expect: [
-    startError(
-      `[@lotun/vitest-cucumber] the "compatibility" option can't name "cucumber", only "@cucumber/cucumber"`,
+    expect.vitest(
+      expect.startError(
+        `[@lotun/vitest-cucumber] the "compatibility" option can't name "cucumber", only "@cucumber/cucumber"`,
+      ),
     ),
   ],
 });

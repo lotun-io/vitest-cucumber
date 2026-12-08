@@ -10,7 +10,8 @@ import type { Check } from "../cases.ts";
 import { docString, regexOf } from "../gherkin.ts";
 
 /** The run's output has `text` (or matches it). */
-export const output = (text: string | RegExp): Check => ({
+export const output = (text: string | RegExp): Check<"vitest"> => ({
+  reads: "vitest",
   step:
     typeof text === "string"
       ? ["the output has:", ...docString(text)]
@@ -18,7 +19,8 @@ export const output = (text: string | RegExp): Check => ({
 });
 
 /** The run's output hasn't `text`. */
-export const outputWithout = (text: string): Check => ({
+export const outputWithout = (text: string): Check<"vitest"> => ({
+  reads: "vitest",
   step: ["the output doesn't have:", ...docString(text)],
 });
 

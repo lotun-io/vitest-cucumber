@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { fileError, tests, written } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
@@ -27,14 +27,31 @@ Feature: Run
     },
   ),
   expect: [
-    tests({ "Run > One": "skipped", "Run > Two": "skipped" }),
-    fileError("features/run.feature", "no database"),
-    written(
-      "log.txt",
-      `
+    expect.vitest(
+      expect.tests({ "Run > One": "skipped", "Run > Two": "skipped" }),
+      expect.fileError("features/run.feature", "no database"),
+      expect.written(
+        "log.txt",
+        `
 BeforeAll
 AfterAll
 `,
+      ),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-run--one": {
+          status: "failed",
+          steps: [],
+          error: "no database",
+        },
+        "empty-feature-run--two": {
+          status: "failed",
+          steps: [],
+          error: "no database",
+        },
+      }),
+      expect.written("log.txt", "BeforeAll"),
     ),
   ],
 });

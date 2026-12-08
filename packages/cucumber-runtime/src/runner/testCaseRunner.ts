@@ -82,7 +82,7 @@ interface TestCaseRun {
   /** The host's abort, if it has one (`runScenario`'s `signal`). */
   signal: AbortSignal | undefined;
   emit(envelope: Envelope): void;
-  /** A pickle step's Gherkin step (the run's query's: its keyword labels the step in `around`). */
+  /** A pickle step's Gherkin step (the run's query's: its keyword labels the step in `aroundTestStep`). */
   stepOf(pickleStep: PickleStep): Step | undefined;
   /** The host's settings, with the defaults (`../types/runtimeEnvironment.ts`). */
   environment: ResolvedEnvironment;
@@ -345,7 +345,7 @@ export const runTestCase = async (
 
   /**
    * Runs one of the test case's definitions, keeping its failure with the running test step's; a
-   * step's inside the platform's `around`, with its `label` (`RuntimeEnvironment["around"]`);
+   * step's inside the host's `aroundTestStep`, with its `label` (`RuntimeEnvironment["aroundTestStep"]`);
    * `abortable` (a Before hook's, a BeforeStep hook's, a step's) with the host's abort.
    */
   const invoke = async (
@@ -367,8 +367,8 @@ export const runTestCase = async (
           signal: abortable ? signal : undefined,
         }),
       );
-    const outcome = await (label !== undefined && environment.around
-      ? environment.around(label, call)
+    const outcome = await (label !== undefined && environment.aroundTestStep
+      ? environment.aroundTestStep(label, call)
       : call());
     if (outcome.failure) {
       failures.push(outcome.failure.value);

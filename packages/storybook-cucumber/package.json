@@ -1,0 +1,84 @@
+{
+  "name": "@lotun/storybook-cucumber",
+  "version": "1.0.0-beta.12",
+  "description": "Storybook addon for Cucumber: feature files as stories and story tests",
+  "license": "MIT",
+  "homepage": "https://lotun-io.github.io/vitest-cucumber/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lotun-io/vitest-cucumber.git",
+    "directory": "packages/storybook-cucumber"
+  },
+  "type": "module",
+  "engines": {
+    "node": "^24.0.0 || >=26.0.0"
+  },
+  "keywords": [
+    "storybook-addons",
+    "storybook",
+    "cucumber",
+    "gherkin",
+    "vitest",
+    "testing",
+    "bdd"
+  ],
+  "exports": {
+    ".": {
+      "import": "./src/worker/index.ts"
+    },
+    "./config": {
+      "import": "./src/core/config.ts"
+    },
+    "./preset": {
+      "import": "./src/core/preset.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/worker/index.d.mts",
+        "import": "./dist/worker/index.mjs"
+      },
+      "./config": {
+        "types": "./dist/core/config.d.mts",
+        "import": "./dist/core/config.mjs"
+      },
+      "./preset": {
+        "import": "./dist/core/preset.mjs"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "pnpm build",
+    "lint": "tsc -p ."
+  },
+  "peerDependencies": {
+    "@lotun/vitest-cucumber": "workspace:*",
+    "@storybook/addon-vitest": "catalog:",
+    "storybook": "catalog:",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@cucumber/cucumber-expressions": "^20.2.0",
+    "@cucumber/messages": "catalog:",
+    "magic-string": "^1.4.5",
+    "oxc-parser": "^0.160.0",
+    "tinyglobby": "^0.2.17"
+  },
+  "devDependencies": {
+    "@lotun/vitest-cucumber": "workspace:*",
+    "@storybook/addon-vitest": "catalog:",
+    "@types/node": "catalog:",
+    "storybook": "catalog:",
+    "tsdown": "^0.23.7",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -5,6 +5,7 @@
 // scenario named `<topic>: <case>`), a scenario per case (a Scenario Outline for one with
 // `examples`, a row each): its files (`Given the file "…":`; a file every scenario of a feature of
 // two or more has, the same, in its Background), the run (`When I run Vitest in <mode> mode`, `When I run "<command>" in <mode> mode`;
+// the `storybook-build` mode's `When I build its Storybook`;
 // a `watch` case's `When I start Vitest in watch mode in <mode> mode` (`When I start "<command>" in
 // watch mode in <mode> mode` with its filters), then each change, `When I
 // save the file "…":` or `When I delete the file "…"`, with its own checks) and its checks
@@ -25,10 +26,13 @@ import { fileURLToPath } from "node:url";
 import * as configs from "../cases/configs.ts";
 import {
   type Case,
+  type Change,
   type Check,
   defaultModes,
+  type Group,
   type Mode,
   modes,
+  runsVitest,
   textIn,
 } from "./cases.ts";
 import { docString, quoted, row } from "./gherkin.ts";
@@ -37,22 +41,69 @@ import { loadTopics } from "./topics.ts";
 /** `e2e/features/`: the generated files' paths are relative to it (each mode's folder there). */
 const root = path.join(path.dirname(import.meta.dirname), "features");
 
-/** A case in a mode: its files' texts the mode's. */
-type ModeCase = Omit<Case, "files" | "added"> & {
+/** A case in a mode: its files' texts the mode's, its checks the mode's (its groups' for it). */
+type ModeCase = Omit<Case, "files" | "added" | "expect" | "watch"> & {
   files: Record<string, string>;
   added?: Record<string, string>;
+  expect: readonly Check[];
+  watch?: (Omit<Change, "expect"> & { expect: readonly Check[] })[];
 };
 
-/** `testCase` in `mode`: each file's text the mode's. */
+/**
+ * The checks of `groups` in `mode`, in order (`what`: whose, for its errors): one or more, a skip
+ * alone, one stories check at most (each lists every story).
+ */
+const checksIn = (groups: readonly Group[], mode: Mode, what: string) => {
+  const checks = groups
+    .filter(({ modes: own }) => own.includes(mode))
+    .flatMap(({ checks: own }) => own);
+  if (checks.length === 0) {
+    throw new Error(
+      `${what} checks nothing in ${mode} mode (no group of its has it: \`expect.skipped\` if it can't be checked there)`,
+    );
+  }
+  if (checks.some(({ skipped }) => skipped) && checks.length > 1) {
+    throw new Error(
+      `${what} is skipped in ${mode} mode and checked there too: a skip alone`,
+    );
+  }
+  if (
+    checks.filter(({ step: [text] }) => text === "its stories show:").length > 1
+  ) {
+    throw new Error(
+      `${what} checks its stories twice in ${mode} mode (each check lists every story)`,
+    );
+  }
+  return checks;
+};
+
+/** Whether `testCase` (in a mode) is skipped there: its only check a skip. */
+const isSkipped = (testCase: ModeCase) =>
+  testCase.expect.some(({ skipped }) => skipped !== undefined);
+
+/** `testCase` in `mode`: each file's text the mode's, its checks the mode's. */
 const caseIn = (testCase: Case, mode: Mode): ModeCase => {
   const textsIn = (files: Case["files"]) =>
     Object.fromEntries(
       Object.entries(files).map(([file, text]) => [file, textIn(text, mode)]),
     );
+  const what = `the case "${testCase.name}"`;
+  const { watch, ...rest } = testCase;
   return {
-    ...testCase,
+    ...rest,
     files: textsIn(testCase.files),
     ...(testCase.added && { added: textsIn(testCase.added) }),
+    expect: checksIn(testCase.expect, mode, what),
+    ...(watch && {
+      watch: watch.map((change) => ({
+        ...change,
+        expect: checksIn(
+          change.expect,
+          mode,
+          `${what}'s change of ${change.file}`,
+        ),
+      })),
+    }),
   };
 };
 
@@ -100,16 +151,30 @@ const checkSteps = (checks: readonly Check[]) =>
     ...data,
   ]);
 
-/** A scenario's steps after the Background's (`shared` files it has there). */
+/**
+ * A scenario's steps after the Background's (`shared` files it has there); a skipped one's its skip
+ * alone (nothing written, nothing run).
+ */
 const scenarioSteps = (
   { testCase }: Scenario,
   mode: Mode,
   shared: ReadonlySet<string>,
 ) => {
+  if (isSkipped(testCase)) {
+    return checkSteps(testCase.expect);
+  }
   const files = Object.entries(testCase.files).filter(
     ([file]) => !shared.has(file),
   );
   const added = Object.entries(testCase.added ?? {});
+  if (
+    !runsVitest(mode) &&
+    (testCase.watch || testCase.command !== undefined || added.length > 0)
+  ) {
+    throw new Error(
+      `the case "${testCase.name}" runs in ${mode} mode (\`storybook build\`): no command, no watching, no file added`,
+    );
+  }
   return [
     ...files.flatMap(([file, content], index) =>
       fileStep(index === 0 ? "Given" : "And", file, content),
@@ -118,13 +183,15 @@ const scenarioSteps = (
       `${index === 0 && files.length === 0 ? "Given" : "And"} the file ${quoted(file)}, added once Vitest is running:`,
       ...docString(content, mediaTypeOf(file)),
     ]),
-    testCase.watch
-      ? testCase.command === undefined
-        ? `When I start Vitest in watch mode in ${mode} mode`
-        : `When I start ${quoted(testCase.command)} in watch mode in ${mode} mode`
-      : testCase.command === undefined
-        ? `When I run Vitest in ${mode} mode`
-        : `When I run ${quoted(testCase.command)} in ${mode} mode`,
+    !runsVitest(mode)
+      ? "When I build its Storybook"
+      : testCase.watch
+        ? testCase.command === undefined
+          ? `When I start Vitest in watch mode in ${mode} mode`
+          : `When I start ${quoted(testCase.command)} in watch mode in ${mode} mode`
+        : testCase.command === undefined
+          ? `When I run Vitest in ${mode} mode`
+          : `When I run ${quoted(testCase.command)} in ${mode} mode`,
     ...checkSteps(testCase.expect),
     ...(testCase.watch ?? []).flatMap(({ file, text, whileItRuns, expect }) => [
       ...(text === undefined
@@ -148,10 +215,45 @@ const scenarioSteps = (
 /** A `<…>` in Gherkin: an outline's placeholder. */
 const placeholders = /<([^<>\n]+)>/g;
 
+/** The text of `testCase` in every mode: its name, its files' texts, its checks' steps. */
+const caseText = (testCase: Case) =>
+  [
+    testCase.name,
+    ...[
+      ...Object.values(testCase.files),
+      ...Object.values(testCase.added ?? {}),
+    ].flatMap((text) =>
+      typeof text === "string"
+        ? [text]
+        : Object.values(text.byMode).filter((each) => each !== undefined),
+    ),
+    ...[
+      ...testCase.expect,
+      ...(testCase.watch ?? []).flatMap(({ expect }) => expect),
+    ].flatMap(({ checks }) => checks.flatMap(({ step }) => step)),
+    ...(testCase.watch ?? []).flatMap(({ text = "", whileItRuns }) => [
+      text,
+      whileItRuns?.text ?? "",
+    ]),
+  ].join("\n");
+
+/** Checks that each of an outline case's columns is used in some mode (its name, its files, `expect`). */
+const checkColumns = (testCase: Case) => {
+  const used = caseText(testCase);
+  for (const column of Object.keys(testCase.examples?.[0] ?? {})) {
+    if (!used.includes(`<${column}>`)) {
+      throw new Error(
+        `the case "${testCase.name}" never uses its column <${column}>`,
+      );
+    }
+  }
+};
+
 /**
- * An outline case's Examples (none without `examples`), checked: every row the same columns, each
- * column used (in its name, its files or `expect`), no `<…>` in its project's feature files but a
- * column's (Gherkin would fill in its own outline's too).
+ * An outline case's Examples in its mode (none without `examples`), checked: every row the same
+ * columns, no `<…>` in its project's feature files but a column's (Gherkin would fill in its own
+ * outline's too). Its columns the ones the mode's scenario uses (another mode's own left out: a
+ * story's status), all of them if it's skipped there.
  */
 const examplesOf = ({ name, testCase }: Scenario) => {
   const { examples } = testCase;
@@ -181,11 +283,9 @@ const examplesOf = ({ name, testCase }: Scenario) => {
       ...expect.flatMap(({ step }) => step),
     ]),
   ].join("\n");
-  for (const column of columns) {
-    if (!used.includes(`<${column}>`)) {
-      throw new Error(`the case "${name}" never uses its column <${column}>`);
-    }
-  }
+  const shown = isSkipped(testCase)
+    ? columns
+    : columns.filter((column) => used.includes(`<${column}>`));
   for (const [file, content] of Object.entries({
     ...testCase.files,
     ...testCase.added,
@@ -203,9 +303,9 @@ const examplesOf = ({ name, testCase }: Scenario) => {
   }
   return [
     "Examples:",
-    row(columns),
+    row(shown),
     ...examples.map((example) =>
-      row(columns.map((column) => example[column] ?? "")),
+      row(shown.map((column) => example[column] ?? "")),
     ),
   ];
 };
@@ -238,7 +338,10 @@ const featureFile = ({
   mode: Mode;
   scenarios: readonly Scenario[];
 }) => {
-  const shared = sharedFiles(scenarios);
+  // The checked scenarios' (a skipped one writes nothing).
+  const shared = sharedFiles(
+    scenarios.filter(({ testCase }) => !isSkipped(testCase)),
+  );
   const background = [
     ...(config === undefined ? [] : [`Given the config "${config}"`]),
     ...shared.flatMap(([file, content], index) =>
@@ -308,7 +411,19 @@ export const generatedFiles = async () => {
             `the case "${name}" of ${topic} runs in a mode its topic doesn't (${ofTopic.join(", ")})`,
           );
         }
-        if (!(definition.modes ?? ofTopic).includes(mode)) {
+        checkColumns(definition);
+        const caseModes = definition.modes ?? ofTopic;
+        for (const { modes: own, checks } of [
+          ...definition.expect,
+          ...(definition.watch ?? []).flatMap(({ expect }) => expect),
+        ]) {
+          if (!own.some((each) => caseModes.includes(each))) {
+            throw new Error(
+              `the case "${name}" of ${topic} has a group for ${own.join(", ")}, where it doesn't run (${checks[0]?.step[0] ?? "no check"})`,
+            );
+          }
+        }
+        if (!caseModes.includes(mode)) {
           continue;
         }
         const testCase = caseIn(definition, mode);

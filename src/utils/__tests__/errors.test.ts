@@ -1,6 +1,11 @@
 import { RuntimeError } from "@lotun/cucumber-runtime";
 import { expect, test } from "vitest";
-import { fromRuntime, pluginError, shownError } from "../errors.ts";
+import {
+  fromRuntime,
+  isPluginError,
+  pluginError,
+  shownError,
+} from "../errors.ts";
 
 const report =
   "(a bug in @lotun/vitest-cucumber, please report it at https://github.com/lotun-io/vitest-cucumber/issues)";
@@ -40,6 +45,27 @@ test("a reason under the sentence (a parser's, cucumber's): its lines indented a
       "\n",
     ),
   );
+});
+
+test("a package's error built on the plugin: its name the prefix, a bug's its own; the plugin's kind, not a bug", () => {
+  const owner = "@lotun/storybook-cucumber";
+  const error = pluginError("feature file can't be linked to stories", {
+    owner,
+  });
+  expect(error.message).toBe(
+    "[@lotun/storybook-cucumber] feature file can't be linked to stories",
+  );
+  expect(pluginError("a story broke", { internal: true, owner }).message).toBe(
+    "[@lotun/storybook-cucumber] a story broke (a bug in @lotun/storybook-cucumber, please report it at https://github.com/lotun-io/vitest-cucumber/issues)",
+  );
+  expect([isPluginError(error), isPluginError(pluginError("x"))]).toEqual([
+    true,
+    true,
+  ]);
+  expect([
+    isPluginError(new Error("[vitest] x")),
+    isPluginError(new Error("[@lotun/vitest-cucumber]x")),
+  ]).toEqual([false, false]);
 });
 
 test("a call's stack: its frames the call's, under the error's own first line", () => {

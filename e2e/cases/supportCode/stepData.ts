@@ -1,12 +1,12 @@
-import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { testCase, withExpect } from "../../utils/cases.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { api } from "./_meta.ts";
 
 export default testCase({
   name: "a step's last argument is its { dataTable, docString }, each undefined when it has none",
   files: {
     "features/support/api.ts": api(),
-    "features/steps/steps.ts": `
+    "features/steps/steps.ts": withExpect(`
 import { expect } from "vitest";
 import { Given } from "../support/api.ts";
 
@@ -22,7 +22,7 @@ Given("a note:", (_world, { dataTable, docString }) => {
 Given("nothing more", (_world, data) => {
   expect(data).toEqual({ dataTable: undefined, docString: undefined });
 });
-`,
+`),
     "features/data.feature": `
 Feature: Data
 
@@ -44,10 +44,28 @@ Feature: Data
 `,
   },
   expect: [
-    tests({
-      "Data > A table": "passed",
-      "Data > A doc string": "passed",
-      "Data > Neither": "passed",
-    }),
+    expect.vitest(
+      expect.tests({
+        "Data > A table": "passed",
+        "Data > A doc string": "passed",
+        "Data > Neither": "passed",
+      }),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-data--a-table": {
+          status: "passed",
+          steps: ["✓ Given 2 items:"],
+        },
+        "empty-feature-data--a-doc-string": {
+          status: "passed",
+          steps: ["✓ Given a note:"],
+        },
+        "empty-feature-data--neither": {
+          status: "passed",
+          steps: ["✓ Given nothing more"],
+        },
+      }),
+    ),
   ],
 });

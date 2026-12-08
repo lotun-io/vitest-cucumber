@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { output, outputWithout, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { steps } from "./_meta.ts";
 
 export default testCase({
@@ -15,10 +15,15 @@ Feature: Totals
 `,
   },
   expect: [
-    tests({
-      "Totals > Twice": { state: "failed", error: "expected 3 to be 4" },
-    }),
-    output("❯ features/totals.feature:5:5\n"),
-    outputWithout("❯ features/totals.feature:4:5\n"),
+    expect.vitest(
+      expect.tests({
+        "Totals > Twice": { state: "failed", error: "expected 3 to be 4" },
+      }),
+      expect.output("❯ features/totals.feature:5:5\n"),
+      expect.outputWithout("❯ features/totals.feature:4:5\n"),
+    ),
+    expect.storybook.build(
+      expect.skipped("a static build's frames are its built assets'"),
+    ),
   ],
 });

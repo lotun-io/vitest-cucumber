@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { fileError, output, outputWithout } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { feature, steps } from "./_meta.ts";
 
 export default testCase({
@@ -12,9 +12,19 @@ throw new Error("broken support");
     "features/errors.feature": feature,
   },
   expect: [
-    fileError("features/errors.feature", "broken support"),
-    // WebKit names a module's top-level frame (`module code`) and puts a `new`'s column after it.
-    output(/❯ (?:module code )?features\/steps\/broken\.ts:1:\d+\n/),
-    outputWithout("importSupport"),
+    expect.vitest(
+      expect.fileError("features/errors.feature", "broken support"),
+      expect.output(/❯ (?:module code )?features\/steps\/broken\.ts:1:\d+\n/),
+      expect.outputWithout("importSupport"),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-errors--failing": {
+          status: "failed",
+          steps: [],
+          error: "broken support",
+        },
+      }),
+    ),
   ],
 });

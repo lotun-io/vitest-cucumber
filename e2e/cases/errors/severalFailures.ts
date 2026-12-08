@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { testErrors } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { steps } from "./_meta.ts";
 
 export default testCase({
@@ -15,9 +15,20 @@ Feature: After
 `,
   },
   expect: [
-    testErrors("After > Both fail", [
-      "expected 2 to be 3 // Object.is equality",
-      "the After hook failed",
-    ]),
+    expect.vitest(
+      expect.testErrors("After > Both fail", [
+        "expected 2 to be 3 // Object.is equality",
+        "the After hook failed",
+      ]),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-after--both-fail": {
+          status: "failed",
+          steps: ["✗ Given a step that fails"],
+          error: "the After hook failed",
+        },
+      }),
+    ),
   ],
 });

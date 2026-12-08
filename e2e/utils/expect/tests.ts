@@ -39,9 +39,14 @@ const columns = {
  * Every test the run has, by its full name (`Feature > Scenario`), and what's expected of it; none
  * (`{}`): `Then no test ran`.
  */
-export const tests = (expected: Record<string, TestExpected>): Check => {
+export const tests = (
+  expected: Record<string, TestExpected>,
+): Check<"vitest"> => {
   if (Object.keys(expected).length === 0) {
-    return { step: ["no test ran"] };
+    return {
+      reads: "vitest",
+      step: ["no test ran"],
+    };
   }
   const entries = Object.entries(expected).map(
     ([name, expectation]) =>
@@ -54,6 +59,7 @@ export const tests = (expected: Record<string, TestExpected>): Check => {
     entries.some(([, expectation]) => read(expectation) !== ""),
   );
   return {
+    reads: "vitest",
     step: [
       "the tests are:",
       row(["TEST", "STATE", ...used.map(([column]) => column)]),

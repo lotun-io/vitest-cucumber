@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { fileError, output, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
@@ -18,13 +18,25 @@ Feature: Hooks
 `,
   }),
   expect: [
-    tests({ "Hooks > Any": "skipped" }),
-    fileError(
-      "features/hooks.feature",
-      '[@lotun/vitest-cucumber] Before can\'t be defined\n  Invalid tags expression: unexpected end of expression in "@smoke and"',
+    expect.vitest(
+      expect.tests({ "Hooks > Any": "skipped" }),
+      expect.fileError(
+        "features/hooks.feature",
+        '[@lotun/vitest-cucumber] Before can\'t be defined\n  Invalid tags expression: unexpected end of expression in "@smoke and"',
+      ),
+      expect.output(
+        ' ❯ features/support/hooks.ts:3:1\n      1| import { Before } from "./api.ts";\n      2|\n      3| Before("@smoke and", () => {});\n       | ^',
+      ),
     ),
-    output(
-      ' ❯ features/support/hooks.ts:3:1\n      1| import { Before } from "./api.ts";\n      2|\n      3| Before("@smoke and", () => {});\n       | ^',
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-hooks--any": {
+          status: "failed",
+          steps: [],
+          error:
+            '[@lotun/vitest-cucumber] Before can\'t be defined\n  Invalid tags expression: unexpected end of expression in "@smoke and"',
+        },
+      }),
     ),
   ],
 });

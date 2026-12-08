@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests, written } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { retried } from "../configs.ts";
 import { logModule, steps, support } from "./_meta.ts";
 
@@ -19,16 +19,18 @@ Feature: Cart
 `,
   },
   expect: [
-    tests({
-      "Cart > Undefined": { state: "failed", error: "Undefined steps:" },
-    }),
-    written(
-      "log.txt",
-      `
+    expect.vitest(
+      expect.tests({
+        "Cart > Undefined": { state: "failed", error: "Undefined steps:" },
+      }),
+      expect.written(
+        "log.txt",
+        `
 undefined 1
 undefined 2
 undefined 3
 `,
+      ),
     ),
   ],
 });

@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { output } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { steps } from "./_meta.ts";
 
 export default testCase({
@@ -18,9 +18,11 @@ Feature: A
   },
   // Their full names alike (one row of \`tests\`): the run's count, and the failure the second's.
   expect: [
-    output(/Tests +1 failed \| 1 passed \(2\)/),
-    output(
-      /FAIL .*features\/a\.feature:6 > A > Same name\nError: the step failed/,
+    expect.vitest(
+      expect.output(/Tests +1 failed \| 1 passed \(2\)/),
+      expect.output(
+        /FAIL .*features\/a\.feature:6 > A > Same name\nError: the step failed/,
+      ),
     ),
   ],
 });

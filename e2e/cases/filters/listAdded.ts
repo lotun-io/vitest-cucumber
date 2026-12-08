@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { listed } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { steps, support } from "./_meta.ts";
 
 export default testCase({
@@ -24,11 +24,13 @@ Feature: Added
 `,
   },
   expect: [
-    listed({
-      "Added > Checking out": {
-        line: 5,
-        tags: ["@addedLater", "@checkoutLater"],
-      },
-    }),
+    expect.vitest(
+      expect.listed({
+        "Added > Checking out": {
+          line: 5,
+          tags: ["@addedLater", "@checkoutLater"],
+        },
+      }),
+    ),
   ],
 });

@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { output, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
@@ -22,8 +22,15 @@ Feature: Run
     },
   ),
   expect: [
-    tests({ "Run > One": "skipped" }),
-    output("Error: no shop"),
-    output("Caused by: TypeError: the database is down"),
+    expect.vitest(
+      expect.tests({ "Run > One": "skipped" }),
+      expect.output("Error: no shop"),
+      expect.output("Caused by: TypeError: the database is down"),
+    ),
+    expect.storybook.ui(
+      expect.skipped(
+        "an error's cause is Vitest's output, a story shows its message",
+      ),
+    ),
   ],
 });

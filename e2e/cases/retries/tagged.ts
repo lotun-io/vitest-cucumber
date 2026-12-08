@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests, written } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { flakyTag } from "../configs.ts";
 import { logModule, steps, support } from "./_meta.ts";
 
@@ -22,20 +22,22 @@ Feature: Cart
 `,
   },
   expect: [
-    tests({
-      "Cart > Tagged": "passed",
-      "Cart > Untagged": {
-        state: "failed",
-        error: "untagged: attempt 1 failed",
-      },
-    }),
-    written(
-      "log.txt",
-      `
+    expect.vitest(
+      expect.tests({
+        "Cart > Tagged": "passed",
+        "Cart > Untagged": {
+          state: "failed",
+          error: "untagged: attempt 1 failed",
+        },
+      }),
+      expect.written(
+        "log.txt",
+        `
 tagged 1
 tagged 2
 untagged 1
 `,
+      ),
     ),
   ],
 });

@@ -9,7 +9,9 @@
 // plugin's own). A pickle's tags combined in Gherkin's order (its
 // feature's, its rule's, its scenario's, its examples'): a removal takes the tag away, a later one
 // puts it back; a removal is never a tag of its own. The pickles get the combined tags, so every
-// hook, test and filter sees the same; the document keeps the text as written.
+// hook, test and filter sees the same; the document keeps the text as written, and a pickle's tags
+// as written can be read from it (`readTagsOf`: a removal kept, for whoever combines them with tags
+// of its own, Storybook's stories).
 import type {
   GherkinDocument,
   Pickle,
@@ -154,4 +156,46 @@ export const withCombinedTags = (
     }
     return { ...pickle, tags: [...combined.values()] };
   });
+};
+
+/**
+ * `pickle`'s tags as written in `document`, read, in Gherkin's order (its feature's, its rule's, its
+ * scenario's, its examples'): an added tag its name, a removal `!<name>`; one that can't be read
+ * left out. Combined in order (a removal takes the tag away, a later one puts it back), they're
+ * the pickle's combined tags (`withCombinedTags`).
+ */
+export const readTagsOf = (
+  document: GherkinDocument,
+  pickle: Pickle,
+): string[] => {
+  const [scenarioId, rowId] = pickle.astNodeIds;
+  const feature = document.feature;
+  const nodes: (readonly Tag[])[] = [feature?.tags ?? []];
+  for (const child of feature?.children ?? []) {
+    const inRule = child.rule?.children ?? [];
+    for (const { scenario } of [child, ...inRule]) {
+      if (scenario?.id !== scenarioId) {
+        continue;
+      }
+      if (child.rule) {
+        nodes.push(child.rule.tags);
+      }
+      nodes.push(scenario.tags);
+      const examples = scenario.examples.find(({ tableBody }) =>
+        tableBody.some(({ id }) => id === rowId),
+      );
+      if (examples) {
+        nodes.push(examples.tags);
+      }
+    }
+  }
+  return nodes.flatMap((tags) =>
+    joined(tags).flatMap(({ text }) => {
+      const read = readTag(text);
+      if (read.error !== undefined) {
+        return [];
+      }
+      return [read.remove ? `!${read.name}` : read.name];
+    }),
+  );
 };

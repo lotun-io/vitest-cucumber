@@ -11,7 +11,11 @@ import type { Check } from "../cases.ts";
 import { docString, quoted, regexOf } from "../gherkin.ts";
 
 /** The file `file` (from the project's root) failed, an error of its own `error` (or matching it). */
-export const fileError = (file: string, error: string | RegExp): Check => ({
+export const fileError = (
+  file: string,
+  error: string | RegExp,
+): Check<"vitest"> => ({
+  reads: "vitest",
   step:
     typeof error === "string"
       ? [`the file ${quoted(file)} fails with:`, ...docString(error)]

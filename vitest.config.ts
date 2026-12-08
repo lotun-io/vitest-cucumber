@@ -8,13 +8,13 @@ import {
   failFeaturesSkipped,
   isPartialRun,
   nodeSourceCoverage,
-  sourceDir,
+  packagesPattern,
   sourcePattern,
 } from "./vitest.utils.ts";
 
 export default defineConfig({
-  // `src/`'s coverage as Node runs it (see `./vitest.utils.ts`'s `nodeSourceCoverage`).
-  plugins: [nodeSourceCoverage(sourceDir)],
+  // `src/`'s and the packages' coverage as Node runs them (see `./vitest.utils.ts`'s `nodeSourceCoverage`).
+  plugins: [nodeSourceCoverage([sourcePattern, packagesPattern])],
   // The e2e scenarios' projects (`tmp/e2e/`) and the fixtures: their configs and `package.json`
   // files are Vitest's rerun triggers, a watched run would rerun on its own.
   server: {
@@ -33,18 +33,22 @@ export default defineConfig({
     // Every e2e scenario runs Vitest on a project of its own. Vitest's reporters only read the
     // root config's threshold, not a project's.
     slowTestThreshold: 10_000,
-    // The plugin's modules, loaded by Node as its users' are (in `node_modules`, Vitest externalizes
-    // them): `src/` is outside `node_modules`, Vitest would inline them. Every project inherits it.
+    // The plugin's modules and the workspace packages', loaded by Node as their users' are (in
+    // `node_modules`, Vitest externalizes them): `src/` and `packages/*/src/` are outside
+    // `node_modules`, Vitest would inline them. Every project inherits it.
     server: {
       deps: {
-        external: [sourcePattern],
+        external: [sourcePattern, packagesPattern],
       },
     },
     coverage: {
       provider: "v8",
       reportsDirectory: "coverage",
-      include: ["src/**/*.ts"],
-      exclude: ["src/**/__*__/**"],
+      include: ["src/**/*.ts", "packages/storybook-cucumber/src/**/*.ts"],
+      exclude: [
+        "src/**/__*__/**",
+        "packages/storybook-cucumber/src/**/__*__/**",
+      ],
       ...(!isPartialRun && {
         thresholds: {
           statements: 90,
@@ -65,6 +69,7 @@ export default defineConfig({
           include: [
             "src/**/__tests__/**/*.test.ts",
             "e2e/**/__tests__/**/*.test.ts",
+            "packages/storybook-cucumber/src/**/__tests__/**/*.test.ts",
           ],
         },
       },
@@ -101,6 +106,21 @@ export default defineConfig({
         },
       },
       {
+        // The same features as Storybook's story tests (`storybook/vite.config.ts`: each scenario a
+        // story, its stories file the one its Background names), as `node` and `browser` run them.
+        // Its name given again: an extended file's isn't the project's.
+        extends: "./storybook/vite.config.ts",
+        test: {
+          name: "storybook",
+          sequence: {
+            groupOrder: 3,
+          },
+          // A feature file's BeforeAll runs for every file, even one whose stories its tags skip:
+          // `features/fail/`'s hooks, failing on purpose, would fail the run.
+          exclude: failFeaturesSkipped ? ["../features/fail/**"] : undefined,
+        },
+      },
+      {
         // The e2e cases (`e2e/cases/`), run by their generated feature files (`e2e/features/<mode>/`,
         // `pnpm e2e:generate`), ordered by mode and config (the root's sequencer), in parallel
         // (`e2eMaxWorkers`: a nested Vitest open per worker, in the worker's folders,
@@ -120,7 +140,7 @@ export default defineConfig({
         test: {
           name: "e2e",
           sequence: {
-            groupOrder: 3,
+            groupOrder: 4,
           },
           include: ["e2e/features/**/*.feature"],
           // A browser server per engine for the run, every nested browser mode Vitest's.

@@ -1,20 +1,61 @@
 import pluginN from "eslint-plugin-n";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
-import { pageExcluded, pagePackages } from "./src/core/browser/pageModules.ts";
+import {
+  browserExcluded,
+  browserPackages,
+} from "./src/core/browser/browserPackages.ts";
 
 /**
- * The packages page code may import as values: the pre-bundled ones and the plugin's own (loaded by
- * path, `pageModules.ts`), and Vitest's, which its page serves.
+ * The packages browser code may import as values: the pre-bundled ones and the plugin's own
+ * (loaded by path, `browserPackages.ts`), and Vitest's, which its page serves.
  */
-const pageImports = [
-  ...pagePackages,
-  ...pageExcluded,
+const browserImports = [
+  ...browserPackages,
+  ...browserExcluded,
   "vitest",
   "vitest/browser",
 ]
   .map((name) => name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"))
   .join("|");
+
+/** What browser code may not import (`src/worker/`, but node mode's, and what it shares). */
+const browserPatterns = [
+  {
+    group: ["node:*"],
+    allowTypeImports: true,
+    message: "Runs in the browser (browser mode): no Node.js.",
+  },
+  {
+    group: ["**/core/**", "**/node/**"],
+    allowTypeImports: true,
+    message:
+      "Runs in the browser (browser mode): main's and node mode's code needs Node.js.",
+  },
+  {
+    // Any other package: Vite's scanner can't see the page's imports (behind `.feature`
+    // files), so one found mid-run reloads the page; pre-bundled ones only.
+    regex: `^(?!\\.|node:|@cucumber/cucumber(/|$)|(${browserImports})$)`,
+    allowTypeImports: true,
+    message:
+      "Runs in the browser (browser mode): a package must be pre-bundled first, in `browserPackages` (`core/browser/browserPackages.ts`), or imported for its types only.",
+  },
+  {
+    group: ["@cucumber/cucumber/*"],
+    allowTypeImports: true,
+    message: "Types only: cucumber's runner doesn't run in the page.",
+  },
+];
+
+/** Vitest's own page modules: a page with no Vitest (Storybook's preview) can't import them. */
+const vitestPatterns = [
+  {
+    group: ["vitest", "vitest/*", "@vitest/browser", "@vitest/browser*"],
+    allowTypeImports: true,
+    message:
+      "Vitest-free (`src/worker/` but `vitest/`, `browser/` and `node/`): Storybook's preview runs it without Vitest.",
+  },
+];
 
 export default defineConfig(
   // Build output: Storybook's static builds (`storybook/`, `example/`), the docs site's (`docs/`);
@@ -76,41 +117,9 @@ export default defineConfig(
     },
   },
   {
-    // Main's and node mode's code but Storybook's own: never Storybook as a value (an optional peer:
-    // a node or browser mode project, without it, loads this). Only the preset reaches Storybook's
-    // modules (`core/storybook/`, `core/storybookPlugin.ts`), and only Storybook loads the preset.
-    // The page's code is the next rule's (no package but the pre-bundled ones, nothing of `core/`).
-    files: ["src/*.ts", "src/core/**/*.ts", "src/worker/node/**/*.ts"],
-    ignores: [
-      "src/core/storybook/**",
-      "src/core/storybookPlugin.ts",
-      "src/**/__tests__/**",
-    ],
-    rules: {
-      "@typescript-eslint/no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              regex: "^(storybook|@storybook/.+)(/.*)?$",
-              allowTypeImports: true,
-              message:
-                "Storybook is an optional peer: only the preset's modules (`core/storybook/`) import it.",
-            },
-            {
-              regex: "^\\.\\.?/(.*/)?(storybook/|storybookPlugin\\.ts$)",
-              allowTypeImports: true,
-              message:
-                "Storybook's modules import Storybook: only the preset reaches them, or a project without Storybook would load it.",
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    // Runs in the page (browser mode): no Node.js, nothing of main's or node mode's, and cucumber's
-    // types only (the page's `@cucumber/cucumber` is the plugin's stand-in, `worker/cucumber/page.ts`).
+    // Runs in the browser (browser mode): no Node.js, nothing of main's or node mode's, and
+    // cucumber's types only (the page's `@cucumber/cucumber` is the plugin's stand-in,
+    // `worker/cucumber/page.ts`).
     files: ["src/worker/**/*.ts", "src/utils/**/*.ts", "src/types/**/*.ts"],
     ignores: ["src/worker/node/**", "src/**/__tests__/**"],
     rules: {
@@ -125,30 +134,122 @@ export default defineConfig(
                 "Types only: in the page, `@cucumber/cucumber` is the plugin's stand-in.",
             },
           ],
+          patterns: browserPatterns,
+        },
+      ],
+    },
+  },
+  {
+    // Vitest-free: what `/internal/platform` reaches, which Storybook's preview runs with no Vitest
+    // (`@vitest/utils` is no Vitest page module: a package of its own, pre-bundled). The browser
+    // rule's patterns too (this rule replaces it for these files).
+    files: ["src/worker/**/*.ts", "src/utils/**/*.ts", "src/types/**/*.ts"],
+    ignores: [
+      "src/worker/node/**",
+      "src/worker/browser/**",
+      "src/worker/vitest/**",
+      "src/worker/internal.ts",
+      "src/**/__tests__/**",
+    ],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@cucumber/cucumber",
+              allowTypeImports: true,
+              message:
+                "Types only: in the page, `@cucumber/cucumber` is the plugin's stand-in.",
+            },
+          ],
+          patterns: [
+            ...browserPatterns,
+            ...vitestPatterns,
+            {
+              group: ["**/vitest/**", "**/browser/**", "**/worker/internal.ts"],
+              allowTypeImports: true,
+              message:
+                "Vitest-free: `vitest/`, `browser/` and `/internal/worker` are Vitest's hosts' only.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // `@lotun/storybook-cucumber`'s browser code (story tests' page, Storybook's preview): no
+    // Node.js, nothing of its main's; its one package the plugin's Vitest-free entry (loaded by
+    // path, one copy of each browser module), any other for its types only (the browser packages
+    // are the plugin's, pre-bundled by its list: `browserPackages.ts`). Story tests' own code
+    // (`worker/vitest/`) has its own rule, below.
+    files: [
+      "packages/storybook-cucumber/src/worker/**/*.ts",
+      "packages/storybook-cucumber/src/utils/**/*.ts",
+    ],
+    ignores: [
+      "packages/storybook-cucumber/src/worker/vitest/**",
+      "packages/storybook-cucumber/src/**/__tests__/**",
+    ],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
           patterns: [
             {
               group: ["node:*"],
               allowTypeImports: true,
-              message: "Runs in the page (browser mode): no Node.js.",
+              message: "Runs in the browser: no Node.js.",
             },
             {
-              group: ["**/core/**", "**/node/**"],
+              group: ["**/core/**"],
               allowTypeImports: true,
               message:
-                "Runs in the page (browser mode): main's and node mode's code needs Node.js.",
+                "Runs in the browser: the addon's main code needs Node.js.",
             },
             {
-              // Any other package: Vite's scanner can't see the page's imports (behind `.feature`
-              // files), so one found mid-run reloads the page; pre-bundled ones only.
-              regex: `^(?!\\.|node:|@cucumber/cucumber(/|$)|(${pageImports})$)`,
+              group: ["**/vitest/**"],
               allowTypeImports: true,
               message:
-                "Runs in the page (browser mode): a package must be pre-bundled first, in `pagePackages` (`core/browser/pageModules.ts`), or imported for its types only.",
+                "Vitest-free: story tests' code (`worker/vitest/`) is theirs, Storybook's preview has no Vitest.",
             },
             {
-              group: ["@cucumber/cucumber/*"],
+              regex: "^(?!\\.|@lotun/vitest-cucumber/internal/platform$)",
               allowTypeImports: true,
-              message: "Types only: cucumber's runner doesn't run in the page.",
+              message:
+                "Vitest-free: only the plugin's `/internal/platform`, any other package for its types only.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Story tests' page (`worker/vitest/`): the plugin's browser entries and Vitest.
+    files: ["packages/storybook-cucumber/src/worker/vitest/**/*.ts"],
+    ignores: ["packages/storybook-cucumber/src/**/__tests__/**"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["node:*"],
+              allowTypeImports: true,
+              message: "Runs in the browser: no Node.js.",
+            },
+            {
+              group: ["**/core/**"],
+              allowTypeImports: true,
+              message:
+                "Runs in the browser: the addon's main code needs Node.js.",
+            },
+            {
+              regex:
+                "^(?!\\.|@lotun/vitest-cucumber/internal/(worker|platform)$|vitest$)",
+              allowTypeImports: true,
+              message:
+                "Runs in the browser: only the plugin's browser entries and Vitest, any other package for its types only.",
             },
           ],
         },

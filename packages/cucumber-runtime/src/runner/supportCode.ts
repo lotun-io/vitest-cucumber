@@ -114,11 +114,17 @@ export const buildSupportCode = (
   {
     newId = IdGenerator.uuid(),
     compileTags = {},
+    expressionOf = (expression) => expression,
   }: {
     /** The messages' ids. Default: random UUIDs. */
     newId?: IdGenerator.NewId;
     /** A hook's tags' compiler, by its call's convention. Default: cucumber's `parse`. */
     compileTags?: Partial<Record<Convention, TagCompiler>>;
+    /**
+     * A step's cucumber expression as the host reads it (a host's own placeholders written as
+     * cucumber's: Storybook's hosts, `{storybook:story}` as `{string}`). Default: as written.
+     */
+    expressionOf?: (expression: string) => string;
   } = {},
 ): SupportCode => {
   const builder = createSupportCodeBuilder(newId);
@@ -220,7 +226,10 @@ export const buildSupportCode = (
         validate({ code, pattern, options: options as Options }, "defineStep");
         const { timeout, wrapperOptions } = options as Options;
         builder.step({
-          pattern: pattern as string | RegExp,
+          pattern:
+            typeof pattern === "string"
+              ? expressionOf(pattern)
+              : (pattern as RegExp),
           fn: handleOf({
             code: wrap(code as Code, convention, wrapperOptions),
             timeout: timeout as number | undefined,

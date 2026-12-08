@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { testError } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 
 export default testCase({
   name: "an undefined step an expression with a missing parameter type could match: the summary names the type",
@@ -22,9 +22,10 @@ Feature: Types
 `,
   },
   expect: [
-    testError(
-      "Types > A colour",
-      `And a red apple
+    expect.vitest(
+      expect.testError(
+        "Types > A colour",
+        `And a red apple
 
 Undefined steps:
   And a red apple
@@ -38,6 +39,17 @@ Given("a red apple", (world) => {
   // Write code here that turns the phrase above into concrete actions
   return "pending";
 });`,
+      ),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-types--a-colour": {
+          status: "failed",
+          steps: ["✓ Given a basket"],
+          error:
+            "And a red apple\n\nUndefined steps:\n  And a red apple\n\nThese parameters are missing a parameter type definition:\n  'colour' in 'a {colour} apple'",
+        },
+      }),
     ),
   ],
 });

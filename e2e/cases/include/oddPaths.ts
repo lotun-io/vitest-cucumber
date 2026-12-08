@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { steps } from "./_meta.ts";
 
 export default testCase({
@@ -24,9 +24,11 @@ Feature: Odd
     { name: "čaj ü.feature" },
   ],
   expect: [
-    tests({
-      "Odd > Passing": "passed",
-      "Odd > Failing": { state: "failed", error: "the step failed" },
-    }),
+    expect.vitest(
+      expect.tests({
+        "Odd > Passing": "passed",
+        "Odd > Failing": { state: "failed", error: "the step failed" },
+      }),
+    ),
   ],
 });

@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { projectRoots } from "../configs.ts";
 
 export default testCase({
@@ -37,10 +37,12 @@ Feature: B
 `,
   },
   expect: [
-    tests({
-      "A > In a": "passed",
-      "A > B's step": { state: "failed", error: "Undefined" },
-      "B > In b": "passed",
-    }),
+    expect.vitest(
+      expect.tests({
+        "A > In a": "passed",
+        "A > B's step": { state: "failed", error: "Undefined" },
+        "B > In b": "passed",
+      }),
+    ),
   ],
 });

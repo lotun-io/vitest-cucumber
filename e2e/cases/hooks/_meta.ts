@@ -4,6 +4,7 @@ import { logModule } from "../logModule.ts";
 export default meta({
   description:
     "Cucumber's hooks around scenarios, steps and the run: their order (Before and BeforeStep as\ndefined, After and AfterStep in reverse, BeforeAll once, AfterAll in reverse at the end), what\neach gets, and what a failing, skipped or pending hook does to its scenario.",
+  modes: ["node", "browser", "storybook", "storybook-build"],
 });
 
 // The files its cases share: a World with its scenario's name, a log of what ran (`log.txt`, at

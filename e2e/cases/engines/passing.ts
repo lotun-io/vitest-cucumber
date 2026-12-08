@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests, written } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { logModule } from "../logModule.ts";
 
 export default testCase({
@@ -60,13 +60,14 @@ Feature: Cart
 `,
   },
   expect: [
-    tests({
-      "Cart > Adding <name> > Adding pear": "passed",
-      "Cart > Adding <name> > Adding plum": "passed",
-    }),
-    written(
-      "log.txt",
-      `
+    expect.vitest(
+      expect.tests({
+        "Cart > Adding <name> > Adding pear": "passed",
+        "Cart > Adding <name> > Adding plum": "passed",
+      }),
+      expect.written(
+        "log.txt",
+        `
 BeforeAll
 Before Adding pear
 After bag,apple,pear
@@ -74,6 +75,7 @@ Before Adding plum
 After bag,apple,plum,plum
 AfterAll
 `,
+      ),
     ),
   ],
 });

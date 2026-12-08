@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { startError } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { importNotArray } from "../configs.ts";
 import { feature } from "./_meta.ts";
 
@@ -8,8 +8,10 @@ export default testCase({
   config: importNotArray,
   files: { "features/any.feature": feature },
   expect: [
-    startError(
-      `[@lotun/vitest-cucumber] the "import" option should be an array of your support code's globs`,
+    expect.vitest(
+      expect.startError(
+        `[@lotun/vitest-cucumber] the "import" option should be an array of your support code's globs`,
+      ),
     ),
   ],
 });

@@ -74,18 +74,34 @@ const stepAt = (
 };
 
 /**
- * `value` at `step`'s frame (a hook's error keeps its own frames); one that isn't an error: an
- * error with the step's text at its frame, it its cause.
+ * A step's or hook's thrown value as the plugin shows it: a runtime's error the plugin's (a run that
+ * crashed: a bug of its), an error as it is, any other value an error with the step's text (at its
+ * frame, if given), the value its cause. An error from another realm is one too (`isError`), so
+ * an object. Every host's (Storybook's step panel's too).
+ */
+export const shownFailure = (
+  thrown: unknown,
+  { text, frame }: { text: string; frame?: StepFrame | CallFrame | undefined },
+): object => {
+  const value = shownError(thrown);
+  return isError(value) ? value : errorAt(text, frame, value);
+};
+
+/**
+ * `failure` as the plugin shows it (`shownFailure`), at `step`'s frame: an error keeps its own
+ * frames, a step's line put first by the host (`frame`; a hook's error none); a value made an
+ * error has its frame already. Whether it's an error is the thrown value's own (`shownError`
+ * makes an error only of one).
  */
 const failureOf = (
   failure: unknown,
-  { text, hook, frame }: ReturnType<typeof stepAt>,
+  step: ReturnType<typeof stepAt>,
 ): Failure => {
-  // A runtime's error (a run that crashed: a bug of its) is the plugin's.
-  const value = shownError(failure);
-  return isError(value)
-    ? { value, ...(frame && !hook && "file" in frame && { frame }) }
-    : { value: errorAt(text, frame, value) };
+  const { hook, frame } = step;
+  const value = shownFailure(failure, step);
+  return isError(failure) && frame && !hook && "file" in frame
+    ? { value, frame }
+    : { value };
 };
 
 /**

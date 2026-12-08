@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { compatibleNotIsolated } from "../configs.ts";
 
 const feature = (name: string) => `
@@ -25,5 +25,9 @@ Given("the world is named {string}", function (this: { name?: string }, name: st
     "features/a.feature": feature("A"),
     "features/b.feature": feature("B"),
   },
-  expect: [tests({ "A > Named": "passed", "B > Named": "passed" })],
+  expect: [
+    expect.vitest(
+      expect.tests({ "A > Named": "passed", "B > Named": "passed" }),
+    ),
+  ],
 });

@@ -1,13 +1,22 @@
-import { meta } from "../../utils/cases.ts";
+import { meta, withExpect } from "../../utils/cases.ts";
 
 export default meta({
   description:
     "A scenario's errors as Vitest prints them: a step's at its Gherkin line, then the user's code,\nwithout the plugin's frames (cucumber's backtrace keeps them). In each browser engine too: their\nstacks differ.",
-  modes: ["node", "browser", "browser-firefox", "browser-webkit"],
+  modes: [
+    "node",
+    "browser",
+    "browser-firefox",
+    "browser-webkit",
+    "storybook",
+    "storybook-firefox",
+    "storybook-webkit",
+    "storybook-build",
+  ],
 });
 
 // The files its cases share: steps that fail (their errors the user's), hooks that fail.
-export const steps = `
+export const steps = withExpect(`
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
 
@@ -35,7 +44,7 @@ After({ tags: "@failingAfter" }, () => {
   throw new Error("the After hook failed");
 });
 Given("a step that isn't done", () => "pending");
-`;
+`);
 
 export const feature = `
 Feature: Errors

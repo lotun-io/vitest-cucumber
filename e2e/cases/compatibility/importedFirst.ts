@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { fileError } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { cucumberFirst } from "../configs.ts";
 import { feature, log } from "./_meta.ts";
 
@@ -16,9 +16,11 @@ Given("an empty cart", () => {});
     "features/cart.feature": feature,
   },
   expect: [
-    fileError(
-      "features/cart.feature",
-      "[@lotun/vitest-cucumber] @cucumber/cucumber imported before the plugin's setup file: its `world` and `context` can't be the running ones",
+    expect.vitest(
+      expect.fileError(
+        "features/cart.feature",
+        "[@lotun/vitest-cucumber] @cucumber/cucumber imported before the plugin's setup file: its `world` and `context` can't be the running ones",
+      ),
     ),
   ],
 });

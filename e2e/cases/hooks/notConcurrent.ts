@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests, written } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { concurrentSequence } from "../configs.ts";
 import { project } from "./_meta.ts";
 
@@ -29,15 +29,22 @@ Feature: Slow
     },
   ),
   expect: [
-    tests({ "Slow > One": "passed", "Slow > Two": "passed" }),
-    written(
-      "log.txt",
-      `
+    expect.vitest(
+      expect.tests({ "Slow > One": "passed", "Slow > Two": "passed" }),
+      expect.written(
+        "log.txt",
+        `
 start one
 end one
 start two
 end two
 `,
+      ),
+    ),
+    expect.storybook.ui(
+      expect.skipped(
+        "Vitest's `sequence.concurrent`, the preview plays one story at a time",
+      ),
     ),
   ],
 });

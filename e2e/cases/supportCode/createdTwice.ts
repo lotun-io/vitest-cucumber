@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { fileError, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { api } from "./_meta.ts";
 
 export default testCase({
@@ -19,12 +19,24 @@ Feature: Any
 `,
   },
   expect: [
-    tests({ "Any > One": "skipped" }),
-    fileError(
-      "features/any.feature",
-      `[@lotun/vitest-cucumber] defineSupport is called twice, keep one
+    expect.vitest(
+      expect.tests({ "Any > One": "skipped" }),
+      expect.fileError(
+        "features/any.feature",
+        `[@lotun/vitest-cucumber] defineSupport is called twice, keep one
   features/support/api.ts:3   # defineSupport
   features/support/other.ts:3 # defineSupport`,
+      ),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-any--one": {
+          status: "failed",
+          steps: [],
+          error:
+            "[@lotun/vitest-cucumber] defineSupport is called twice, keep one",
+        },
+      }),
     ),
   ],
 });

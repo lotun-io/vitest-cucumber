@@ -15,7 +15,8 @@ import { quoted, row } from "../gherkin.ts";
 export const coverage = (
   file: string,
   hits: Record<number, number>,
-): Check => ({
+): Check<"vitest"> => ({
+  reads: "vitest",
   step: [
     `the coverage of ${quoted(file)} is:`,
     row(["LINE", "HITS"]),

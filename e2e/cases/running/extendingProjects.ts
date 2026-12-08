@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { extendingProjects } from "../configs.ts";
 
 export default testCase({
@@ -34,6 +34,11 @@ Feature: Browser
 `,
   },
   expect: [
-    tests({ "Node > In node": "passed", "Browser > In the browser": "passed" }),
+    expect.vitest(
+      expect.tests({
+        "Node > In node": "passed",
+        "Browser > In the browser": "passed",
+      }),
+    ),
   ],
 });

@@ -3,12 +3,18 @@
 // any worker starts), whatever files a run has; again at each run's start, its own feature files'
 // (one added since: a Vitest kept open, watch mode; `./runStart.ts`); and as a feature file is
 // transformed (its module made: a list's, `vitest.collect()`'s, an IDE's, which start no run). Each
-// file's tags from its plans (`../feature/plans.ts`: once per text). A tag the user declared (e.g.
-// with its own `retry`) is left as it is.
+// file's tags from its plans (`../feature/plans.ts`: once per text), or what a plugin built on this
+// one says its tests may have (`TagsOf`). A tag the user declared (e.g. with its own `retry`) is
+// left as it is.
 import { readFile } from "node:fs/promises";
 import type { TestProject } from "vitest/node";
-import type { FeaturePlans } from "../feature/plans.ts";
 import { isFeatureFile } from "../utils/featureFile.ts";
+
+/** Every tag feature file `file`'s tests may have, from its text `content`. */
+export type TagsOf = (
+  file: string,
+  content: string,
+) => Promise<readonly string[]> | readonly string[];
 
 /** Declares the tag `names` on `project`. */
 export const declareTagNames = (
@@ -27,13 +33,13 @@ export const declareTagNames = (
 export const declareTags = async (
   project: TestProject,
   files: readonly string[],
-  plans: FeaturePlans,
+  tagsOf: TagsOf,
 ) => {
   const tags = await Promise.all(
     files
       .filter(isFeatureFile)
       .map(async (file) =>
-        plans.tagsOf(file, await readFile(file, "utf8").catch(() => "")),
+        tagsOf(file, await readFile(file, "utf8").catch(() => "")),
       ),
   );
   declareTagNames(project, tags.flat());
@@ -42,8 +48,8 @@ export const declareTags = async (
 /** Declares every feature file's tags on `project` (as it's set up). */
 export const declareProjectTags = async (
   project: TestProject,
-  plans: FeaturePlans,
+  tagsOf: TagsOf,
 ) => {
   const { testFiles } = await project.globTestFiles();
-  await declareTags(project, testFiles, plans);
+  await declareTags(project, testFiles, tagsOf);
 };

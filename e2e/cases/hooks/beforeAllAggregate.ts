@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { output, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
@@ -30,12 +30,21 @@ Feature: Run
     },
   ),
   expect: [
-    tests({ "Run > One": "skipped" }),
-    output("both failed"),
-    output("AssertionError: expected { a: 1 } to deeply equal { a: 2 }"),
-    output('-   "a": 2,\n+   "a": 1,'),
-    output("TypeError: second failure"),
-    output("features/support/hooks.ts:7:22"),
-    output("features/support/hooks.ts:11:15"),
+    expect.vitest(
+      expect.tests({ "Run > One": "skipped" }),
+      expect.output("both failed"),
+      expect.output(
+        "AssertionError: expected { a: 1 } to deeply equal { a: 2 }",
+      ),
+      expect.output('-   "a": 2,\n+   "a": 1,'),
+      expect.output("TypeError: second failure"),
+      expect.output("features/support/hooks.ts:7:22"),
+      expect.output("features/support/hooks.ts:11:15"),
+    ),
+    expect.storybook.ui(
+      expect.skipped(
+        "an error's members are Vitest's output, a story shows its message",
+      ),
+    ),
   ],
 });

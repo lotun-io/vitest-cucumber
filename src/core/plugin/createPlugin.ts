@@ -14,6 +14,10 @@
 // A feature file whose test module can't be made fails with the plugin's error, made again where
 // it runs (`../utils/failingModule.ts`): its own (a parse error, a bad tag), the support files that
 // can't be listed, else a bug of the plugin's, the error its cause.
+// A plugin built on this one (`./extension.ts`: Storybook's story tests) gives each feature file's
+// test module itself, and what it reads beyond the file's text: its file events, its tests' tags.
+// One instance runs a project (`./instances.ts`): a plain one steps aside for an extension's there,
+// its hooks doing nothing from `configResolved` on.
 import path from "node:path";
 import {
   mergeConfig,
@@ -26,7 +30,7 @@ import type {} from "../../types/providedContext.ts";
 import { isPluginError, pluginError } from "../../utils/errors.ts";
 import { slash } from "../../utils/slash.ts";
 import { browserMode } from "../browserMode.ts";
-import { featureModule } from "../feature/featureModule.ts";
+import { checkedPlan, featureModule } from "../feature/featureModule.ts";
 import { addedTagsOf } from "../feature/gherkinTags.ts";
 import { createFeaturePlans, type FileChange } from "../feature/plans.ts";
 import { nodeMode } from "../nodeMode.ts";
@@ -38,14 +42,16 @@ import {
 import { isFeatureFile } from "../utils/featureFile.ts";
 import { withoutQuery } from "../utils/withoutQuery.ts";
 import { colorsOf } from "./colors.ts";
+import type { PluginExtension } from "./extension.ts";
 import { handling } from "./fileEvents.ts";
 import { frameFilterOf } from "./frames.ts";
+import { type InstanceMark, markedApi, runsProject } from "./instances.ts";
 import { type Configuration, configurationOf } from "./options.ts";
 import { runStartReporter } from "./runStart.ts";
-import { declareProjectTags, declareTagNames } from "./tags.ts";
+import { declareProjectTags, declareTagNames, type TagsOf } from "./tags.ts";
 import { createVitestState } from "./vitestState.ts";
 import { watchVitest } from "./vitestWatcher.ts";
-import { rerunEveryFeature } from "./watchReruns.ts";
+import { rerunEveryFeature, rerunFeatures } from "./watchReruns.ts";
 
 /** What a mode gives the plugin. */
 export interface PluginMode {
@@ -59,24 +65,51 @@ export interface PluginMode {
   configResolved?: (config: { server: { fs: { allow: string[] } } }) => void;
 }
 
-export const createPlugin = (options: CucumberOptions): Plugin => {
+/**
+ * The plugin, with the user's `options` (a wrong one throws here); its feature modules
+ * `extension`'s, if it's given one (`./extension.ts`).
+ */
+export const createPlugin = (
+  options: CucumberOptions,
+  extension?: PluginExtension,
+): Plugin[] => {
   const configuration = configurationOf(options);
   /** The project's mode, read in the `config` hook. */
   let mode = nodeMode;
+  const mark: InstanceMark = {
+    owner: extension?.packageName ?? "cucumber()",
+    extended: extension !== undefined,
+  };
+  /** Whether this instance runs its project (`./instances.ts`), read in `configResolved`. */
+  let runs = true;
   const { backtrace, dryRun, strict, worldParameters, compatibility } =
     configuration;
   let root = process.cwd();
   /** What the plugin knows of the feature files (`../feature/plans.ts`). */
   const plans = createFeaturePlans({ root: () => root, configuration });
+  const extended = extension?.setUp({
+    root: () => root,
+    configuration,
+    plans,
+  });
+  /** Every tag a feature file's tests may have: its Gherkin tags, and the extension's. */
+  const tagsOf: TagsOf = (file, content) => {
+    const tags = plans.tagsOf(file, content);
+    return extended?.declaredTagsOf?.(file, tags) ?? tags;
+  };
   /**
    * A watching Vitest's file event: the plans told; the support files' list another, every
-   * feature file rerun (their modules import the old one).
+   * feature file rerun (their modules import the old one); the feature files the extension says
+   * are out of date, rerun.
    */
   const fileChanged = async (type: FileChange, file: string) => {
     const { supportFilesChanged } = await plans.onFileChange(type, file);
     if (supportFilesChanged) {
       await rerunEveryFeature(vitestState.current());
     }
+    const stale =
+      (await extended?.onFileChange?.(type, file, supportFilesChanged)) ?? [];
+    rerunFeatures(vitestState.current(), stale);
   };
   /**
    * The Vitest the plugin serves and its projects there, while it's open (`./vitestState.ts`):
@@ -103,36 +136,59 @@ export const createPlugin = (options: CucumberOptions): Plugin => {
   /** How a main error is written into its failing module: Vitest's printer, once there's one. */
   let print: ErrorPrinter = (error) =>
     error instanceof Error ? error.message : String(error);
-  return {
+  const plugin: Plugin = {
     name: "vitest-cucumber",
     enforce: "pre",
+    api: markedApi(mark),
     config: (userConfig) => {
       mode = userConfig.test?.browser?.enabled ? browserMode : nodeMode;
       return mergeConfig(
-        {
-          test: {
-            includeTaskLocation: true,
-            // The internal frames left out of a test's error, unless `backtrace` (`./frames.ts`).
-            onStackTrace: frameFilterOf(
-              userConfig.test?.onStackTrace,
-              !backtrace,
-            ),
+        mergeConfig(
+          {
+            test: {
+              includeTaskLocation: true,
+              // The internal frames left out of a test's error, unless `backtrace`
+              // (`./frames.ts`): the extension's too.
+              onStackTrace: frameFilterOf(
+                userConfig.test?.onStackTrace,
+                !backtrace,
+                extension ? [extension.folder] : [],
+              ),
+            },
           },
-        },
-        mode.config?.(configuration) ?? {},
+          mode.config?.(configuration) ?? {},
+        ),
+        // The extension's browser modules, loaded by path, never pre-bundled (one copy of each).
+        extension && mode === browserMode
+          ? { optimizeDeps: { exclude: [extension.packageName] } }
+          : {},
       );
     },
     configResolved: (config) => {
+      // What the `config` hook added, an instance stepping aside too, is what the one running the
+      // project adds (but its `import` globs as Vite's scanner's entries: a package pre-bundled more).
+      runs = runsProject(mark, config.plugins);
+      if (!runs) {
+        return;
+      }
       root = config.root;
       mode.configResolved?.(config);
+      // The extension's folder served to a page too.
+      const folder = extension && slash(extension.folder);
+      if (folder && !config.server.fs.allow.includes(folder)) {
+        config.server.fs.allow.push(folder);
+      }
     },
     configureVitest: async ({ vitest, project, defineCacheKeyGenerator }) => {
+      if (!runs) {
+        return;
+      }
       ownProject = project;
       vitestState.add(vitest, project);
       print = vitestPrinter(vitest, project);
-      await declareProjectTags(project, plans);
+      await declareProjectTags(project, tagsOf);
       // Vitest makes its reporters after `configureVitest`.
-      vitest.config.reporters.push(runStartReporter(project, plans));
+      vitest.config.reporters.push(runStartReporter(project, plans, tagsOf));
       project.provide("vitestCucumber", {
         isolate: project.config.isolate,
         colors: colorsOf(vitest),
@@ -151,7 +207,7 @@ export const createPlugin = (options: CucumberOptions): Plugin => {
     },
     async transform(content, id) {
       const file = withoutQuery(id);
-      if (!isFeatureFile(file)) {
+      if (!runs || !isFeatureFile(file)) {
         return null;
       }
       const uri = slash(path.relative(root, file));
@@ -169,6 +225,22 @@ export const createPlugin = (options: CucumberOptions): Plugin => {
               { cause, stack: "" },
             );
           });
+        const options = { dryRun, strict, worldParameters, compatibility };
+        if (extended) {
+          const checked = checkedPlan(uri, plan);
+          const { code, map, tags } = await extended.featureModule({
+            file,
+            uri,
+            content,
+            plan: checked,
+            feature: { cwd: root, uri, gherkin: checked.gherkin, options },
+            supportFiles,
+          });
+          if (ownProject && tags) {
+            declareTagNames(ownProject, tags);
+          }
+          return { code, map: map ?? null };
+        }
         return featureModule({
           runtime: mode.runtime,
           cwd: root,
@@ -176,7 +248,7 @@ export const createPlugin = (options: CucumberOptions): Plugin => {
           uri,
           content,
           plan,
-          options: { dryRun, strict, worldParameters, compatibility },
+          options,
           supportFiles,
         });
       } catch (error) {
@@ -188,8 +260,10 @@ export const createPlugin = (options: CucumberOptions): Plugin => {
               stack: "",
               internal: true,
             });
-        return { code: failingSuiteCode(shown, print) };
+        const code = failingSuiteCode(shown, print);
+        return { code: extended?.failingModule?.(code) ?? code };
       }
     },
   };
+  return [plugin, ...(extended?.plugins ?? [])];
 };

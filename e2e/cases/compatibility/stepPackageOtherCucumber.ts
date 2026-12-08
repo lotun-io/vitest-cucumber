@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { fileError, output, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { compatible } from "../configs.ts";
 
 export default testCase({
@@ -36,11 +36,13 @@ Feature: Any
 `,
   },
   expect: [
-    tests({ "Any > One": "skipped" }),
-    fileError(
-      "features/any.feature",
-      /You're calling functions \(e\.g\. "Given"\) on an instance of Cucumber that isn't running \(status: PENDING\)\.\n.*\n.*\n.*depending on a different instance of Cucumber/,
+    expect.vitest(
+      expect.tests({ "Any > One": "skipped" }),
+      expect.fileError(
+        "features/any.feature",
+        /You're calling functions \(e\.g\. "Given"\) on an instance of Cucumber that isn't running \(status: PENDING\)\.\n.*\n.*\n.*depending on a different instance of Cucumber/,
+      ),
+      expect.output(" ❯ node_modules/other-steps/index.js:9:1"),
     ),
-    output(" ❯ node_modules/other-steps/index.js:9:1"),
   ],
 });

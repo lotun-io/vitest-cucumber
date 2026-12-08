@@ -1,5 +1,5 @@
-import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { testCase, withExpect } from "../../utils/cases.ts";
+import { expect } from "../../utils/expect/index.ts";
 
 export default testCase({
   name: "the root's steps and hooks share the World defineSupport's function makes (its type registered once)",
@@ -15,7 +15,7 @@ declare module "@lotun/vitest-cucumber" {
   }
 }
 `,
-    "features/steps/steps.ts": `
+    "features/steps/steps.ts": withExpect(`
 import { expect } from "vitest";
 import { Before, Given, Then } from "@lotun/vitest-cucumber";
 
@@ -28,7 +28,7 @@ Given("I add an {word}", (world, item) => {
 Then("I hold {string}", (world, items) => {
   expect(world.items.join(", ")).toBe(items);
 });
-`,
+`),
     "features/root.feature": `
 Feature: Root
 
@@ -37,5 +37,15 @@ Feature: Root
     Then I hold "bag, apple"
 `,
   },
-  expect: [tests({ "Root > One": "passed" })],
+  expect: [
+    expect.vitest(expect.tests({ "Root > One": "passed" })),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-root--one": {
+          status: "passed",
+          steps: ["✓ Given I add an apple", '✓ Then I hold "bag, apple"'],
+        },
+      }),
+    ),
+  ],
 });

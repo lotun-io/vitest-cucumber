@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { output, testError } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { steps } from "./_meta.ts";
 
 export default testCase({
@@ -14,8 +14,22 @@ Feature: Thrown
 `,
   },
   expect: [
-    testError("Thrown > A string", "Given a step that throws a string"),
-    output("❯ features/thrown.feature:4:5\n"),
-    output("Caused by: boom"),
+    expect.vitest(
+      expect.testError(
+        "Thrown > A string",
+        "Given a step that throws a string",
+      ),
+      expect.output("❯ features/thrown.feature:4:5\n"),
+      expect.output("Caused by: boom"),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-thrown--a-string": {
+          status: "failed",
+          steps: ["✗ Given a step that throws a string"],
+          error: "Given a step that throws a string",
+        },
+      }),
+    ),
   ],
 });

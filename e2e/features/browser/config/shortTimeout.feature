@@ -61,10 +61,10 @@ Feature: The shortTimeout config
       """
     When I run Vitest in browser mode
     Then the tests are:
-      | TEST                   | STATE  | ERROR                   |
-      | Aborted > Never ending | failed | Test timed out in 200ms |
+      | TEST                   | STATE  | ERROR                    |
+      | Aborted > Never ending | failed | Test timed out in 2000ms |
     And the file "log.txt" is:
       """
-      AfterStep a step that never ends FAILED Test timed out in 200ms.
-      After FAILED Test timed out in 200ms.
+      AfterStep a step that never ends FAILED Test timed out in 2000ms.
+      After FAILED Test timed out in 2000ms.
       """

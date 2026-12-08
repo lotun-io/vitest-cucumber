@@ -18,6 +18,7 @@ catalog:
   "@cucumber/cucumber": ^13.3.0
   "@cucumber/gherkin": ^42.0.1
   "@cucumber/messages": ^34.2.1
+  "@storybook/addon-vitest": ^11.0.2
   "@types/node": ^26.6.11
   "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0
@@ -26,7 +27,7 @@ catalog:
   "@vitest/utils": ^5.1.2
   react: ^19.3.1
   react-dom: ^19.3.1
-  storybook: ^10.6.9
+  storybook: ^11.0.2
   typescript: ^6.0.3
   vite: ^8.4.0
   vitest: 5.1.2

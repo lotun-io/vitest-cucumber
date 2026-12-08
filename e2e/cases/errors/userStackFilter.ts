@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { output, outputWithout, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { userStackFilter } from "../configs.ts";
 
 export default testCase({
@@ -29,13 +29,18 @@ Feature: Stack
 `,
   },
   expect: [
-    tests({
-      "Stack > Helper": { state: "failed", error: "thrown in a helper" },
-    }),
-    output("❯ features/stack.feature:4:5"),
-    output("features/steps/steps.ts:7:"),
-    outputWithout("src/helpers.ts"),
-    outputWithout("cucumber-runtime/"),
-    outputWithout("src/worker/"),
+    expect.vitest(
+      expect.tests({
+        "Stack > Helper": { state: "failed", error: "thrown in a helper" },
+      }),
+      expect.output("❯ features/stack.feature:4:5"),
+      expect.output("features/steps/steps.ts:7:"),
+      expect.outputWithout("src/helpers.ts"),
+      expect.outputWithout("cucumber-runtime/"),
+      expect.outputWithout("src/worker/"),
+    ),
+    expect.storybook.build(
+      expect.skipped("a static build's frames are its built assets'"),
+    ),
   ],
 });

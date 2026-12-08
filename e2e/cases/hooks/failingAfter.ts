@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests, written } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
@@ -24,19 +24,38 @@ Feature: After
     },
   ),
   expect: [
-    tests({
-      "After > Failing": {
-        state: "failed",
-        error: "the cart can't be emptied",
-      },
-    }),
-    written(
-      "log.txt",
-      `
+    expect.vitest(
+      expect.tests({
+        "After > Failing": {
+          state: "failed",
+          error: "the cart can't be emptied",
+        },
+      }),
+      expect.written(
+        "log.txt",
+        `
 step a
 After 2
 After 1
 `,
+      ),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-after--failing": {
+          status: "failed",
+          steps: ["✓ Given step a"],
+          error: "the cart can't be emptied",
+        },
+      }),
+      expect.written(
+        "log.txt",
+        `
+step a
+After 2
+After 1
+`,
+      ),
     ),
   ],
 });

@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests, written } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { compatible } from "../configs.ts";
 import { feature, log } from "./_meta.ts";
 
@@ -69,10 +69,11 @@ createRequire(import.meta.url)("@cucumber/cucumber").Then(
     "features/cart.feature": feature,
   },
   expect: [
-    tests({ "Cart > Adding": "passed" }),
-    written(
-      "log.txt",
-      `
+    expect.vitest(
+      expect.tests({ "Cart > Adding": "passed" }),
+      expect.written(
+        "log.txt",
+        `
 cucumber Before 1
 plugin Before
 cucumber Before 2, tagged
@@ -82,6 +83,7 @@ count true
 plugin After
 cucumber After
 `,
+      ),
     ),
   ],
 });

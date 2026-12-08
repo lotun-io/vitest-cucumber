@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests, written } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { compatible } from "../configs.ts";
 import { log } from "./_meta.ts";
 
@@ -41,14 +41,16 @@ Feature: Cart
 `,
   },
   expect: [
-    tests({ "Cart > Data": "passed" }),
-    written(
-      "log.txt",
-      `
+    expect.vitest(
+      expect.tests({ "Cart > Data": "passed" }),
+      expect.written(
+        "log.txt",
+        `
 [{"name":"ball","price":"2"}] true
 [["2"]] true
 ball: round
 `,
+      ),
     ),
   ],
 });

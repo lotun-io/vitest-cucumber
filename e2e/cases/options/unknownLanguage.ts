@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { startError } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { unknownLanguage } from "../configs.ts";
 import { feature } from "./_meta.ts";
 
@@ -8,8 +8,10 @@ export default testCase({
   config: unknownLanguage,
   files: { "features/any.feature": feature },
   expect: [
-    startError(
-      `[@lotun/vitest-cucumber] the "language" option "xx" isn't a Gherkin language, use one of Gherkin's language codes`,
+    expect.vitest(
+      expect.startError(
+        `[@lotun/vitest-cucumber] the "language" option "xx" isn't a Gherkin language, use one of Gherkin's language codes`,
+      ),
     ),
   ],
 });

@@ -5,7 +5,8 @@ import type { Check } from "../cases.ts";
 import { docString } from "../gherkin.ts";
 
 /** Vitest didn't start, its error `error`. */
-export const startError = (error: string): Check => ({
+export const startError = (error: string): Check<"vitest"> => ({
+  reads: "vitest",
   step: ["Vitest fails to start with:", ...docString(error)],
 });
 

@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { api, checkout, steps } from "./_meta.ts";
 
 export default testCase({
@@ -21,20 +21,24 @@ Feature: Cart
   },
   command: "vitest features/cart.feature:7",
   expect: [
-    tests({
-      "Cart > Checking out": "skipped",
-      "Cart > Checking out again": "failed",
-    }),
+    expect.vitest(
+      expect.tests({
+        "Cart > Checking out": "skipped",
+        "Cart > Checking out again": "failed",
+      }),
+    ),
   ],
   watch: [
     {
       file: "features/steps/checkout.ts",
       text: checkout(),
       expect: [
-        tests({
-          "Cart > Checking out": "skipped",
-          "Cart > Checking out again": "passed",
-        }),
+        expect.vitest(
+          expect.tests({
+            "Cart > Checking out": "skipped",
+            "Cart > Checking out again": "passed",
+          }),
+        ),
       ],
     },
   ],

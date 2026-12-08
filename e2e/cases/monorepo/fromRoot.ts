@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { monorepo } from "../configs.ts";
 import { packageFiles } from "./_meta.ts";
 
@@ -8,6 +8,11 @@ export default testCase({
   config: monorepo,
   files: { ...packageFiles("a"), ...packageFiles("b") },
   expect: [
-    tests({ "A > In package a": "passed", "B > In package b": "passed" }),
+    expect.vitest(
+      expect.tests({
+        "A > In package a": "passed",
+        "B > In package b": "passed",
+      }),
+    ),
   ],
 });

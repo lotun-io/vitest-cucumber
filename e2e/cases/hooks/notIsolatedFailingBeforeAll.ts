@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { fileError, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { notIsolated } from "../configs.ts";
 import { project } from "./_meta.ts";
 
@@ -30,8 +30,15 @@ Feature: B
     },
   ),
   expect: [
-    tests({ "A > One": "skipped", "B > Two": "skipped" }),
-    fileError("features/a.feature", "no database"),
-    fileError("features/b.feature", "no database"),
+    expect.vitest(
+      expect.tests({ "A > One": "skipped", "B > Two": "skipped" }),
+      expect.fileError("features/a.feature", "no database"),
+      expect.fileError("features/b.feature", "no database"),
+    ),
+    expect.storybook.ui(
+      expect.skipped(
+        "Vitest's `isolate`, the preview is one page for every feature file",
+      ),
+    ),
   ],
 });

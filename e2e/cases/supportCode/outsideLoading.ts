@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { api } from "./_meta.ts";
 
 export default testCase({
@@ -21,12 +21,24 @@ Feature: Late
 `,
   },
   expect: [
-    tests({
-      "Late > Defining in a step": {
-        state: "failed",
-        error:
-          "[@lotun/vitest-cucumber] Given can only be called while the support code loads (a support file's top level)",
-      },
-    }),
+    expect.vitest(
+      expect.tests({
+        "Late > Defining in a step": {
+          state: "failed",
+          error:
+            "[@lotun/vitest-cucumber] Given can only be called while the support code loads (a support file's top level)",
+        },
+      }),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-late--defining-in-a-step": {
+          status: "failed",
+          steps: ["✗ Given a step defining another"],
+          error:
+            "[@lotun/vitest-cucumber] Given can only be called while the support code loads (a support file's top level)",
+        },
+      }),
+    ),
   ],
 });

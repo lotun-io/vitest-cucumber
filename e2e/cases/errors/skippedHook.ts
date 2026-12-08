@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 
 export default testCase({
   name: "a skipped Before hook skips its scenario's test, its note the hook's",
@@ -20,11 +20,21 @@ Feature: Hooks
 `,
   },
   expect: [
-    tests({
-      "Hooks > A skipped hook": {
-        state: "skipped",
-        note: "skipped hook: Before",
-      },
-    }),
+    expect.vitest(
+      expect.tests({
+        "Hooks > A skipped hook": {
+          state: "skipped",
+          note: "skipped hook: Before",
+        },
+      }),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-hooks--a-skipped-hook": {
+          status: "passed",
+          steps: ["✓ Skipped: skipped hook: Before"],
+        },
+      }),
+    ),
   ],
 });

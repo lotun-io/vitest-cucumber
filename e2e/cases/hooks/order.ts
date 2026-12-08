@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests, written } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
@@ -40,10 +40,11 @@ Feature: Order
     },
   ),
   expect: [
-    tests({ "Order > One": "passed", "Order > Two": "passed" }),
-    written(
-      "log.txt",
-      `
+    expect.vitest(
+      expect.tests({ "Order > One": "passed", "Order > Two": "passed" }),
+      expect.written(
+        "log.txt",
+        `
 BeforeAll 1 {}
 BeforeAll 2
 Before 1 One
@@ -72,6 +73,49 @@ After 1 Two PASSED
 AfterAll 2
 AfterAll 1
 `,
+      ),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-order--one": {
+          status: "passed",
+          steps: ["✓ Given step a", "✓ And step b"],
+        },
+        "empty-feature-order--two": {
+          status: "passed",
+          steps: ["✓ Given step c"],
+        },
+      }),
+      expect.written(
+        "log.txt",
+        `
+BeforeAll 1 {}
+BeforeAll 2
+Before 1 One
+Before 2 One
+BeforeStep 1 step a
+BeforeStep 2
+step a
+AfterStep 2
+AfterStep 1 step a PASSED
+BeforeStep 1 step b
+BeforeStep 2
+step b
+AfterStep 2
+AfterStep 1 step b PASSED
+After 2
+After 1 One PASSED
+Before 1 Two
+Before 2 Two
+BeforeStep 1 step c
+BeforeStep 2
+step c
+AfterStep 2
+AfterStep 1 step c PASSED
+After 2
+After 1 Two PASSED
+`,
+      ),
     ),
   ],
 });

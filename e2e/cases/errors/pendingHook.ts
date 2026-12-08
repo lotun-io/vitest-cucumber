@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { output, testError } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 
 export default testCase({
   name: "a pending Before hook's error is its kind and name at its definition, then cucumber's summary",
@@ -20,14 +20,25 @@ Feature: Hooks
 `,
   },
   expect: [
-    testError(
-      "Hooks > A pending hook",
-      `Before (open the shop)
+    expect.vitest(
+      expect.testError(
+        "Hooks > A pending hook",
+        `Before (open the shop)
 
 Pending steps:
   Before (open the shop) # features/steps/steps.ts:5`,
+      ),
+      expect.output(/❯ (?:module code )?features\/steps\/steps\.ts:5:1\n/),
     ),
-    // WebKit names a module's top-level frame: `module code`.
-    output(/❯ (?:module code )?features\/steps\/steps\.ts:5:1\n/),
+    expect.storybook.build(
+      expect.stories({
+        "empty-feature-hooks--a-pending-hook": {
+          status: "failed",
+          steps: [],
+          error:
+            /^Before \(open the shop\)\n\nPending steps:\n  Before \(open the shop\) # assets\/[\w-]+\.js:\d+$/,
+        },
+      }),
+    ),
   ],
 });

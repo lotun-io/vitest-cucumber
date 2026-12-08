@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests, written } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { notIsolated } from "../configs.ts";
 import { project } from "./_meta.ts";
 
@@ -29,15 +29,22 @@ Feature: B
     },
   ),
   expect: [
-    tests({ "A > One": "passed", "B > Two": "passed" }),
-    written(
-      "log.txt",
-      `
+    expect.vitest(
+      expect.tests({ "A > One": "passed", "B > Two": "passed" }),
+      expect.written(
+        "log.txt",
+        `
 BeforeAll
 step a
 step b
 AfterAll
 `,
+      ),
+    ),
+    expect.storybook.ui(
+      expect.skipped(
+        "Vitest's `isolate`, the preview is one page for every feature file",
+      ),
     ),
   ],
 });

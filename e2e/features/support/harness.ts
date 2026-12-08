@@ -6,15 +6,21 @@
 // worker's (`tmp/e2e/<worker>/<mode>/<config>/`, `VITEST_POOL_ID`: files run in parallel, one per
 // worker at a time; the plugin linked in its `node_modules`): a case's files are written
 // in, the previous case's removed, each change told to the kept Vitest as its watcher would
-// (`invalidateFile`).
+// (`invalidateFile`). A Storybook mode's folder is a Storybook project (`storybookFiles`), its
+// `node_modules` the `storybook/` workspace's, its plugins Storybook's Vitest addon's
+// (`storybookTest()`, whose preset gives the project `@lotun/storybook-cucumber`'s), its features
+// without Storybook steps on the empty stories' meta where the case says so (the repository's
+// links transform, set before each run).
 import { cucumber } from "@lotun/vitest-cucumber/config";
 import { playwright } from "@vitest/browser-playwright";
 import { appendFileSync, existsSync } from "node:fs";
 import { mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { Writable } from "node:stream";
 import { pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
+import type { PluginOption } from "vite";
 import { inject } from "vitest";
 import {
   type BrowserCommand,
@@ -24,17 +30,35 @@ import {
   type TestModule,
   type Vitest,
 } from "vitest/node";
+import {
+  defaultLinks as linksTo,
+  setLinksTransform,
+} from "../../../packages/storybook-cucumber/src/core/stories/linksTransform.ts";
 import { sourcePattern } from "../../../vitest.utils.ts";
 import type {} from "../../utils/browsers.ts";
 import {
   type Config,
   engineOf,
   hostOf,
+  isStorybook,
+  isStorybookProject,
   type Mode,
   textIn,
 } from "../../utils/cases.ts";
 
 const repository = path.resolve(import.meta.dirname, "../../..");
+
+/** The `storybook/` workspace: Storybook's packages, the addon's among them (`node_modules`). */
+const storybookWorkspace = path.join(repository, "storybook");
+
+/** The stories file a case's features without Storybook steps run on (a meta only). */
+const emptyStories = "src/Empty.stories.ts";
+
+/** The repository's links transform module (a build's `main.ts` imports it: `storybookFiles`). */
+const linksTransformModule = path.join(
+  repository,
+  "packages/storybook-cucumber/src/core/stories/linksTransform.ts",
+);
 
 /** This worker's folders (`tmp/e2e/<worker>/`): no other worker's file writes there meanwhile. */
 const workerDir = path.join(
@@ -106,8 +130,14 @@ export const vitestOptions = (
         : path.join(dir, config.configFile),
     cache: false,
     ...options,
-    ...(config?.configFile === undefined && base.vitest),
-    ...config?.vitest,
+    // A Storybook project's test files are its stories (the addon's `include`, from `main.ts`).
+    ...(config?.configFile === undefined && !isStorybook(mode) && base.vitest),
+    ...(isStorybook(mode)
+      ? { ...config?.vitest, include: undefined }
+      : config?.vitest),
+    // Storybook's addon disables file writing unless set: an annotation's attachment kept, as in
+    // node and browser mode (`storybook/vite.config.ts`).
+    ...(isStorybook(mode) && { api: { allowWrite: true } }),
     // The harness's browser, a config's own browser options over it (its instances, …).
     ...(config?.configFile === undefined &&
       hostOf(mode) === "browser" && {
@@ -139,14 +169,97 @@ export const vitestOptions = (
   };
 };
 
-/** The Vite plugins a Vitest gets: the plugin's (`cucumber()`) and the config's, none with a config file. */
-export const pluginsOf = (config: Config | undefined) =>
+/** Storybook's Vitest addon's plugin, as the `storybook/` workspace resolves it (not the root's). */
+const storybookTest = async (configDir: string) => {
+  const entry = createRequire(
+    path.join(storybookWorkspace, "package.json"),
+  ).resolve("@storybook/addon-vitest/vitest-plugin");
+  const { storybookTest: plugin } = (await import(
+    pathToFileURL(entry).href
+  )) as {
+    storybookTest: (options: { configDir: string }) => Promise<PluginOption>;
+  };
+  return plugin({ configDir });
+};
+
+/**
+ * The Vite plugins a Vitest in `mode` gets in `dir`: the plugin's (`cucumber()`), or in a Storybook
+ * mode Storybook's Vitest addon's; then the config's; none with a config file.
+ */
+export const pluginsOf = (
+  mode: Mode,
+  dir: string,
+  config: Config | undefined,
+): PluginOption[] =>
   config?.configFile === undefined
     ? [
-        cucumber({ ...base.plugin, ...config?.plugin }),
+        isStorybook(mode)
+          ? storybookTest(path.join(dir, ".storybook"))
+          : cucumber({ ...base.plugin, ...config?.plugin }),
         ...(config?.plugins ?? []),
       ]
     : [];
+
+/**
+ * A Storybook mode's project files with `config`: its `.storybook/` (the addon with the plugin's
+ * options; its stories the test files' globs, from `.storybook/`), the empty stories (a meta only).
+ * Its default stories are the feature files alone, not the base `include`'s Markdown ones:
+ * Storybook warns of every glob no file matches ("No story files found"), and no Storybook case has
+ * one (a case's config naming `.feature.md` in its `include` gets them). `linksModule`: the
+ * repository's links transform module, from `.storybook/`, which its `main.ts` then sets to the
+ * default links (a build's: Storybook's own process, where the e2e process's setting never is; as
+ * `storybook/.storybook/main.ts` sets them; story tests set them in this process, per run).
+ */
+const storybookFiles = (config: Config | undefined, linksModule?: string) => {
+  const include =
+    config?.vitest?.include ??
+    base.vitest.include.filter((glob) => !glob.endsWith(".feature.md"));
+  const options = { ...base.plugin, ...config?.plugin };
+  return {
+    ".storybook/main.ts": `import { cucumber } from "@lotun/storybook-cucumber/config";
+${
+  linksModule === undefined
+    ? ""
+    : `import { defaultLinks, setLinksTransform } from ${JSON.stringify(linksModule)};
+
+setLinksTransform(defaultLinks(${JSON.stringify(emptyStories)}));
+`
+}
+export default {
+  stories: ${JSON.stringify(include.map((glob) => `../${glob}`))},
+  addons: ["@storybook/addon-vitest", cucumber(${JSON.stringify(options)})],
+  framework: "@storybook/react-vite",
+};
+`,
+    ".storybook/preview.ts": "export default {};\n",
+    [emptyStories]: `export default { title: "Empty", render: () => null };\n`,
+  };
+};
+
+/** A folder's own files in `mode` (the config's, `package.json`, a Storybook project's): every other one is a case's. */
+const ownFilesOf = (mode: Mode, config: Config | undefined) => [
+  "package.json",
+  ...Object.keys(config?.files ?? {}),
+  ...(isStorybookProject(mode) ? Object.keys(storybookFiles(config)) : []),
+];
+
+/**
+ * A Storybook project's `node_modules` in `dir`: a link to each of the \`storybook/\` workspace's
+ * (Storybook, React, both of this repository's packages), its caches its own.
+ */
+const linkStorybookPackages = async (dir: string) => {
+  const from = path.join(storybookWorkspace, "node_modules");
+  await mkdir(path.join(dir, "node_modules"), { recursive: true });
+  for (const entry of await readdir(from)) {
+    if (![".vite", ".vite-temp", ".cache", ".bin"].includes(entry)) {
+      await symlink(
+        path.join(from, entry),
+        path.join(dir, "node_modules", entry),
+        "dir",
+      );
+    }
+  }
+};
 
 /** A Vitest open for a mode and a config, in its folder, and what it printed. */
 interface Open {
@@ -198,17 +311,33 @@ export const folderOf = async (
   config: Config | undefined,
   files: Record<string, string>,
   name = config?.name ?? "base",
+  /** Whether its `main.ts` sets the default links (a build's: `storybookFiles`). */
+  defaultLinks = false,
 ) => {
   const dir = path.join(workerDir, mode, name);
   await rm(dir, { recursive: true, force: true });
-  await mkdir(path.join(dir, "node_modules/@lotun"), { recursive: true });
-  await symlink(
-    repository,
-    path.join(dir, "node_modules/@lotun/vitest-cucumber"),
-    "dir",
-  );
+  if (isStorybookProject(mode)) {
+    await linkStorybookPackages(dir);
+  } else {
+    await mkdir(path.join(dir, "node_modules/@lotun"), { recursive: true });
+    await symlink(
+      repository,
+      path.join(dir, "node_modules/@lotun/vitest-cucumber"),
+      "dir",
+    );
+  }
   await writeFile(path.join(dir, "package.json"), '{ "type": "module" }\n');
   for (const [file, content] of Object.entries({
+    ...(isStorybookProject(mode)
+      ? storybookFiles(
+          config,
+          defaultLinks
+            ? path
+                .relative(path.join(dir, ".storybook"), linksTransformModule)
+                .replaceAll("\\", "/")
+            : undefined,
+        )
+      : {}),
     ...Object.fromEntries(
       Object.entries(config?.files ?? {}).map(([name, text]) => [
         name,
@@ -240,7 +369,7 @@ const vitestFor = async (
   try {
     vitest = await createVitest(
       vitestOptions(mode, dir, config, { watch: false }),
-      { plugins: pluginsOf(config) },
+      { plugins: pluginsOf(mode, dir, config) },
       { stdout: output.stream, stderr: output.stream },
     );
     await vitest.standalone();
@@ -255,9 +384,7 @@ const vitestFor = async (
     output: output.text,
     clearOutput: output.clear,
     ownFiles: new Set(
-      ["package.json", ...Object.keys(config?.files ?? {})].map((file) =>
-        path.join(dir, file),
-      ),
+      ownFilesOf(mode, config).map((file) => path.join(dir, file)),
     ),
   };
   return open;
@@ -285,20 +412,33 @@ const changed = ({ vitest }: Open, file: string) => {
   vitest.logger.clearHighlightCache(file);
 };
 
+/**
+ * The files in `dir`, its subfolders' too, but its own `node_modules`'s; a link never followed. A
+ * Storybook folder's `node_modules` links `storybook/`'s, whose `@lotun/vitest-cucumber` is the
+ * repository (its `tmp/e2e/` this folder again): a recursive `readdir` follows links on Node 26.13
+ * and walks that without end (~300 MB/s of native memory, 2026-11-24).
+ */
+const filesOf = async (dir: string, root = dir): Promise<string[]> => {
+  const files: string[] = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const file = path.join(dir, entry.name);
+    if (entry.isFile()) {
+      files.push(file);
+    } else if (
+      entry.isDirectory() &&
+      file !== path.join(root, "node_modules")
+    ) {
+      files.push(...(await filesOf(file, root)));
+    }
+  }
+  return files;
+};
+
 /** Writes a case's files into the open folder, the previous case's removed first. */
 const writeCase = async (current: Open, files: Record<string, string>) => {
   // Whatever the last case wrote, and what its run wrote (a log, …), but the folder's own.
-  const entries = await readdir(current.dir, {
-    recursive: true,
-    withFileTypes: true,
-  });
-  for (const entry of entries) {
-    const file = path.join(entry.parentPath, entry.name);
-    if (
-      entry.isFile() &&
-      !current.ownFiles.has(file) &&
-      !path.relative(current.dir, file).startsWith("node_modules")
-    ) {
+  for (const file of await filesOf(current.dir)) {
+    if (!current.ownFiles.has(file)) {
       await rm(file, { force: true });
       changed(current, file);
     }
@@ -330,9 +470,20 @@ export interface FileResult {
   errors: string[];
 }
 
-/** An error's message, without colors. */
+/**
+ * `text` without the link Storybook's addon writes before a failed story test's message (its setup
+ * file's `afterEach`: "Click to debug the error directly in Storybook: <url>", then an empty
+ * line), so it reads as a feature file's test's in every mode.
+ */
+const withoutDebugLinks = (text: string) =>
+  text.replaceAll(
+    /\nClick to debug the error directly in Storybook: [^\n]*\n\n/g,
+    "",
+  );
+
+/** An error's message, without colors (nor a story test's debug link). */
 const messageOf = ({ message }: { message: string }) =>
-  stripVTControlCharacters(message);
+  withoutDebugLinks(stripVTControlCharacters(message));
 
 /** The results of `modules` (this run's): each test's by its full name, each file's by its path. */
 export const resultsOf = (modules: readonly TestModule[]) => {
@@ -395,12 +546,15 @@ export const runVitest = async ({
   config,
   files,
   added = {},
+  defaultLinks = false,
   command = "vitest run",
 }: {
   mode: Mode;
   config: Config | undefined;
   files: Record<string, string>;
   added?: Record<string, string>;
+  /** In a Storybook mode: features without Storybook steps run on the empty stories' meta. */
+  defaultLinks?: boolean;
   command?: string;
 }): Promise<Run> => {
   const { filter, options } = parseCLI(command);
@@ -417,6 +571,11 @@ export const runVitest = async ({
       `"${command}": a list's -t is a start option (Vitest's static parse reads the resolved config's): give it a named config (e2e/cases/configs.ts, \`testNamePattern\`)`,
     );
   }
+  // Read as each feature's module is made: set before the Vitest starts (Storybook's index, made
+  // then) and before each run (a kept Vitest serves the next case).
+  setLinksTransform(
+    isStorybook(mode) && defaultLinks ? linksTo(emptyStories) : undefined,
+  );
   const current = await vitestFor(mode, config, files);
   await writeCase(current, { ...files, ...added });
   current.clearOutput();
@@ -444,7 +603,7 @@ export const runVitest = async ({
           ),
         ),
       ),
-      output: stripVTControlCharacters(current.output()),
+      output: withoutDebugLinks(stripVTControlCharacters(current.output())),
     };
   } finally {
     // Only the run's own: a config's pattern stays.

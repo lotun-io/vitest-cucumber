@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests, written } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { compatibleNotIsolated } from "../configs.ts";
 import { log } from "./_meta.ts";
 
@@ -30,14 +30,16 @@ Given("the worker's environment", () => {
     "features/b.feature": feature("B"),
   },
   expect: [
-    tests({ "A > Reading": "passed", "B > Reading": "passed" }),
-    written(
-      "log.txt",
-      `
+    expect.vitest(
+      expect.tests({ "A > Reading": "passed", "B > Reading": "passed" }),
+      expect.written(
+        "log.txt",
+        `
 loaded: true 0 1
 step: 0
 step: 0
 `,
+      ),
     ),
   ],
 });

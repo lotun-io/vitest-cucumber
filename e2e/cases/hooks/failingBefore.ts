@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests, written } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
@@ -24,15 +24,33 @@ Feature: Before
     },
   ),
   expect: [
-    tests({
-      "Before > Failing": { state: "failed", error: "the cart is gone" },
-    }),
-    written(
-      "log.txt",
-      `
+    expect.vitest(
+      expect.tests({
+        "Before > Failing": { state: "failed", error: "the cart is gone" },
+      }),
+      expect.written(
+        "log.txt",
+        `
 Before
 After FAILED
 `,
+      ),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-before--failing": {
+          status: "failed",
+          steps: [],
+          error: "the cart is gone",
+        },
+      }),
+      expect.written(
+        "log.txt",
+        `
+Before
+After FAILED
+`,
+      ),
     ),
   ],
 });

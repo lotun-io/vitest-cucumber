@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { fakeTimers } from "../configs.ts";
 
 export default testCase({
@@ -35,17 +35,19 @@ Feature: Timers
 `,
   },
   expect: [
-    tests({
-      "Timers > Cucumber's timeout": {
-        state: "failed",
-        error:
-          "function timed out, ensure the promise resolves within 200 milliseconds",
-      },
-      "Timers > Vitest's timeout": {
-        state: "failed",
-        error: "Test timed out in 500ms",
-      },
-      "Timers > The steps' timers": "passed",
-    }),
+    expect.vitest(
+      expect.tests({
+        "Timers > Cucumber's timeout": {
+          state: "failed",
+          error:
+            "function timed out, ensure the promise resolves within 200 milliseconds",
+        },
+        "Timers > Vitest's timeout": {
+          state: "failed",
+          error: "Test timed out in 500ms",
+        },
+        "Timers > The steps' timers": "passed",
+      }),
+    ),
   ],
 });

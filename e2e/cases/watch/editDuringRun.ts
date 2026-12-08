@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { api, steps } from "./_meta.ts";
 
 /** The feature, its one scenario named `name`, a slow step. */
@@ -22,13 +22,13 @@ Given("a slow step", () => new Promise((resolve) => setTimeout(resolve, 500)));
 `,
     "features/cart.feature": slow("Before"),
   },
-  expect: [tests({ "Cart > Before": "passed" })],
+  expect: [expect.vitest(expect.tests({ "Cart > Before": "passed" }))],
   watch: [
     {
       file: "features/cart.feature",
       text: slow("First edit"),
       whileItRuns: { file: "features/cart.feature", text: slow("Second edit") },
-      expect: [tests({ "Cart > Second edit": "passed" })],
+      expect: [expect.vitest(expect.tests({ "Cart > Second edit": "passed" }))],
     },
   ],
 });

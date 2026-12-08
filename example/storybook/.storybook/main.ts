@@ -1,4 +1,4 @@
-import { cucumber } from "@lotun/vitest-cucumber/storybook/node";
+import { cucumber } from "@lotun/storybook-cucumber/config";
 import type { StorybookConfig } from "@storybook/react-vite";
 
 const config: StorybookConfig = {

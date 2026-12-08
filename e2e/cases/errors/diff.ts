@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { output } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { steps } from "./_meta.ts";
 
 export default testCase({
@@ -13,5 +13,10 @@ Feature: Sets
     Given two sets differ
 `,
   },
-  expect: [output("  Set {\n-   2,\n+   1,\n  }\n")],
+  expect: [
+    expect.vitest(expect.output("  Set {\n-   2,\n+   1,\n  }\n")),
+    expect.storybook.build(
+      expect.skipped("Vitest's diff is its output, a story shows its message"),
+    ),
+  ],
 });

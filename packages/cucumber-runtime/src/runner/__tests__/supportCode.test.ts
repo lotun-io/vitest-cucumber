@@ -201,6 +201,33 @@ test("a parameter type cucumber refuses as it builds: the runtime's error at its
   );
 });
 
+test("a host's `expressionOf`: each step's cucumber expression as the host reads it, a regular expression as it is", () => {
+  const { library } = buildSupportCode(
+    [
+      {
+        method: "Given",
+        args: ["the {story} story", () => undefined],
+        location: at(1),
+      },
+      {
+        method: "When",
+        args: [/^the (\w+) page$/, () => undefined],
+        location: at(2),
+      },
+    ],
+    {
+      newId: IdGenerator.incrementing(),
+      expressionOf: (expression) => expression.replace("{story}", "{string}"),
+    },
+  );
+  expect(
+    library
+      .findAllStepsBy('the "Primary" story')
+      .map(({ args }) => args.map((arg) => arg.getValue(null))),
+  ).toEqual([["Primary"]]);
+  expect(library.findAllStepsBy("the home page")).toHaveLength(1);
+});
+
 test("a step using a parameter type defined after it: matched (cucumber compiles the steps after every parameter type)", () => {
   const { library } = build([
     {

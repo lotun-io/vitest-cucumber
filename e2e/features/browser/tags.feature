@@ -202,11 +202,11 @@ Feature: Tags
       """gherkin
       Feature: Named
       
-        @tag(dev) @tag(@smoke)
+        @tag(wip) @tag(@smoke)
         Scenario: Named tags
           Then a step passes
       """
     When I run Vitest in browser mode
     Then the tests are:
       | TEST               | STATE  | TAGS       |
-      | Named > Named tags | passed | dev @smoke |
+      | Named > Named tags | passed | wip @smoke |

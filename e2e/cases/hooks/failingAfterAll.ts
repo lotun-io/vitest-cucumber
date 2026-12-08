@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { fileError, output, tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
@@ -22,8 +22,15 @@ Feature: Run
     },
   ),
   expect: [
-    tests({ "Run > One": "passed" }),
-    fileError("features/run.feature", "the shop won't close"),
-    output("features/support/hooks.ts:4:9"),
+    expect.vitest(
+      expect.tests({ "Run > One": "passed" }),
+      expect.fileError("features/run.feature", "the shop won't close"),
+      expect.output("features/support/hooks.ts:4:9"),
+    ),
+    expect.storybook.ui(
+      expect.skipped(
+        "AfterAll runs as the page closes, after Storybook's UI showed its stories",
+      ),
+    ),
   ],
 });

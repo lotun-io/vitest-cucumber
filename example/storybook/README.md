@@ -29,20 +29,14 @@ pnpm storybook     # Storybook's UI on http://localhost:6006
 | A shopping cart, our own on Chakra UI's components | [`Cart.stories.tsx`](src/components/Cart.stories.tsx): `Empty`, `WithItems` | [`features/cart/`](features/cart/) | Pricing rules (a subtotal, shipping free from $100) as an Outline, changing a line's quantity and removing it as a user does (Chakra's `NumberInput`, `within` a line), a spy of the meta's `args` (`onCheckout: fn()`) checked with what it was called with, an unmounted story mounted by a step with args of its own, as JSON in a doc string (`I mount the story with the args:`, any story's), a plain tag, `@tag(smoke)`. |
 | A card payment, our own on Chakra UI's components | [`Payment.stories.tsx`](src/components/Payment.stories.tsx): `Default` | [`features/payment/`](features/payment/) | A form filled from a data table (`rowsHash`), each rule a row of an Outline (a card number's checksum, an expiry's format and date, a CVC), its error read as the field's accessible description, a radio card choosing PayPal, a spy checked with what it was paid with, or that nothing was. The rules are a module of their own ([`payment.ts`](src/components/payment.ts)), no UI. |
 
-Each stories file's docs page (autodocs) lists its stories, then its features under "Behavior": the
-features that run on it, as highlighted Gherkin.
-
 ## Setup
 
 - [`.storybook/main.ts`](.storybook/main.ts): the feature files in `stories`, and the plugin in
   `addons`, next to `@storybook/addon-vitest`: `cucumber({ import: ["features/**/*.ts"] })` from
-  `@lotun/vitest-cucumber/storybook/node`, with its options, for Storybook and its story tests.
+  `@lotun/storybook-cucumber/config`, with its options, for Storybook and its story tests.
   `import` lists the support code (steps, the World).
 - [`.storybook/preview.tsx`](.storybook/preview.tsx): Chakra's provider around every story, and
-  autodocs for every stories file, with the docs page below as its template.
-- [`.storybook/DocsPage.tsx`](.storybook/DocsPage.tsx): that docs page, Storybook's own template
-  with a `Features` block after it (`featuresOf`: the features that run on the page's stories file),
-  and Gherkin highlighting (`SyntaxHighlighter.registerLanguage`).
+  autodocs for every stories file.
 - [`vite.config.ts`](vite.config.ts): the Vitest project of Storybook's addon, without `cucumber()`
   (the addon gives it the plugin). `api.allowWrite` keeps the data of attachments. With `TAGS` set,
   only stories with those tags run (`test:smoke`).
@@ -60,27 +54,35 @@ unmounted story's, which a step mounts). They use the running story's context (`
 
 ```ts
 // features/support/world.ts
-import { setWorldConstructor, World } from "@cucumber/cucumber";
-import { story } from "@lotun/vitest-cucumber/storybook";
+import { story } from "@lotun/storybook-cucumber";
+import { defineSupport } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
 
-export class StoryWorld extends World {
-  get story() {
-    return story<StoryContext>();
+export const support = defineSupport({
+  world: () => ({
+    get story() {
+      return story<StoryContext>();
+    },
+  }),
+});
+
+declare module "@lotun/vitest-cucumber" {
+  interface Register {
+    support: typeof support;
   }
 }
-
-setWorldConstructor(StoryWorld);
 ```
 
 ```ts
 // features/steps/cart.ts
 /** The cart's line of `product`. */
-const line = (world: StoryWorld, product: string) =>
-  within(world.story.canvas.getByRole("listitem", { name: product }));
+const line = (story: StoryContext, product: string) =>
+  within(story.canvas.getByRole("listitem", { name: product }));
 
-When("I remove {string}", async (world: StoryWorld, product: string) => {
-  await world.story.userEvent.click(line(world, product).getByRole("button", { name: "Remove" }));
+When("I remove {string}", async (world, product) => {
+  await world.story.userEvent.click(
+    line(world.story, product).getByRole("button", { name: "Remove" }),
+  );
 });
 ```
 

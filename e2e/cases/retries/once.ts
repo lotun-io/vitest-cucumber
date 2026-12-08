@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests, written } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { logModule, steps, support } from "./_meta.ts";
 
 export default testCase({
@@ -16,9 +16,11 @@ Feature: Cart
 `,
   },
   expect: [
-    tests({
-      "Cart > Flaky": { state: "failed", error: "flaky: attempt 1 failed" },
-    }),
-    written("log.txt", "\nflaky 1\n"),
+    expect.vitest(
+      expect.tests({
+        "Cart > Flaky": { state: "failed", error: "flaky: attempt 1 failed" },
+      }),
+      expect.written("log.txt", "\nflaky 1\n"),
+    ),
   ],
 });

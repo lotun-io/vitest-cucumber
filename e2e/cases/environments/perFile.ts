@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { page, steps, support } from "./_meta.ts";
 
 export default testCase({
@@ -16,10 +16,12 @@ Feature: Cart
 `,
   },
   expect: [
-    tests({
-      "Page > Clicking": "passed",
-      "Page > Clicking again": "passed",
-      "Cart > In Node": "passed",
-    }),
+    expect.vitest(
+      expect.tests({
+        "Page > Clicking": "passed",
+        "Page > Clicking again": "passed",
+        "Cart > In Node": "passed",
+      }),
+    ),
   ],
 });

@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { tests } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 
 export default testCase({
   name: "steps render and click in the page",
@@ -35,5 +35,5 @@ Feature: Counter
     Then the count is 2
 `,
   },
-  expect: [tests({ "Counter > Clicking": "passed" })],
+  expect: [expect.vitest(expect.tests({ "Counter > Clicking": "passed" }))],
 });

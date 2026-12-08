@@ -1,5 +1,5 @@
 import { testCase } from "../../utils/cases.ts";
-import { output } from "../../utils/expect/index.ts";
+import { expect } from "../../utils/expect/index.ts";
 import { steps } from "./_meta.ts";
 
 export default testCase({
@@ -14,5 +14,10 @@ Feature: Undefined
     And a step nobody defined
 `,
   },
-  expect: [output("❯ features/undefined.feature:5:5\n")],
+  expect: [
+    expect.vitest(expect.output("❯ features/undefined.feature:5:5\n")),
+    expect.storybook.build(
+      expect.skipped("a static build's frames are its built assets'"),
+    ),
+  ],
 });

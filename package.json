@@ -19,8 +19,7 @@
     "testing",
     "bdd",
     "plugin",
-    "vite-plugin",
-    "storybook"
+    "vite-plugin"
   ],
   "imports": {
     "#cucumber": "@cucumber/cucumber"
@@ -32,14 +31,14 @@
     "./config": {
       "import": "./src/config.ts"
     },
-    "./storybook": {
-      "import": "./src/worker/storybook/index.ts"
+    "./internal/core": {
+      "import": "./src/core/internal.ts"
     },
-    "./storybook/node": {
-      "import": "./src/core/storybook/node.ts"
+    "./internal/worker": {
+      "import": "./src/worker/internal.ts"
     },
-    "./storybook/preset": {
-      "import": "./src/core/storybook/preset.ts"
+    "./internal/platform": {
+      "import": "./src/worker/platform/internal.ts"
     }
   },
   "publishConfig": {
@@ -52,16 +51,17 @@
         "types": "./dist/config.d.mts",
         "import": "./dist/config.mjs"
       },
-      "./storybook": {
-        "types": "./dist/worker/storybook/index.d.mts",
-        "import": "./dist/worker/storybook/index.mjs"
+      "./internal/core": {
+        "types": "./dist/core/internal.d.mts",
+        "import": "./dist/core/internal.mjs"
       },
-      "./storybook/node": {
-        "types": "./dist/core/storybook/node.d.mts",
-        "import": "./dist/core/storybook/node.mjs"
+      "./internal/worker": {
+        "types": "./dist/worker/internal.d.mts",
+        "import": "./dist/worker/internal.mjs"
       },
-      "./storybook/preset": {
-        "import": "./dist/core/storybook/preset.mjs"
+      "./internal/platform": {
+        "types": "./dist/worker/platform/internal.d.mts",
+        "import": "./dist/worker/platform/internal.mjs"
       }
     }
   },
@@ -70,9 +70,9 @@
   ],
   "scripts": {
     "lint": "tsc && pnpm lint:prettier && pnpm lint:eslint",
-    "lint:prettier": "prettier --check src e2e packages/cucumber-runtime",
+    "lint:prettier": "prettier --check src e2e packages/cucumber-runtime packages/storybook-cucumber/src",
     "lint:eslint": "eslint",
-    "format": "prettier --write src e2e packages/cucumber-runtime && eslint --fix",
+    "format": "prettier --write src e2e packages/cucumber-runtime packages/storybook-cucumber/src && eslint --fix",
     "build": "tsdown",
     "prepack": "pnpm build",
     "test": "vitest run --coverage --coverage.reporter=text-summary",
@@ -84,14 +84,10 @@
   },
   "peerDependencies": {
     "@cucumber/cucumber": "catalog:",
-    "storybook": "catalog:",
     "vitest": "^5.1.2"
   },
   "peerDependenciesMeta": {
     "@cucumber/cucumber": {
-      "optional": true
-    },
-    "storybook": {
       "optional": true
     }
   },
@@ -115,7 +111,6 @@
     "playwright": "1.64.1",
     "prettier": "^3.10.1",
     "prettier-plugin-organize-imports": "^4.3.0",
-    "storybook": "catalog:",
     "tsdown": "^0.23.7",
     "typescript": "catalog:",
     "typescript-eslint": "^8.74.0",
@@ -132,7 +127,6 @@
     "@cucumber/tag-expressions": "^11.2.0",
     "@vitest/utils": "catalog:",
     "magic-string": "^1.4.5",
-    "oxc-parser": "^0.160.0",
     "tinyglobby": "^0.2.17",
     "uuid": "^14.0.3"
   }
