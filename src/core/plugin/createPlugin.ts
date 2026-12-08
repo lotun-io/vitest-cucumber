@@ -135,7 +135,7 @@ export const createPlugin = (
   let ownProject: TestProject | undefined;
   /** How a main error is written into its failing module: Vitest's printer, once there's one. */
   let print: ErrorPrinter = (error) =>
-    error instanceof Error ? error.message : String(error);
+    Promise.resolve(error instanceof Error ? error.message : String(error));
   const plugin: Plugin = {
     name: "vitest-cucumber",
     enforce: "pre",
@@ -149,11 +149,11 @@ export const createPlugin = (
               includeTaskLocation: true,
               // The internal frames left out of a test's error, unless `backtrace`
               // (`./frames.ts`): the extension's too.
-              onStackTrace: frameFilterOf(
-                userConfig.test?.onStackTrace,
-                !backtrace,
-                extension ? [extension.folder] : [],
-              ),
+              onStackTrace: frameFilterOf({
+                onStackTrace: userConfig.test?.onStackTrace,
+                backtrace,
+                ownFolders: extension ? [extension.folder] : [],
+              }),
             },
           },
           mode.config?.(configuration) ?? {},
@@ -260,7 +260,7 @@ export const createPlugin = (
               stack: "",
               internal: true,
             });
-        const code = failingSuiteCode(shown, print);
+        const code = await failingSuiteCode(shown, print);
         return { code: extended?.failingModule?.(code) ?? code };
       }
     },

@@ -29,7 +29,73 @@ Feature: Errors
       | STORY                                | STATUS | STEPS            | ERROR                                                                                                                                                                                                                  |
       | empty-feature-ambiguous--two-matches | failed | ✓ Given a basket | /^And an apple\\n\\nAmbiguous steps:\\n  And an apple\\n      Multiple matching step definitions found:\\n        • an apple # assets\\/[\\w-]+\\.js:\\d+\\n        • \\^an\\? apple\\$ # assets\\/[\\w-]+\\.js:\\d+$/ |
 
-  Scenario: a failing expect keeps Vitest's diff of its values, two Sets as Sets
+  Scenario: a cause that's an AggregateError stays the cause, listing its members (its code when it has no message), which follow as failures
+    Given the file "features/steps/steps.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      const { Given } = defineSupport();
+      
+      Given("a fetch that's refused", () => {
+        const refused = new AggregateError(
+          [
+            new Error("connect ECONNREFUSED ::1:59321"),
+            new Error("connect ECONNREFUSED 127.0.0.1:59321"),
+          ],
+          "",
+        );
+        Object.assign(refused, { code: "ECONNREFUSED" });
+        throw new TypeError("fetch failed", { cause: refused });
+      });
+      """
+    And the file "features/cause.feature":
+      """gherkin
+      Feature: Cause
+      
+        Scenario: Refused
+          Given a fetch that's refused
+      """
+    When I build its Storybook
+    Then its stories show:
+      | STORY                        | STATUS | STEPS                          | ERROR                                     |
+      | empty-feature-cause--refused | failed | ✗ Given a fetch that's refused | Caused by: AggregateError: [ECONNREFUSED] |
+
+  Scenario: a cycle through a cause or an AggregateError's members is cut, the repeated error its header and [Circular]
+    Given the file "features/steps/steps.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      const { Given } = defineSupport();
+      
+      Given("a step that throws a cyclic cause", () => {
+        const error = new Error("the order failed");
+        error.cause = new Error("the cart didn't load", { cause: error });
+        throw error;
+      });
+      
+      Given("a step that throws a cyclic AggregateError", () => {
+        const error = new AggregateError([new Error("first")], "loop");
+        error.errors.push(error);
+        throw error;
+      });
+      """
+    And the file "features/circular.feature":
+      """gherkin
+      Feature: Circular
+      
+        Scenario: A cyclic cause
+          Given a step that throws a cyclic cause
+      
+        Scenario: A cyclic AggregateError
+          Given a step that throws a cyclic AggregateError
+      """
+    When I build its Storybook
+    Then its stories show:
+      | STORY                                            | STATUS | STEPS                                              | ERROR                                         |
+      | empty-feature-circular--a-cyclic-cause           | failed | ✗ Given a step that throws a cyclic cause          | Caused by: Error: the order failed [Circular] |
+      | empty-feature-circular--a-cyclic-aggregate-error | failed | ✗ Given a step that throws a cyclic AggregateError | AggregateError: loop [Circular]               |
+
+  Scenario: a failing expect keeps Vitest's diff of its values, two Sets as Sets, two numbers as numbers
     Then it isn't checked in this mode: Vitest's diff is its output, a story shows its message
 
   Scenario: a hook's error has the hook's frames, no Gherkin line
@@ -82,6 +148,35 @@ Feature: Errors
     Then its stories show:
       | STORY                         | STATUS | STEPS            | ERROR                                                                                                                                                 |
       | empty-feature-types--a-colour | failed | ✓ Given a basket | And a red apple\n\nUndefined steps:\n  And a red apple\n\nThese parameters are missing a parameter type definition:\n  'colour' in 'a {colour} apple' |
+
+  Scenario: an AggregateError's members at every depth: each a failure of its own, each AggregateError listing its members
+    Given the file "features/steps/steps.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      const { Given } = defineSupport();
+      
+      Given("a step that throws nested AggregateErrors", () => {
+        throw new AggregateError(
+          [
+            new AggregateError([new Error("inner")], "nested"),
+            new Error("outer", { cause: new Error("why outer") }),
+          ],
+          "top",
+        );
+      });
+      """
+    And the file "features/nested.feature":
+      """gherkin
+      Feature: Nested
+      
+        Scenario: Nested AggregateErrors
+          Given a step that throws nested AggregateErrors
+      """
+    When I build its Storybook
+    Then its stories show:
+      | STORY                                         | STATUS | STEPS                                             | ERROR                       |
+      | empty-feature-nested--nested-aggregate-errors | failed | ✗ Given a step that throws nested AggregateErrors | Caused by: Error: why outer |
 
   Scenario: a feature file that doesn't parse is its error: every parse error at its place, no frame
     Given the file "features/steps/steps.ts":
@@ -441,7 +536,7 @@ Feature: Errors
       | STORY                                        | STATUS | STEPS                  | ERROR                                                                                                                                                                          |
       | empty-feature-undefined--nobody-defined-them | failed | ✓ Given the total is 3 | And a step nobody defined\n\nUndefined steps:\n  And a step nobody defined\n  When I add 2 items:\n    \| apple \|\n\nYou can implement missing steps with the snippets below: |
 
-  Scenario: a step's AggregateError is its own error, then each of its errors, all at the step's line
+  Scenario: a step's AggregateError is its own error listing its errors, then each of them, all at the step's line
     Given the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";

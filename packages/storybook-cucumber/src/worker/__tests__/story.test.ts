@@ -93,6 +93,45 @@ test("its code failed: the real error is thrown inside the story's step (Storybo
   expect(thrown[0]).toBe(failure);
 });
 
+test("its code failed an assertion: its diff made from its values first, and the story's step gets a stand-in Storybook can't diff again (no values, no `showDiff`), the rest its", async () => {
+  const thrown: unknown[] = [];
+  const step = async (_label: string, play: () => Promise<void>) => {
+    try {
+      await play();
+    } catch (error) {
+      thrown.push(error);
+      throw error;
+    }
+  };
+  const assertion = Object.assign(new Error("expected 2 to be 3"), {
+    name: "AssertionError",
+    actual: 2,
+    expected: 3,
+    showDiff: true,
+  });
+  Object.defineProperty(assertion, "callId", { value: "story--1-expect" });
+  const failedAssertion = { failure: { value: assertion } };
+  expect(
+    await inStory({ step }, () =>
+      around("Then it adds up", () => Promise.resolve(failedAssertion)),
+    ),
+  ).toBe(failedAssertion);
+  expect(String(Reflect.get(assertion, "diff"))).toContain("- 3");
+  const [standIn] = thrown as Error[];
+  expect(standIn).not.toBe(assertion);
+  expect(standIn).toBeInstanceOf(Error);
+  expect(standIn).toMatchObject({
+    name: "AssertionError",
+    message: "expected 2 to be 3",
+    stack: assertion.stack,
+    callId: "story--1-expect",
+    diff: Reflect.get(assertion, "diff"),
+  });
+  expect(
+    ["actual", "expected", "showDiff"].filter((key) => key in (standIn ?? {})),
+  ).toEqual([]);
+});
+
 test("its code threw what isn't an error: the story's step gets the error the plugin shows (the step's text, the value its cause), the outcome still the value", async () => {
   const thrown: unknown[] = [];
   const step = async (_label: string, play: () => Promise<void>) => {

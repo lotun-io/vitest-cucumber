@@ -3,7 +3,8 @@
 // entry has no semver of its own and changes with the plugin). The plugin with an extension
 // (`./plugin/extension.ts`), and what the extension writes its feature modules with; for a page
 // Vitest doesn't run (Storybook's preview), what the plugin's page needs of Vite (its packages
-// pre-bundled, itself never; its folder served). Main only.
+// pre-bundled, itself never; its folder served) and of its dev server (a call located, an error
+// printed). Main only.
 export type {
   Feature,
   FeatureGherkin,
@@ -17,6 +18,7 @@ export {
   browserExcluded,
 } from "./browser/browserPackages.ts";
 export { devServerLocate, type DevServer } from "./browser/devServerLocate.ts";
+export { devServerPrinter } from "./browser/devServerPrinter.ts";
 export { checkedPlan } from "./feature/featureModule.ts";
 export { exampleName } from "./feature/featureTree.ts";
 export { readTagsOf } from "./feature/gherkinTags.ts";
@@ -34,6 +36,7 @@ export type {
   PluginCore,
   PluginExtension,
 } from "./plugin/extension.ts";
+export { frameFilterOf } from "./plugin/frames.ts";
 export { configurationOf } from "./plugin/options.ts";
 export { importSupportCode } from "./support/importSupportCode.ts";
 export { ownRoot as pluginRoot } from "./utils/ownModule.ts";

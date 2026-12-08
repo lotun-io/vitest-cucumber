@@ -40,7 +40,103 @@ Feature: Errors
       ❯ features/ambiguous.feature:5:5
       """
 
-  Scenario: a failing expect keeps Vitest's diff of its values, two Sets as Sets
+  Scenario: a cause that's an AggregateError stays the cause, listing its members (its code when it has no message), which follow as failures
+    Given the file "features/steps/steps.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      const { Given } = defineSupport();
+      
+      Given("a fetch that's refused", () => {
+        const refused = new AggregateError(
+          [
+            new Error("connect ECONNREFUSED ::1:59321"),
+            new Error("connect ECONNREFUSED 127.0.0.1:59321"),
+          ],
+          "",
+        );
+        Object.assign(refused, { code: "ECONNREFUSED" });
+        throw new TypeError("fetch failed", { cause: refused });
+      });
+      """
+    And the file "features/cause.feature":
+      """gherkin
+      Feature: Cause
+      
+        Scenario: Refused
+          Given a fetch that's refused
+      """
+    When I run Vitest in storybook-firefox mode
+    Then the test "Cause > Refused" fails with the errors:
+      | ERROR                                |
+      | fetch failed                         |
+      | connect ECONNREFUSED ::1:59321       |
+      | connect ECONNREFUSED 127.0.0.1:59321 |
+    And the output has:
+      """
+      Caused by: AggregateError: [ECONNREFUSED]
+      
+      Caused by errors:
+        Error: connect ECONNREFUSED ::1:59321
+        Error: connect ECONNREFUSED 127.0.0.1:59321
+      """
+    And the output doesn't have:
+      """
+      Serialized Error: { errors
+      """
+
+  Scenario: a cycle through a cause or an AggregateError's members is cut, the repeated error its header and [Circular]
+    Given the file "features/steps/steps.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      const { Given } = defineSupport();
+      
+      Given("a step that throws a cyclic cause", () => {
+        const error = new Error("the order failed");
+        error.cause = new Error("the cart didn't load", { cause: error });
+        throw error;
+      });
+      
+      Given("a step that throws a cyclic AggregateError", () => {
+        const error = new AggregateError([new Error("first")], "loop");
+        error.errors.push(error);
+        throw error;
+      });
+      """
+    And the file "features/circular.feature":
+      """gherkin
+      Feature: Circular
+      
+        Scenario: A cyclic cause
+          Given a step that throws a cyclic cause
+      
+        Scenario: A cyclic AggregateError
+          Given a step that throws a cyclic AggregateError
+      """
+    When I run Vitest in storybook-firefox mode
+    Then the test "Circular > A cyclic cause" fails with:
+      """
+      the order failed
+      """
+    And the output has:
+      """
+      Caused by: Error: the cart didn't load
+      """
+    And the output has:
+      """
+      Caused by: Error: the order failed [Circular]
+      """
+    And the test "Circular > A cyclic AggregateError" fails with the errors:
+      | ERROR                                                                        |
+      | loop\n\nCaused by errors:\n  Error: first\n  AggregateError: loop [Circular] |
+      | first                                                                        |
+    And the output doesn't have:
+      """
+      RangeError
+      """
+
+  Scenario: a failing expect keeps Vitest's diff of its values, two Sets as Sets, two numbers as numbers
     Given the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
@@ -77,6 +173,9 @@ Feature: Errors
       
         Scenario: Differ
           Given two sets differ
+      
+        Scenario: Numbers
+          Given the total is 4
       """
     When I run Vitest in storybook-firefox mode
     Then the output has:
@@ -85,6 +184,14 @@ Feature: Errors
       -   2,
       +   1,
         }
+      """
+    And the output has:
+      """
+      - Expected
+      + Received
+      
+      - 4
+      + 3
       """
 
   Scenario: a hook's error has the hook's frames, no Gherkin line
@@ -204,6 +311,42 @@ Feature: Errors
         // Write code here that turns the phrase above into concrete actions
         return "pending";
       });
+      """
+
+  Scenario: an AggregateError's members at every depth: each a failure of its own, each AggregateError listing its members
+    Given the file "features/steps/steps.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      const { Given } = defineSupport();
+      
+      Given("a step that throws nested AggregateErrors", () => {
+        throw new AggregateError(
+          [
+            new AggregateError([new Error("inner")], "nested"),
+            new Error("outer", { cause: new Error("why outer") }),
+          ],
+          "top",
+        );
+      });
+      """
+    And the file "features/nested.feature":
+      """gherkin
+      Feature: Nested
+      
+        Scenario: Nested AggregateErrors
+          Given a step that throws nested AggregateErrors
+      """
+    When I run Vitest in storybook-firefox mode
+    Then the test "Nested > Nested AggregateErrors" fails with the errors:
+      | ERROR                                                              |
+      | top\n\nCaused by errors:\n  AggregateError: nested\n  Error: outer |
+      | nested\n\nCaused by errors:\n  Error: inner                        |
+      | inner                                                              |
+      | outer                                                              |
+    And the output has:
+      """
+      Caused by: Error: why outer
       """
 
   Scenario: a feature file that doesn't parse is its error: every parse error at its place, no frame
@@ -787,7 +930,7 @@ Feature: Errors
       });
       """
 
-  Scenario: a step's AggregateError is its own error, then each of its errors, all at the step's line
+  Scenario: a step's AggregateError is its own error listing its errors, then each of them, all at the step's line
     Given the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
@@ -827,13 +970,17 @@ Feature: Errors
       """
     When I run Vitest in storybook-firefox mode
     Then the test "Aggregate > Two failed" fails with the errors:
-      | ERROR      |
-      | two failed |
-      | first      |
-      | second     |
+      | ERROR                                                            |
+      | two failed\n\nCaused by errors:\n  Error: first\n  Error: second |
+      | first                                                            |
+      | second                                                           |
     And the output has:
       """
       AggregateError: two failed
+      
+      Caused by errors:
+        Error: first
+        Error: second
        ❯ features/aggregate.feature:4:5
       """
     And the output has:

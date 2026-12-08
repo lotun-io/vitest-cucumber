@@ -9,9 +9,11 @@
 
 /** Every package the plugin's browser code imports, by name. */
 export const browserPackages = [
-  // The plugin's browser code (`../../worker/`): errors serialized as Vitest sends a test's, a call's
-  // stack parsed, cucumber's messages' statuses, the summary's missing parameter types.
+  // The plugin's browser code (`../../worker/`): errors serialized as Vitest sends a test's, an
+  // assertion's diff made where its values are (Storybook's page), a call's stack parsed,
+  // cucumber's messages' statuses, the summary's missing parameter types.
   "@vitest/utils/serialize",
+  "@vitest/utils/error",
   "@vitest/utils/source-map",
   "@cucumber/messages",
   "@cucumber/cucumber-expressions",

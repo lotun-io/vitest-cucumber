@@ -11,10 +11,10 @@
 // (`onStackTrace`).
 import { createRequire } from "node:module";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { TestProject } from "vitest/node";
 import { slash } from "../../utils/slash.ts";
 import { isFeatureFile } from "../utils/featureFile.ts";
+import { ownRoot } from "../utils/ownModule.ts";
 
 const require = createRequire(import.meta.url);
 
@@ -27,18 +27,15 @@ const packageFolder = (name: string) => {
   }
 };
 
-/** This package's folder (this module: `src/core/plugin/`, or `dist/core/plugin/` once built). */
-const ownFolder = fileURLToPath(new URL("../../../", import.meta.url));
-
-/** A folder as `internalFolders` has it: with `/`, ending with one. */
+/** A folder as `pluginFolders` has it: with `/`, ending with one. */
 const folderPrefix = (folder: string) => `${slash(folder).replace(/\/$/, "")}/`;
 
-/** The internal folders, each with `/` and ending with one. */
-export const internalFolders = [
-  path.join(ownFolder, "src"),
-  path.join(ownFolder, "dist"),
+/** The plugin's folders, each with `/` and ending with one. */
+export const pluginFolders = [
+  path.join(ownRoot, "src"),
+  path.join(ownRoot, "dist"),
   // The bundled runtime's sources, as its source maps name them.
-  path.join(ownFolder, "packages/cucumber-runtime"),
+  path.join(ownRoot, "packages/cucumber-runtime"),
   ...[
     "@lotun/cucumber-runtime",
     "@cucumber/core",
@@ -48,37 +45,52 @@ export const internalFolders = [
   .filter((folder) => folder !== undefined)
   .map((folder) => folderPrefix(folder));
 
-/** Whether `file` (a frame's) is internal: in the plugin's folders, or in one of `others`. */
-export const isInternalFile = (
+/**
+ * Whether `file` (a frame's) is the plugin's: in its folders (`pluginFolders`), or in one of
+ * `ownFolders` (a plugin built on this one's own).
+ */
+export const isPluginFile = (
   file: string,
-  others: readonly string[] = [],
+  ownFolders: readonly string[] = [],
 ) => {
   const slashed = slash(file);
-  return [...internalFolders, ...others.map(folderPrefix)].some((folder) =>
+  return [...pluginFolders, ...ownFolders.map(folderPrefix)].some((folder) =>
     slashed.startsWith(folder),
   );
 };
 
 /** Vitest's frame filter (its `onStackTrace` option). */
-type FrameFilter = NonNullable<TestProject["config"]["onStackTrace"]>;
+export type FrameFilter = NonNullable<TestProject["config"]["onStackTrace"]>;
 
 /**
- * The project's `onStackTrace`: the user's own first (its `false` leaves a frame out), then, if
- * `filtering`, ours (a plugin built on this one's folder, `others`, internal too). Vitest asks frame by frame, in order, once per error, so each error has a
- * state: `open` (only the user's frames so far), `cut` (past the first internal one, or a feature
- * file's below the first), `keep` (its first frame was internal).
+ * The project's `onStackTrace`: a library's frames left out first, wherever they are (`ignored`,
+ * `backtrace` or not: Storybook's, where no Storybook Vitest plugin leaves them out), then the
+ * user's own (`onStackTrace`: its `false` leaves a frame out), then, unless `backtrace`, ours (a
+ * plugin built on this one's own folders, `ownFolders`, the plugin's too). Vitest asks frame by frame, in order,
+ * once per error, so each error has a state: `open` (only the user's frames so far), `cut` (past
+ * the first internal one, or a feature file's below the first), `keep` (its first frame was
+ * internal); an ignored frame never touches it.
  */
-export const frameFilterOf = (
-  onStackTrace: FrameFilter | undefined,
-  filtering: boolean,
-  others: readonly string[] = [],
-): FrameFilter => {
+export const frameFilterOf = ({
+  onStackTrace,
+  backtrace,
+  ownFolders = [],
+  ignored = [],
+}: {
+  onStackTrace?: FrameFilter | undefined;
+  backtrace: boolean;
+  ownFolders?: readonly string[];
+  ignored?: readonly RegExp[];
+}): FrameFilter => {
   const states = new WeakMap<object, "open" | "cut" | "keep">();
   return (error, frame) => {
+    if (ignored.some((pattern) => pattern.test(frame.file))) {
+      return false;
+    }
     if (onStackTrace?.(error, frame) === false) {
       return false;
     }
-    if (!filtering) {
+    if (backtrace) {
       return true;
     }
     const state = states.get(error);
@@ -86,7 +98,7 @@ export const frameFilterOf = (
       return state === "keep";
     }
     const internal =
-      isInternalFile(frame.file, others) ||
+      isPluginFile(frame.file, ownFolders) ||
       (state === "open" && isFeatureFile(frame.file));
     if (!internal) {
       states.set(error, "open");

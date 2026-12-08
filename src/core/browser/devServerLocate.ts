@@ -66,11 +66,19 @@ const moduleIdOf = async (vite: DevServer, file: string) => {
   );
 };
 
-/** A dev server's locator: where each of `stacks`' first frame is, from `root` (`null`: nowhere). */
-export const devServerLocate =
-  (vite: DevServer, root: string) =>
-  async (stacks: readonly string[]): Promise<(DefinitionLocation | null)[]> => {
-    const getSourceMap = sourceMapsOf(vite);
+/**
+ * How a dev server maps `stacks`' frames (`parseStacktrace`'s options): each frame's module found
+ * first (Vite's lookup is async, the parser's aren't), its source map then read as the parser asks.
+ * Shared by the locator and the printer (`./devServerPrinter.ts`).
+ */
+export const devServerFrames =
+  (vite: DevServer) =>
+  async (
+    stacks: readonly string[],
+  ): Promise<{
+    getUrlId: (file: string) => string;
+    getSourceMap: (id: string) => unknown;
+  }> => {
     const files = new Set(
       stacks.flatMap((stack) =>
         parseStacktrace(stack, { ignoreStackEntries: [] }).map(
@@ -85,11 +93,23 @@ export const devServerLocate =
         moduleIds.set(file, moduleId);
       }
     }
+    return {
+      getUrlId: (file) => moduleIds.get(file) ?? file,
+      getSourceMap: sourceMapsOf(vite),
+    };
+  };
+
+/** A dev server's locator: where each of `stacks`' first frame is, from `root` (`null`: nowhere). */
+export const devServerLocate = (vite: DevServer, root: string) => {
+  const framesOf = devServerFrames(vite);
+  return async (
+    stacks: readonly string[],
+  ): Promise<(DefinitionLocation | null)[]> => {
+    const mapping = await framesOf(stacks);
     return stacks.map((stack) => {
       const [first] = parseStacktrace(stack, {
         ignoreStackEntries: [],
-        getUrlId: (file) => moduleIds.get(file) ?? file,
-        getSourceMap,
+        ...mapping,
       });
       if (!first) {
         return null;
@@ -106,3 +126,4 @@ export const devServerLocate =
       };
     });
   };
+};

@@ -3,7 +3,7 @@ import { expect } from "../../utils/expect/index.ts";
 import { steps } from "./_meta.ts";
 
 export default testCase({
-  name: "a step's AggregateError is its own error, then each of its errors, all at the step's line",
+  name: "a step's AggregateError is its own error listing its errors, then each of them, all at the step's line",
   files: {
     "features/steps/steps.ts": steps,
     "features/aggregate.feature": `
@@ -16,12 +16,12 @@ Feature: Aggregate
   expect: [
     expect.vitest(
       expect.testErrors("Aggregate > Two failed", [
-        "two failed",
+        "two failed\n\nCaused by errors:\n  Error: first\n  Error: second",
         "first",
         "second",
       ]),
       expect.output(
-        "AggregateError: two failed\n ❯ features/aggregate.feature:4:5\n",
+        "AggregateError: two failed\n\nCaused by errors:\n  Error: first\n  Error: second\n ❯ features/aggregate.feature:4:5\n",
       ),
       expect.output("Error: first\n ❯ features/aggregate.feature:4:5\n"),
       expect.output("Error: second\n ❯ features/aggregate.feature:4:5\n"),

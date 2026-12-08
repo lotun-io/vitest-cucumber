@@ -10,22 +10,26 @@
 // pre-bundled at startup, the plugin and the addon never, one copy of each module; the support
 // files named to Vite's scanner, the `import` globs from the project's root, Storybook's Vite root
 // being its own: `./rootedGlob.ts`), the plugin's and the addon's folders served. In `storybook dev`,
-// the page's support code calls located by the dev server (`../../worker/preview/locate.ts`). Main
+// the page's support code calls located and its errors printed by the dev server
+// (`../../worker/preview/devServer.ts`). Main
 // only.
 import {
   browserDependencies,
   browserExcluded,
   devServerLocate,
+  devServerPrinter,
+  frameFilterOf,
   pluginRoot,
 } from "@lotun/vitest-cucumber/internal/core";
-import type { Plugin } from "vite";
-import { packageName } from "../../utils/packageName.ts";
+import type { Plugin, ViteDevServer } from "vite";
 import {
-  locatedEvent,
-  locateEvent,
-  type LocateRequest,
-  type LocateResponse,
-} from "../../utils/previewLocate.ts";
+  type Answered,
+  type Asked,
+  type DevServerRequest,
+  type DevServerRequests,
+  eventsOf,
+} from "../../utils/devServerRequests.ts";
+import { packageName } from "../../utils/packageName.ts";
 import { slash } from "../../utils/slash.ts";
 import { type PresetOptions, projectOf } from "../project.ts";
 import {
@@ -37,12 +41,41 @@ import {
 import { isFeatureFile } from "../utils/featureFile.ts";
 import { ownRoot } from "../utils/ownModule.ts";
 import { rootedGlob } from "./rootedGlob.ts";
+import { storybookFrames } from "./storybookFrames.ts";
 import {
   isPreviewSupport,
   mayBePreviewSupport,
   previewSupportId,
   supportModuleCode,
 } from "./supportModule.ts";
+
+/**
+ * Answers the page's requests `kind` on dev server `server` with `answer`: always (its error sent
+ * back: a handler's throw would only be logged here, the page waiting).
+ */
+const answerPage = <K extends DevServerRequest>(
+  server: ViteDevServer,
+  kind: K,
+  answer: (
+    request: Asked<K>,
+  ) => Promise<DevServerRequests[K]["answer"]> | DevServerRequests[K]["answer"],
+) => {
+  const { asked, answered } = eventsOf(kind);
+  server.ws.on(asked, (request: Asked<K>, client) => {
+    void Promise.resolve(request)
+      .then(answer)
+      .then(
+        (value): Answered<K> => ({ id: request.id, answer: value }),
+        (error: unknown): Answered<K> => ({
+          id: request.id,
+          error: String(error),
+        }),
+      )
+      .then((response) => {
+        client.send(answered, response);
+      });
+  });
+};
 
 /** The preview's Vite plugin, for the Storybook project of `options`. */
 export const previewPlugin = (options: PresetOptions): Plugin => {
@@ -77,26 +110,25 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
       }
     },
     // `storybook dev`: the page's support code calls located with the served modules' source maps
-    // (the plugin's `devServerLocate`), always answered (an error sent back: a handler's throw
-    // would only be logged here, the page waiting).
+    // (the plugin's `devServerLocate`), and its errors' details printed by Vitest's printer, their
+    // frames mapped the same way and cut as story tests' (the plugin's `devServerPrinter`, given a
+    // story-test project's `onStackTrace`).
     configureServer: (server) => {
       const locate = devServerLocate(server, root);
-      server.ws.on(locateEvent, (request: LocateRequest, client) => {
-        void locate(request.stacks).then(
-          (locations) => {
-            client.send(locatedEvent, {
-              id: request.id,
-              locations,
-            } satisfies LocateResponse);
-          },
-          (error: unknown) => {
-            client.send(locatedEvent, {
-              id: request.id,
-              error: String(error),
-            } satisfies LocateResponse);
-          },
-        );
+      answerPage(server, "locate", ({ stacks }) => locate(stacks));
+      const print = devServerPrinter(server, {
+        root,
+        // A story-test project's: the plugin's cut (`createPlugin`'s, the addon's folder internal),
+        // Storybook's frames left out first, as addon-vitest's plugin leaves them out.
+        onStackTrace: frameFilterOf({
+          backtrace: configuration.backtrace,
+          ownFolders: [ownRoot],
+          ignored: storybookFrames,
+        }),
       });
+      answerPage(server, "print", ({ error, codeFrame }) =>
+        print(error, { codeFrame }),
+      );
     },
     async resolveId(source, importer) {
       const featureModule = featureModuleIdOf(source);

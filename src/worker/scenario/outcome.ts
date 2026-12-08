@@ -16,7 +16,7 @@ import {
   pluginMessage,
   shownError,
 } from "../../utils/errors.ts";
-import { isError } from "../errors/errorKinds.ts";
+import { isError } from "../../utils/errorTree.ts";
 import type { Failure } from "../errors/serializedErrors.ts";
 import { type CallFrame, errorAt, type StepFrame } from "../errors/stacks.ts";
 import { placeKey } from "../platform/locate.ts";

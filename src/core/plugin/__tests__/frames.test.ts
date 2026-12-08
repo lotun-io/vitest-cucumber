@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { slash } from "../../../utils/slash.ts";
-import { frameFilterOf, isInternalFile } from "../frames.ts";
+import { frameFilterOf, isPluginFile } from "../frames.ts";
 
 /** The folder of the package `name`, with `/`. */
 const packageRoot = (name: string) =>
@@ -13,40 +13,38 @@ const packageRoot = (name: string) =>
   );
 const expressionsRoot = packageRoot("@cucumber/cucumber-expressions");
 
-describe("isInternalFile", () => {
+describe("isPluginFile", () => {
   test("the runtime's and the cucumber packages it runs on", () => {
     expect(
-      isInternalFile(
+      isPluginFile(
         `${packageRoot("@lotun/cucumber-runtime")}/src/runner/userCode.ts`,
       ),
     ).toBe(true);
-    expect(
-      isInternalFile(`${packageRoot("@cucumber/core")}/dist/index.js`),
-    ).toBe(true);
-    expect(isInternalFile(`${expressionsRoot}/src/ParameterType.ts`)).toBe(
+    expect(isPluginFile(`${packageRoot("@cucumber/core")}/dist/index.js`)).toBe(
       true,
     );
+    expect(isPluginFile(`${expressionsRoot}/src/ParameterType.ts`)).toBe(true);
   });
 
   test("not cucumber's own package (its code is the user's support code's)", () => {
     expect(
-      isInternalFile(`${packageRoot("@cucumber/cucumber")}/lib/index.js`),
+      isPluginFile(`${packageRoot("@cucumber/cucumber")}/lib/index.js`),
     ).toBe(false);
   });
 
   test("the plugin's own, and the runtime bundled into it (its sources as its source maps name them)", () => {
-    expect(isInternalFile(slash(import.meta.filename))).toBe(true);
+    expect(isPluginFile(slash(import.meta.filename))).toBe(true);
     const ownRoot = slash(path.resolve(import.meta.dirname, "../../../.."));
     expect(
-      isInternalFile(
+      isPluginFile(
         `${ownRoot}/packages/cucumber-runtime/src/runner/userCode.ts`,
       ),
     ).toBe(true);
   });
 
   test("not a package beside one of them (its name a prefix), nor the user's", () => {
-    expect(isInternalFile(`${expressionsRoot}-more/dist/index.js`)).toBe(false);
-    expect(isInternalFile("/project/features/steps.ts")).toBe(false);
+    expect(isPluginFile(`${expressionsRoot}-more/dist/index.js`)).toBe(false);
+    expect(isPluginFile("/project/features/steps.ts")).toBe(false);
   });
 });
 
@@ -66,7 +64,7 @@ describe("frameFilterOf (each error's frames, in order, as Vitest asks)", () => 
   };
 
   test("the user's frames, cut at the first internal one", () => {
-    const filter = frameFilterOf(undefined, true);
+    const filter = frameFilterOf({ backtrace: false });
     expect(
       kept(filter, [
         user("/p/steps.ts"),
@@ -78,7 +76,7 @@ describe("frameFilterOf (each error's frames, in order, as Vitest asks)", () => 
   });
 
   test("a feature file's frame first (a step's line) kept, one below the first cut (the feature module's code)", () => {
-    const filter = frameFilterOf(undefined, true);
+    const filter = frameFilterOf({ backtrace: false });
     expect(
       kept(filter, [
         user("/p/features/a.feature"),
@@ -93,7 +91,7 @@ describe("frameFilterOf (each error's frames, in order, as Vitest asks)", () => 
   });
 
   test("an error whose first frame is internal (the runtime's timeout): kept whole", () => {
-    const filter = frameFilterOf(undefined, true);
+    const filter = frameFilterOf({ backtrace: false });
     expect(kept(filter, [internal, user("/p/steps.ts")])).toEqual([
       internal,
       user("/p/steps.ts"),
@@ -101,23 +99,23 @@ describe("frameFilterOf (each error's frames, in order, as Vitest asks)", () => 
   });
 
   test("each error its own: one cut doesn't cut the next", () => {
-    const filter = frameFilterOf(undefined, true);
+    const filter = frameFilterOf({ backtrace: false });
     kept(filter, [user("/p/a.ts"), internal]);
     expect(kept(filter, [user("/p/b.ts"), user("/p/c.ts")])).toHaveLength(2);
   });
 
-  test("without filtering (`backtrace`): every frame", () => {
-    const filter = frameFilterOf(undefined, false);
+  test("`backtrace`: every frame", () => {
+    const filter = frameFilterOf({ backtrace: true });
     expect(
       kept(filter, [user("/p/a.ts"), internal, user("/p/b.ts")]),
     ).toHaveLength(3);
   });
 
   test("the user's `onStackTrace` first: its `false` leaves a frame out, ours then applies", () => {
-    const filter = frameFilterOf(
-      (_error, { file }) => !file.endsWith("/helper.ts"),
-      true,
-    );
+    const filter = frameFilterOf({
+      onStackTrace: (_error, { file }) => !file.endsWith("/helper.ts"),
+      backtrace: false,
+    });
     expect(
       kept(filter, [
         user("/p/steps.ts"),
@@ -128,11 +126,35 @@ describe("frameFilterOf (each error's frames, in order, as Vitest asks)", () => 
     ).toEqual([user("/p/steps.ts"), user("/p/more.ts")]);
   });
 
-  test("the user's `onStackTrace` without filtering: only theirs applies", () => {
-    const filter = frameFilterOf(
-      (_error, { file }) => !file.endsWith("/helper.ts"),
-      false,
-    );
+  test("the user's `onStackTrace` with `backtrace`: only theirs applies", () => {
+    const filter = frameFilterOf({
+      onStackTrace: (_error, { file }) => !file.endsWith("/helper.ts"),
+      backtrace: true,
+    });
     expect(kept(filter, [user("/p/helper.ts"), internal])).toEqual([internal]);
+  });
+
+  test("`ignored`: a library's frames left out wherever they are, `backtrace` or not, before the user's `onStackTrace`; the cut starts after them", () => {
+    const library = user("/p/node_modules/lib/dist/index.js");
+    const asked: string[] = [];
+    const filter = frameFilterOf({
+      onStackTrace: (_error, { file }) => {
+        asked.push(file);
+      },
+      backtrace: false,
+      ignored: [/[\\/]lib[\\/]dist[\\/]/],
+    });
+    expect(
+      kept(filter, [library, user("/p/steps.ts"), library, internal]),
+    ).toEqual([user("/p/steps.ts")]);
+    expect(asked).toEqual(["/p/steps.ts", internal.file]);
+    const full = frameFilterOf({
+      backtrace: true,
+      ignored: [/[\\/]lib[\\/]dist[\\/]/],
+    });
+    expect(kept(full, [library, user("/p/steps.ts"), internal])).toEqual([
+      user("/p/steps.ts"),
+      internal,
+    ]);
   });
 });

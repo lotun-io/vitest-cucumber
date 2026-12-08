@@ -14,20 +14,41 @@ import {
   loadRuntime,
   outcomeOf,
   pluginError,
+  withDiffs,
 } from "@lotun/vitest-cucumber/internal/platform";
 import { packageName } from "../../utils/packageName.ts";
 import { type StoryContextLike, storyNote } from "../story.ts";
+import { withDetails } from "./details.ts";
 import { previewHost } from "./host.ts";
 import { previewLocate } from "./locate.ts";
+import { devPrinter, rawPrinter } from "./print.ts";
 
-/** What the preview throws for a run's `failures` (`what` failed): the originals. */
-const thrownFor = (failures: readonly Failure[], what: string) =>
-  failures.length === 1
-    ? failures[0]?.value
-    : new AggregateError(
-        failures.map(({ value }) => value),
-        `${what}: ${String(failures.length)} errors`,
-      );
+/**
+ * What the preview throws for a run's `failures` (`what` failed): the originals, their assertions'
+ * diffs made (`withDiffs`: a hook's, BeforeAll's and AfterAll's too, which no story step ran);
+ * several in an AggregateError without a stack (its frames would be the addon's, where it's made:
+ * Storybook and Chrome's console then show its name and message). Its members and causes in its
+ * message (`withDetails`): printed by the dev server in `storybook dev`, by the page's own printer
+ * in a static build.
+ */
+const thrownFor = async (failures: readonly Failure[], what: string) => {
+  for (const { value } of failures) {
+    withDiffs(value);
+  }
+  let thrown: unknown;
+  if (failures.length === 1) {
+    thrown = failures[0]?.value;
+  } else {
+    const error = new AggregateError(
+      failures.map(({ value }) => value),
+      `${what} with ${String(failures.length)} errors`,
+    );
+    error.stack = "";
+    thrown = error;
+  }
+  await withDetails(thrown, devPrinter() ?? rawPrinter);
+  return thrown;
+};
 
 /** The page's runtime, loaded once (its support code). */
 let loaded: Promise<LoadedRuntime> | undefined;
@@ -61,7 +82,7 @@ export const beforeAll = async () => {
   const { runtime } = await loadedRuntime();
   const outcome = outcomeOf(await (beforeAllRun ??= runtime.beforeAll()));
   if ("failures" in outcome) {
-    throw thrownFor(outcome.failures, "BeforeAll failed");
+    throw await thrownFor(outcome.failures, "BeforeAll failed");
   }
 };
 
@@ -74,7 +95,7 @@ export const afterAll = async () => {
   const { runtime } = await loadedRuntime();
   const outcome = outcomeOf(await runtime.afterAll());
   if ("failures" in outcome) {
-    throw thrownFor(outcome.failures, "AfterAll failed");
+    throw await thrownFor(outcome.failures, "AfterAll failed");
   }
 };
 
@@ -106,7 +127,7 @@ export const runScenario = async (
     callFrames,
   });
   if ("failures" in outcome) {
-    throw thrownFor(outcome.failures, "the scenario failed");
+    throw await thrownFor(outcome.failures, "the scenario failed");
   }
   if ("skip" in outcome) {
     await storyNote(`Skipped${outcome.skip ? `: ${outcome.skip}` : ""}`);
