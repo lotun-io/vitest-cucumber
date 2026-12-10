@@ -89,16 +89,18 @@ interface StorybookIndexPlan extends StorybookPlan {
   indexEntries: IndexInput[];
 }
 
-/** A feature file's label (`Feature: <name>`) and its `Feature:` line: what another's error names. */
+/** A feature file's label (`Feature: <name>`) and its `Feature:` line and column: what another's error names. */
 interface FeatureLabel {
   label: string;
   line: number;
+  column: number;
 }
 
-/** Feature file `file`'s label and line, from its Gherkin `document`. */
+/** Feature file `file`'s label and place, from its Gherkin `document`. */
 const labelOf = (document: GherkinDocument, file: string): FeatureLabel => ({
   label: featureLabelOf(document, file),
   line: document.feature?.location.line ?? 1,
+  column: document.feature?.location.column ?? 1,
 });
 
 /**
@@ -144,12 +146,11 @@ export const createStorybookPlans = ({
   // The parts, as read from disk.
   /** The Storybook steps of the support files (each file read). */
   const steps = plans.cache.single({
-    make: async () =>
-      storybookStepsOfFiles(await plans.supportFiles(), root(), scans),
+    make: async () => storybookStepsOfFiles(await plans.supportFiles(), scans),
     same: (a, b) => a.expressions.join("\n") === b.expressions.join("\n"),
   });
   /**
-   * Where the Storybook steps are (`file:line`, theirs and the scan's errors'), compared apart
+   * Where the Storybook steps are (`file:line:column`, theirs and the scan's errors'), compared apart
    * from their expressions: steps that only moved change only a failed plan's error.
    */
   const stepPlaces = plans.cache.single({
@@ -177,7 +178,8 @@ export const createStorybookPlans = ({
    * file's own event (`onFileChange`, which compares it) or the cache's clearing.
    */
   const labels = plans.cache.of<FeatureLabel>({
-    same: (a, b) => a.label === b.label && a.line === b.line,
+    same: (a, b) =>
+      a.label === b.label && a.line === b.line && a.column === b.column,
   });
 
   /** Reads feature file `file`'s label (its plan's error, if it fails). */

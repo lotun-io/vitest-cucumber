@@ -17,9 +17,6 @@ const answerTimeout = 5000;
 
 let lastRequest = 0;
 
-/** Whether the page has a dev server (`storybook dev`). */
-export const hasDevServer = () => import.meta.hot !== undefined;
-
 /**
  * The dev server's answer to request `kind`, or none (`what`: what it does, for the warning of its
  * error).

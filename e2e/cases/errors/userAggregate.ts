@@ -35,6 +35,15 @@ Feature: Aggregate
           error: "two failed",
         },
       }),
+      expect.storyConsole(
+        "empty-feature-aggregate--two-failed",
+        `
+▼ Scenario: Two failed
+  AggregateError: two failed
+  Error: first
+  Error: second
+`,
+      ),
     ),
   ],
 });

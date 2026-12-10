@@ -4,10 +4,10 @@
 // story's (a story's play runs them again: their run kept); the AfterAll hooks once after them (at
 // the `beforeAll`'s cleanup: a later story runs BeforeAll again). Each scenario's run aborted by
 // its story's `abortSignal` (the story torn down, remounted, or hot updated while it plays): the
-// running step fails at once, the After hooks still run. Its failures thrown as they are, the
-// originals, or a copy with their members and causes in its message (Storybook shows a play's
-// error itself: one, or several in one AggregateError); a
-// skipped scenario passes, its skip a note (a story can't be skipped). The preview only.
+// running step fails at once, the After hooks still run. Its failures thrown as they are (several in
+// one AggregateError), Storybook's log of them in the scenario's console group, what no engine's
+// console shows logged with it (`./consoleGroups.ts`); a skipped scenario passes, its skip a note
+// (a story can't be skipped). The preview only.
 import {
   type Failure,
   type Feature,
@@ -17,39 +17,32 @@ import {
   pluginError,
 } from "@lotun/vitest-cucumber/internal/platform";
 import { packageName } from "../../utils/packageName.ts";
-import { type StoryContextLike, storyNote } from "../story.ts";
-import { withDetails } from "./details.ts";
+import { failedStep, type StoryContextLike, storyNote } from "../story.ts";
+import { groupedFailure, membersLogged } from "./consoleGroups.ts";
 import { previewHost } from "./host.ts";
 import { previewLocate } from "./locate.ts";
-import { devPrinter, diffedPrinter, rawPrinter } from "./print.ts";
 
 /**
- * What the preview throws for a run's `failures` (`what` failed): the original; several in an
- * AggregateError without a stack (its frames would be the addon's, where it's made: Storybook and
- * Chrome's console then show its name and message). One with members or causes thrown as a copy,
- * them in its message (`withDetails`), their diffs made in the page (`diffedPrinter`): printed by
- * the dev server in `storybook dev`, by the page's own printer in a static build.
+ * What the preview throws for a run's `failures` (`what` failed): the failure, several in an
+ * AggregateError without a stack (its frames would be the addon's, where it's made).
  */
-const thrownFor = async (failures: readonly Failure[], what: string) => {
-  let thrown: unknown;
+const thrownFor = (failures: readonly Failure[], what: string): unknown => {
   if (failures.length === 1) {
-    thrown = failures[0]?.value;
-  } else {
-    const error = new AggregateError(
-      failures.map(({ value }) => value),
-      `${what} with ${String(failures.length)} errors`,
-    );
-    error.stack = "";
-    thrown = error;
+    return failures[0]?.value;
   }
-  return withDetails(thrown, diffedPrinter(devPrinter() ?? rawPrinter));
+  const error = new AggregateError(
+    failures.map(({ value }) => value),
+    `${what} with ${String(failures.length)} errors`,
+  );
+  error.stack = "";
+  return error;
 };
 
 /** The page's runtime, loaded once (its support code). */
 let loaded: Promise<LoadedRuntime> | undefined;
 /**
  * The BeforeAll hooks' run, until AfterAll ran: what it throws, made once (each story that plays
- * throws it again, printed once).
+ * throws it again).
  */
 let beforeAllRun: Promise<{ thrown?: unknown }> | undefined;
 
@@ -78,10 +71,10 @@ const loadedRuntime = () =>
 /** Loads the support code and runs the BeforeAll hooks, unless they ran: their failures thrown. */
 export const beforeAll = async () => {
   const { runtime } = await loadedRuntime();
-  beforeAllRun ??= runtime.beforeAll().then(async (run) => {
+  beforeAllRun ??= runtime.beforeAll().then((run) => {
     const outcome = outcomeOf(run);
     return "failures" in outcome
-      ? { thrown: await thrownFor(outcome.failures, "BeforeAll failed") }
+      ? { thrown: thrownFor(outcome.failures, "BeforeAll failed") }
       : {};
   });
   const run = await beforeAllRun;
@@ -90,7 +83,10 @@ export const beforeAll = async () => {
   }
 };
 
-/** Runs the AfterAll hooks, once, if BeforeAll ran: their failures thrown. */
+/**
+ * Runs the AfterAll hooks, once, if BeforeAll ran: their failures thrown (Storybook logs a cleanup's
+ * error, no story's: their members logged first, `membersLogged`).
+ */
 export const afterAll = async () => {
   if (!beforeAllRun) {
     return;
@@ -99,7 +95,7 @@ export const afterAll = async () => {
   const { runtime } = await loadedRuntime();
   const outcome = outcomeOf(await runtime.afterAll());
   if ("failures" in outcome) {
-    throw await thrownFor(outcome.failures, "AfterAll failed");
+    throw membersLogged(thrownFor(outcome.failures, "AfterAll failed"));
   }
 };
 
@@ -119,8 +115,14 @@ export const runScenario = async (
       owner: packageName,
     });
   }
-  await beforeAll();
   const { runtime, callFrames } = await loadedRuntime();
+  const label = `Scenario: ${pickle.name}`;
+  // The BeforeAll hooks' failure (the support code loaded) as a failed `BeforeAll` step of the
+  // story: its row shows it (the play's error section hides an `AssertionError`).
+  await beforeAll().catch(async (error: unknown) => {
+    await failedStep("BeforeAll", error);
+    throw groupedFailure(error, label, context);
+  });
   const run = await runtime.runScenario(gherkin.document, pickle, {
     ...(context.abortSignal && { signal: context.abortSignal }),
   });
@@ -131,7 +133,11 @@ export const runScenario = async (
     callFrames,
   });
   if ("failures" in outcome) {
-    throw await thrownFor(outcome.failures, "the scenario failed");
+    throw groupedFailure(
+      thrownFor(outcome.failures, "the scenario failed"),
+      label,
+      context,
+    );
   }
   if ("skip" in outcome) {
     await storyNote(`Skipped${outcome.skip ? `: ${outcome.skip}` : ""}`);

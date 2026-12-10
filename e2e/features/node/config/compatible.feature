@@ -301,7 +301,7 @@ Feature: The compatible config
       | setParallelCanAssign(() => true);                 | setParallelCanAssign isn't supported, Vitest decides which worker runs each feature file          |
       | BeforeAll({ on: "COORDINATOR" }, function () {}); | BeforeAll({ on: "COORDINATOR" }) isn't supported, use Vitest's globalSetup for once-per-run setup |
 
-  Scenario: compatibility: cucumber's BeforeAll and AfterAll: their context as `this`, its parameters the world parameters
+  Scenario: compatibility: cucumber's BeforeAll and AfterAll: the run's context as `this`, the plugin's hooks' too, its parameters the world parameters, which a BeforeAll's update reaches the scenarios' World with
     Given the file "features/support/log.ts":
       """ts
       import { appendFileSync } from "node:fs";
@@ -313,25 +313,38 @@ Feature: The compatible config
         appendFileSync(logFile, `${line}\n`);
       };
       """
+    And the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { AfterAll } = defineSupport();
+      """
     And the file "features/support/hooks.ts":
       """ts
-      import { AfterAll, BeforeAll } from "@cucumber/cucumber";
+      import * as cucumber from "@cucumber/cucumber";
+      import { AfterAll } from "./api.ts";
       import { log } from "./log.ts";
       
-      BeforeAll(function (this: { parameters: unknown }) {
+      type Context = { parameters: { token?: string }; opened?: string };
+      
+      cucumber.BeforeAll(function (this: Context) {
         log(`BeforeAll ${JSON.stringify(this.parameters)}`);
+        this.opened = "db";
+        this.parameters.token = "t";
       });
-      AfterAll(function (this: { parameters: unknown }) {
-        log(`AfterAll ${JSON.stringify(this.parameters)}`);
+      cucumber.AfterAll(function (this: Context) {
+        log(`AfterAll ${JSON.stringify(this.parameters)} ${String(this.opened)}`);
       });
+      // Without `defineSupport`'s `context`, cucumber's: the same object.
+      AfterAll((context: unknown) => log(`plugin AfterAll ${JSON.stringify(context)}`));
       """
     And the file "features/steps/cart.ts":
       """ts
       import { Given } from "@cucumber/cucumber";
       import { log } from "../support/log.ts";
       
-      Given("an empty cart", function () {
-        log("step");
+      Given("an empty cart", function (this: { parameters: unknown }) {
+        log(`step ${JSON.stringify(this.parameters)}`);
       });
       """
     And the file "features/cart.feature":
@@ -348,8 +361,9 @@ Feature: The compatible config
     And the file "log.txt" is:
       """
       BeforeAll {}
-      step
-      AfterAll {}
+      step {"token":"t"}
+      plugin AfterAll {"parameters":{"token":"t"},"opened":"db"}
+      AfterAll {"token":"t"} db
       """
 
   Scenario: compatibility: cucumber's `world` and `context`: the test case's World in steps, hooks and transformers (the plugin's too, across awaits; whatever is done to it done to the World), the run's context in BeforeAll and AfterAll, cucumber's error elsewhere
@@ -667,7 +681,7 @@ Feature: The compatible config
              | ^
       """
 
-  Scenario: compatibility: cucumber's setWorldConstructor and the plugin's defineSupport world: the World has two makers
+  Scenario: compatibility: cucumber's setWorldConstructor and the plugin's defineSupport world: the World has two makers, a list of both calls, each at its call
     Given the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
@@ -694,8 +708,16 @@ Feature: The compatible config
     And the file "features/any.feature" fails with:
       """
       [@lotun/vitest-cucumber] the World has two makers, keep one
-        features/support/api.ts:3   # defineSupport's world
-        features/support/world.ts:3 # setWorldConstructor
+      """
+    And the output has:
+      """
+      Error: defineSupport's world
+       ❯ features/support/api.ts:3:26
+      """
+    And the output has:
+      """
+      Error: setWorldConstructor
+       ❯ features/support/world.ts:3:1
       """
 
   Scenario: compatibility: cucumber's definition function wrapper wraps cucumber's definitions, not the plugin's own

@@ -31,6 +31,7 @@ import { defineOutput, output, outputWithout } from "./output.ts";
 import { defineSkipped, skipped } from "./skipped.ts";
 import { defineStarted, startError } from "./started.ts";
 import { defineStories, stories } from "./stories.ts";
+import { defineStoryConsole, storyConsole } from "./storyConsole.ts";
 import { defineTestError, testError, testErrors } from "./testError.ts";
 import { defineTests, tests } from "./tests.ts";
 import { defineWritten, written } from "./written.ts";
@@ -56,6 +57,7 @@ export const expect = {
   startError,
   coverage,
   stories,
+  storyConsole,
   buildFailed,
   written,
   skipped,
@@ -80,6 +82,7 @@ export const defineChecks = (api: E2ESupport) => {
   defineStarted(api);
   defineCoverage(api);
   defineStories(api);
+  defineStoryConsole(api);
   defineBuildFailed(api);
   defineSkipped(api);
 };

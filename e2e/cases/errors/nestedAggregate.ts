@@ -43,9 +43,20 @@ Feature: Nested
         "empty-feature-nested--nested-aggregate-errors": {
           status: "failed",
           steps: ["✗ Given a step that throws nested AggregateErrors"],
-          error: "Caused by: Error: why outer",
+          error: "top",
         },
       }),
+      expect.storyConsole(
+        "empty-feature-nested--nested-aggregate-errors",
+        `
+▼ Scenario: Nested AggregateErrors
+  AggregateError: top
+  ▼ AggregateError: nested
+    Error: inner
+  Error: outer
+    Caused by: Error: why outer
+`,
+      ),
     ),
   ],
 });

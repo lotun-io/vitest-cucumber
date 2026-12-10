@@ -57,7 +57,7 @@ Feature: Tags
       | Tagged > A rule > In a rule                     | passed |   12 | @feature @rule @scenario          |
       | Tagged > A rule > An outline <n> > An outline 1 | passed |   22 | @feature @rule @outline @examples |
 
-  Scenario: a hook's tag expression Vitest can't parse is its definition's error, its feature file's, at the call
+  Scenario: a hook's tag expression Vitest can't parse is its definition's error, its feature file's, at the call, the parser's error its cause
     Given the file "features/support/hooks.ts":
       """ts
       import { Before } from "./api.ts";
@@ -78,7 +78,10 @@ Feature: Tags
     And the file "features/hooks.feature" fails with:
       """
       [@lotun/vitest-cucumber] Before can't be defined
-        Invalid tags expression: unexpected end of expression in "@smoke and"
+      """
+    And the output has:
+      """
+      Caused by: Error: Invalid tags expression: unexpected end of expression in "@smoke and"
       """
     And the output has:
       """
@@ -149,7 +152,6 @@ Feature: Tags
     And the file "features/invalid.feature" fails with:
       """
       [@lotun/vitest-cucumber] <error>
-        features/invalid.feature:3
       """
     And the output has:
       """

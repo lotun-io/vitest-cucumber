@@ -34,11 +34,7 @@ import { checkedPlan, featureModule } from "../feature/featureModule.ts";
 import { addedTagsOf } from "../feature/gherkinTags.ts";
 import { createFeaturePlans, type FileChange } from "../feature/plans.ts";
 import { nodeMode } from "../nodeMode.ts";
-import {
-  type ErrorPrinter,
-  failingSuiteCode,
-  vitestPrinter,
-} from "../utils/failingModule.ts";
+import { failingSuiteCode } from "../utils/failingModule.ts";
 import { isFeatureFile } from "../utils/featureFile.ts";
 import { withoutQuery } from "../utils/withoutQuery.ts";
 import { colorsOf } from "./colors.ts";
@@ -133,9 +129,6 @@ export const createPlugin = (
   });
   /** The plugin's project (`configureVitest`: each project has its own plugin). */
   let ownProject: TestProject | undefined;
-  /** How a main error is written into its failing module: Vitest's printer, once there's one. */
-  let print: ErrorPrinter = (error) =>
-    Promise.resolve(error instanceof Error ? error.message : String(error));
   const plugin: Plugin = {
     name: "vitest-cucumber",
     enforce: "pre",
@@ -185,7 +178,6 @@ export const createPlugin = (
       }
       ownProject = project;
       vitestState.add(vitest, project);
-      print = vitestPrinter(vitest, project);
       await declareProjectTags(project, tagsOf);
       // Vitest makes its reporters after `configureVitest`.
       vitest.config.reporters.push(runStartReporter(project, plans, tagsOf));
@@ -227,7 +219,7 @@ export const createPlugin = (
           });
         const options = { dryRun, strict, worldParameters, compatibility };
         if (extended) {
-          const checked = checkedPlan(uri, plan);
+          const checked = checkedPlan(uri, file, plan);
           const { code, map, tags } = await extended.featureModule({
             file,
             uri,
@@ -260,7 +252,7 @@ export const createPlugin = (
               stack: "",
               internal: true,
             });
-        const code = await failingSuiteCode(shown, print);
+        const code = failingSuiteCode(shown, ownProject?.config.onStackTrace);
         return { code: extended?.failingModule?.(code) ?? code };
       }
     },

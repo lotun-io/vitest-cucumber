@@ -5,8 +5,8 @@ import { project } from "./_meta.ts";
 /** The error features/requests.feature fails with. */
 const error = `[@lotun/storybook-cucumber] feature file has scenarios with the same story id
   - Scenario: "HTTP request" and Scenario: "Http request!" have the same story id "button-feature-requests--http-request", rename one of them
-    features/requests.feature:6
-    features/requests.feature:9`;
+    features/requests.feature:6:3
+    features/requests.feature:9:3`;
 
 export default testCase({
   name: "two scenarios whose names give one story id fail their feature at both",
@@ -25,7 +25,22 @@ Feature: Requests
 `,
   }),
   expect: [
-    expect.vitest(expect.fileError("features/requests.feature", error)),
+    expect.vitest(
+      expect.fileError(
+        "features/requests.feature",
+        `[@lotun/storybook-cucumber] feature file has scenarios with the same story id`,
+      ),
+      expect.output(`AggregateError: Scenario: "HTTP request" and Scenario: "Http request!" have the same story id "button-feature-requests--http-request", rename one of them
+Caused by: 
+  Error: Scenario: "HTTP request"
+  Error: Scenario: "Http request!"`),
+      expect.output(`Error: Scenario: "HTTP request"
+ ❯ features/requests.feature:6:3
+`),
+      expect.output(`Error: Scenario: "Http request!"
+ ❯ features/requests.feature:9:3
+`),
+    ),
     expect.storybook.build(expect.buildFailed(error)),
   ],
 });

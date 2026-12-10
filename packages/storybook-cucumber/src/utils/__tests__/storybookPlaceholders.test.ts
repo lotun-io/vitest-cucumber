@@ -1,8 +1,9 @@
+import { builtInParameterType } from "@lotun/vitest-cucumber/internal/platform";
 import { expect, test } from "vitest";
 import {
   hasStorybookPlaceholder,
   parameterNamesOf,
-  storybookExpressionOf,
+  storybookParameterTypes,
 } from "../storybookPlaceholders.ts";
 
 test("parameters as cucumber reads them: an escaped brace is text, an escaped backslash isn't an escape", () => {
@@ -18,17 +19,26 @@ test("parameters as cucumber reads them: an escaped brace is text, an escaped ba
   expect(parameterNamesOf("{} and {word}")).toEqual(["", "word"]);
 });
 
-test("a Storybook placeholder, a parameter: in Storybook's hosts cucumber's {string}, escaped text kept", () => {
+test("a Storybook placeholder, a parameter, escaped text not; in Storybook's hosts an alias of cucumber's {string}", () => {
   expect(hasStorybookPlaceholder("the {storybook:story} story")).toBe(true);
   expect(
     hasStorybookPlaceholder(String.raw`the \{storybook:story} story`),
   ).toBe(false);
   expect(
-    storybookExpressionOf(
-      String.raw`the {storybook:story} story, not \{storybook:story}`,
-    ),
-  ).toBe(String.raw`the {string} story, not \{storybook:story}`);
-  expect(
-    storybookExpressionOf("the {storybook:storiesFile} file of {int}"),
-  ).toBe("the {string} file of {int}");
+    storybookParameterTypes.map(({ name, regexp, useForSnippets }) => ({
+      name,
+      regexp,
+      useForSnippets,
+    })),
+  ).toEqual(
+    [
+      "storybook:story",
+      "storybook:storyUnmounted",
+      "storybook:storiesFile",
+    ].map((name) => ({
+      name,
+      regexp: builtInParameterType("string").regexp,
+      useForSnippets: false,
+    })),
+  );
 });

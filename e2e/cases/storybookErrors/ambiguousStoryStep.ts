@@ -1,13 +1,13 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { project } from "./_meta.ts";
+import { linksError, project } from "./_meta.ts";
 
 /** The error features/ambiguous.feature fails with. */
-const error = `[@lotun/storybook-cucumber] feature file can't be linked to stories
+const error = `${linksError}
   - the step "the "Primary" story" matches 2 Storybook steps, word them so it matches one
-    features/steps/more.ts:3
-    features/steps/storybook.ts:4
-    features/ambiguous.feature:7`;
+    features/steps/more.ts:3:1
+    features/steps/storybook.ts:4:1
+    features/ambiguous.feature:7:5`;
 
 export default testCase({
   name: "a step matching two Storybook steps fails its feature at both definitions and the step",
@@ -28,7 +28,23 @@ Feature: Ambiguous
 `,
   }),
   expect: [
-    expect.vitest(expect.fileError("features/ambiguous.feature", error)),
+    expect.vitest(
+      expect.fileError("features/ambiguous.feature", linksError),
+      expect.output(`AggregateError: the step "the "Primary" story" matches 2 Storybook steps, word them so it matches one
+Caused by: 
+  Error: Given("the {storybook:story} {word}")
+  Error: Given("the {storybook:story} story")
+  Error: Given the "Primary" story`),
+      expect.output(`Error: Given("the {storybook:story} {word}")
+ ❯ features/steps/more.ts:3:1
+`),
+      expect.output(`Error: Given("the {storybook:story} story")
+ ❯ features/steps/storybook.ts:4:1
+`),
+      expect.output(`Error: Given the "Primary" story
+ ❯ features/ambiguous.feature:7:5
+`),
+    ),
     expect.storybook.build(expect.buildFailed(error)),
   ],
 });

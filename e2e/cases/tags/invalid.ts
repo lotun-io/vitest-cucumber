@@ -40,7 +40,7 @@ Feature: Invalid
       expect.tests({}),
       expect.fileError(
         "features/invalid.feature",
-        "[@lotun/vitest-cucumber] <error>\n  features/invalid.feature:3",
+        "[@lotun/vitest-cucumber] <error>",
       ),
       expect.output(" ❯ features/invalid.feature:3:3\n"),
       expect.output("      3|   <tag>\n       |   ^"),

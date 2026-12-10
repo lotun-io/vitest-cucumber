@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer";
 import { Readable } from "node:stream";
 import { describe, expect, test } from "vitest";
-import { AttachmentManager, type IAttachment } from "../attachmentManager.ts";
+import { AttachmentManager, type IAttachment } from "./attachmentManager.ts";
 
 /** A manager and what it attached. */
 const managed = () => {

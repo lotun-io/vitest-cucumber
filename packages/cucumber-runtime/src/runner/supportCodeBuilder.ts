@@ -6,7 +6,9 @@
 // `./supportCode.ts` makes the plugin's error at its call. Otherwise core's: definitions registered
 // in order (an id and an order each), built as `build()` is called (parameter types first, then the
 // steps, a step whose parameter type is undefined left out and noted, then the hooks), into its
-// library (`./supportCodeLibrary.ts`). Its two test case hook builds are one here. Anywhere.
+// library (`./supportCodeLibrary.ts`). Its two test case hook builds are one here. And its registry
+// has a host's own parameter types beside cucumber's built-in ones (`./parameterTypes.ts`).
+// Anywhere.
 import type {
   DefinedParameterType,
   DefinedStep,
@@ -17,22 +19,26 @@ import type {
   NewTestCaseHook,
   NewTestRunHook,
   SupportCodeBuilder,
+  SupportCodeOptions,
   UndefinedParameterType,
 } from "@cucumber/core";
 import {
   CucumberExpression,
   ParameterType,
-  ParameterTypeRegistry,
   RegularExpression,
 } from "@cucumber/cucumber-expressions";
 import {
   HookType,
-  type IdGenerator,
+  IdGenerator,
   type SourceReference,
   StepDefinitionPatternType,
 } from "@cucumber/messages";
 import { parse } from "@cucumber/tag-expressions";
 import type { TagCompiler } from "../types/supportCode.ts";
+import {
+  createParameterTypeRegistry,
+  type HostParameterType,
+} from "./parameterTypes.ts";
 import { createSupportCodeLibrary } from "./supportCodeLibrary.ts";
 
 type Registered<T> = { id: string; order: number } & T;
@@ -80,11 +86,20 @@ const patternSource = (pattern: string | RegExp) =>
       : pattern.source
     : pattern;
 
-/** Core's `buildSupportCode`: a builder of support code, each definition's id `newId`'s. */
+/** Core's options (`newId`, each definition's id; default: random UUIDs, as core's), and the host's. */
+export type SupportCodeBuilderOptions = SupportCodeOptions & {
+  /** The host's own parameter types, built in (`./parameterTypes.ts`). Default: none. */
+  parameterTypes?: readonly HostParameterType[];
+};
+
+/** Core's `buildSupportCode`: a builder of support code, with core's `options` and the host's. */
 export const createSupportCodeBuilder = (
-  newId: IdGenerator.NewId,
+  options: SupportCodeBuilderOptions = {},
 ): SupportCodeBuilder => {
-  const parameterTypeRegistry = new ParameterTypeRegistry();
+  const newId = options.newId ?? IdGenerator.uuid();
+  const parameterTypeRegistry = createParameterTypeRegistry(
+    options.parameterTypes,
+  );
   const undefinedParameterTypes = new Map<string, Set<string>>();
   const parameterTypes: Registered<NewParameterType>[] = [];
   const steps: Registered<NewStep>[] = [];

@@ -19,6 +19,40 @@ const browserImports = [
   .map((name) => name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"))
   .join("|");
 
+/**
+ * What `@lotun/storybook-cucumber`'s browser code may not import (but story tests' own): Node.js,
+ * its main's code, story tests' code; a package as a value only the plugin's Vitest-free entry
+ * and `packages`.
+ */
+const addonPagePatterns = (packages: readonly string[]) => [
+  {
+    group: ["node:*"],
+    allowTypeImports: true,
+    message: "Runs in the browser: no Node.js.",
+  },
+  {
+    group: ["**/core/**"],
+    allowTypeImports: true,
+    message: "Runs in the browser: the addon's main code needs Node.js.",
+  },
+  {
+    group: ["**/vitest/**"],
+    allowTypeImports: true,
+    message:
+      "Vitest-free: story tests' code (`worker/vitest/`) is theirs, Storybook's preview has no Vitest.",
+  },
+  {
+    regex: `^(?!\\.|${["@lotun/vitest-cucumber/internal/platform", ...packages]
+      .map((name) => `${name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`)
+      .join("|")})`,
+    allowTypeImports: true,
+    message:
+      packages.length === 0
+        ? "Vitest-free: only the plugin's `/internal/platform`, any other package for its types only."
+        : `Vitest-free: only the plugin's \`/internal/platform\` and ${packages.map((name) => `\`${name}\``).join(", ")}, any other package for its types only.`,
+  },
+];
+
 /** What browser code may not import (`src/worker/`, but node mode's, and what it shares). */
 const browserPatterns = [
   {
@@ -194,32 +228,24 @@ export default defineConfig(
     rules: {
       "@typescript-eslint/no-restricted-imports": [
         "error",
+        { patterns: addonPagePatterns([]) },
+      ],
+    },
+  },
+  {
+    // Storybook's preview alone (`worker/preview/`): Storybook's own `storybook/preview-api` and
+    // `storybook/internal/core-events` too, which its builder serves the preview as globals of its
+    // own (`storybook/dist/preview/globals.js`), nothing to pre-bundle.
+    files: ["packages/storybook-cucumber/src/worker/preview/**/*.ts"],
+    ignores: ["packages/storybook-cucumber/src/**/__tests__/**"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
         {
-          patterns: [
-            {
-              group: ["node:*"],
-              allowTypeImports: true,
-              message: "Runs in the browser: no Node.js.",
-            },
-            {
-              group: ["**/core/**"],
-              allowTypeImports: true,
-              message:
-                "Runs in the browser: the addon's main code needs Node.js.",
-            },
-            {
-              group: ["**/vitest/**"],
-              allowTypeImports: true,
-              message:
-                "Vitest-free: story tests' code (`worker/vitest/`) is theirs, Storybook's preview has no Vitest.",
-            },
-            {
-              regex: "^(?!\\.|@lotun/vitest-cucumber/internal/platform$)",
-              allowTypeImports: true,
-              message:
-                "Vitest-free: only the plugin's `/internal/platform`, any other package for its types only.",
-            },
-          ],
+          patterns: addonPagePatterns([
+            "storybook/preview-api",
+            "storybook/internal/core-events",
+          ]),
         },
       ],
     },

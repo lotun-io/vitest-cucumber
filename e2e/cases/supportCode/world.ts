@@ -3,12 +3,13 @@ import { expect } from "../../utils/expect/index.ts";
 import { api } from "./_meta.ts";
 
 export default testCase({
-  name: "defineSupport's world function makes each scenario's World, its promise awaited",
+  name: "defineSupport's world function makes each scenario's World, its promise awaited, given the run's context",
   files: {
     "features/support/api.ts": api(`{
-  world: async ({ parameters }) => {
+  context: ({ parameters }) => ({ parameters }),
+  world: async (context) => {
     await Promise.resolve();
-    return { items: [] as string[], parameters };
+    return { items: [] as string[], context };
   },
 }`),
     "features/steps/steps.ts": withExpect(`
@@ -20,7 +21,7 @@ Given("I add an {word}", (world, item) => {
 });
 Then("the cart holds {string}", (world, items) => {
   expect(world.items.join(", ")).toBe(items);
-  expect(world.parameters).toEqual({});
+  expect(world.context).toEqual({ parameters: {} });
 });
 `),
     "features/world.feature": `

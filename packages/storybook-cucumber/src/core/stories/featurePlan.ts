@@ -55,6 +55,6 @@ export const featurePlansOn =
           stack: "",
         });
       }));
-    const { tree, gherkin } = checkedPlan(uri, plans.planOf(file, text));
+    const { tree, gherkin } = checkedPlan(uri, file, plans.planOf(file, text));
     return { uri, content: text, tree, gherkin };
   };

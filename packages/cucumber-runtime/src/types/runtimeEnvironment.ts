@@ -3,6 +3,9 @@
 // `../environment/resolve.ts`). The runtime is the same in every JavaScript environment: what differs
 // between hosts is here. Anywhere.
 import type { Timers } from "../environment/timers.ts";
+import type { HostParameterType } from "../runner/parameterTypes.ts";
+import type { CucumberApi } from "./cucumber.ts";
+import type { Convention, TagCompiler } from "./supportCode.ts";
 
 /**
  * Where the runtime keeps the running test case's World and BeforeAll or AfterAll hook's context
@@ -11,12 +14,12 @@ import type { Timers } from "../environment/timers.ts";
 export interface Scope {
   /** The running test case's World, if any (a World that is `undefined` reads as none). */
   world(): unknown;
-  /** The running BeforeAll or AfterAll hook's context, if any. */
-  context(): object | undefined;
+  /** The running BeforeAll or AfterAll hook's context: the run's (a context that is `undefined` reads as none). */
+  context(): unknown;
   /** Runs `run` with `world` as the World (a step, a case or step hook, a transformer). */
   withWorld<T>(world: unknown, run: () => Promise<T>): Promise<T>;
   /** Runs `run` with `context` as the context (a BeforeAll or AfterAll hook). */
-  withContext<T>(context: object, run: () => Promise<T>): Promise<T>;
+  withContext<T>(context: unknown, run: () => Promise<T>): Promise<T>;
   /** A test case has ended. */
   endTestCase(): void;
 }
@@ -61,6 +64,27 @@ export interface RuntimeEnvironment {
   aroundTestStep?: Around;
   /** Runs a BeforeAll or AfterAll hook's code inside it, if the host has it: `label` `BeforeAll`, `AfterAll`. */
   aroundTestRunHook?: Around;
+  /** A hook's tags' compiler, by its call's convention. Default: cucumber's `parse`. */
+  compileTags?: Partial<Record<Convention, TagCompiler>>;
+  /**
+   * The host's own parameter types, as built-in as cucumber's (`../runner/parameterTypes.ts`;
+   * Storybook's hosts: `{storybook:story}`, an alias of `{string}`). Default: none.
+   */
+  parameterTypes?: readonly HostParameterType[];
+  /**
+   * An undefined step's snippets' syntax: `@lotun/vitest-cucumber`'s, or cucumber's (the
+   * compatibility kit compares cucumber's). Default: `@lotun`'s.
+   */
+  snippets?: Convention;
+  /**
+   * Cucumber's API, for support code written for cucumber-js (a project migrating): the
+   * `"@cucumber"` calls' (`SupportCall["convention"]`). With it, a scenario's World where the
+   * support code makes none is cucumber's `World` (every call's, either convention: a scenario has
+   * one), the run's context where it makes none cucumber's `{ parameters }`, a `"@cucumber"` step's
+   * table cucumber's `DataTable`. Without it, none of cucumber's objects: the World and the
+   * context `undefined` unless the support code makes them, and a `"@cucumber"` call refused.
+   */
+  "@cucumber"?: CucumberApi;
 }
 
 /**
@@ -72,8 +96,11 @@ export type Around = <T extends { failure?: { value: unknown } }>(
   run: () => Promise<T>,
 ) => Promise<T>;
 
+/** The settings that stay unset where the host gives none. */
+type Optional = "aroundTestStep" | "aroundTestRunHook" | "@cucumber";
+
 /** What the runtime runs with: the host's settings, the defaults for the rest. */
 export interface ResolvedEnvironment
   extends
-    Required<Omit<RuntimeEnvironment, "aroundTestStep" | "aroundTestRunHook">>,
-    Pick<RuntimeEnvironment, "aroundTestStep" | "aroundTestRunHook"> {}
+    Required<Omit<RuntimeEnvironment, Optional>>,
+    Pick<RuntimeEnvironment, Optional> {}

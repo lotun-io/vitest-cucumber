@@ -3,7 +3,7 @@ import { expect } from "../../utils/expect/index.ts";
 import { api } from "./_meta.ts";
 
 export default testCase({
-  name: "defineSupport called twice is the second call's error, at both calls",
+  name: "defineSupport called twice is the second call's error, a list of both calls, each at its call",
   files: {
     "features/support/api.ts": api(),
     "features/support/other.ts": `
@@ -23,10 +23,10 @@ Feature: Any
       expect.tests({ "Any > One": "skipped" }),
       expect.fileError(
         "features/any.feature",
-        `[@lotun/vitest-cucumber] defineSupport is called twice, keep one
-  features/support/api.ts:3   # defineSupport
-  features/support/other.ts:3 # defineSupport`,
+        "[@lotun/vitest-cucumber] defineSupport is called twice, keep one",
       ),
+      expect.output("Error: defineSupport\n ❯ features/support/api.ts:3:46"),
+      expect.output("Error: defineSupport\n ❯ features/support/other.ts:3:26"),
     ),
     expect.storybook.ui(
       expect.stories({

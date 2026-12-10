@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, expect, test } from "vitest";
 import { slash } from "../../../utils/slash.ts";
+import { indexingError } from "../../utils/indexingError.ts";
 import type { PreviewTags } from "../previewTags.ts";
 import { createStorybookPlans } from "../storybookPlans.ts";
 
@@ -21,6 +22,9 @@ const root = mkdtempSync(path.join(tmpdir(), "storybook-plans-"));
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
+
+/** A plan's error as Storybook shows it (the indexer's text: its places from `root`). */
+const textOf = (error: Error) => indexingError(error, root).message;
 
 const file = (name: string, content: string) => {
   const id = slash(path.join(root, name));
@@ -104,7 +108,7 @@ test("storybookPlanOf: a feature on its stories file: its plan from the parts as
   const storiesFile = stories("src/Login.stories.ts", ["LogIn"]);
   const { plans, storybook, counted, fileChanged } = project();
   const plan = await storybook.storybookPlanOf(id);
-  expect("error" in plan ? plan.error.message : plan.stories.code).toContain(
+  expect("error" in plan ? textOf(plan.error) : plan.stories.code).toContain(
     'import * as __cucumberStories from "./Login.stories.ts";',
   );
   expect(plan).toMatchObject({ uri: "src/Login.feature" });
@@ -121,14 +125,10 @@ test("storybookPlanOf: a feature on its stories file: its plan from the parts as
     ...nothing,
     staleFeatures: [id],
   });
-  const broken = {
-    error: {
-      message: expect.stringContaining(
-        "can't be read as a stories file",
-      ) as string,
-    },
-  };
-  expect(await storybook.storybookPlanOf(id)).toMatchObject(broken);
+  const broken = await storybook.storybookPlanOf(id);
+  expect("error" in broken && textOf(broken.error)).toContain(
+    "can't be read as a stories file",
+  );
   expect(counted.linkedChanges).toBe(1);
   // Repaired, nothing said: a read that failed isn't kept, read again at the next ask; the
   // links stay, and a cleared cache (a run's start) reads it again too.
@@ -173,7 +173,7 @@ test("an error a Background's step gives every scenario is listed once", async (
   );
   const { storybook } = project();
   const plan = await storybook.storybookPlanOf(id);
-  const message = "error" in plan ? plan.error.message : "";
+  const message = "error" in plan ? textOf(plan.error) : "";
   expect(message).toContain('has no story "Nope" (it has Primary)');
   expect(message.match(/has no story "Nope"/g)).toHaveLength(1);
 });
@@ -185,7 +185,7 @@ test("a feature naming no stories file is stopped by its links' error, and linke
   );
   const { storybook, fileChanged } = project();
   const plan = await storybook.storybookPlanOf(id);
-  expect("error" in plan && plan.error.message).toContain(
+  expect("error" in plan && textOf(plan.error)).toContain(
     "feature file can't be linked to stories\n  - the feature names no stories file, add a stories file step to its Background\n    c.feature:2",
   );
   expect(storybook.links.has(id)).toBe(true);
@@ -241,7 +241,7 @@ test("storybookIndexPlanOf: its Storybook plan and its index entries, with the t
   const plan = await storybook.storybookIndexPlanOf(id, makeTitle);
   const entriesOf = (indexed: typeof plan) =>
     "error" in indexed
-      ? indexed.error.message
+      ? textOf(indexed.error)
       : indexed.indexEntries.map(({ exportName, title }) => ({
           exportName,
           title,
@@ -355,9 +355,10 @@ test("a feature's stories file: out of date as that file is deleted, and as it's
   expect((await fileChanged("unlink", storiesFile)).staleFeatures).toEqual([
     id,
   ]);
-  expect(await storybook.storybookPlanOf(id)).toMatchObject({
-    error: { message: expect.stringContaining("doesn't exist") as string },
-  });
+  const missing = await storybook.storybookPlanOf(id);
+  expect("error" in missing && textOf(missing.error)).toContain(
+    "doesn't exist",
+  );
   // Still linked to the file it names: the file's event concerns it.
   expect(storybook.links.featuresOf(storiesFile)).toEqual([id]);
   stories("named/parts/Page.stories.ts", ["A"]);
@@ -405,26 +406,21 @@ test("two features on one stories file with the same label: refused, each naming
   /** `text` as a regular expression's, matching itself. */
   const literal = (text: string) =>
     text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const refused = (feature: string, other: string) => ({
-    error: {
-      message: expect.stringMatching(
-        new RegExp(
-          `src/Dup\\.stories\\.ts already has a feature named "Feature: Login", rename one of them \\(story id "[^\\n]*\\n {4}${literal(other)}:\\d+\\n {4}${literal(feature)}:\\d+$`,
-        ),
-      ) as string,
-    },
-  });
+  const refused = (feature: string, other: string) =>
+    new RegExp(
+      `src/Dup\\.stories\\.ts already has a feature named "Feature: Login", rename one of them \\(story id "[^\\n]*\\n {4}${literal(other)}:\\d+:\\d+\\n {4}${literal(feature)}:\\d+:\\d+$`,
+    );
   const planErrorOf = async (feature: string) => {
     const plan = await storybook.storybookPlanOf(feature);
-    return "error" in plan ? plan.error.message : undefined;
+    return "error" in plan ? textOf(plan.error) : undefined;
   };
   // The first linked: no other yet.
   expect(await planErrorOf(one)).toBeUndefined();
-  expect(await storybook.storybookPlanOf(two)).toMatchObject(
+  expect(await planErrorOf(two)).toMatch(
     refused("src/Dup.feature.md", "src/Dup.feature"),
   );
   // Both linked: both refused.
-  expect(await storybook.storybookPlanOf(one)).toMatchObject(
+  expect(await planErrorOf(one)).toMatch(
     refused("src/Dup.feature", "src/Dup.feature.md"),
   );
   // Its text edited, its label the same: no other to make again.
@@ -471,7 +467,7 @@ test("a feature moved to another stories file, its label the same: the others on
   const { storybook, fileChanged } = project();
   const planErrorOf = async (feature: string) => {
     const plan = await storybook.storybookPlanOf(feature);
-    return "error" in plan ? plan.error.message : undefined;
+    return "error" in plan ? textOf(plan.error) : undefined;
   };
   await planErrorOf(one);
   expect(await planErrorOf(two)).toContain("already has a feature named");
@@ -499,7 +495,7 @@ test("a feature moved onto a stories file where another has its label: that one 
   const { storybook, fileChanged } = project();
   const planErrorOf = async (feature: string) => {
     const plan = await storybook.storybookPlanOf(feature);
-    return "error" in plan ? plan.error.message : undefined;
+    return "error" in plan ? textOf(plan.error) : undefined;
   };
   expect(await planErrorOf(arriving)).toBeUndefined();
   expect(await planErrorOf(resident)).toBeUndefined();
@@ -629,13 +625,19 @@ test("the Storybook steps' scan errors: every Storybook feature stopped by them,
     const { storybook } = project();
     for (const id of ids) {
       const plan = await storybook.storybookPlanOf(id);
-      expect("error" in plan && plan.error.message).toBe(
+      expect("error" in plan && textOf(plan.error)).toBe(
         [
           "[@lotun/storybook-cucumber] feature file can't be linked to stories",
-          "  - When can't be defined (The '(' does not have a matching ')'.)",
-          "    support/refused.ts:2",
+          "  - When can't be defined",
+          "    support/refused.ts:2:1",
+          "    Caused by: Error: This Cucumber Expression has a problem at column 29:",
+          "    ",
+          "    the {storybook:story} story (",
+          "                                ^",
+          "    The '(' does not have a matching ')'.",
+          "    If you did not intend to use optional text you can use '\\(' to escape the optional text",
           "  - the support file can't be parsed (Unterminated multiline comment)",
-          "    support/unparsable.ts:2",
+          "    support/unparsable.ts:2:1",
         ].join("\n"),
       );
     }
@@ -670,10 +672,10 @@ test("the Storybook steps only moved (a line above them): the features whose pla
     const { storybook, fileChanged } = project();
     const errorOf = async (id: string) => {
       const plan = await storybook.storybookPlanOf(id);
-      return "error" in plan ? plan.error.message : undefined;
+      return "error" in plan ? textOf(plan.error) : undefined;
     };
     expect(await errorOf(failing)).toContain(
-      "matches 2 Storybook steps, word them so it matches one\n    support/cards.ts:1\n    support/cards.ts:2\n",
+      "matches 2 Storybook steps, word them so it matches one\n    support/cards.ts:1:1\n    support/cards.ts:2:1\n    moved/Card.feature:5:5",
     );
     expect(await errorOf(passing)).toBeUndefined();
     file("support/cards.ts", `// The cards' steps.\n${twice}\n`);
@@ -682,7 +684,7 @@ test("the Storybook steps only moved (a line above them): the features whose pla
       staleFeatures: [failing],
     });
     expect(await errorOf(failing)).toContain(
-      "\n    support/cards.ts:2\n    support/cards.ts:3\n",
+      "\n    support/cards.ts:2:1\n    support/cards.ts:3:1\n",
     );
     // Saved as it is: nothing.
     expect(await fileChanged("change", cards)).toEqual(nothing);

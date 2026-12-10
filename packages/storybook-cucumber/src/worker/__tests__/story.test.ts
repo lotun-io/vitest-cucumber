@@ -1,29 +1,12 @@
-import { diffOf } from "@lotun/vitest-cucumber/internal/platform";
-import { stripVTControlCharacters } from "node:util";
 import { expect, test, vi } from "vitest";
-import { storybookExpressionOf as expressionOf } from "../../utils/storybookPlaceholders.ts";
 import {
   aroundStep as around,
   currentStory,
+  failedStep,
   runStory,
   type StoryContextLike,
   storyNote,
 } from "../story.ts";
-
-test("a Storybook page's steps: their placeholders as `{string}`, the rest as written", () => {
-  expect(expressionOf("the {storybook:story} story")).toBe(
-    "the {string} story",
-  );
-  expect(expressionOf("the unmounted {storybook:storyUnmounted} story")).toBe(
-    "the unmounted {string} story",
-  );
-  expect(
-    expressionOf("the stories of {storybook:storiesFile} with {int}"),
-  ).toBe("the stories of {string} with {int}");
-  expect(expressionOf("the {storybook:other} {word}")).toBe(
-    "the {storybook:other} {word}",
-  );
-});
 
 /** What `body` gives, run by the page's runner as a story with `context` plays. */
 const inStory = async <T>(
@@ -76,102 +59,136 @@ test("a step of the running story: Storybook's `step` gets the Gherkin step's la
   );
 });
 
-test("its code failed: the story's step gets its copy as an `Error` (its name, message, stack), not the error itself (Storybook writes on what it gets: a nested step's `callId`), and the outcome is still the runtime's, not thrown", async () => {
-  const thrown: unknown[] = [];
-  const step = async (_label: string, play: () => Promise<void>) => {
+/** What `code` throws (a real chai `AssertionError`, from Vitest's `expect`). */
+const thrownBy = (code: () => void): Error => {
+  try {
+    code();
+  } catch (error) {
+    return error as Error;
+  }
+  throw new Error("nothing was thrown");
+};
+
+/** What Storybook's instrumenter reads of an error a step throws (the Interactions panel's row). */
+interface Seen {
+  error: Error;
+  name: string;
+  message: string;
+  stack: string | undefined;
+  callId: unknown;
+  actual: unknown;
+  cause: unknown;
+}
+
+/**
+ * A story's `step` as Storybook's instrumenter handles an error its play throws: what it reads of
+ * it (`seen`), then, an `AssertionError` only, what `processError` writes on it and its cause (its
+ * diff and its values as text, its cause's too, its cause replaced by a copy).
+ */
+const instrumentedStep =
+  (seen: Seen[]) => async (_label: string, play: () => Promise<void>) => {
     try {
       await play();
     } catch (error) {
-      thrown.push(error);
+      if (error instanceof Error) {
+        seen.push({
+          error,
+          name: error.name,
+          message: error.message,
+          stack: error.stack,
+          callId: Reflect.get(error, "callId"),
+          actual: Reflect.get(error, "actual"),
+          cause: error.cause,
+        });
+        if (error.name === "AssertionError") {
+          const cause: unknown = error.cause;
+          if (typeof cause === "object" && cause !== null) {
+            Object.assign(cause, { diff: "cause's text diff", actual: "text" });
+          }
+          Object.assign(error, {
+            diff: 'Expected: "3"',
+            expected: "3",
+            actual: "2",
+            cause: { message: "a copy" },
+          });
+        }
+      }
       throw error;
     }
   };
-  expect(
-    await inStory({ step }, () =>
-      around("When it fails", () => Promise.resolve(failed)),
-    ),
-  ).toBe(failed);
-  const [standIn] = thrown as Error[];
-  expect(standIn).not.toBe(failure);
-  expect(standIn).toBeInstanceOf(Error);
-  expect(standIn).toMatchObject({
-    name: "Error",
-    message: "boom",
-    stack: failure.stack,
-  });
-  expect("callId" in (standIn ?? {})).toBe(false);
+
+/** `each`'s own properties, all of them. */
+const ownOf = (each: object) => ({
+  descriptors: Object.getOwnPropertyDescriptors(each),
+  keys: Reflect.ownKeys(each),
 });
 
-test("its code failed an assertion: the story's step gets its copy, its values the originals (Storybook's `processError` diffs them there, writing on the copy), the rest its (`callId` among them); the error itself untouched", async () => {
-  const thrown: unknown[] = [];
-  const step = async (_label: string, play: () => Promise<void>) => {
-    try {
-      await play();
-    } catch (error) {
-      thrown.push(error);
-      throw error;
-    }
-  };
+test("its code failed with an AssertionError: the story's step gets a copy, which Storybook reads as the error (its name, message, stack, values and a nested call's `callId`, non-enumerable), no cause; the outcome is still the runtime's, not thrown", async () => {
+  const seen: Seen[] = [];
+  const assertion = thrownBy(() => {
+    expect(new Set([1])).toEqual(new Set([2]));
+  });
+  Object.defineProperty(assertion, "callId", { value: "story--1-toEqual" });
+  assertion.cause = new Error("why");
+  const failedAssertion = { failure: { value: assertion } };
+  expect(
+    await inStory({ step: instrumentedStep(seen) }, () =>
+      around("Then the sets are equal", () => Promise.resolve(failedAssertion)),
+    ),
+  ).toBe(failedAssertion);
+  expect(seen).toHaveLength(1);
+  const [copy] = seen;
+  expect(copy?.error).not.toBe(assertion);
+  expect(copy?.error).toBeInstanceOf(Error);
+  expect(copy).toMatchObject({
+    name: "AssertionError",
+    message: assertion.message,
+    stack: assertion.stack,
+    callId: "story--1-toEqual",
+    actual: Reflect.get(assertion, "actual"),
+    cause: undefined,
+  });
+});
+
+test("whatever Storybook's step writes is on the copy: the error and its causes as its code threw them (a diff Storybook's `expect` made kept, its values the originals)", async () => {
+  const seen: Seen[] = [];
   const actual = new Set([2]);
-  const assertion = Object.assign(new Error("expected 2 to be 3"), {
+  const cause = Object.assign(new Error("the cart's total"), {
     name: "AssertionError",
     actual,
     expected: new Set([3]),
     showDiff: true,
   });
-  Object.defineProperty(assertion, "callId", { value: "story--1-expect" });
-  const failedAssertion = { failure: { value: assertion } };
-  expect(
-    await inStory({ step }, () =>
-      around("Then it adds up", () => Promise.resolve(failedAssertion)),
-    ),
-  ).toBe(failedAssertion);
-  const [copy] = thrown as Error[];
-  expect(copy).not.toBe(assertion);
-  expect(copy).toBeInstanceOf(Error);
-  expect(copy).toMatchObject({
-    name: "AssertionError",
-    message: "expected 2 to be 3",
-    stack: assertion.stack,
-    callId: "story--1-expect",
-    showDiff: true,
-  });
-  expect(Reflect.get(copy ?? {}, "actual")).toBe(actual);
-  // What Storybook's `processError` makes of it (the same function, the same rule).
-  expect(stripVTControlCharacters(String(diffOf(copy ?? {})))).toContain(
-    "  Set {\n-   3,\n+   2,\n  }",
-  );
-  expect("diff" in assertion).toBe(false);
-  expect(assertion.actual).toBe(actual);
-});
-
-test('an assertion Storybook\'s `expect` diffed already (its values text): the copy keeps that diff, without the values Storybook would diff again (`Expected: "3"`)', async () => {
-  const thrown: unknown[] = [];
-  const step = async (_label: string, play: () => Promise<void>) => {
-    try {
-      await play();
-    } catch (error) {
-      thrown.push(error);
-      throw error;
-    }
-  };
-  const assertion = Object.assign(new Error("expected 2 to be 3"), {
+  const assertion = Object.assign(new Error("expected 2 to be 3", { cause }), {
     name: "AssertionError",
     actual: "2",
     expected: "3",
     showDiff: true,
     diff: "- 3\n+ 2",
   });
-  await inStory({ step }, () =>
+  const [errorBefore, causeBefore] = [ownOf(assertion), ownOf(cause)];
+  await inStory({ step: instrumentedStep(seen) }, () =>
     around("Then it adds up", () =>
       Promise.resolve({ failure: { value: assertion } }),
     ),
   );
-  const [copy = {}] = thrown as object[];
-  expect(Reflect.get(copy, "diff")).toBe("- 3\n+ 2");
-  expect(
-    ["actual", "expected", "showDiff"].filter((key) => key in copy),
-  ).toEqual([]);
+  expect(seen).toHaveLength(1);
+  expect(ownOf(assertion)).toEqual(errorBefore);
+  expect(ownOf(cause)).toEqual(causeBefore);
+  expect(assertion.cause).toBe(cause);
+  expect(cause.actual).toBe(actual);
+});
+
+test("its code failed with another error: the story's step gets the error itself (Storybook only reads it; a copy could break it, a `DOMException`'s getters work only on the error)", async () => {
+  const seen: Seen[] = [];
+  const aborted = new DOMException("the fetch was aborted", "AbortError");
+  await inStory({ step: instrumentedStep(seen) }, () =>
+    around("When it loads", () =>
+      Promise.resolve({ failure: { value: aborted } }),
+    ),
+  );
+  expect(seen).toHaveLength(1);
+  expect(seen[0]?.error).toBe(aborted);
 });
 
 test("its code threw what isn't an error: the story's step gets the error the plugin shows (the step's text, the value its cause), the outcome still the value", async () => {
@@ -214,6 +231,28 @@ test("once the story ended, nothing is a step of it", async () => {
   await inStory({ step }, () => Promise.resolve());
   await around("Given a step", () => Promise.resolve(passed));
   expect(step).not.toHaveBeenCalled();
+});
+
+test("a failed step of the running story: Storybook's `step` gets its label and its error (a failure outside the scenario's steps: BeforeAll's), an AssertionError as a copy, the error untouched; no story running: nothing", async () => {
+  const seen: Seen[] = [];
+  const step = vi.fn(instrumentedStep(seen));
+  const error = Object.assign(new Error("no database"), {
+    name: "AssertionError",
+  });
+  const before = ownOf(error);
+  await inStory({ step }, () => failedStep("BeforeAll", error));
+  expect(step).toHaveBeenCalledExactlyOnceWith(
+    "BeforeAll",
+    expect.any(Function),
+  );
+  expect(seen).toHaveLength(1);
+  expect(seen[0]).toMatchObject({
+    name: "AssertionError",
+    message: "no database",
+    stack: error.stack,
+  });
+  expect(ownOf(error)).toEqual(before);
+  await expect(failedStep("BeforeAll", error)).resolves.toBeUndefined();
 });
 
 test("a note is an empty step of the running story, done once Storybook's `step` is (its step debugger waits for the user), its error thrown", async () => {

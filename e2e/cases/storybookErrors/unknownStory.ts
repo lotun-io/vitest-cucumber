@@ -1,11 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { project } from "./_meta.ts";
+import { linksError, project } from "./_meta.ts";
 
 /** The error features/typo.feature fails with. */
-const error = `[@lotun/storybook-cucumber] feature file can't be linked to stories
+const error = `${linksError}
   - src/Button.stories.ts has no story "Primery" (it has Primary, Secondary)
-    features/typo.feature:7`;
+    features/typo.feature:7:5`;
 
 export default testCase({
   name: "a story its stories file doesn't have fails its feature at the story step, naming the ones it has",
@@ -22,7 +22,12 @@ Feature: Typo
 `,
   }),
   expect: [
-    expect.vitest(expect.fileError("features/typo.feature", error)),
+    expect.vitest(
+      expect.fileError("features/typo.feature", linksError),
+      expect.output(`Error: src/Button.stories.ts has no story "Primery" (it has Primary, Secondary)
+ ❯ features/typo.feature:7:5
+`),
+    ),
     expect.storybook.build(expect.buildFailed(error)),
   ],
 });

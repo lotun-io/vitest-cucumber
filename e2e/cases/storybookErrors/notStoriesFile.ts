@@ -1,11 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { project } from "./_meta.ts";
+import { linksError, project } from "./_meta.ts";
 
 /** The error features/noMeta.feature fails with. */
-const error = `[@lotun/storybook-cucumber] feature file can't be linked to stories
+const error = `${linksError}
   - src/NoMeta.stories.ts can't be read as a stories file (CSF: missing default export src/NoMeta.stories.ts (line 1, col 0))
-    features/noMeta.feature:4`;
+    features/noMeta.feature:4:5`;
 
 export default testCase({
   name: "a stories file Storybook can't read as one fails its feature at the stories file step",
@@ -24,7 +24,12 @@ Feature: No meta
 `,
   }),
   expect: [
-    expect.vitest(expect.fileError("features/noMeta.feature", error)),
+    expect.vitest(
+      expect.fileError("features/noMeta.feature", linksError),
+      expect.output(`Error: src/NoMeta.stories.ts can't be read as a stories file (CSF: missing default export src/NoMeta.stories.ts (line 1, col 0))
+ ❯ features/noMeta.feature:4:5
+`),
+    ),
     expect.storybook.build(expect.buildFailed(error)),
   ],
 });

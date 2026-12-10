@@ -16,7 +16,8 @@ const greeting = (message: string) => `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 const { Then } = defineSupport({
-  world: ({ parameters }) => ({ parameters: parameters as { greeting: string } }),
+  context: ({ parameters }) => ({ parameters: parameters as { greeting: string } }),
+  world: (context) => context,
 });
 
 Then("the greeting is hello", (world) => {

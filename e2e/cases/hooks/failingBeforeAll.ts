@@ -42,12 +42,12 @@ AfterAll
       expect.stories({
         "empty-feature-run--one": {
           status: "failed",
-          steps: [],
+          steps: ["✗ BeforeAll"],
           error: "no database",
         },
         "empty-feature-run--two": {
           status: "failed",
-          steps: [],
+          steps: ["✗ BeforeAll"],
           error: "no database",
         },
       }),

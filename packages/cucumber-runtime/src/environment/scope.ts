@@ -11,7 +11,7 @@ import type { Scope } from "../types/runtimeEnvironment.ts";
  */
 export const variableScope = (): Scope => {
   let world: unknown;
-  let context: object | undefined;
+  let context: unknown;
   return {
     world: () => world,
     context: () => context,
@@ -46,7 +46,7 @@ interface AsyncStore<T> {
  */
 export const asyncScope = (Storage: new <T>() => AsyncStore<T>): Scope => {
   const worlds = new Storage<unknown>();
-  const contexts = new Storage<object>();
+  const contexts = new Storage<unknown>();
   return {
     world: () => worlds.getStore(),
     context: () => contexts.getStore(),

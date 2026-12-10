@@ -9,25 +9,32 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-test("one support file, two hosts of other roots in one process: each its places from its own root", async () => {
+test("a support file's places: its path in full, the definition's line and column (a host of any root shows them from its own)", async () => {
   const file = path.join(root, "app/steps/stories.ts");
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(
     file,
-    `Given("the {storybook:story} story with {color}", () => {});\n`,
+    `\n  Given("the {storybook:story} story with {color}", () => {});\n`,
   );
-  const atOf = async (from: string) =>
-    (await storybookStepsOfFiles([file], from)).errors.map(({ at }) => at);
-  expect(await atOf(path.join(root, "app"))).toEqual([[`steps/stories.ts:1`]]);
-  expect(await atOf(root)).toEqual([[`app/steps/stories.ts:1`]]);
+  const { errors } = await storybookStepsOfFiles([file]);
+  expect(errors).toEqual([
+    expect.objectContaining({ at: { file, line: 2, column: 3 } }),
+  ]);
 });
 
-test("a support file that can't be read: the plugin's error, Node's reason, its place from the root", async () => {
+test("a support file that can't be read: the plugin's error, Node's reason, at the file", async () => {
   await expect(
-    storybookStepsOfFiles([path.join(root, "app/steps/gone.ts")], root),
+    storybookStepsOfFiles([path.join(root, "app/steps/gone.ts")]),
   ).rejects.toMatchObject({
     message:
-      "[@lotun/storybook-cucumber] the support file can't be read (ENOENT: no such file or directory)\n  app/steps/gone.ts",
-    stack: "",
+      "[@lotun/storybook-cucumber] the support file can't be read (ENOENT: no such file or directory)",
+    stacks: [
+      {
+        method: "",
+        file: path.join(root, "app/steps/gone.ts"),
+        line: 1,
+        column: 1,
+      },
+    ],
   });
 });

@@ -1,10 +1,10 @@
-import { RuntimeError } from "@lotun/cucumber-runtime";
 import { expect, test } from "vitest";
 import {
-  fromRuntime,
+  errorList,
   isPluginError,
+  placeError,
   pluginError,
-  shownError,
+  pluginErrors,
 } from "../errors.ts";
 
 const report =
@@ -23,19 +23,13 @@ test("the plugin's error: its message prefixed, its frames where it's made, its 
   expect(error.cause).toBe(cause);
 });
 
-test("a reason under the sentence (a parser's, cucumber's): its lines indented as places are; a bug's link after the sentence", () => {
+test("a message's other lines indented under its sentence; a bug's link after the sentence", () => {
   expect(
-    pluginError(
-      "Before can't be defined\nInvalid tags expression: unexpected end",
-      {
-        at: [{ place: "features/steps.ts:6", what: "Before" }],
-      },
-    ).message,
+    pluginError("Before can't be defined\nInvalid tags expression").message,
   ).toBe(
     [
       "[@lotun/vitest-cucumber] Before can't be defined",
-      "  Invalid tags expression: unexpected end",
-      "  features/steps.ts:6 # Before",
+      "  Invalid tags expression",
     ].join("\n"),
   );
   expect(
@@ -97,23 +91,23 @@ test("a Firefox or Safari call's stack: its frames as they are, no header (such 
   );
 });
 
-test("places: each on a line of its own under the sentence, labelled, the labels aligned; no frames", () => {
-  const error = pluginError("the World has two makers, keep one", {
-    at: [
-      { place: "features/support/world.ts:4", what: "world" },
-      { place: "features/support/cucumber.ts:7", what: "setWorldConstructor" },
-      { place: "features/cart.feature:5" },
-    ],
+test("an error at a position: its one frame, parsed (`stacks`) and as text", () => {
+  const error = pluginError("a tag Vitest can't take", {
+    position: { file: "/project/a.feature", line: 3, column: 3 },
   });
-  expect(error.message).toBe(
-    [
-      "[@lotun/vitest-cucumber] the World has two makers, keep one",
-      "  features/support/world.ts:4    # defineSupport's world",
-      "  features/support/cucumber.ts:7 # setWorldConstructor",
-      "  features/cart.feature:5",
-    ].join("\n"),
+  expect(error.stack).toBe(
+    "Error: [@lotun/vitest-cucumber] a tag Vitest can't take\n    at /project/a.feature:3:3",
   );
-  expect(error.stack).toBe("");
+  expect(Reflect.get(error, "stacks")).toEqual([
+    { method: "", file: "/project/a.feature", line: 3, column: 3 },
+  ]);
+});
+
+test("a place with a cause: a reason someone else wrote", () => {
+  const cause = new Error("cucumber's");
+  expect(
+    placeError({ what: "Given can't be defined", stack: "", cause }).cause,
+  ).toBe(cause);
 });
 
 test("a bug: its message asks to report it", () => {
@@ -122,64 +116,79 @@ test("a bug: its message asks to report it", () => {
   ).toBe(`[@lotun/vitest-cucumber] no scenario at a.feature:3 ${report}`);
 });
 
-test("the runtime's error at a call: the call's frames, its places then not written", () => {
-  const error = fromRuntime(
-    new RuntimeError("Given's second argument should be its code", {
-      at: [{ place: "features/support/steps.ts:7", what: "Given" }],
-      callStack,
-    }),
+test("a place at a call: its message what's there, its frames the call's recorded stack", () => {
+  const error = placeError({ what: "defineSupport's world", stack: callStack });
+  expect(error.message).toBe("defineSupport's world");
+  expect(error.stack).toBe(
+    [
+      "Error: defineSupport's world",
+      "    at features/support/steps.ts:7:1",
+      "    at features/support/index.ts:2:1",
+    ].join("\n"),
   );
-  expect(error.message).toBe(
-    "[@lotun/vitest-cucumber] Given's second argument should be its code",
+  expect("stacks" in error).toBe(false);
+});
+
+test("a place at a call in Firefox or Safari: its frames as they are", () => {
+  const stack = "@http://localhost:63315/features/support/steps.ts:7:1";
+  expect(placeError({ what: "Given", stack }).stack).toBe(stack);
+});
+
+test("a place at a position: its one frame parsed (`stacks`, read by Vitest as it is) and as text", () => {
+  const error = placeError({
+    what: 'Given the "Primary" story',
+    position: { file: "/project/features/cart.feature", line: 5, column: 5 },
+  });
+  expect(error.message).toBe('Given the "Primary" story');
+  expect(error.stack).toBe(
+    [
+      'Error: Given the "Primary" story',
+      "    at /project/features/cart.feature:5:5",
+    ].join("\n"),
   );
-  expect(error.stack?.split("\n").slice(1)).toEqual([
-    "    at features/support/steps.ts:7:1",
-    "    at features/support/index.ts:2:1",
+  expect(Reflect.get(error, "stacks")).toEqual([
+    { method: "", file: "/project/features/cart.feature", line: 5, column: 5 },
   ]);
 });
 
-test("the runtime's error without a call's stack: its places written, no frames, its cause kept", () => {
-  const cause = new Error("cucumber's");
-  const error = fromRuntime(
-    new RuntimeError("the World has two makers, keep one", {
-      at: [
-        { place: "features/support/world.ts:4", what: "world" },
-        {
-          place: "features/support/cucumber.ts:7",
-          what: "setWorldConstructor",
-        },
-      ],
-      cause,
-    }),
-  );
+test("a list: an AggregateError, the prefix on it alone, its members as they are, no frames of its own", () => {
+  const members = [
+    placeError({ what: "defineSupport's world", stack: callStack }),
+    placeError({ what: "setWorldConstructor", stack: callStack }),
+  ];
+  const error = pluginErrors("the World has two makers, keep one", members);
+  expect(error).toBeInstanceOf(AggregateError);
   expect(error.message).toBe(
-    [
-      "[@lotun/vitest-cucumber] the World has two makers, keep one",
-      "  features/support/world.ts:4    # defineSupport's world",
-      "  features/support/cucumber.ts:7 # setWorldConstructor",
-    ].join("\n"),
+    "[@lotun/vitest-cucumber] the World has two makers, keep one",
   );
+  expect(error.errors).toEqual(members);
+  expect(error.errors[0]).toBe(members[0]);
   expect(error.stack).toBe("");
-  expect(error.cause).toBe(cause);
+  expect(isPluginError(error)).toBe(true);
 });
 
-test("the runtime's bug: the report's link, the runtime's own frames", () => {
-  const bug = new RuntimeError("no test case for the scenario", {
-    kind: "internal",
+test("a list of one is a list; a list in a list has no prefix; a package's list its name", () => {
+  const step = placeError({
+    what: 'Given the "Primary" story',
+    position: { file: "/project/features/cart.feature", line: 5, column: 5 },
   });
-  const error = fromRuntime(bug);
+  const nested = errorList(
+    'the step "the "Primary" story" matches 2 Storybook steps',
+    [step],
+  );
+  expect(nested.message).toBe(
+    'the step "the "Primary" story" matches 2 Storybook steps',
+  );
+  expect(nested.stack).toBe("");
+  const error = pluginErrors(
+    "feature file can't be linked to stories",
+    [nested],
+    {
+      owner: "@lotun/storybook-cucumber",
+    },
+  );
   expect(error.message).toBe(
-    `[@lotun/vitest-cucumber] no test case for the scenario ${report}`,
+    "[@lotun/storybook-cucumber] feature file can't be linked to stories",
   );
-  expect(error.stack).toContain("errors.test.ts");
-  expect(error.stack?.split("\n")[0]).toBe(`Error: ${error.message}`);
-});
-
-test("shown: a runtime's error the plugin's, anything else as it is", () => {
-  const user = new Error("the user's");
-  expect(shownError(user)).toBe(user);
-  expect(shownError("a value")).toBe("a value");
-  expect((shownError(new RuntimeError("refused")) as Error).message).toBe(
-    "[@lotun/vitest-cucumber] refused",
-  );
+  expect(error.errors).toEqual([nested]);
 });

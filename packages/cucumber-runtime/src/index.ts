@@ -1,22 +1,27 @@
 // `@lotun/cucumber-runtime`: cucumber's runtime (a port of cucumber 13.3.0's `lib/runtime/`, on
-// `@cucumber/core`), in any JavaScript environment. A host builds the support code from its calls
-// (`buildSupportCode`: `Given`, `Before`, … as plain data; the functions users call are the host's),
-// makes a runtime (`createRuntime`, every setting optional) and runs the BeforeAll hooks, the
-// scenarios it chooses (a pickle each, an attempt at a time), then the AfterAll hooks. No `node:*`
-// module, no dependency on `@cucumber/cucumber`, no state but each runtime's own. Anywhere.
+// `@cucumber/core`), in any JavaScript environment. A host makes a runtime of its support code's
+// calls (`createRuntime`: `Given`, `Before`, … as plain data, the functions users call the host's;
+// every other setting optional, cucumber's API, `"@cucumber"`, the host's to give) and runs the
+// BeforeAll hooks, the scenarios it chooses (a pickle each, an attempt at a time), then the
+// AfterAll hooks. No `node:*` module, no dependency on `@cucumber/cucumber`, no state but each
+// runtime's own. Anywhere.
 
 // The runtime.
 export { failuresOf } from "./runner/failures.ts";
+export {
+  builtInParameterType,
+  createParameterTypeRegistry,
+  type HostParameterType,
+} from "./runner/parameterTypes.ts";
 export {
   createRuntime,
   type Runtime,
   type RuntimeOptions,
 } from "./runner/runner.ts";
-export { buildSupportCode } from "./runner/supportCode.ts";
 export {
   RuntimeError,
-  type Place,
-  type RuntimeErrorOptions,
+  runtimeErrorKind,
+  type RuntimeErrorKind,
 } from "./utils/errors.ts";
 export { defaultRunOptions } from "./utils/runOptions.ts";
 
@@ -27,11 +32,17 @@ export { detectedUncaught } from "./environment/uncaught.ts";
 
 // What the support code uses while it runs.
 export { DataTable } from "./cucumber/dataTable.ts";
-export { World } from "./cucumber/world.ts";
 
+export type {
+  AttachmentBody,
+  CucumberApi,
+  RecordAttachment,
+  WorldAttachments,
+  WorldConstructor,
+  WorldOptions,
+} from "./types/cucumber.ts";
 export type { Finished, Query } from "./types/query.ts";
 export type {
-  DataTables,
   FeatureGherkin,
   Run,
   RunOptions,
@@ -45,6 +56,7 @@ export type {
 } from "./types/runtimeEnvironment.ts";
 export type {
   Code,
+  ContextFactory,
   Convention,
   Definition,
   DefinitionLocation,
@@ -52,16 +64,5 @@ export type {
   SupportCall,
   SupportCode,
   TagCompiler,
-  WorldConstructor,
   WorldFactory,
 } from "./types/supportCode.ts";
-export type {
-  AttachmentBytes,
-  AttachmentStream,
-  ICreateAttachment,
-  ICreateAttachmentOptions,
-  ICreateLink,
-  ICreateLog,
-  IWorld,
-  IWorldOptions,
-} from "./types/world.ts";

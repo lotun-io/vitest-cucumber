@@ -10,6 +10,7 @@ import type {
 import { sanitize, storyNameFromExport, toId } from "storybook/internal/csf";
 import { type Located, locatedErrors } from "../utils/errors.ts";
 import type { FeatureLinks } from "./featureLinks.ts";
+import { featurePlacesOf } from "./featurePlaces.ts";
 import type { FailedPlan, FeaturePlan } from "./featurePlan.ts";
 import { featureModuleOf } from "./featureRuntimeModule.ts";
 import { featureStoriesOf } from "./featureStories.ts";
@@ -70,12 +71,13 @@ export const storybookPlanFrom = async ({
   /** The tags the project's preview gives every story (`./previewTags.ts`): none where unknown. */
   previewTags?: readonly string[];
 }): Promise<StorybookPlan | FailedPlan> => {
-  const { uri, gherkin, tree } = plan;
+  const { gherkin, tree } = plan;
+  const places = featurePlacesOf(feature, gherkin.document);
   // Storybook's built-in tags (`Tag`).
   const tag = storybookTags;
   const linked = await linkedFeatureOf({
-    uri,
     featureLine: gherkin.document.feature?.location.line ?? 1,
+    places,
     root,
     linked: links,
     stepErrors,
@@ -110,7 +112,7 @@ export const storybookPlanFrom = async ({
   });
   // Two of its stories with one id: stopped, each named (its module isn't used).
   const sameIds = sameIdErrorsOf({
-    uri,
+    places,
     document: gherkin.document,
     metaId: sanitize(title),
     stories: scenarios,

@@ -10,7 +10,10 @@ Feature: The shortTimeout config
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
-        defineSupport({ world: () => ({ name: "" }) });
+        defineSupport({
+          context: ({ parameters }) => ({ parameters, opened: [] as string[] }),
+          world: () => ({ name: "" }),
+        });
       
       export { log } from "./log.ts";
       """

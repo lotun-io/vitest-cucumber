@@ -4,7 +4,13 @@
 // every scenario (each attempt, a retry its previous attempt's test case) and the AfterAll hooks.
 // Its stream is cucumber's, in the order the plugin's run reports it (`src/core/runs/runReport.ts`):
 // each feature file's source, document and pickles, the support code's messages,
-// `testRunStarted`, each run's messages as it ends, `testRunFinished`.
+// `testRunStarted`, each run's messages as it ends, `testRunFinished`. Its samples have cucumber's
+// API (`"@cucumber"`): cucumber's own `World`, cucumber's attachment manager
+// (`./attachmentManager.ts`), the `DataTable` their `@cucumber/fake-cucumber` gives
+// (`./fakeCucumber.ts`: the runtime's, so a sample's `new DataTable(…)` is a step's, whatever its
+// convention), and their test run hooks' context cucumber's, `{ parameters }`; their snippets
+// cucumber's.
+import { World } from "@cucumber/cucumber";
 import { generateMessages, makeSourceEnvelope } from "@cucumber/gherkin";
 import {
   IdGenerator,
@@ -13,9 +19,10 @@ import {
   type GherkinDocument,
   type Pickle,
 } from "@cucumber/messages";
+import { DataTable } from "../src/cucumber/dataTable.ts";
 import { createRuntime } from "../src/runner/runner.ts";
-import { buildSupportCode } from "../src/runner/supportCode.ts";
 import type { Convention } from "../src/types/supportCode.ts";
+import { managerOf } from "./attachmentManager.ts";
 import { recordSupport } from "./fakeCucumber.ts";
 import { filesOf, retryOf } from "./samples.ts";
 
@@ -69,12 +76,19 @@ export const runSample = async (
       );
     }
   }, convention);
-  const support = buildSupportCode(calls, { newId });
-  const runtime = createRuntime({ support, newId, options: { strict: true } });
+  const runtime = createRuntime({
+    calls,
+    newId,
+    options: { strict: true },
+    environment: {
+      snippets: "@cucumber",
+      "@cucumber": { World, DataTable, attachments: managerOf },
+    },
+  });
 
   const messages: Envelope[] = [
     ...features.flat(),
-    ...support.query.envelopes(),
+    ...runtime.supportMessages(),
     {
       testRunStarted: {
         id: "",

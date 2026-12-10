@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { scanSupportCode, storybookStepsOf } from "../storybookSteps.ts";
+import { asLines } from "./located.ts";
 
 /** A support file with the Storybook steps, as the docs show them. */
 const stories = [
@@ -13,17 +14,43 @@ const stories = [
 const stepsOf = (...files: [code: string, file: string][]) =>
   storybookStepsOf(files.map(([code, file]) => scanSupportCode(code, file)));
 
+/** The errors of `files`' Storybook steps, their places as lines from `/p`. */
+const errorsOf = (...files: [code: string, file: string][]) =>
+  stepsOf(...files).errors.map(asLines("/p"));
+
+/** A scan's expressions, each at its line (`file:line`). */
+const scannedLines = (code: string, file: string) =>
+  scanSupportCode(code, file).map(({ at, ...found }) => ({
+    at: `${at.file}:${String(at.line)}`,
+    ...found,
+  }));
+
+/** The links a step's `text` matches, each at its definition's line (`file:line`). */
+const linkLines = (steps: ReturnType<typeof stepsOf>, text: string) =>
+  steps.match(text).map(({ place: { position }, ...link }) => ({
+    at: `${position.file}:${String(position.line)}`,
+    ...link,
+  }));
+
 describe("Storybook steps, from the support code", () => {
   test("a Storybook step: its story; unmounted with its own type; a stories file step: its path", () => {
-    const { match, errors } = stepsOf([stories, "/p/steps/stories.ts"]);
-    expect(errors).toEqual([]);
-    expect(match('the "Primary" story')).toEqual([
-      { at: "/p/steps/stories.ts:2", exportName: "Primary", unmounted: false },
+    const steps = stepsOf([stories, "/p/steps/stories.ts"]);
+    expect(steps.errors).toEqual([]);
+    // Its place: the definition, what it is, at its name's position.
+    expect(steps.match('the "Primary" story')).toEqual([
+      {
+        place: {
+          what: 'Given("the {storybook:story} story")',
+          position: { file: "/p/steps/stories.ts", line: 2, column: 1 },
+        },
+        exportName: "Primary",
+        unmounted: false,
+      },
     ]);
-    expect(match('the unmounted "Primary" story')).toEqual([
+    expect(linkLines(steps, 'the unmounted "Primary" story')).toEqual([
       { at: "/p/steps/stories.ts:3", exportName: "Primary", unmounted: true },
     ]);
-    expect(match('the stories of "src/Button.stories.ts"')).toEqual([
+    expect(linkLines(steps, 'the stories of "src/Button.stories.ts"')).toEqual([
       {
         at: "/p/steps/stories.ts:4",
         storiesFile: "src/Button.stories.ts",
@@ -62,12 +89,14 @@ describe("Storybook steps, from the support code", () => {
       `Given("at {int} px, the {storybook:story} story", (width, story) => {});`,
       `Given("{word} and {int}: the stories of {storybook:storiesFile}", () => {});`,
     ].join("\n");
-    const { match, errors } = stepsOf([code, "/p/steps.js"]);
-    expect(errors).toEqual([]);
-    expect(match('at 320 px, the "Primary" story')).toEqual([
+    const steps = stepsOf([code, "/p/steps.js"]);
+    expect(steps.errors).toEqual([]);
+    expect(linkLines(steps, 'at 320 px, the "Primary" story')).toEqual([
       { at: "/p/steps.js:1", exportName: "Primary", unmounted: false },
     ]);
-    expect(match('mobile and 2: the stories of "src/a.stories.ts"')).toEqual([
+    expect(
+      linkLines(steps, 'mobile and 2: the stories of "src/a.stories.ts"'),
+    ).toEqual([
       {
         at: "/p/steps.js:2",
         storiesFile: "src/a.stories.ts",
@@ -88,67 +117,88 @@ describe("Storybook steps, from the support code", () => {
   });
 
   test("the errors: another parameter type in a Storybook step, an expression that can't be read", () => {
-    const { errors, match } = stepsOf([
+    const files: [string, string] = [
       [
         `Given("the {color} {storybook:story} story", (color, story) => {});`,
         "Given(`the ${word} {storybook:story} story`, (story) => {});",
       ].join("\n"),
       "/p/steps.ts",
-    ]);
-    expect(errors).toEqual([
+    ];
+    const { match } = stepsOf(files);
+    expect(errorsOf(files)).toEqual([
       {
         message: `the Storybook step "the {color} {storybook:story} story" uses {color}, a Storybook step can only use cucumber's built-in parameter types beside its placeholder ({string}, {int}, {word}, …)`,
-        at: ["/p/steps.ts:1"],
+        at: ["steps.ts:1"],
       },
       {
         message:
           "the Storybook step `the ${word} {storybook:story} story` can't be read, write its expression as a plain string",
-        at: ["/p/steps.ts:2"],
+        at: ["steps.ts:2"],
       },
     ]);
     expect(match('the red "Primary" story')).toEqual([]);
   });
 
-  test("an expression cucumber refuses: an error worded as the runtime's, cucumber's reason, at its definition", () => {
+  test("an expression cucumber refuses: an error worded as the runtime's at its definition, cucumber's error its cause", () => {
     const { errors } = stepsOf([
       [
         `Given("the extra ({storybook:story}) story", () => {});`,
         `import { When as Act } from "@cucumber/cucumber";`,
         `Act("the other ({storybook:story}) story", () => {});`,
       ].join("\n"),
-      "src/steps.ts",
+      "/p/steps.ts",
     ]);
-    expect(errors).toEqual([
+    expect(errors).toMatchObject([
       {
-        message:
-          "Given can't be defined (An optional may not contain a parameter type.)",
-        at: ["src/steps.ts:1"],
+        message: "Given can't be defined",
+        at: { file: "/p/steps.ts", line: 1, column: 1 },
+        cause: {
+          message: expect.stringContaining(
+            "An optional may not contain a parameter type.",
+          ),
+        },
       },
       // Under another name: the method it is.
       {
-        message:
-          "When can't be defined (An optional may not contain a parameter type.)",
-        at: ["src/steps.ts:3"],
+        message: "When can't be defined",
+        at: { file: "/p/steps.ts", line: 3, column: 1 },
+        cause: {
+          message: expect.stringContaining(
+            "An optional may not contain a parameter type.",
+          ),
+        },
       },
     ]);
+    // Cucumber's error quoting the expression as written, without its frames: the place is the
+    // definition's.
+    expect(
+      errors.map((error) => "cause" in error && (error.cause as Error).message),
+    ).toEqual([
+      expect.stringContaining("the extra ({storybook:story}) story\n"),
+      expect.stringContaining("the other ({storybook:story}) story\n"),
+    ]);
+    for (const error of errors) {
+      expect("cause" in error && (error.cause as Error).stack).toBe("");
+    }
   });
 
   test("more than one of the plugin's placeholders in a Storybook step: an error", () => {
-    const { errors, match } = stepsOf([
+    const files: [string, string] = [
       [
         `Given("the {storybook:story} story of {storybook:storiesFile}", (story, file) => {});`,
         `Given("the {storybook:story} next to {storybook:story}", (a, b) => {});`,
       ].join("\n"),
       "/p/steps.ts",
-    ]);
-    expect(errors).toEqual([
+    ];
+    const { match } = stepsOf(files);
+    expect(errorsOf(files)).toEqual([
       {
         message: `the Storybook step "the {storybook:story} story of {storybook:storiesFile}" has 2 placeholders ({storybook:story}, {storybook:storiesFile}), keep one`,
-        at: ["/p/steps.ts:1"],
+        at: ["steps.ts:1"],
       },
       {
         message: `the Storybook step "the {storybook:story} next to {storybook:story}" has 2 placeholders ({storybook:story}, {storybook:story}), keep one`,
-        at: ["/p/steps.ts:2"],
+        at: ["steps.ts:2"],
       },
     ]);
     expect(match('the "Primary" story of "src/a.stories.ts"')).toEqual([]);
@@ -163,13 +213,19 @@ describe("Storybook steps, from the support code", () => {
       "  (story) => {},",
       ");",
     ].join("\n");
-    expect(scanSupportCode(code, "/p/steps.ts")).toEqual([
+    expect(scannedLines(code, "/p/steps.ts")).toEqual([
       {
         at: "/p/steps.ts:3",
         method: "Given",
         source: "the {storybook:story} story",
       },
     ]);
+    // Its column: the method's name.
+    expect(scanSupportCode(code, "/p/steps.ts")[0]?.at).toEqual({
+      file: "/p/steps.ts",
+      line: 3,
+      column: 10,
+    });
   });
 
   test("a step definition with TypeScript's type arguments: found as any other", () => {
@@ -181,7 +237,7 @@ describe("Storybook steps, from the support code", () => {
       "  () => {},",
       ");",
     ].join("\n");
-    expect(scanSupportCode(code, "/p/steps.ts")).toEqual([
+    expect(scannedLines(code, "/p/steps.ts")).toEqual([
       {
         at: "/p/steps.ts:1",
         method: "Given",
@@ -208,7 +264,7 @@ describe("Storybook steps, from the support code", () => {
       `*/`,
       `Given("the {storybook:story} story", (_story: string) => {});`,
     ].join("\n");
-    expect(scanSupportCode(code, "/p/steps.ts")).toEqual([
+    expect(scannedLines(code, "/p/steps.ts")).toEqual([
       {
         at: "/p/steps.ts:5",
         method: "Given",
@@ -225,9 +281,7 @@ describe("Storybook steps, from the support code", () => {
     const step = `Given("the {storybook:story} story", () => {});`;
     /** The lines of the Storybook steps found in `code` (support file `file`). */
     const linesOf = (code: string, file = "/p/steps.ts") =>
-      scanSupportCode(code, file).map(({ at }) =>
-        at.slice(at.lastIndexOf(":") + 1),
-      );
+      scanSupportCode(code, file).map(({ at }) => String(at.line));
 
     test.each([
       ["a // in a string", `const url = "https://x.org/a"; // c`],
@@ -279,7 +333,7 @@ describe("Storybook steps, from the support code", () => {
 
   test("a template literal: over several lines too; with ${} it can't be read, its whole text", () => {
     expect(
-      scanSupportCode(
+      scannedLines(
         "Given(\n  `the\n{storybook:story} story`,\n  () => {},\n);",
         "/p/a.ts",
       ),
@@ -291,10 +345,7 @@ describe("Storybook steps, from the support code", () => {
       },
     ]);
     expect(
-      scanSupportCode(
-        "Given(`the {storybook:story} ${x}`, () => {});",
-        "/p/a.ts",
-      ),
+      scannedLines("Given(`the {storybook:story} ${x}`, () => {});", "/p/a.ts"),
     ).toEqual([
       {
         at: "/p/a.ts:1",
@@ -317,7 +368,7 @@ describe("Storybook steps, from the support code", () => {
       `Hook("the {storybook:story} hook", () => {});`,
       `other("the {storybook:story} story", () => {});`,
     ].join("\n");
-    expect(scanSupportCode(code, "/p/steps.ts")).toEqual([
+    expect(scannedLines(code, "/p/steps.ts")).toEqual([
       // Each by the method it names: the runtime's error names it so.
       {
         at: "/p/steps.ts:4",
@@ -347,7 +398,7 @@ describe("Storybook steps, from the support code", () => {
       String.raw`Given("the \\{storybook:story} story", () => {});`,
       String.raw`Given("the {storybook:story} story, \\{color}", () => {});`,
     ].join("\n");
-    expect(scanSupportCode(code, "/p/steps.ts")).toEqual([
+    expect(scannedLines(code, "/p/steps.ts")).toEqual([
       {
         at: "/p/steps.ts:2",
         method: "Given",
@@ -382,12 +433,12 @@ describe("Storybook steps, from the support code", () => {
       if (!found || !("unparsable" in found)) {
         throw new Error(`parsed: ${code}`);
       }
-      expect(found.at, code).toBe(`/p/a.ts:${String(line)}`);
+      expect(found.at, code).toMatchObject({ file: "/p/a.ts", line });
       expect(found.unparsable, code).toContain(message);
-      expect(stepsOf([code, "/p/a.ts"]).errors, code).toEqual([
+      expect(errorsOf([code, "/p/a.ts"]), code).toEqual([
         {
           message: `the support file can't be parsed (${found.unparsable})`,
-          at: [`/p/a.ts:${String(line)}`],
+          at: [`a.ts:${String(line)}`],
         },
       ]);
     }

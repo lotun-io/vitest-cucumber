@@ -1,11 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { project } from "./_meta.ts";
+import { linksError, project } from "./_meta.ts";
 
 /** The error features/untitled.feature fails with. */
-const error = `[@lotun/storybook-cucumber] feature file can't be linked to stories
+const error = `${linksError}
   - src/Untitled.stories.ts has no title, give its meta a "title" or match the file with a pattern in Storybook's "stories"
-    features/untitled.feature:4`;
+    features/untitled.feature:4:5`;
 
 export default testCase({
   name: "a stories file without a title Storybook's stories globs don't match fails its feature at the stories file step",
@@ -31,7 +31,12 @@ Feature: Untitled
 `,
   }),
   expect: [
-    expect.vitest(expect.fileError("features/untitled.feature", error)),
+    expect.vitest(
+      expect.fileError("features/untitled.feature", linksError),
+      expect.output(`Error: src/Untitled.stories.ts has no title, give its meta a "title" or match the file with a pattern in Storybook's "stories"
+ ❯ features/untitled.feature:4:5
+`),
+    ),
     expect.storybook.build(expect.buildFailed(error)),
   ],
 });

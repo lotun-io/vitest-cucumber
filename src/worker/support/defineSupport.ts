@@ -1,8 +1,8 @@
 // The support code methods, the root's (`Given`, `When`, …: typed by what the project registers,
 // `Register`) and `defineSupport`'s, one set: each call recorded where the user made it, as an
 // `"@lotun"` call, the World first (`./recording.ts`, `@lotun/cucumber-runtime`).
-// `defineSupport`, once per project: records the World's function (if it's given one) and the
-// parameter types, and gives the methods typed by them. `defineParameterTypes`: a step package's
+// `defineSupport`, once per project: records the run's context's function and the World's (each if
+// it's given one) and the parameter types, and gives the methods typed by them. `defineParameterTypes`: a step package's
 // parameter types, as written. Anywhere.
 import type {
   Arguments,
@@ -50,22 +50,29 @@ export const AfterAll: Registered["AfterAll"] = methods.AfterAll;
 
 export const defineSupport = <
   Parameters = unknown,
-  W = unknown,
+  C = undefined,
+  W = undefined,
   P = Record<never, never>,
 >(
-  options: SupportOptions<Parameters, W, P> = {},
-): SupportOf<Awaited<W>, Arguments<P>, Parameters> => {
+  options: SupportOptions<Parameters, C, W, P> = {},
+): SupportOf<Awaited<W>, Arguments<P>, Awaited<C>> => {
   supportDefined(defineSupport);
-  // Without a `world` function nothing is recorded: the World is the runtime's own, typed `unknown`.
-  const world: unknown = options.world;
-  if (world !== undefined) {
-    if (typeof world !== "function") {
+  // Without its function nothing is recorded: the runtime's `undefined` (cucumber's, with
+  // `compatibility`), typed so.
+  for (const name of ["context", "world"] as const) {
+    const make: unknown = options[name];
+    if (make === undefined) {
+      continue;
+    }
+    if (typeof make !== "function") {
       throw callError(
-        "defineSupport's world should be a function",
+        `defineSupport's ${name} should be a function`,
         defineSupport,
       );
     }
-    record("world", [world], defineSupport);
+    record(name, [make], defineSupport, {
+      label: `defineSupport's ${name}`,
+    });
   }
   for (const [name, definition] of Object.entries(
     (options.parameterTypes ?? {}) as Record<
@@ -75,7 +82,7 @@ export const defineSupport = <
   )) {
     record("defineParameterType", [{ ...definition, name }], defineSupport);
   }
-  return methods as unknown as SupportOf<Awaited<W>, Arguments<P>, Parameters>;
+  return methods as unknown as SupportOf<Awaited<W>, Arguments<P>, Awaited<C>>;
 };
 
 /** A step package's parameter types: each transformer's World is what it annotates. */

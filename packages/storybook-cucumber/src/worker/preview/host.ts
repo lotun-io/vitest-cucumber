@@ -4,9 +4,9 @@
 // or the story changes; a definition's own `timeout` still applies); each step's code a step of
 // the running story (`../story.ts`'s `aroundStep`, the Interactions panel); the support code
 // imported as it is; a call's place by `locate` (`./locate.ts`); the Storybook steps' placeholders
-// as `{string}`, as story tests read them. The preview only.
+// aliases of `{string}`, as story tests define them. The preview only.
 import type { Host, Locate } from "@lotun/vitest-cucumber/internal/platform";
-import { storybookExpressionOf } from "../../utils/storybookPlaceholders.ts";
+import { storybookParameterTypes } from "../../utils/storybookPlaceholders.ts";
 import { aroundStep } from "../story.ts";
 
 /** The preview's host, its calls located by `locate`. */
@@ -14,9 +14,11 @@ export const previewHost = (locate: Locate): Host => ({
   environment: {
     defaultTimeouts: { test: -1, hook: -1 },
     aroundTestStep: aroundStep,
+    parameterTypes: storybookParameterTypes,
   },
-  loadSupport: (_run, importSupport) => importSupport(),
-  dataTables: () => Promise.resolve({}),
+  loadSupport: async (_run, importSupport) => {
+    await importSupport();
+    return undefined;
+  },
   locate: () => locate,
-  expressionOf: storybookExpressionOf,
 });

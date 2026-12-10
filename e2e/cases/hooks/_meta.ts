@@ -7,13 +7,17 @@ export default meta({
   modes: ["node", "browser", "storybook", "storybook-build"],
 });
 
-// The files its cases share: a World with its scenario's name, a log of what ran (`log.txt`, at
+// The files its cases share: a run's context (what its BeforeAll hooks opened), a World with its
+// scenario's name, a log of what ran (`log.txt`, at
 // the project's root: `../logModule.ts`), a step logging itself.
 export const support = `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
-  defineSupport({ world: () => ({ name: "" }) });
+  defineSupport({
+    context: ({ parameters }) => ({ parameters, opened: [] as string[] }),
+    world: () => ({ name: "" }),
+  });
 
 export { log } from "./log.ts";
 `;

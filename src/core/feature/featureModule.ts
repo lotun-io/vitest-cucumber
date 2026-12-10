@@ -3,63 +3,60 @@
 // support files; the runtime gives back the calls (`../../worker/vitest/feature.ts`). Every other
 // line of the file is a line of the module: a suite's `describe`, a scenario's `scenarioTest`, else
 // empty (`./treeCalls.ts`), so each call is on its Gherkin line. A feature file that doesn't parse
-// (every parse error at its place), or has a tag that can't be read (`./gherkinTags.ts`, thrown at
-// the tag): its error thrown, the plugin's, which its caller makes the module that fails with it
-// (`../utils/failingModule.ts`).
+// (a list, every parse error a member at its place), or has a tag that can't be read
+// (`./gherkinTags.ts`, at the tag): its error thrown, the plugin's, which its caller makes the
+// module that fails with it (`../utils/failingModule.ts`).
 import type { ParseError } from "@cucumber/messages";
 import type {
   Feature,
   FeatureGherkin,
   RunOptions,
 } from "../../types/feature.ts";
-import { pluginError } from "../../utils/errors.ts";
+import { placeError, pluginError, pluginErrors } from "../../utils/errors.ts";
 import { importSupportCode } from "../support/importSupportCode.ts";
-import { thrownAt } from "../utils/failingModule.ts";
 import { stringify } from "../utils/stringify.ts";
 import { tagError } from "./gherkinTags.ts";
 import type { Plan } from "./plan.ts";
 import { treeCalls } from "./treeCalls.ts";
 
 /**
- * A parse error as the plugin lists it: Gherkin's message without its `(line:column): ` (when it's
- * the error's own place), the place on the line under it, from the root.
+ * A parse error of feature file `file` as a member of its list: Gherkin's message without its
+ * `(line:column): ` (when it's the error's own place), at its place (none without one).
  */
-const parseErrorText = (uri: string, { message, source }: ParseError) => {
+const parseErrorOf = (file: string, { message, source }: ParseError) => {
   const { line, column } = source.location ?? {};
   if (line === undefined) {
-    return `- ${message}`;
+    return placeError({ what: message, stack: "" });
   }
-  const where = column === undefined ? `${line}` : `${line}:${column}`;
-  const own = `(${where}): `;
-  return `- ${message.startsWith(own) ? message.slice(own.length) : message}\n  ${uri}:${where}`;
+  const own = `(${column === undefined ? `${line}` : `${line}:${column}`}): `;
+  return placeError({
+    what: message.startsWith(own) ? message.slice(own.length) : message,
+    position: { file, line, column: column ?? 1 },
+  });
 };
 
 /**
- * `plan` (feature file `uri`'s), if its test module can be made: thrown, the plugin's error, if
- * the file doesn't parse (every parse error at its place) or has a tag that can't be read.
+ * `plan` (feature file `file`'s, `uri` from the root), if its test module can be made: thrown, the
+ * plugin's error, if the file doesn't parse (a list, every parse error at its place) or has a tag
+ * that can't be read (at the tag).
  */
 export const checkedPlan = (
   uri: string,
+  file: string,
   plan: Plan,
 ): Plan & { gherkin: FeatureGherkin } => {
   if (plan.parseErrors.length > 0 || !plan.gherkin) {
-    throw pluginError(
-      [
-        `${uri} can't be parsed`,
-        ...plan.parseErrors.map((error) => parseErrorText(uri, error)),
-      ].join("\n"),
-      { stack: "" },
+    throw pluginErrors(
+      `${uri} can't be parsed`,
+      plan.parseErrors.map((error) => parseErrorOf(file, error)),
     );
   }
   // A tag that can't be read (`./gherkinTags.ts`): the file's error, at the tag (its code frame too).
   const badTag = tagError(plan.gherkin.document);
   if (badTag) {
-    throw thrownAt(
-      pluginError(badTag.message, {
-        at: [{ place: `${uri}:${String(badTag.line)}` }],
-      }),
-      badTag,
-    );
+    throw pluginError(badTag.message, {
+      position: { file, line: badTag.line, column: badTag.column },
+    });
   }
   return { ...plan, gherkin: plan.gherkin };
 };
@@ -88,7 +85,7 @@ export const featureModule = ({
   /** The support files, absolute, in order. */
   supportFiles: readonly string[];
 }) => {
-  const { gherkin } = checkedPlan(uri, plan);
+  const { gherkin } = checkedPlan(uri, file, plan);
   const feature: Feature = { cwd, uri, gherkin, options };
   const code = treeCalls({
     content,

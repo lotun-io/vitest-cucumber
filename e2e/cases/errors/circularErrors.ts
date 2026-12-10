@@ -50,14 +50,32 @@ Feature: Circular
         "empty-feature-circular--a-cyclic-cause": {
           status: "failed",
           steps: ["✗ Given a step that throws a cyclic cause"],
-          error: "Caused by: Error: the order failed [Circular]",
+          error: "the order failed",
         },
         "empty-feature-circular--a-cyclic-aggregate-error": {
           status: "failed",
           steps: ["✗ Given a step that throws a cyclic AggregateError"],
-          error: "AggregateError: loop [Circular]",
+          error: "loop",
         },
       }),
+      expect.storyConsole(
+        "empty-feature-circular--a-cyclic-cause",
+        `
+▼ Scenario: A cyclic cause
+  Error: the order failed
+    Caused by: Error: the cart didn't load
+    Caused by: Error: the order failed [Circular]
+`,
+      ),
+      expect.storyConsole(
+        "empty-feature-circular--a-cyclic-aggregate-error",
+        `
+▼ Scenario: A cyclic AggregateError
+  AggregateError: loop
+  Error: first
+  AggregateError: loop [Circular]
+`,
+      ),
     ),
   ],
 });

@@ -4,27 +4,39 @@ import { compatible } from "../configs.ts";
 import { log } from "./_meta.ts";
 
 export default testCase({
-  name: "cucumber's BeforeAll and AfterAll: their context as `this`, its parameters the world parameters",
+  name: "cucumber's BeforeAll and AfterAll: the run's context as `this`, the plugin's hooks' too, its parameters the world parameters, which a BeforeAll's update reaches the scenarios' World with",
   config: compatible,
   files: {
     "features/support/log.ts": log,
+    "features/support/api.ts": `
+import { defineSupport } from "@lotun/vitest-cucumber";
+
+export const { AfterAll } = defineSupport();
+`,
     "features/support/hooks.ts": `
-import { AfterAll, BeforeAll } from "@cucumber/cucumber";
+import * as cucumber from "@cucumber/cucumber";
+import { AfterAll } from "./api.ts";
 import { log } from "./log.ts";
 
-BeforeAll(function (this: { parameters: unknown }) {
+type Context = { parameters: { token?: string }; opened?: string };
+
+cucumber.BeforeAll(function (this: Context) {
   log(\`BeforeAll \${JSON.stringify(this.parameters)}\`);
+  this.opened = "db";
+  this.parameters.token = "t";
 });
-AfterAll(function (this: { parameters: unknown }) {
-  log(\`AfterAll \${JSON.stringify(this.parameters)}\`);
+cucumber.AfterAll(function (this: Context) {
+  log(\`AfterAll \${JSON.stringify(this.parameters)} \${String(this.opened)}\`);
 });
+// Without \`defineSupport\`'s \`context\`, cucumber's: the same object.
+AfterAll((context: unknown) => log(\`plugin AfterAll \${JSON.stringify(context)}\`));
 `,
     "features/steps/cart.ts": `
 import { Given } from "@cucumber/cucumber";
 import { log } from "../support/log.ts";
 
-Given("an empty cart", function () {
-  log("step");
+Given("an empty cart", function (this: { parameters: unknown }) {
+  log(\`step \${JSON.stringify(this.parameters)}\`);
 });
 `,
     "features/cart.feature": `
@@ -41,8 +53,9 @@ Feature: Cart
         "log.txt",
         `
 BeforeAll {}
-step
-AfterAll {}
+step {"token":"t"}
+plugin AfterAll {"parameters":{"token":"t"},"opened":"db"}
+AfterAll {"token":"t"} db
 `,
       ),
     ),

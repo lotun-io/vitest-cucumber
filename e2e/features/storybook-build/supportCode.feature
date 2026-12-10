@@ -66,7 +66,7 @@ Feature: Support code
       | empty-feature-arguments--an-expression        | passed | ✓ Given 3 1.5 "a b" c      |
       | empty-feature-arguments--a-regular-expression | passed | ✓ Given 2 apples and pears |
 
-  Scenario: defineSupport called twice is the second call's error, at both calls
+  Scenario: defineSupport called twice is the second call's error, a list of both calls, each at its call
     Given the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
@@ -90,6 +90,41 @@ Feature: Support code
     Then its stories show:
       | STORY                  | STATUS | STEPS | ERROR                                                            |
       | empty-feature-any--one | failed |       | [@lotun/vitest-cucumber] defineSupport is called twice, keep one |
+
+  Scenario: without defineSupport's world and context, a scenario's World and the run's context are undefined
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, BeforeAll } = defineSupport();
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { expect } from "storybook/test";
+      import { Before, BeforeAll, Given } from "../support/api.ts";
+      
+      const seen: unknown[] = [];
+      BeforeAll((context) => {
+        seen.push(context);
+      });
+      Before((world) => {
+        seen.push(world);
+      });
+      Given("nothing was made", (world) => {
+        expect([...seen, world]).toEqual([undefined, undefined, undefined]);
+      });
+      """
+    And the file "features/none.feature":
+      """gherkin
+      Feature: None
+      
+        Scenario: Nothing made
+          Given nothing was made
+      """
+    When I build its Storybook
+    Then its stories show:
+      | STORY                            | STATUS | STEPS                    |
+      | empty-feature-none--nothing-made | passed | ✓ Given nothing was made |
 
   Scenario: a definition made outside its file's loading (in a step) is that step's error
     Given the file "features/support/api.ts":
@@ -183,6 +218,31 @@ Feature: Support code
       | call                                        | error                                                                                             |
       | Given("a step", 42);                        | Given's second argument should be its options (an object) or its code (a function)                |
       | BeforeAll({ on: "COORDINATOR" }, () => {}); | BeforeAll({ on: "COORDINATOR" }) isn't supported, use Vitest's globalSetup for once-per-run setup |
+
+  Scenario: an expression cucumber refuses is its definition's error, its feature file's, at the call, cucumber's error its cause without cucumber's frames
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } = defineSupport();
+      """
+    And the file "features/support/steps.ts":
+      """ts
+      import { Given } from "./api.ts";
+      
+      Given("the {string story", () => {});
+      """
+    And the file "features/any.feature":
+      """gherkin
+      Feature: Any
+      
+        Scenario: One
+          Given anything
+      """
+    When I build its Storybook
+    Then its stories show:
+      | STORY                  | STATUS | STEPS | ERROR                                           |
+      | empty-feature-any--one | failed |       | [@lotun/vitest-cucumber] Given can't be defined |
 
   Scenario: the root's steps and hooks share the World defineSupport's function makes (its type registered once)
     Given the file "features/support/world.ts":
@@ -334,14 +394,14 @@ Feature: Support code
       | STORY                         | STATUS | STEPS | ERROR                                                                                       |
       | empty-feature-types--a-colour | failed |       | These parameters are missing a parameter type definition:\n  'colour' in 'a {colour} apple' |
 
-  Scenario: without defineSupport, the root's steps run on the runtime's own World
+  Scenario: without defineSupport, the root's steps run without a World (undefined)
     Given the file "features/steps/steps.ts":
       """ts
       import { expect } from "storybook/test";
       import { Given } from "@lotun/vitest-cucumber";
       
       Given("{int} apples", (world, count) => {
-        expect(world).toBeTypeOf("object");
+        expect(world).toBeUndefined();
         expect(count).toBe(2);
       });
       """
@@ -357,15 +417,16 @@ Feature: Support code
       | STORY                           | STATUS | STEPS            |
       | empty-feature-plain--no-support | passed | ✓ Given 2 apples |
 
-  Scenario: defineSupport's world function makes each scenario's World, its promise awaited
+  Scenario: defineSupport's world function makes each scenario's World, its promise awaited, given the run's context
     Given the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } = defineSupport({
-        world: async ({ parameters }) => {
+        context: ({ parameters }) => ({ parameters }),
+        world: async (context) => {
           await Promise.resolve();
-          return { items: [] as string[], parameters };
+          return { items: [] as string[], context };
         },
       });
       """
@@ -379,7 +440,7 @@ Feature: Support code
       });
       Then("the cart holds {string}", (world, items) => {
         expect(world.items.join(", ")).toBe(items);
-        expect(world.parameters).toEqual({});
+        expect(world.context).toEqual({ parameters: {} });
       });
       """
     And the file "features/world.feature":

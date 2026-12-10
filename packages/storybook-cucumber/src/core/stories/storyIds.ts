@@ -7,7 +7,8 @@
 // Storybook's own functions (`storybook/internal/csf`), as Storybook will make them.
 import type { GherkinDocument, Scenario } from "@cucumber/messages";
 import { exampleName } from "@lotun/vitest-cucumber/internal/core";
-import type { Located } from "../utils/errors.ts";
+import type { Located, Place } from "../utils/errors.ts";
+import type { FeaturePlaces } from "./featurePlaces.ts";
 
 /** Storybook's functions making ids (`storybook/internal/csf`'s). */
 interface StorybookIds {
@@ -50,17 +51,17 @@ const kindsOf = (document: GherkinDocument) => {
 };
 
 /**
- * The errors of feature file `uri` (its Gherkin `document`) whose module's `stories` have an id
- * another has, under meta id `metaId`: one per id, each story at its line.
+ * The errors of a feature file (its Gherkin `document`, its `places`) whose module's `stories` have
+ * an id another has, under meta id `metaId`: one per id, a list of its stories, each at its line.
  */
 export const sameIdErrorsOf = ({
-  uri,
+  places: { positionOf },
   document,
   metaId,
   stories,
   ids,
 }: {
-  uri: string;
+  places: FeaturePlaces;
   document: GherkinDocument;
   metaId: string;
   stories: readonly ModuleStory[];
@@ -68,14 +69,14 @@ export const sameIdErrorsOf = ({
 }): Located[] => {
   const kinds = kindsOf(document);
   /** Each id's stories: what each is, where. */
-  const byId = new Map<string, { what: string; at: string }[]>();
+  const byId = new Map<string, Place[]>();
   for (const story of stories) {
     const id = ids.toId(metaId, ids.storyNameFromExport(story.export));
     byId.set(id, [
       ...(byId.get(id) ?? []),
       {
         what: `${kinds.get(story.line) ?? "Scenario"}: ${JSON.stringify(story.name)}`,
-        at: `${uri}:${String(story.line)}`,
+        position: positionOf(story.line),
       },
     ]);
   }
@@ -83,6 +84,6 @@ export const sameIdErrorsOf = ({
     .filter(([, same]) => same.length > 1)
     .map(([id, same]) => ({
       message: `${same.map(({ what }) => what).join(" and ")} have the same story id ${JSON.stringify(id)}, rename ${same.length > 2 ? "all but one" : "one"} of them`,
-      at: same.map(({ at }) => at),
+      places: same,
     }));
 };

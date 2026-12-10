@@ -46,9 +46,20 @@ Feature: Cause
         "empty-feature-cause--refused": {
           status: "failed",
           steps: ["✗ Given a fetch that's refused"],
-          error: "Caused by: AggregateError: [ECONNREFUSED]",
+          error: "fetch failed",
         },
       }),
+      expect.storyConsole(
+        "empty-feature-cause--refused",
+        `
+▼ Scenario: Refused
+  TypeError: fetch failed
+    Caused by: AggregateError
+  ▼ AggregateError: [ECONNREFUSED]
+    Error: connect ECONNREFUSED ::1:59321
+    Error: connect ECONNREFUSED 127.0.0.1:59321
+`,
+      ),
     ),
   ],
 });

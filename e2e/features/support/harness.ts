@@ -171,6 +171,12 @@ export const vitestOptions = (
 
 /** Storybook's Vitest addon's plugin, as the `storybook/` workspace resolves it (not the root's). */
 const storybookTest = async (configDir: string) => {
+  // Its plugin loads `main.ts` with Storybook's own TypeScript hook, registered in this process, and
+  // the addon's preset through it: while coverage runs, the repository's modules loaded as Node
+  // loads them instead (`../../utils/sourceLoader.ts`, as a build's `buildEnv` preloads it).
+  if (process.env.NODE_V8_COVERAGE) {
+    await import("../../utils/sourceLoader.ts");
+  }
   const entry = createRequire(
     path.join(storybookWorkspace, "package.json"),
   ).resolve("@storybook/addon-vitest/vitest-plugin");

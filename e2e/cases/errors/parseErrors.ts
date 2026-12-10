@@ -3,7 +3,7 @@ import { expect } from "../../utils/expect/index.ts";
 import { steps } from "./_meta.ts";
 
 export default testCase({
-  name: "a feature file that doesn't parse is its error: every parse error at its place, no frame",
+  name: "a feature file that doesn't parse is its error, a list without a frame, each parse error a member at its place",
   files: {
     "features/steps/steps.ts": steps,
     "features/broken.feature": `
@@ -23,13 +23,14 @@ Feature: Broken
       expect.tests({}),
       expect.fileError(
         "features/broken.feature",
-        [
-          "[@lotun/vitest-cucumber] features/broken.feature can't be parsed",
-          "  - expected: #EOF, #TableRow, #DocStringSeparator, #StepLine, #TagLine, #ExamplesLine, #ScenarioLine, #RuleLine, #Comment, #Empty, got 'Whne I add 2 apples'",
-          "    features/broken.feature:5:5",
-          "  - expected: #EOF, #TableRow, #DocStringSeparator, #StepLine, #TagLine, #ExamplesLine, #ScenarioLine, #RuleLine, #Comment, #Empty, got 'Thne the total is 3'",
-          "    features/broken.feature:9:5",
-        ].join("\n"),
+        "[@lotun/vitest-cucumber] features/broken.feature can't be parsed",
+      ),
+      expect.output(
+        "Error: expected: #EOF, #TableRow, #DocStringSeparator, #StepLine, #TagLine, #ExamplesLine, #ScenarioLine, #RuleLine, #Comment, #Empty, got 'Whne I add 2 apples'\n ❯ features/broken.feature:5:5\n",
+      ),
+      expect.output("      5|     Whne I add 2 apples\n       |     ^"),
+      expect.output(
+        "Error: expected: #EOF, #TableRow, #DocStringSeparator, #StepLine, #TagLine, #ExamplesLine, #ScenarioLine, #RuleLine, #Comment, #Empty, got 'Thne the total is 3'\n ❯ features/broken.feature:9:5\n",
       ),
       expect.outputWithout("❯ features/broken.feature:1"),
     ),

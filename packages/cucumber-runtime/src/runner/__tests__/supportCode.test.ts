@@ -1,18 +1,44 @@
 import { IdGenerator } from "@cucumber/messages";
 import { describe, expect, test } from "vitest";
 import type { Code, SupportCall } from "../../types/supportCode.ts";
+import { runtimeErrorKind } from "../../utils/errors.ts";
+import {
+  builtInParameterType,
+  type HostParameterType,
+} from "../parameterTypes.ts";
 import { buildSupportCode } from "../supportCode.ts";
 
 const at = (line: number) => ({ uri: "features/steps.ts", line, column: 1 });
-/** What a refused call throws: the runtime's error, `message`, at the call (its place, its method). */
-const refused = (message: string, line: number, method: string) =>
+/** A call's recorded stack, as a V8 host records it: its first frame the call (`line`). */
+const recordedAt = (line: number) =>
+  `Error\n    at features/steps.ts:${String(line)}:1`;
+/**
+ * What a refused call throws: the user's error, `message`, at the call (its frames the call's
+ * recorded stack, at `line`); a definition cucumber refuses, `cause` its reason (a matcher of
+ * cucumber's error's message; the error without its frames).
+ */
+const refused = (message: string, line: number, cause?: unknown) =>
   expect.objectContaining({
-    name: "RuntimeError",
+    name: "Error",
     message,
-    at: [{ place: `features/steps.ts:${String(line)}`, what: method }],
+    stack: `Error: ${message}\n    at features/steps.ts:${String(line)}:1`,
+    ...(cause !== undefined && {
+      cause: expect.objectContaining({ message: cause, stack: "" }),
+    }),
   });
+/**
+ * The support code of `calls`, with cucumber's API, each with its recorded stack at its location's
+ * line, a call of no convention cucumber's.
+ */
 const build = (calls: SupportCall[]) =>
-  buildSupportCode(calls, { newId: IdGenerator.incrementing() });
+  buildSupportCode(
+    calls.map((call) => ({
+      convention: "@cucumber" as const,
+      ...(call.location && { stack: recordedAt(call.location.line) }),
+      ...call,
+    })),
+    { newId: IdGenerator.incrementing(), cucumber: true },
+  );
 
 describe("steps", () => {
   test("a cucumber expression, a regular expression, options: matched by core, with their own definition", () => {
@@ -62,7 +88,6 @@ describe("steps", () => {
       refused(
         "Given's second argument should be its options (an object) or its code (a function)",
         7,
-        "Given",
       ),
     );
     expect(() =>
@@ -71,7 +96,6 @@ describe("steps", () => {
       refused(
         "When's first argument should be its expression (a string or a regular expression)",
         8,
-        "When",
       ),
     );
     expect(() =>
@@ -79,11 +103,7 @@ describe("steps", () => {
         { method: "Then", args: ["a step", {}, "no code"], location: at(9) },
       ]),
     ).toThrow(
-      refused(
-        "Then's third argument should be its code (a function)",
-        9,
-        "Then",
-      ),
+      refused("Then's third argument should be its code (a function)", 9),
     );
   });
 });
@@ -99,9 +119,9 @@ test("an expression cucumber can't compile: the runtime's error at the call, cuc
     ]),
   ).toThrow(
     refused(
-      "Given can't be defined\nAn optional may not contain a parameter type.",
+      "Given can't be defined",
       6,
-      "Given",
+      expect.stringContaining("An optional may not contain a parameter type."),
     ),
   );
   // An undefined parameter type isn't refused here: cucumber reports it as the step runs.
@@ -127,9 +147,11 @@ test("a hook's tags that aren't a tag expression: the runtime's error at the cal
       build([{ method, args: ["@a and", () => undefined], location: at(4) }]),
     ).toThrow(
       refused(
-        `${method} can't be defined\nTag expression "@a and" could not be parsed because of syntax error: Expected operand.`,
+        `${method} can't be defined`,
         4,
-        method,
+        expect.stringContaining(
+          `Tag expression "@a and" could not be parsed because of syntax error: Expected operand.`,
+        ),
       ),
     );
   }
@@ -143,17 +165,21 @@ test("a parameter type's name taken (the project's twice, or cucumber's own): th
   });
   expect(() => build([type("color", 2), type("color", 3)])).toThrow(
     refused(
-      "defineParameterType can't be defined\nThere is already a parameter type with name color",
+      "defineParameterType can't be defined",
       3,
-      "defineParameterType",
+      expect.stringContaining(
+        "There is already a parameter type with name color",
+      ),
     ),
   );
   // Cucumber's own.
   expect(() => build([type("int", 5)])).toThrow(
     refused(
-      "defineParameterType can't be defined\nThere is already a parameter type with name int",
+      "defineParameterType can't be defined",
       5,
-      "defineParameterType",
+      expect.stringContaining(
+        "There is already a parameter type with name int",
+      ),
     ),
   );
 });
@@ -166,9 +192,9 @@ test("a parameter type cucumber refuses as it builds: the runtime's error at its
   });
   expect(() => build([type({ name: "color", regexp: /red/i }, 3)])).toThrow(
     refused(
-      "defineParameterType can't be defined\nParameterType Regexps can't use flag 'i'",
+      "defineParameterType can't be defined",
       3,
-      "defineParameterType",
+      expect.stringContaining("ParameterType Regexps can't use flag 'i'"),
     ),
   );
   expect(() =>
@@ -178,54 +204,198 @@ test("a parameter type cucumber refuses as it builds: the runtime's error at its
     ]),
   ).toThrow(
     refused(
-      "defineParameterType can't be defined\nThere can only be one preferential parameter type per regexp. The regexp /x/ is used for two preferential parameter types, {a} and {b}",
+      "defineParameterType can't be defined",
       5,
-      "defineParameterType",
+      expect.stringContaining(
+        "There can only be one preferential parameter type per regexp. The regexp /x/ is used for two preferential parameter types, {a} and {b}",
+      ),
     ),
   );
   // Not a string: cucumber's own TypeError, at the call.
   expect(() => build([type({ name: 5, regexp: /x/ }, 6)])).toThrow(
     refused(
-      "defineParameterType can't be defined\ntypeName.replace is not a function",
+      "defineParameterType can't be defined",
       6,
-      "defineParameterType",
+      expect.stringContaining("typeName.replace is not a function"),
     ),
   );
   // The anonymous one is cucumber's.
   expect(() => build([type({ name: "", regexp: /x/ }, 7)])).toThrow(
     refused(
-      "defineParameterType can't be defined\nThe anonymous parameter type has already been defined",
+      "defineParameterType can't be defined",
       7,
-      "defineParameterType",
+      expect.stringContaining(
+        "The anonymous parameter type has already been defined",
+      ),
     ),
   );
 });
 
-test("a host's `expressionOf`: each step's cucumber expression as the host reads it, a regular expression as it is", () => {
-  const { library } = buildSupportCode(
-    [
+describe("a host's own parameter types, as built-in as cucumber's", () => {
+  const story = {
+    method: "Given",
+    args: ["the {story} story", () => undefined],
+    location: at(1),
+  } satisfies SupportCall;
+  /** `calls` built with the host's `parameterTypes` (default: `{story}`, an alias of `{string}`). */
+  const withAliases = (
+    calls: SupportCall[],
+    parameterTypes: HostParameterType[] = [
       {
-        method: "Given",
-        args: ["the {story} story", () => undefined],
-        location: at(1),
-      },
-      {
-        method: "When",
-        args: [/^the (\w+) page$/, () => undefined],
-        location: at(2),
+        ...builtInParameterType("string"),
+        name: "story",
+        useForSnippets: false,
       },
     ],
-    {
+  ) =>
+    buildSupportCode(calls, {
       newId: IdGenerator.incrementing(),
-      expressionOf: (expression) => expression.replace("{story}", "{string}"),
-    },
-  );
-  expect(
-    library
-      .findAllStepsBy('the "Primary" story')
-      .map(({ args }) => args.map((arg) => arg.getValue(null))),
-  ).toEqual([["Primary"]]);
-  expect(library.findAllStepsBy("the home page")).toHaveLength(1);
+      parameterTypes,
+    });
+
+  test("a built-in type renamed: its match and value, the step's expression as written, no parameter type message", () => {
+    const { library } = withAliases([story]);
+    expect(
+      [
+        'the "Primary" story',
+        "the 'Big \\'one\\'' story",
+        "the Primary story",
+      ].map((text) =>
+        library
+          .findAllStepsBy(text)
+          .map(({ args }) => args.map((arg) => arg.getValue(null))),
+      ),
+    ).toEqual([[["Primary"]], [["Big 'one'"]], []]);
+    expect(
+      library
+        .toEnvelopes()
+        .flatMap(({ stepDefinition, parameterType }) =>
+          parameterType
+            ? ["a parameter type message"]
+            : stepDefinition
+              ? [stepDefinition.pattern.source]
+              : [],
+        ),
+    ).toEqual(["the {story} story"]);
+  });
+
+  test("not for snippets: the type's alone; for snippets: both, the alias first (cucumber sorts them by name)", () => {
+    const { library } = withAliases([]);
+    expect(
+      library
+        .getExpressionGenerator()
+        .generateExpressions('the "Primary" story')
+        .map(({ source }) => source),
+    ).toEqual(["the {string} story"]);
+    expect(
+      withAliases([], [{ ...builtInParameterType("string"), name: "story" }])
+        .library.getExpressionGenerator()
+        .generateExpressions('the "Primary" story')
+        .map(({ source }) => source),
+    ).toEqual(["the {story} story", "the {string} story"]);
+  });
+
+  test("a type of its own: cucumber's `defineParameterType` options, used as a built-in one", () => {
+    const { library } = withAliases(
+      [
+        {
+          method: "Given",
+          args: ["a {color} car", () => undefined],
+          location: at(1),
+        },
+      ],
+      [
+        {
+          name: "color",
+          regexp: /red|blue/,
+          transformer: (name) => name.toUpperCase(),
+        },
+      ],
+    );
+    expect(
+      library
+        .findAllStepsBy("a red car")
+        .map(({ args }) => args.map((arg) => arg.getValue(null))),
+    ).toEqual([["RED"]]);
+    expect(
+      library.toEnvelopes().filter(({ parameterType }) => parameterType),
+    ).toEqual([]);
+  });
+
+  test("the support code defining a type of its name: the user's error at the call, cucumber's its cause", () => {
+    let thrown: unknown;
+    try {
+      withAliases([
+        {
+          method: "defineParameterType",
+          args: [{ name: "story", regexp: /\w+/ }],
+          location: at(4),
+        },
+      ]);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(runtimeErrorKind(thrown)).toBe("user");
+    expect((thrown as Error).cause).toMatchObject({
+      message: "There is already a parameter type with name story",
+    });
+  });
+
+  test("an expression cucumber refuses: its error quotes it as written", () => {
+    let thrown: unknown;
+    try {
+      withAliases([
+        { ...story, args: ["the {story} story (", () => undefined] },
+      ]);
+    } catch (error) {
+      thrown = error;
+    }
+    expect((thrown as Error).cause).toMatchObject({
+      message: expect.stringContaining("the {story} story (\n") as string,
+    });
+  });
+
+  test("its cost, cucumber's own for {float} and {double}: a regular expression's group of the built-in type's pattern matches both, ambiguous", () => {
+    const { library } = withAliases([
+      {
+        method: "Given",
+        args: [
+          /^the ("([^"\\]*(\\.[^"\\]*)*)"|'([^'\\]*(\\.[^'\\]*)*)') page$/,
+          () => undefined,
+        ],
+        location: at(1),
+      },
+    ]);
+    expect(() => library.findAllStepsBy('the "home" page')).toThrow(
+      "matches multiple parameter types",
+    );
+  });
+
+  test("a host's mistake (a built-in type cucumber hasn't, a name cucumber refuses): a bug, the runtime's own error", () => {
+    for (const [mistake, message] of [
+      [
+        () => builtInParameterType("nope"),
+        "{nope} isn't one of cucumber's built-in parameter types",
+      ],
+      [
+        () =>
+          withAliases(
+            [],
+            [{ ...builtInParameterType("string"), name: "a(b)" }],
+          ),
+        "the host's parameter type {a(b)} can't be defined",
+      ],
+    ] as const) {
+      let thrown: unknown;
+      try {
+        mistake();
+      } catch (error) {
+        thrown = error;
+      }
+      expect(runtimeErrorKind(thrown)).toBe("internal");
+      expect((thrown as Error).message).toBe(message);
+    }
+  });
 });
 
 test("a step using a parameter type defined after it: matched (cucumber compiles the steps after every parameter type)", () => {
@@ -272,7 +442,7 @@ test("null options: the runtime's error, not a TypeError (cucumber's own check l
     ],
   ] as const) {
     expect(() => build([{ method, args: [...args], location: at(5) }])).toThrow(
-      refused(message, 5, method),
+      refused(message, 5),
     );
   }
 });
@@ -438,6 +608,29 @@ test('the definition function wrapper leaves the plugin\'s own definitions (`"@l
   ).toBe(code);
 });
 
+test("cucumber's API without the host's (`cucumber` off): a `\"@cucumber\"` call, a `setWorldConstructor` call, refused as the host's mistake, at the call", () => {
+  const calls: SupportCall[] = [
+    {
+      method: "Given",
+      args: ["a step", () => undefined],
+      convention: "@cucumber",
+    },
+    { method: "setWorldConstructor", args: [Date], convention: "@lotun" },
+  ];
+  for (const call of calls) {
+    expect(() => buildSupportCode([{ ...call, location: at(3) }])).toThrow(
+      expect.objectContaining({
+        name: "RuntimeError",
+        message: `${call.method} is cucumber's API, which the host doesn't give (no "@cucumber" environment) at features/steps.ts:3`,
+      }),
+    );
+  }
+  // A call of no convention: `"@lotun"`, built.
+  expect(() =>
+    buildSupportCode([{ method: "Given", args: ["a step", () => undefined] }]),
+  ).not.toThrow();
+});
+
 test("the World class", () => {
   class CustomWorld {
     readonly custom = true;
@@ -446,6 +639,18 @@ test("the World class", () => {
     { method: "setWorldConstructor", args: [CustomWorld] },
   ]);
   expect(support.World).toBe(CustomWorld);
+});
+
+test("the World's and the run context's functions (the host's `world` and `context` calls)", () => {
+  const makeWorld = () => ({});
+  const makeContext = () => ({});
+  const support = build([
+    { method: "world", args: [makeWorld], convention: "@lotun" },
+    { method: "context", args: [makeContext], convention: "@lotun" },
+  ]);
+  expect(support.makeWorld).toBe(makeWorld);
+  expect(support.makeContext).toBe(makeContext);
+  expect(build([]).makeContext).toBeUndefined();
 });
 
 test("a BeforeAll or AfterAll hook on the coordinator: refused, with what to use instead, at the call's location", () => {
@@ -462,7 +667,6 @@ test("a BeforeAll or AfterAll hook on the coordinator: refused, with what to use
       refused(
         `${method}({ on: "COORDINATOR" }) isn't supported, use Vitest's globalSetup for once-per-run setup`,
         4,
-        method,
       ),
     );
   }
@@ -475,9 +679,7 @@ test("a BeforeAll or AfterAll hook on the coordinator: refused, with what to use
         location: at(5),
       },
     ]),
-  ).toThrow(
-    refused('BeforeAll\'s on option can only be "WORKER"', 5, "BeforeAll"),
-  );
+  ).toThrow(refused('BeforeAll\'s on option can only be "WORKER"', 5));
   // A worker's hook, `on` given or left out (cucumber's default).
   expect(() =>
     build([
@@ -494,7 +696,6 @@ test("the methods the plugin doesn't support: refused, with what to use instead,
     refused(
       "setDefaultTimeout isn't supported, set Vitest's testTimeout and hookTimeout instead",
       3,
-      "setDefaultTimeout",
     ),
   );
   expect(() =>
@@ -509,24 +710,39 @@ test("the methods the plugin doesn't support: refused, with what to use instead,
     refused(
       "setParallelCanAssign isn't supported, Vitest decides which worker runs each feature file",
       6,
-      "setParallelCanAssign",
     ),
   );
 });
 
 test("a function the support code didn't define: the runtime's internal error, not a quiet fallback", () => {
   const support = build([]);
-  expect(() => support.definitionOf(() => undefined)).toThrow(
-    expect.objectContaining({
-      message: "a definition the support code didn't define",
-      kind: "internal",
-    }),
-  );
+  let thrown: unknown;
+  try {
+    support.definitionOf(() => undefined);
+  } catch (error) {
+    thrown = error;
+  }
+  expect(thrown).toMatchObject({
+    name: "RuntimeError",
+    message: "a definition the support code didn't define",
+  });
+  expect(runtimeErrorKind(thrown)).toBe("internal");
 });
 
-test("a refused call's error has the call's recorded stack (a host shows the call's frames)", () => {
-  const stack = "Error\n    at features/steps.ts:7:1";
+test("a refused call's error: the user's, its frames the call's recorded stack (a host shows the call's code), none without one", () => {
+  const stack =
+    "Error\n    at features/steps.ts:7:1\n    at features/index.ts:2:1";
+  let thrown: unknown;
+  try {
+    buildSupportCode([{ method: "Given", args: ["a step", 42], stack }]);
+  } catch (error) {
+    thrown = error;
+  }
+  expect(runtimeErrorKind(thrown)).toBe("user");
+  expect((thrown as Error).stack).toBe(
+    "Error: Given's second argument should be its options (an object) or its code (a function)\n    at features/steps.ts:7:1\n    at features/index.ts:2:1",
+  );
   expect(() =>
-    build([{ method: "Given", args: ["a step", 42], location: at(7), stack }]),
-  ).toThrow(expect.objectContaining({ callStack: stack }));
+    buildSupportCode([{ method: "Given", args: ["a step", 42] }]),
+  ).toThrow(expect.objectContaining({ stack: "" }));
 });

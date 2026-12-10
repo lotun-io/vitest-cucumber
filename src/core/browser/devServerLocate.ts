@@ -69,9 +69,8 @@ const moduleIdOf = async (vite: DevServer, file: string) => {
 /**
  * How a dev server maps `stacks`' frames (`parseStacktrace`'s options): each frame's module found
  * first (Vite's lookup is async, the parser's aren't), its source map then read as the parser asks.
- * Shared by the locator and the printer (`./devServerPrinter.ts`).
  */
-export const devServerFrames =
+const devServerFrames =
   (vite: DevServer) =>
   async (
     stacks: readonly string[],

@@ -1,8 +1,10 @@
 import { storyNameFromExport, toId } from "storybook/internal/csf";
 import { expect, test } from "vitest";
 import { planOf } from "../../../__tests__/planOf.ts";
+import { featurePlacesOf } from "../featurePlaces.ts";
 import { exportNameOf } from "../featureStories.ts";
 import { sameIdErrorsOf } from "../storyIds.ts";
+import { asLines } from "./located.ts";
 
 /**
  * The errors of `src/Cart.feature` (its Gherkin `source`): each pickle a story, exported by its
@@ -14,7 +16,7 @@ const errorsOf = (source: string, names?: string[]) => {
     throw new Error("no Gherkin");
   }
   return sameIdErrorsOf({
-    uri: "src/Cart.feature",
+    places: featurePlacesOf("/p/src/Cart.feature", gherkin.document),
     document: gherkin.document,
     metaId: "example-cart-feature-cart",
     stories: gherkin.pickles.map(({ name, location }, index) => {
@@ -26,7 +28,7 @@ const errorsOf = (source: string, names?: string[]) => {
       };
     }),
     ids: { toId, storyNameFromExport },
-  });
+  }).map(asLines("/p"));
 };
 
 test("stories with ids of their own: no error", () => {

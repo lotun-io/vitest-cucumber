@@ -50,7 +50,12 @@ const support = `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 export const support = defineSupport({
-  world: ({ parameters }: { parameters: { baseUrl: string } }) => ({ cart: [] as string[] }),
+  context: ({ parameters }: { parameters: { baseUrl: string } }) => ({
+    parameters,
+    db: undefined as string | undefined,
+  }),
+  // Its context typed by \`context\`'s return.
+  world: async (context) => ({ cart: [] as string[], url: context.parameters.baseUrl }),
   parameterTypes: {
     color: { regexp: /red|blue/, transformer: (_world, s) => s as "red" | "blue" },
   },
@@ -64,7 +69,7 @@ declare module "@lotun/vitest-cucumber" {
 `;
 
 describe("Register", () => {
-  test("the root's functions have the registered support's World, parameter types and parameters", () => {
+  test("the root's functions have the registered support's World, parameter types and run's context", () => {
     expect(
       typeErrors({
         "package.json": `{ "type": "module" }`,
@@ -78,9 +83,11 @@ Given("{int} {color} apples", (world, count, color) => {
 });
 After((world) => {
   world.cart.length = 0;
+  world.url.startsWith("http");
 });
-BeforeAll(({ parameters }) => {
-  parameters.baseUrl.startsWith("http");
+BeforeAll((context) => {
+  context.parameters.baseUrl.startsWith("http");
+  context.db = "up";
 });
 `,
       }),
@@ -113,7 +120,7 @@ BeforeAll(({ parameters }) => {
     ]);
   });
 
-  test("nothing registered: the World and the parameters are unknown, the built-in types typed", () => {
+  test("nothing registered: the World and the run's context are unknown, the built-in types typed", () => {
     expect(
       typeErrors({
         "package.json": `{ "type": "module" }`,
@@ -124,11 +131,33 @@ Given("{int} apples", (world, count) => {
   count.toFixed();
   world.cart.push("apple");
 });
-BeforeAll(({ parameters }) => {
-  parameters.baseUrl;
+BeforeAll((context) => {
+  context.parameters;
 });
 `,
       }),
     ).toEqual(["steps.ts(6): TS18046", "steps.ts(9): TS18046"]);
+  });
+
+  test("without `context` and `world`: both `undefined`", () => {
+    expect(
+      typeErrors({
+        "package.json": `{ "type": "module" }`,
+        "steps.ts": `
+import { defineSupport } from "@lotun/vitest-cucumber";
+
+const { BeforeAll, Given } = defineSupport();
+
+Given("an apple", (world) => {
+  const none: undefined = world;
+  world.cart;
+});
+BeforeAll((context) => {
+  const none: undefined = context;
+  context.parameters;
+});
+`,
+      }),
+    ).toEqual(["steps.ts(8): TS18048", "steps.ts(12): TS18048"]);
   });
 });

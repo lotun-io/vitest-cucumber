@@ -1,11 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { project } from "./_meta.ts";
+import { linksError, project } from "./_meta.ts";
 
 /** The error features/broken.feature fails with. */
-const error = `[@lotun/storybook-cucumber] feature file can't be linked to stories
+const error = `${linksError}
   - the scenario "No story" names no story, add a story step (a story of the stories file, or "default" for its meta)
-    features/broken.feature:6`;
+    features/broken.feature:6:3`;
 
 export default testCase({
   name: "a scenario naming no story fails its feature at the scenario, the others running",
@@ -32,8 +32,11 @@ Feature: Button
   }),
   expect: [
     expect.vitest(
-      expect.fileError("features/broken.feature", error),
       expect.tests({ "Button > Primary": { state: "passed", line: 6 } }),
+      expect.fileError("features/broken.feature", linksError),
+      expect.output(`Error: the scenario "No story" names no story, add a story step (a story of the stories file, or "default" for its meta)
+ ❯ features/broken.feature:6:3
+`),
     ),
     expect.storybook.build(expect.buildFailed(error)),
   ],

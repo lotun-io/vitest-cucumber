@@ -10,8 +10,9 @@
 import type { Pickle } from "@cucumber/messages";
 import { describe, inject } from "vitest";
 import type { Feature } from "../../types/feature.ts";
-import { pluginError, shownError } from "../../utils/errors.ts";
+import { pluginError } from "../../utils/errors.ts";
 import { thrownFor } from "../errors/serializedErrors.ts";
+import { shownError } from "../errors/shownError.ts";
 import type { Host } from "../platform/host.ts";
 import { outcomeOf } from "../scenario/outcome.ts";
 import {

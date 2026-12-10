@@ -2,9 +2,9 @@
 // `processError`, which builds the diff from its `expected` and `actual`, makes them text, and
 // returns its `serializeValue` copy, changing the error it's given. So the host throws its own
 // copies, made first: Vitest changes those, the user's errors never touched. Each copy:
-// - the copy: `copyOf` (`../../utils/errorTree.ts`, the text printers' too): an assertion's
+// - the copy: `copyOf` (`../../utils/errorTree.ts`, main's text printer's too): an assertion's
 //   `expected` and `actual` the originals (Vitest's diff the one it would make), one with its diff
-//   (made in Storybook's page, `./diffs.ts`) without them; its AggregateErrors told by the
+//   (Storybook's instrumented `expect` made it) without them; its AggregateErrors told by the
 //   originals (one with its own `toJSON` is copied from what that returns: not spread);
 // - a scenario step's error: its step's line as the first frame of its copy's stack (`./stacks.ts`);
 // - a user's AggregateError, at any depth (a member's, a cause's), spread as Vitest's runner
@@ -38,7 +38,10 @@ export interface Failure {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
-/** `copy` with `frame` as its stack's first frame (a copy whose stack is text; once per copy). */
+/**
+ * `copy` with `frame` as its stack's first frame (a copy whose stack is text, not a place's parsed
+ * frames, `stacks`, which Vitest reads instead; once per copy).
+ */
 const withFrame = (
   copy: unknown,
   frame: StepFrame | undefined,
@@ -48,7 +51,8 @@ const withFrame = (
     frame &&
     isObject(copy) &&
     !framed.has(copy) &&
-    typeof copy.stack === "string"
+    typeof copy.stack === "string" &&
+    !("stacks" in copy)
   ) {
     framed.add(copy);
     copy.stack = withStepFrame(copy.stack, frame);

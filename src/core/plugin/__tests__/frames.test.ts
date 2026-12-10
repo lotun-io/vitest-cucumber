@@ -133,28 +133,4 @@ describe("frameFilterOf (each error's frames, in order, as Vitest asks)", () => 
     });
     expect(kept(filter, [user("/p/helper.ts"), internal])).toEqual([internal]);
   });
-
-  test("`ignored`: a library's frames left out wherever they are, `backtrace` or not, before the user's `onStackTrace`; the cut starts after them", () => {
-    const library = user("/p/node_modules/lib/dist/index.js");
-    const asked: string[] = [];
-    const filter = frameFilterOf({
-      onStackTrace: (_error, { file }) => {
-        asked.push(file);
-      },
-      backtrace: false,
-      ignored: [/[\\/]lib[\\/]dist[\\/]/],
-    });
-    expect(
-      kept(filter, [library, user("/p/steps.ts"), library, internal]),
-    ).toEqual([user("/p/steps.ts")]);
-    expect(asked).toEqual(["/p/steps.ts", internal.file]);
-    const full = frameFilterOf({
-      backtrace: true,
-      ignored: [/[\\/]lib[\\/]dist[\\/]/],
-    });
-    expect(kept(full, [library, user("/p/steps.ts"), internal])).toEqual([
-      user("/p/steps.ts"),
-      internal,
-    ]);
-  });
 });

@@ -3,7 +3,7 @@
 // (`./vitest/storyHost.ts`) runs a step's code as a step of the story (`aroundStep`: Storybook's
 // Interactions panel). One instance per page: every import resolves to this file. Browser-safe.
 
-import { copyOf, shownFailure } from "@lotun/vitest-cucumber/internal/platform";
+import { shownFailure } from "@lotun/vitest-cucumber/internal/platform";
 
 /** Storybook's `mount`: renders the story (the renderer's arguments, e.g. React's element, or none). */
 type StoryMount = (...args: unknown[]) => Promise<unknown>;
@@ -16,6 +16,10 @@ export interface StoryContextLike {
   mount?: StoryMount;
   /** Storybook's abort of the play (the story torn down, remounted, or hot updated while it plays). */
   abortSignal?: AbortSignal;
+  /** The story's id. */
+  id?: string;
+  /** The story's parameters: whether Storybook logs its play's error (`throwPlayFunctionExceptions`). */
+  parameters?: { throwPlayFunctionExceptions?: boolean };
 }
 
 /** A story's play: its context, and whether a newer play superseded it (`superseded`). */
@@ -95,23 +99,39 @@ const storyStepOf = (play: Play | undefined) => {
 };
 
 /**
- * What Storybook's `step` gets for a step's error `error`: its copy (`copyOf`, the one every printer
- * prints from) as an `Error` (the instrumenter handles nothing else). Never the error itself: at
- * each instrumented call the instrumenter runs `processError` on an `AssertionError` (its diff and
- * its values' text written on it, its cause replaced by a copy) and writes a nested step's `callId`
- * on any error, and the error is still the run's failure (a story test's host copies it after:
- * Vitest's diff, with the project's `test.diff`). On the copy it diffs the original values (the
- * copy's), or keeps a diff Storybook's `expect` made, the copy then without the values it would
- * diff again (`Expected: "3"`).
+ * What Storybook's `step` gets for `error`: a copy if it's an `AssertionError`, the error itself
+ * otherwise. Storybook's instrumenter runs `processError` in place on an `AssertionError` at each
+ * instrumented call it passes (its diff, its values as text, each cause the same and replaced by a
+ * copy), Storybook's `expect` already one: a second pass diffs the text (`Expected: "3"`), and the
+ * error is still the run's failure, which the hosts show (a story test's diff Vitest's, from the
+ * values; the preview's console the error as thrown). The copy has the error's prototype (its
+ * `name`, `instanceof Error`) and own properties (a nested call's `callId`, non-enumerable: the
+ * Interactions panel shows the error on that call's row), its `stack` by value (V8's and Firefox's
+ * answer only on the error itself), no `cause` (the panel shows none; the pass would walk the
+ * error's own). Every other error is never written on (only read), and copied it could break: a
+ * `DOMException`'s `name` and `message` are getters that work only on the error itself.
  */
-const stepError = (error: object): Error =>
-  Object.assign(new Error(), copyOf(error).copy);
+const stepErrorOf = (error: object): object => {
+  if (Reflect.get(error, "name") !== "AssertionError") {
+    return error;
+  }
+  const { cause, stack, ...descriptors } =
+    Object.getOwnPropertyDescriptors(error);
+  return Object.create(Object.getPrototypeOf(error) as object | null, {
+    ...descriptors,
+    stack: {
+      value: Reflect.get(error, "stack"),
+      configurable: true,
+      writable: true,
+    },
+  }) as object;
+};
 
 /**
  * A step's code, as a step of the running story (the runtime's `aroundTestStep`): the Interactions
  * panel shows the Gherkin step, its own interactions nested in it, failed if its code failed (its
  * error as the plugin shows it, `shownFailure`, thrown in the story's step, which marks it; the
- * runtime has its outcome already), as its copy (`stepError`: the error itself untouched).
+ * runtime has its outcome already), as `stepErrorOf` gives it: the error stays as its code threw it.
  * Storybook's instrumented `step` doesn't give back its function's result: it's kept here.
  */
 export const aroundStep = async <T extends { failure?: { value: unknown } }>(
@@ -131,7 +151,7 @@ export const aroundStep = async <T extends { failure?: { value: unknown } }>(
       if (outcome.failure) {
         // The error the plugin shows: Storybook's instrumenter marks a step failed only for an
         // Error (`throw "boom"` would leave it active).
-        throw stepError(shownFailure(outcome.failure.value, { text: label }));
+        throw stepErrorOf(shownFailure(outcome.failure.value, { text: label }));
       }
     });
   } catch (error) {
@@ -140,6 +160,17 @@ export const aroundStep = async <T extends { failure?: { value: unknown } }>(
     }
   }
   return once();
+};
+
+/**
+ * Adds a step labelled `label` that failed with `error` to the running story (a failure outside
+ * the scenario's steps: the preview's BeforeAll hooks', which no story's step ran), as a step's code
+ * failing (`aroundStep`: Storybook's `step` gets the error, an `AssertionError` as a copy). The Interactions
+ * panel then shows it on that step's row, an `AssertionError` too, whose play's error Storybook
+ * hides.
+ */
+export const failedStep = async (label: string, error: unknown) => {
+  await aroundStep(label, () => Promise.resolve({ failure: { value: error } }));
 };
 
 /**

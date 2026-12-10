@@ -8,3 +8,7 @@ export default meta({
 
 // Its cases' project: the `storybook` topic's (its support code, Storybook steps, button and stories).
 export { project } from "../storybook/_meta.ts";
+
+/** The head of a feature's links' error: a list, each broken link a member at its place. */
+export const linksError =
+  "[@lotun/storybook-cucumber] feature file can't be linked to stories";

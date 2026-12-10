@@ -8,7 +8,10 @@ export default testCase({
     `
 import { After, AfterAll, AfterStep, Before, BeforeAll, BeforeStep, log } from "./api.ts";
 
-BeforeAll(({ parameters }) => log(\`BeforeAll 1 \${JSON.stringify(parameters)}\`));
+BeforeAll((context) => {
+  log(\`BeforeAll 1 \${JSON.stringify(context)}\`);
+  context.opened.push("db");
+});
 BeforeAll(() => log("BeforeAll 2"));
 Before((world, { pickle }) => {
   world.name = pickle.name;
@@ -23,7 +26,7 @@ AfterStep((_world, { pickleStep, result }) =>
 AfterStep(() => log("AfterStep 2"));
 After((world, { result }) => log(\`After 1 \${world.name} \${String(result?.status)}\`));
 After(() => log("After 2"));
-AfterAll(() => log("AfterAll 1"));
+AfterAll((context) => log(\`AfterAll 1 \${context.opened.join()}\`));
 AfterAll(() => log("AfterAll 2"));
 `,
     {
@@ -45,7 +48,7 @@ Feature: Order
       expect.written(
         "log.txt",
         `
-BeforeAll 1 {}
+BeforeAll 1 {"parameters":{},"opened":[]}
 BeforeAll 2
 Before 1 One
 Before 2 One
@@ -71,7 +74,7 @@ AfterStep 1 step c PASSED
 After 2
 After 1 Two PASSED
 AfterAll 2
-AfterAll 1
+AfterAll 1 db
 `,
       ),
     ),
@@ -89,7 +92,7 @@ AfterAll 1
       expect.written(
         "log.txt",
         `
-BeforeAll 1 {}
+BeforeAll 1 {"parameters":{},"opened":[]}
 BeforeAll 2
 Before 1 One
 Before 2 One

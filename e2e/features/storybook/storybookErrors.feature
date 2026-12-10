@@ -77,10 +77,29 @@ Feature: Storybook errors
     Then the file "features/ambiguous.feature" fails with:
       """
       [@lotun/storybook-cucumber] feature file can't be linked to stories
-        - the step "the "Primary" story" matches 2 Storybook steps, word them so it matches one
-          features/steps/more.ts:3
-          features/steps/storybook.ts:4
-          features/ambiguous.feature:7
+      """
+    And the output has:
+      """
+      AggregateError: the step "the "Primary" story" matches 2 Storybook steps, word them so it matches one
+      Caused by: 
+        Error: Given("the {storybook:story} {word}")
+        Error: Given("the {storybook:story} story")
+        Error: Given the "Primary" story
+      """
+    And the output has:
+      """
+      Error: Given("the {storybook:story} {word}")
+       ❯ features/steps/more.ts:3:1
+      """
+    And the output has:
+      """
+      Error: Given("the {storybook:story} story")
+       ❯ features/steps/storybook.ts:4:1
+      """
+    And the output has:
+      """
+      Error: Given the "Primary" story
+       ❯ features/ambiguous.feature:7:5
       """
 
   Scenario: a Storybook step using a parameter type of the project's fails every feature at its definition
@@ -114,14 +133,15 @@ Feature: Storybook errors
     Then the file "features/button.feature" fails with:
       """
       [@lotun/storybook-cucumber] feature file can't be linked to stories
-        - the Storybook step "the {color} {storybook:story} story" uses {color}, a Storybook step can only use cucumber's built-in parameter types beside its placeholder ({string}, {int}, {word}, …)
-          features/steps/colors.ts:3
       """
     And the file "features/other.feature" fails with:
       """
       [@lotun/storybook-cucumber] feature file can't be linked to stories
-        - the Storybook step "the {color} {storybook:story} story" uses {color}, a Storybook step can only use cucumber's built-in parameter types beside its placeholder ({string}, {int}, {word}, …)
-          features/steps/colors.ts:3
+      """
+    And the output has:
+      """
+      Error: the Storybook step "the {color} {storybook:story} story" uses {color}, a Storybook step can only use cucumber's built-in parameter types beside its placeholder ({string}, {int}, {word}, …)
+       ❯ features/steps/colors.ts:3:1
       """
 
   Scenario: a stories file that doesn't exist fails its feature at the stories file step
@@ -140,8 +160,11 @@ Feature: Storybook errors
     Then the file "features/gone.feature" fails with:
       """
       [@lotun/storybook-cucumber] feature file can't be linked to stories
-        - the stories file "./Gone.stories.ts" doesn't exist (looked for features/Gone.stories.ts)
-          features/gone.feature:4
+      """
+    And the output has:
+      """
+      Error: the stories file "./Gone.stories.ts" doesn't exist (looked for features/Gone.stories.ts)
+       ❯ features/gone.feature:4:5
       """
 
   Scenario: a scenario naming no story fails its feature at the scenario, the others running
@@ -167,15 +190,18 @@ Feature: Storybook errors
           Then the button says "Primary"
       """
     When I run Vitest in storybook mode
-    Then the file "features/broken.feature" fails with:
-      """
-      [@lotun/storybook-cucumber] feature file can't be linked to stories
-        - the scenario "No story" names no story, add a story step (a story of the stories file, or "default" for its meta)
-          features/broken.feature:6
-      """
-    And the tests are:
+    Then the tests are:
       | TEST             | STATE  | LINE |
       | Button > Primary | passed |    6 |
+    And the file "features/broken.feature" fails with:
+      """
+      [@lotun/storybook-cucumber] feature file can't be linked to stories
+      """
+    And the output has:
+      """
+      Error: the scenario "No story" names no story, add a story step (a story of the stories file, or "default" for its meta)
+       ❯ features/broken.feature:6:3
+      """
 
   Scenario: a stories file Storybook can't read as one fails its feature at the stories file step
     Given the file "src/NoMeta.stories.ts":
@@ -196,8 +222,46 @@ Feature: Storybook errors
     Then the file "features/noMeta.feature" fails with:
       """
       [@lotun/storybook-cucumber] feature file can't be linked to stories
-        - src/NoMeta.stories.ts can't be read as a stories file (CSF: missing default export src/NoMeta.stories.ts (line 1, col 0))
-          features/noMeta.feature:4
+      """
+    And the output has:
+      """
+      Error: src/NoMeta.stories.ts can't be read as a stories file (CSF: missing default export src/NoMeta.stories.ts (line 1, col 0))
+       ❯ features/noMeta.feature:4:5
+      """
+
+  Scenario: a Storybook step cucumber refuses fails every feature at its definition, cucumber's error quoting it as written
+    Given the file "features/steps/more.ts":
+      """ts
+      import { Given } from "../support/api.ts";
+      
+      Given("the {storybook:story} story (", () => {});
+      """
+    And the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Primary
+          Given the "Primary" story
+      """
+    When I run Vitest in storybook mode
+    Then the file "features/button.feature" fails with:
+      """
+      [@lotun/storybook-cucumber] feature file can't be linked to stories
+      """
+    And the output has:
+      """
+      Error: Given can't be defined
+       ❯ features/steps/more.ts:3:1
+      
+      Caused by: Error: This Cucumber Expression has a problem at column 29:
+      
+      the {storybook:story} story (
+                                  ^
+      The '(' does not have a matching ')'.
+      If you did not intend to use optional text you can use '\(' to escape the optional text
       """
 
   Scenario: two features on one stories file whose names give one id fail both, each naming the other
@@ -225,16 +289,34 @@ Feature: Storybook errors
     Then the file "features/cart.feature" fails with:
       """
       [@lotun/storybook-cucumber] feature file can't be linked to stories
-        - src/Button.stories.ts already has a feature named "Feature: cart!", rename one of them (story id "button-feature-cart", Storybook's ids ignore case and punctuation)
-          features/other.feature:1
-          features/cart.feature:1
       """
     And the file "features/other.feature" fails with:
       """
       [@lotun/storybook-cucumber] feature file can't be linked to stories
-        - src/Button.stories.ts already has a feature named "Feature: Cart", rename one of them (story id "button-feature-cart", Storybook's ids ignore case and punctuation)
-          features/cart.feature:1
-          features/other.feature:1
+      """
+    And the output has:
+      """
+      AggregateError: src/Button.stories.ts already has a feature named "Feature: cart!", rename one of them (story id "button-feature-cart", Storybook's ids ignore case and punctuation)
+      Caused by: 
+        Error: Feature: cart!
+        Error: Feature: Cart
+      """
+    And the output has:
+      """
+      AggregateError: src/Button.stories.ts already has a feature named "Feature: Cart", rename one of them (story id "button-feature-cart", Storybook's ids ignore case and punctuation)
+      Caused by: 
+        Error: Feature: Cart
+        Error: Feature: cart!
+      """
+    And the output has:
+      """
+      Error: Feature: cart!
+       ❯ features/other.feature:1:1
+      """
+    And the output has:
+      """
+      Error: Feature: Cart
+       ❯ features/cart.feature:1:1
       """
 
   Scenario: two scenarios whose names give one story id fail their feature at both
@@ -255,9 +337,23 @@ Feature: Storybook errors
     Then the file "features/requests.feature" fails with:
       """
       [@lotun/storybook-cucumber] feature file has scenarios with the same story id
-        - Scenario: "HTTP request" and Scenario: "Http request!" have the same story id "button-feature-requests--http-request", rename one of them
-          features/requests.feature:6
-          features/requests.feature:9
+      """
+    And the output has:
+      """
+      AggregateError: Scenario: "HTTP request" and Scenario: "Http request!" have the same story id "button-feature-requests--http-request", rename one of them
+      Caused by: 
+        Error: Scenario: "HTTP request"
+        Error: Scenario: "Http request!"
+      """
+    And the output has:
+      """
+      Error: Scenario: "HTTP request"
+       ❯ features/requests.feature:6:3
+      """
+    And the output has:
+      """
+      Error: Scenario: "Http request!"
+       ❯ features/requests.feature:9:3
       """
 
   Scenario: a story its stories file doesn't have fails its feature at the story step, naming the ones it has
@@ -276,8 +372,11 @@ Feature: Storybook errors
     Then the file "features/typo.feature" fails with:
       """
       [@lotun/storybook-cucumber] feature file can't be linked to stories
-        - src/Button.stories.ts has no story "Primery" (it has Primary, Secondary)
-          features/typo.feature:7
+      """
+    And the output has:
+      """
+      Error: src/Button.stories.ts has no story "Primery" (it has Primary, Secondary)
+       ❯ features/typo.feature:7:5
       """
 
   Scenario: a support file the addon can't parse fails every feature at the file
@@ -301,8 +400,11 @@ Feature: Storybook errors
     Then the file "features/button.feature" fails with:
       """
       [@lotun/storybook-cucumber] feature file can't be linked to stories
-        - the support file can't be parsed (Expected `}` but found `EOF`)
-          features/steps/broken.ts:4
+      """
+    And the output has:
+      """
+      Error: the support file can't be parsed (Expected `}` but found `EOF`)
+       ❯ features/steps/broken.ts:4:1
       """
 
   Scenario: a stories file without a title Storybook's stories globs don't match fails its feature at the stories file step
@@ -331,6 +433,9 @@ Feature: Storybook errors
     Then the file "features/untitled.feature" fails with:
       """
       [@lotun/storybook-cucumber] feature file can't be linked to stories
-        - src/Untitled.stories.ts has no title, give its meta a "title" or match the file with a pattern in Storybook's "stories"
-          features/untitled.feature:4
+      """
+    And the output has:
+      """
+      Error: src/Untitled.stories.ts has no title, give its meta a "title" or match the file with a pattern in Storybook's "stories"
+       ❯ features/untitled.feature:4:5
       """

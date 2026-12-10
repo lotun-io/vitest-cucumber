@@ -18,7 +18,6 @@ describe("a feature's stories module after the addon's transform: its Vitest imp
     const result = vitestFromFeature({
       code: generated,
       file: "/p/Login.feature",
-      uri: "Login.feature",
       featureModule,
       testUtils,
       lines: 3,
@@ -44,7 +43,6 @@ describe("a feature's stories module after the addon's transform: its Vitest imp
       vitestFromFeature({
         code: "export const LogIn = {};",
         file: "/p/Login.feature",
-        uri: "Login.feature",
         featureModule,
         testUtils,
         lines: 2,
@@ -57,15 +55,16 @@ describe("a feature's stories module after the addon's transform: its Vitest imp
       vitestFromFeature({
         code: `import { testStory } from "${testUtils}";`,
         file: "/p/Login.feature",
-        uri: "Login.feature",
         featureModule,
         testUtils,
         lines: 1,
       }),
     ).toThrow(
-      new Error(
-        "[@lotun/storybook-cucumber] Storybook's story tests aren't written as the addon expects, your Storybook may be newer than the addon supports (no `test` imported from \"vitest\")\n  Login.feature",
-      ),
+      expect.objectContaining({
+        message:
+          "[@lotun/storybook-cucumber] Storybook's story tests aren't written as the addon expects, your Storybook may be newer than the addon supports (no `test` imported from \"vitest\")",
+        stacks: [{ method: "", file: "/p/Login.feature", line: 1, column: 1 }],
+      }),
     );
   });
 });

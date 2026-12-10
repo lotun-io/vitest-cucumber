@@ -13,6 +13,7 @@ import path from "node:path";
 import { slash } from "../../utils/slash.ts";
 import type { Located } from "../utils/errors.ts";
 import type { FeatureLinks, ScenarioLink } from "./featureLinks.ts";
+import type { FeaturePlaces } from "./featurePlaces.ts";
 import { type StoriesOf, storiesOfFile } from "./storiesFile.ts";
 import type { AutoTitleOf } from "./storiesTitle.ts";
 
@@ -29,16 +30,18 @@ export type LinkedFeature =
     }
   | { errors: Located[] };
 
-/** Another feature file on the same stories file whose label gives the same id: its path, its label, its line. */
+/** Another feature file on the same stories file whose label gives the same id: its path, its label, its place. */
 export interface SameLabel {
   file: string;
   label: string;
-  /** Its `Feature:` line. */
+  /** Its `Feature:` line and column. */
   line: number;
+  column: number;
 }
 
 /**
- * A linked feature file (`uri`, its path from `root`; `linked`, its links: `./featureLinks.ts`'s,
+ * A linked feature file (`places`, its places: each error's;
+ * `linked`, its links: `./featureLinks.ts`'s,
  * with the Storybook steps' own errors, `stepErrors`), checked against its stories file's stories
  * as Storybook reads them (`storiesOf`): its stories file, its stories, its title (the stories
  * file's own, else Storybook's automatic one, `autoTitleOf`) and the scenarios that run on them;
@@ -47,8 +50,8 @@ export interface SameLabel {
  * `idOf`, Storybook's `sanitize`: the error names the id).
  */
 export const linkedFeatureOf = async ({
-  uri,
   featureLine,
+  places: { positionOf, placeOf },
   root,
   linked,
   stepErrors,
@@ -58,9 +61,9 @@ export const linkedFeatureOf = async ({
   storiesOf = storiesOfFile,
   idOf,
 }: {
-  uri: string;
   /** Its `Feature:` line. */
   featureLine: number;
+  places: FeaturePlaces;
   root: string;
   linked: FeatureLinks;
   stepErrors: readonly Located[];
@@ -100,12 +103,12 @@ export const linkedFeatureOf = async ({
     return [
       {
         message: `${storiesUri} already has a feature named ${theirs.map((other) => `"${other}"`).join(" and ")}, rename one of them${details.length > 0 ? ` (${details.join(", ")})` : ""}`,
-        at: [
-          ...sameLabel.map(
-            ({ file, line }) =>
-              `${slash(path.relative(root, file))}:${String(line)}`,
-          ),
-          `${uri}:${String(featureLine)}`,
+        places: [
+          ...sameLabel.map(({ file, label: theirLabel, line, column }) => ({
+            what: theirLabel,
+            position: { file, line, column },
+          })),
+          placeOf(featureLine),
         ],
       },
     ];
@@ -117,8 +120,8 @@ export const linkedFeatureOf = async ({
   ): LinkedFeature => ({
     errors: [...errors, ...more, ...takenOf(title)],
   });
-  /** Where the feature names its stories file: its stories file step's line. */
-  const at = `${uri}:${String(linked.storiesLine)}`;
+  /** Where the feature names its stories file: its stories file step's. */
+  const at = positionOf(linked.storiesLine ?? featureLine);
   // A file that isn't a stories file (a step naming a component, a folder), or a broken one: the
   // feature's error, not the reader's own (Storybook's parser's, Node's: no feature named).
   let stories;
@@ -135,7 +138,7 @@ export const linkedFeatureOf = async ({
       .split("\n");
     return stopped(undefined, {
       message: `${storiesUri} can't be read as a stories file (${reason})`,
-      at: [at],
+      at,
     });
   }
   // The title its scenarios are listed under: the stories file's.
@@ -147,7 +150,7 @@ export const linkedFeatureOf = async ({
       ? [
           {
             message: `${storiesUri} has no title, give its meta a "title" or match the file with a pattern in Storybook's "stories"`,
-            at: [at],
+            at,
           },
         ]
       : []),
@@ -156,7 +159,7 @@ export const linkedFeatureOf = async ({
         ? [
             {
               message: `${storiesUri} has no story "${exportName}" (it has ${stories.exports.join(", ") || "none"})`,
-              at: [`${uri}:${String(storyLine)}`],
+              at: positionOf(storyLine),
             },
           ]
         : [],

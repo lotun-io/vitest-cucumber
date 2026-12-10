@@ -22,7 +22,6 @@ export {
 export const Status = TestStepResultStatus;
 
 export type {
-  Context,
   Outcome,
   ParameterTypeDefinition,
   Register,

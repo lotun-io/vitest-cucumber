@@ -368,7 +368,7 @@ Feature: Errors
       Caused by: Error: why outer
       """
 
-  Scenario: a feature file that doesn't parse is its error: every parse error at its place, no frame
+  Scenario: a feature file that doesn't parse is its error, a list without a frame, each parse error a member at its place
     Given the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
@@ -416,10 +416,21 @@ Feature: Errors
     And the file "features/broken.feature" fails with:
       """
       [@lotun/vitest-cucumber] features/broken.feature can't be parsed
-        - expected: #EOF, #TableRow, #DocStringSeparator, #StepLine, #TagLine, #ExamplesLine, #ScenarioLine, #RuleLine, #Comment, #Empty, got 'Whne I add 2 apples'
-          features/broken.feature:5:5
-        - expected: #EOF, #TableRow, #DocStringSeparator, #StepLine, #TagLine, #ExamplesLine, #ScenarioLine, #RuleLine, #Comment, #Empty, got 'Thne the total is 3'
-          features/broken.feature:9:5
+      """
+    And the output has:
+      """
+      Error: expected: #EOF, #TableRow, #DocStringSeparator, #StepLine, #TagLine, #ExamplesLine, #ScenarioLine, #RuleLine, #Comment, #Empty, got 'Whne I add 2 apples'
+       ❯ features/broken.feature:5:5
+      """
+    And the output has:
+      """
+            5|     Whne I add 2 apples
+             |     ^
+      """
+    And the output has:
+      """
+      Error: expected: #EOF, #TableRow, #DocStringSeparator, #StepLine, #TagLine, #ExamplesLine, #ScenarioLine, #RuleLine, #Comment, #Empty, got 'Thne the total is 3'
+       ❯ features/broken.feature:9:5
       """
     And the output doesn't have:
       """

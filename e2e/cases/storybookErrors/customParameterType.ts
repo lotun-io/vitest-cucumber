@@ -1,11 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { project } from "./_meta.ts";
+import { linksError, project } from "./_meta.ts";
 
 /** The error every feature fails with: the definition's. */
-const error = `[@lotun/storybook-cucumber] feature file can't be linked to stories
+const error = `${linksError}
   - the Storybook step "the {color} {storybook:story} story" uses {color}, a Storybook step can only use cucumber's built-in parameter types beside its placeholder ({string}, {int}, {word}, …)
-    features/steps/colors.ts:3`;
+    features/steps/colors.ts:3:1`;
 
 export default testCase({
   name: "a Storybook step using a parameter type of the project's fails every feature at its definition",
@@ -36,8 +36,11 @@ Feature: Other
   }),
   expect: [
     expect.vitest(
-      expect.fileError("features/button.feature", error),
-      expect.fileError("features/other.feature", error),
+      expect.fileError("features/button.feature", linksError),
+      expect.fileError("features/other.feature", linksError),
+      expect.output(`Error: the Storybook step "the {color} {storybook:story} story" uses {color}, a Storybook step can only use cucumber's built-in parameter types beside its placeholder ({string}, {int}, {word}, …)
+ ❯ features/steps/colors.ts:3:1
+`),
     ),
     expect.storybook.build(expect.buildFailed(error)),
   ],

@@ -1,6 +1,7 @@
-// A World's `attach`, `log` and `link`: cucumber's attachment manager, which the runtime gives each
-// test case's World (`../runner/testCaseRunner.ts`: it emits each attachment as cucumber's message,
-// only while a step or hook runs). Anywhere: no `Buffer`, no `node:stream`.
+// The samples' World's `attach`, `log` and `link` (`managerOf`, cucumber's API's `attachments`,
+// `./runSample.ts`): cucumber's attachment manager, on the runtime's `record` (which emits each
+// attachment as cucumber's message, only while a step or hook runs:
+// `../src/runner/testCaseRunner.ts`). No `Buffer`, no `node:stream`.
 //
 // A copy of cucumber 13.3.0's `lib/runtime/attachment_manager/index.ts` (its `value_checker`'s
 // `doesNotHaveValue` as `== null`), its branches on the standard types: text (binary data as a
@@ -11,9 +12,19 @@
 // copied, not completed in place.
 import { AttachmentContentEncoding } from "@cucumber/messages";
 import type {
-  AttachmentStream,
-  ICreateAttachmentOptions,
-} from "../types/world.ts";
+  RecordAttachment,
+  WorldAttachments,
+} from "../src/types/cucumber.ts";
+
+/** An attachment's media type and file name. */
+interface ICreateAttachmentOptions {
+  mediaType: string;
+  fileName?: string;
+}
+
+/** A stream of chunks: a web `ReadableStream`, or any async iterable (a Node `Readable` is one). */
+type AttachmentStream =
+  ReadableStream<Uint8Array | string> | AsyncIterable<Uint8Array | string>;
 
 const BASE64 = AttachmentContentEncoding.BASE64;
 const IDENTITY = AttachmentContentEncoding.IDENTITY;
@@ -209,3 +220,20 @@ function normaliseOptions(
   }
   return { ...mediaTypeOrOptions };
 }
+
+/** A World's attachment functions, cucumber's, recording each attachment with `record`. */
+export const managerOf = (record: RecordAttachment): WorldAttachments => {
+  const manager = new AttachmentManager(({ data, media, fileName }) => {
+    record({
+      body: data,
+      contentEncoding: media.encoding,
+      mediaType: media.contentType,
+      ...(fileName !== undefined && { fileName }),
+    });
+  });
+  return {
+    attach: manager.create.bind(manager),
+    log: manager.log.bind(manager),
+    link: manager.link.bind(manager),
+  };
+};

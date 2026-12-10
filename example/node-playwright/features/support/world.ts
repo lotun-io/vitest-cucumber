@@ -1,11 +1,11 @@
-import { AfterAll, BeforeAll, defineSupport } from "@lotun/vitest-cucumber";
-import { type Browser, chromium } from "@playwright/test";
+import { AfterAll, defineSupport } from "@lotun/vitest-cucumber";
+import { chromium } from "@playwright/test";
 
-let browser: Browser;
-
-/** Each scenario's World: a context and page of its own, in the browser the worker's scenarios share. */
 export const support = defineSupport({
-  world: async () => {
+  // The run's context: one browser for the worker's scenarios.
+  context: async () => ({ browser: await chromium.launch({ headless: true }) }),
+  // Each scenario's World: a browser context and page of its own, in that browser.
+  world: async ({ browser }) => {
     const context = await browser.newContext();
     return { context, page: await context.newPage() };
   },
@@ -18,11 +18,6 @@ declare module "@lotun/vitest-cucumber" {
   }
 }
 
-// One browser for the worker's scenarios.
-BeforeAll(async () => {
-  browser = await chromium.launch({ headless: true });
-});
-
-AfterAll(async () => {
+AfterAll(async ({ browser }) => {
   await browser.close();
 });

@@ -1,6 +1,7 @@
 // The types of `@lotun/vitest-cucumber`'s support code API (`defineSupport`). Strongly typed: a step's
-// arguments from its cucumber expression, the World from `world`'s return, each parameter type's
-// from its transformer; whatever can't be known is `unknown`. Checked in `tmp/api-types/` (the
+// arguments from its cucumber expression, the run's context from `context`'s return, the World from
+// `world`'s (each `undefined` without its function), each parameter type's from its transformer;
+// whatever can't be known is `unknown`. Checked in `tmp/api-types/` (the
 // spikes of 2026-12-02; `notes/rewrite.md`). Anywhere.
 import type {
   GherkinDocument,
@@ -114,11 +115,6 @@ export interface StepHookParameter {
   testStepId: string;
 }
 
-/** What `BeforeAll` and `AfterAll` get: no World (they're no scenario's), the run's parameters. */
-export interface Context<Parameters = unknown> {
-  readonly parameters: Parameters;
-}
-
 export interface ScenarioHookOptions {
   name?: string;
   /** A Vitest tag expression (`@smoke && !@slow`). */
@@ -143,9 +139,8 @@ export type StepHookCode<W> = (
   world: W,
   parameter: StepHookParameter,
 ) => Outcome | Promise<Outcome>;
-export type RunHookCode<Parameters> = (
-  context: Context<Parameters>,
-) => void | Promise<void>;
+/** A `BeforeAll` or `AfterAll` hook's code: no World (they're no scenario's), the run's context. */
+export type RunHookCode<C> = (context: C) => void | Promise<void>;
 
 export interface DefineScenarioHook<W> {
   (code: ScenarioHookCode<W>): void;
@@ -160,9 +155,9 @@ export interface DefineStepHook<W> {
   /** `tags`: a Vitest tag expression (`@smoke && !@slow`). */
   (tagsOrOptions: string | StepHookOptions, code: StepHookCode<W>): void;
 }
-export interface DefineRunHook<Parameters> {
-  (code: RunHookCode<Parameters>): void;
-  (options: RunHookOptions, code: RunHookCode<Parameters>): void;
+export interface DefineRunHook<C> {
+  (code: RunHookCode<C>): void;
+  (options: RunHookOptions, code: RunHookCode<C>): void;
 }
 
 // Declared only (no value): an API's World and parameter types, which TypeScript then compares as
@@ -172,9 +167,9 @@ declare const parameterTypesType: unique symbol;
 
 /**
  * A project's support code methods (`defineSupport`'s): its World `W`, its parameter types `P`
- * (name → argument type), its run's parameters.
+ * (name → argument type), its run's context `C`.
  */
-export interface SupportOf<W, P = Record<never, never>, Parameters = unknown> {
+export interface SupportOf<W, P = Record<never, never>, C = unknown> {
   readonly [worldType]?: W;
   readonly [parameterTypesType]?: P;
   Given: DefineStep<W, P>;
@@ -184,8 +179,8 @@ export interface SupportOf<W, P = Record<never, never>, Parameters = unknown> {
   After: DefineScenarioHook<W>;
   BeforeStep: DefineStepHook<W>;
   AfterStep: DefineStepHook<W>;
-  BeforeAll: DefineRunHook<Parameters>;
-  AfterAll: DefineRunHook<Parameters>;
+  BeforeAll: DefineRunHook<C>;
+  AfterAll: DefineRunHook<C>;
 }
 
 export interface ParameterTypeDefinition<W, T> {
@@ -215,26 +210,35 @@ export type ParameterTypesOf<D> = {
     : string;
 };
 
-/** What a step package's methods need of the project's: its World, its parameter types. */
+/** What a step package's methods need of the project's: its World, its parameter types, its run's context. */
 export interface SupportTypes {
   world: unknown;
   parameterTypes?: Record<string, ParameterTypeDefinition<never, unknown>>;
+  /** The run's context, its `BeforeAll` and `AfterAll` hooks' (none: `unknown`). */
+  context?: unknown;
 }
 
-/** Support code methods, by what they need: `Support<{ world: { cart: Cart }; parameterTypes: typeof types }>`. */
+/**
+ * Support code methods, by what they need:
+ * `Support<{ world: { cart: Cart }; parameterTypes: typeof types; context: { db: Db } }>`.
+ */
 export type Support<T extends SupportTypes> = SupportOf<
   T["world"],
   T["parameterTypes"] extends object
     ? ParameterTypesOf<T["parameterTypes"]>
-    : Record<never, never>
+    : Record<never, never>,
+  T extends { context: infer C } ? C : unknown
 >;
 
-export interface SupportOptions<Parameters, W, P> {
+export interface SupportOptions<Parameters, C, W, P> {
   /**
-   * Makes each scenario's World, given the run's parameters alone. Without it, the World is
-   * `unknown`.
+   * Makes the run's context, once per run (a worker's, a page's), given the run's world
+   * parameters: what every `BeforeAll` and `AfterAll` hook and `world` get, one object for the run.
+   * Without it, the context is `undefined`.
    */
-  world?: (options: { parameters: Parameters }) => W | Promise<W>;
+  context?: (options: { parameters: Parameters }) => C | Promise<C>;
+  /** Makes each scenario's World, given the run's context. Without it, the World is `undefined`. */
+  world?: (context: NoInfer<Awaited<C>>) => W | Promise<W>;
   /** The parameter types, each a transformer's result (the World from `world`). */
   parameterTypes?: ParameterTypeDefinitions<NoInfer<Awaited<W>>, P>;
 }
@@ -260,7 +264,7 @@ export type DefinedParameterTypes<D> = {
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Register {}
 
-/** The registered support's type, else a World and parameters `unknown`, no parameter types. */
+/** The registered support's type, else a World and a context `unknown`, no parameter types. */
 export type Registered = Register extends {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   support: infer S extends SupportOf<any, any, any>;

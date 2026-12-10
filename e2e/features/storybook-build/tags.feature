@@ -57,7 +57,7 @@ Feature: Tags
       | empty-feature-tagged--a-rule-in-a-rule    | passed | dev, test, @feature, @rule, @scenario           | ✓ Then a step passes |
       | empty-feature-tagged--a-rule-an-outline-1 | passed | dev, test, @feature, @rule, @outline, @examples | ✓ Then a step passes |
 
-  Scenario: a hook's tag expression Vitest can't parse is its definition's error, its feature file's, at the call
+  Scenario: a hook's tag expression Vitest can't parse is its definition's error, its feature file's, at the call, the parser's error its cause
     Given the file "features/support/hooks.ts":
       """ts
       import { Before } from "./api.ts";
@@ -73,8 +73,8 @@ Feature: Tags
       """
     When I build its Storybook
     Then its stories show:
-      | STORY                    | STATUS | STEPS | ERROR                                                                                                                     |
-      | empty-feature-hooks--any | failed |       | [@lotun/vitest-cucumber] Before can't be defined\n  Invalid tags expression: unexpected end of expression in "@smoke and" |
+      | STORY                    | STATUS | STEPS | ERROR                                            |
+      | empty-feature-hooks--any | failed |       | [@lotun/vitest-cucumber] Before can't be defined |
 
   Scenario: a hook's tags are a Vitest tag expression
     Given the file "features/support/hooks.ts":

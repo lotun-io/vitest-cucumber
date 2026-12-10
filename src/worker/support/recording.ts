@@ -81,6 +81,8 @@ interface RecordedAs {
   convention?: Convention;
   /** The library's folder (absolute, with `/`): its frames aren't the call's place. */
   library?: string;
+  /** What the user called, where it isn't the method (`SupportCall["label"]`). */
+  label?: string;
 }
 
 /**
@@ -93,7 +95,7 @@ export const record = (
   args: unknown[],
   // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
   below: Function,
-  { convention = "@lotun", library }: RecordedAs = {},
+  { convention = "@lotun", library, label }: RecordedAs = {},
 ) => {
   if (!current) {
     throw callError(
@@ -104,7 +106,13 @@ export const record = (
   const stack = library
     ? withoutLibraryFrames(callStackBelow(below), `${library}/`)
     : callStackBelow(below);
-  current.calls.push({ method, args, convention, stack });
+  current.calls.push({
+    method,
+    args,
+    convention,
+    stack,
+    ...(label !== undefined && { label }),
+  });
 };
 
 /** Records a `defineSupport` call, made below `below` (where the user called it). */

@@ -10,15 +10,12 @@
 // pre-bundled at startup, the plugin and the addon never, one copy of each module; the support
 // files named to Vite's scanner, the `import` globs from the project's root, Storybook's Vite root
 // being its own: `./rootedGlob.ts`), the plugin's and the addon's folders served. In `storybook dev`,
-// the page's support code calls located and its errors printed by the dev server
-// (`../../worker/preview/devServer.ts`). Main
-// only.
+// the page's support code calls located by the dev server (`../../worker/preview/devServer.ts`).
+// Main only.
 import {
   browserDependencies,
   browserExcluded,
   devServerLocate,
-  devServerPrinter,
-  frameFilterOf,
   pluginRoot,
 } from "@lotun/vitest-cucumber/internal/core";
 import type { Plugin, ViteDevServer } from "vite";
@@ -41,7 +38,6 @@ import {
 import { isFeatureFile } from "../utils/featureFile.ts";
 import { ownRoot } from "../utils/ownModule.ts";
 import { rootedGlob } from "./rootedGlob.ts";
-import { storybookFrames } from "./storybookFrames.ts";
 import {
   isPreviewSupport,
   mayBePreviewSupport,
@@ -110,25 +106,10 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
       }
     },
     // `storybook dev`: the page's support code calls located with the served modules' source maps
-    // (the plugin's `devServerLocate`), and its errors' details printed by Vitest's printer, their
-    // frames mapped the same way and cut as story tests' (the plugin's `devServerPrinter`, given a
-    // story-test project's `onStackTrace`).
+    // (the plugin's `devServerLocate`).
     configureServer: (server) => {
       const locate = devServerLocate(server, root);
       answerPage(server, "locate", ({ stacks }) => locate(stacks));
-      const print = devServerPrinter(server, {
-        root,
-        // A story-test project's: the plugin's cut (`createPlugin`'s, the addon's folder internal),
-        // Storybook's frames left out first, as addon-vitest's plugin leaves them out.
-        onStackTrace: frameFilterOf({
-          backtrace: configuration.backtrace,
-          ownFolders: [ownRoot],
-          ignored: storybookFrames,
-        }),
-      });
-      answerPage(server, "print", ({ error, codeFrame }) =>
-        print(error, { codeFrame }),
-      );
     },
     async resolveId(source, importer) {
       const featureModule = featureModuleIdOf(source);

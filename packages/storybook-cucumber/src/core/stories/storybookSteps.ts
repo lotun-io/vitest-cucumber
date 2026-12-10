@@ -1,7 +1,7 @@
 // Storybook: the steps that link a scenario to a story, found in the support code without running it.
 // A user words them in their own step definitions, with the plugin's placeholders
-// (`../../../utils/storybookPlaceholders.ts`: `{string}` as cucumber matches it, in Storybook's
-// hosts; node and browser mode keep them as written):
+// (`../../../utils/storybookPlaceholders.ts`: aliases of `{string}` in Storybook's hosts; node
+// and browser mode define none):
 //
 //   Given("the {storybook:story} story", (_story: string) => {});
 //   Given("the unmounted {storybook:storyUnmounted} story", (_story: string) => {});
@@ -13,15 +13,16 @@
 // `defineStep(`, with TypeScript's type arguments or not: `Given<StoryWorld>(`), so it's found in
 // each support file's syntax tree (`oxc-parser`, Vite 8's parser: TypeScript and JSX by the file's
 // extension; a comment is no code, an old copy commented out no step cucumber defines; a file it
-// can't parse is the features' error), its value is the literal's, and it's compiled as
-// Storybook's hosts define it (its
-// placeholder `{string}`) with cucumber's built-in parameter types, matching a step's text exactly
-// as cucumber will. A Storybook step has one of the plugin's placeholders, once; another parameter
+// can't parse is the features' error), its value is the literal's, and it's compiled as written
+// with the types Storybook's hosts have (cucumber's built-in ones, the placeholders their aliases
+// of `{string}`), matching a step's text exactly as cucumber will, and refused as cucumber refuses
+// it there (its error quoting the expression as written). A Storybook step has one of the plugin's placeholders, once; another parameter
 // type in it (the user's own) is an error: main doesn't know its pattern.
+import { CucumberExpression } from "@cucumber/cucumber-expressions";
 import {
-  CucumberExpression,
-  ParameterTypeRegistry,
-} from "@cucumber/cucumber-expressions";
+  createParameterTypeRegistry,
+  type Position,
+} from "@lotun/vitest-cucumber/internal/core";
 import {
   type BindingPattern,
   type CallExpression,
@@ -30,17 +31,16 @@ import {
   type PropertyKey,
   Visitor,
 } from "oxc-parser";
-import { cucumberExpressionReason } from "../../utils/cucumberExpressionReason.ts";
 import {
   hasStorybookPlaceholder,
   parameterNamesOf,
-  storybookExpressionOf,
+  storybookParameterTypes,
   storybookPlaceholders,
 } from "../../utils/storybookPlaceholders.ts";
-import type { Located } from "../utils/errors.ts";
+import { type Located, type Place, withoutFrames } from "../utils/errors.ts";
 
-/** Where something is: `file:line`. */
-type At = string;
+/** Where something is: a support file's position (its path absolute). */
+type At = Position;
 
 /**
  * A Storybook step's expression, as found in a support file: its definition's method (`Given`, …,
@@ -54,8 +54,8 @@ type FoundExpression =
 
 /** What a step's text links: a story (and whether it's unmounted), a stories file. */
 export interface StepLink {
-  /** The matching definition's location. */
-  at: At;
+  /** The matching definition: what it is (`Given("the {storybook:story} story")`), its position. */
+  place: Place;
   exportName?: string;
   unmounted: boolean;
   storiesFile?: string;
@@ -146,14 +146,22 @@ const expressionOf = (
 };
 
 /**
- * The Storybook steps' expressions in support file `file` (its path from the project's root: each
- * place's; its `code`), each at its definition's line; a file that can't be parsed: its first error alone. A definition is called by its name, or
- * by the one the file gives it as it imports or destructures it, from any module (`import { Given
- * as Step }`, `const { Given: Step } = require(…)`): the file's names, its scopes aside.
+ * The Storybook steps' expressions in support file `file` (its absolute path: each place's; its
+ * `code`), each at its definition's position; a file that can't be parsed: its first error alone. A
+ * definition is called by its name, or by the one the file gives it as it imports or destructures
+ * it, from any module (`import { Given as Step }`, `const { Given: Step } = require(…)`): the
+ * file's names, its scopes aside.
  */
 export const scanSupportCode = (code: string, file: string) => {
-  const lineOf = (offset: number) =>
-    `${file}:${String(code.slice(0, offset).split("\n").length)}`;
+  /** Offset `offset`'s position: its line and column (1-based). */
+  const lineOf = (offset: number): At => {
+    const lines = code.slice(0, offset).split("\n");
+    return {
+      file,
+      line: lines.length,
+      column: (lines.at(-1)?.length ?? 0) + 1,
+    };
+  };
   const { program, errors } = parseSync(file, code);
   const [error] = errors;
   if (error) {
@@ -209,11 +217,12 @@ type Scan = ReturnType<typeof scanSupportCode>;
  * can't be read, or uses a parameter type other than cucumber's built-in ones).
  */
 export const storybookStepsOf = (scans: Scan[]) => {
-  const registry = new ParameterTypeRegistry();
+  // Storybook's hosts' registry, the runtime's own: cucumber's types, the placeholders aliases.
+  const registry = createParameterTypeRegistry(storybookParameterTypes);
   const errors: Located[] = [];
   /** Each Storybook step: its expression as Storybook's hosts define it, its placeholder's kind and place among its parameters. */
   const expressions: {
-    at: At;
+    place: Place;
     expression: CucumberExpression;
     kind: keyof typeof storybookPlaceholders;
     index: number;
@@ -223,14 +232,14 @@ export const storybookStepsOf = (scans: Scan[]) => {
     if ("unparsable" in found) {
       errors.push({
         message: `the support file can't be parsed (${found.unparsable})`,
-        at: [at],
+        at,
       });
       continue;
     }
     if ("unreadable" in found) {
       errors.push({
         message: `the Storybook step ${found.unreadable} can't be read, write its expression as a plain string`,
-        at: [at],
+        at,
       });
       continue;
     }
@@ -240,7 +249,7 @@ export const storybookStepsOf = (scans: Scan[]) => {
     if (used.length > 1) {
       errors.push({
         message: `the Storybook step "${source}" has ${String(used.length)} placeholders (${used.map((name) => `{${name}}`).join(", ")}), keep one`,
-        at: [at],
+        at,
       });
       continue;
     }
@@ -250,27 +259,26 @@ export const storybookStepsOf = (scans: Scan[]) => {
     if (unknown.length > 0) {
       errors.push({
         message: `the Storybook step "${source}" uses ${unknown.map((name) => `{${name}}`).join(", ")}, a Storybook step can only use cucumber's built-in parameter types beside its placeholder ({string}, {int}, {word}, …)`,
-        at: [at],
+        at,
       });
       continue;
     }
     const index = names.findIndex((name) => kinds.has(name));
     let expression;
     try {
-      expression = new CucumberExpression(
-        storybookExpressionOf(source),
-        registry,
-      );
+      expression = new CucumberExpression(source, registry);
     } catch (error) {
       errors.push({
-        // Cucumber's refusal, worded as the runtime's (`../../../worker/runner/supportCode.ts`).
-        message: `${method} can't be defined (${cucumberExpressionReason(error)})`,
-        at: [at],
+        // Worded as the runtime's refusal, cucumber's error its cause without its frames
+        // (cucumber-expressions' own: the place is the definition's).
+        message: `${method} can't be defined`,
+        at,
+        cause: withoutFrames(error),
       });
       continue;
     }
     expressions.push({
-      at,
+      place: { what: `${method}(${JSON.stringify(source)})`, position: at },
       expression,
       kind: kinds.get(names[index] ?? "") ?? "story",
       index,
@@ -288,14 +296,19 @@ export const storybookStepsOf = (scans: Scan[]) => {
             : found.unparsable,
       ),
     /**
-     * Where each one is, in order (`file:line`: a Storybook step's, a support file's that can't be
-     * parsed): only a feature's error shows them.
+     * Where each one is, in order (`file:line:column`: a Storybook step's, a support file's that
+     * can't be parsed): only a feature's error shows them.
      */
-    places: scans.flat().map(({ at }) => at),
+    places: scans
+      .flat()
+      .map(
+        ({ at: { file, line, column } }) =>
+          `${file}:${String(line)}:${String(column)}`,
+      ),
     errors,
     /** The Storybook steps `text` matches, each with what it links. */
     match: (text: string): StepLink[] =>
-      expressions.flatMap(({ at, expression, kind, index }) => {
+      expressions.flatMap(({ place, expression, kind, index }) => {
         const args = expression.match(text);
         if (!args) {
           return [];
@@ -304,7 +317,7 @@ export const storybookStepsOf = (scans: Scan[]) => {
         const value = String(args[index]?.getValue(undefined) ?? "");
         return [
           {
-            at,
+            place,
             unmounted: kind === "storyUnmounted",
             ...(kind === "storiesFile"
               ? { storiesFile: value }

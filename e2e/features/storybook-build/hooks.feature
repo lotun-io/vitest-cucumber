@@ -10,7 +10,10 @@ Feature: Hooks
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
-        defineSupport({ world: () => ({ name: "" }) });
+        defineSupport({
+          context: ({ parameters }) => ({ parameters, opened: [] as string[] }),
+          world: () => ({ name: "" }),
+        });
       
       export { log } from "./log.ts";
       """
@@ -154,9 +157,9 @@ Feature: Hooks
       """
     When I build its Storybook
     Then its stories show:
-      | STORY                  | STATUS | STEPS | ERROR       |
-      | empty-feature-run--one | failed |       | no database |
-      | empty-feature-run--two | failed |       | no database |
+      | STORY                  | STATUS | STEPS       | ERROR       |
+      | empty-feature-run--one | failed | ✗ BeforeAll | no database |
+      | empty-feature-run--two | failed | ✗ BeforeAll | no database |
     And the file "log.txt" is:
       """
       BeforeAll
@@ -207,7 +210,10 @@ Feature: Hooks
       """ts
       import { After, AfterAll, AfterStep, Before, BeforeAll, BeforeStep, log } from "./api.ts";
       
-      BeforeAll(({ parameters }) => log(`BeforeAll 1 ${JSON.stringify(parameters)}`));
+      BeforeAll((context) => {
+        log(`BeforeAll 1 ${JSON.stringify(context)}`);
+        context.opened.push("db");
+      });
       BeforeAll(() => log("BeforeAll 2"));
       Before((world, { pickle }) => {
         world.name = pickle.name;
@@ -222,7 +228,7 @@ Feature: Hooks
       AfterStep(() => log("AfterStep 2"));
       After((world, { result }) => log(`After 1 ${world.name} ${String(result?.status)}`));
       After(() => log("After 2"));
-      AfterAll(() => log("AfterAll 1"));
+      AfterAll((context) => log(`AfterAll 1 ${context.opened.join()}`));
       AfterAll(() => log("AfterAll 2"));
       """
     And the file "features/order.feature":
@@ -244,7 +250,7 @@ Feature: Hooks
       | empty-feature-order--two | passed | ✓ Given step c |
     And the file "log.txt" is:
       """
-      BeforeAll 1 {}
+      BeforeAll 1 {"parameters":{},"opened":[]}
       BeforeAll 2
       Before 1 One
       Before 2 One

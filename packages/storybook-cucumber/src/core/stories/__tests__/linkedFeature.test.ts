@@ -5,12 +5,10 @@ import { sanitize } from "storybook/internal/csf";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { planOf } from "../../../__tests__/planOf.ts";
 import { featureLinksOf } from "../featureLinks.ts";
-import {
-  type LinkedFeature,
-  linkedFeatureOf,
-  type SameLabel,
-} from "../linkedFeature.ts";
+import { featurePlacesOf } from "../featurePlaces.ts";
+import { linkedFeatureOf, type SameLabel } from "../linkedFeature.ts";
 import { storybookStepsOfFiles } from "../supportSteps.ts";
+import { asLines } from "./located.ts";
 
 let root: string;
 
@@ -44,11 +42,11 @@ afterEach(() => {
 });
 
 /** What stops a linked feature (none: it's linked). */
-const errorsOf = (linked: LinkedFeature) =>
+const errorsOf = (linked: Awaited<ReturnType<typeof linkedOf>>) =>
   "errors" in linked ? linked.errors : [];
 
 /** A linked feature's link (one that's stopped: its errors thrown). */
-const linkOf = (linked: LinkedFeature) => {
+const linkOf = (linked: Awaited<ReturnType<typeof linkedOf>>) => {
   if ("errors" in linked) {
     throw new Error(linked.errors.map(({ message }) => message).join("\n"));
   }
@@ -64,20 +62,19 @@ const linkedOf = async (
   uri: string,
   lines: string[],
   autoTitle?: string,
-  sameLabel: SameLabel[] = [],
+  sameLabel: Omit<SameLabel, "column">[] = [],
 ) => {
   write({ [uri]: lines.join("\n") });
   const { gherkin } = planOf(lines.join("\n"), uri);
   if (!gherkin) {
     throw new Error("no Gherkin");
   }
-  const steps = await storybookStepsOfFiles(
-    [path.join(root, "steps/stories.ts")],
-    root,
-  );
-  return linkedFeatureOf({
-    uri,
+  const steps = await storybookStepsOfFiles([
+    path.join(root, "steps/stories.ts"),
+  ]);
+  const linked = await linkedFeatureOf({
     featureLine: gherkin.document.feature?.location.line ?? 1,
+    places: featurePlacesOf(path.join(root, uri), gherkin.document),
     root,
     linked: featureLinksOf({
       feature: path.join(root, uri),
@@ -88,10 +85,14 @@ const linkedOf = async (
     }),
     stepErrors: steps.errors,
     label: "Its label",
-    sameLabel,
+    sameLabel: sameLabel.map((other) => ({ ...other, column: 1 })),
     autoTitleOf: () => Promise.resolve(autoTitle),
     idOf: sanitize,
   });
+  // Its errors' places as lines (`./located.ts`).
+  return "errors" in linked
+    ? { errors: linked.errors.map(asLines(root)) }
+    : linked;
 };
 
 describe("a feature file, linked to its stories file", () => {

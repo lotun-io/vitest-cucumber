@@ -10,7 +10,10 @@
 // only reports and unhandled errors, not a play that threw), missing if it didn't load, its top-level
 // steps (the instrumenter's `call` events, each call's last state: each Gherkin step, as the
 // Interactions panel lists them), its errors' messages (a missing or timed-out story's: the page's
-// `console.error`s, where Storybook writes a module's error as it fails to load). Measured before choosing it (`notes/packages.md`, "reading
+// `console.error`s, where Storybook writes a module's error as it fails to load), and its console:
+// its groups and errors, each error read in the page (`linesOf`: its header and its causes'), as
+// the addon logs a failure (`packages/storybook-cucumber/src/worker/preview/consoleGroups.ts`).
+// Measured before choosing it (`notes/packages.md`, "reading
 // without the UI"): 400 story reads, 8 pages at once beside 8 busy processes, every one the same.
 // One page per case, on the e2e run's Chromium (`../../utils/browsers.ts`); the case's folder this
 // worker's (`./harness.ts`' `folderOf`), made again for each case.
@@ -18,8 +21,9 @@ import { execFile } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
-import { type Browser, chromium } from "playwright";
+import { type Browser, chromium, type ConsoleMessage } from "playwright";
 import { preview } from "vite";
 import { inject } from "vitest";
 import type {} from "../../utils/browsers.ts";
@@ -63,6 +67,11 @@ export interface StoryResult {
    * page's `console.error`s as it was read (each its first line: an error's own, its stack left out).
    */
   errors: string[];
+  /**
+   * Its console from its selection to its end: a group `▼ <label>`, what's in it two spaces deeper;
+   * an error its header (`Name: <first line>`), each cause's under it (`Caused by: …`).
+   */
+  console: string[];
 }
 
 /** What a build gives: the built feature stories' results by story id, what the build printed. */
@@ -90,6 +99,9 @@ export const closePreviewBrowser = async () => {
  * `TEST`, `NODE_ENV`, and the Vite env's `MODE`, `DEV`, `PROD`, `SSR`, `BASE_URL`), as a user's
  * `storybook build` has it: the addon's preset tells story tests from Storybook's own preview by
  * `VITEST`, and with it the build makes story tests' modules (all of Vitest in the preview).
+ * While this repository's coverage collects its subprocesses' (`NODE_V8_COVERAGE`, set as the
+ * worker's coverage starts), the repository's TypeScript loaded as Node loads it, not by
+ * Storybook's own hook (`../../utils/sourceLoader.ts`): its counts on the right lines.
  */
 const buildEnv = () => ({
   ...Object.fromEntries(
@@ -108,6 +120,14 @@ const buildEnv = () => ({
     ),
   ),
   STORYBOOK_DISABLE_TELEMETRY: "1",
+  ...(process.env.NODE_V8_COVERAGE && {
+    NODE_OPTIONS: [
+      process.env.NODE_OPTIONS,
+      `--import=${pathToFileURL(path.join(repository, "e2e/utils/sourceLoader.ts")).href}`,
+    ]
+      .filter(Boolean)
+      .join(" "),
+  }),
 });
 
 /** Runs `storybook build` in `dir`: what it printed; throws `BuildFailed` if it failed. */
@@ -205,6 +225,87 @@ const messagesOf = ({ args: [first] }: RecordedEvent): string[] =>
           : JSON.stringify(first),
       ];
 
+/**
+ * In the page: a value the console got, as the console check writes it: an error its header, then
+ * each cause's (`Caused by: `, a chain cut where it repeats); anything else as text.
+ */
+const linesOf = (value: unknown): string[] => {
+  const headerOf = (error: Error) => {
+    const message = String(error.message).split("\n", 1)[0] ?? "";
+    return message === "" ? error.name : `${error.name}: ${message}`;
+  };
+  if (!(value instanceof Error)) {
+    return [String(value)];
+  }
+  const lines = [headerOf(value)];
+  const seen = new Set<unknown>([value]);
+  for (
+    let cause: unknown = value.cause;
+    cause !== undefined && !seen.has(cause);
+    cause = cause instanceof Error ? cause.cause : undefined
+  ) {
+    seen.add(cause);
+    lines.push(
+      `Caused by: ${cause instanceof Error ? headerOf(cause) : String(cause)}`,
+    );
+  }
+  return lines;
+};
+
+/** A console message as the console check reads it: a group's start, its end, an error. */
+type ConsoleEntry =
+  { kind: "group" | "error"; lines: string[] } | { kind: "end" };
+
+/** `message` as the console check reads it (its value read in the page), if it's one it reads. */
+const consoleEntryOf = (
+  message: ConsoleMessage,
+): Promise<ConsoleEntry | undefined> => {
+  const type = message.type();
+  if (type === "endGroup") {
+    return Promise.resolve({ kind: "end" });
+  }
+  const kind =
+    type === "error"
+      ? "error"
+      : type === "startGroup" || type === "startGroupCollapsed"
+        ? "group"
+        : undefined;
+  if (!kind) {
+    return Promise.resolve(undefined);
+  }
+  const [value] = message.args();
+  return (
+    value
+      ? value.evaluate(linesOf).catch(() => [message.text()])
+      : Promise.resolve([message.text()])
+  ).then((lines) => ({ kind, lines }));
+};
+
+/** Console entries as `StoryResult`'s `console` writes them. */
+const consoleLines = (entries: readonly (ConsoleEntry | undefined)[]) => {
+  const lines: string[] = [];
+  let depth = 0;
+  for (const entry of entries) {
+    if (!entry) {
+      continue;
+    }
+    if (entry.kind === "end") {
+      depth = Math.max(0, depth - 1);
+      continue;
+    }
+    const indent = "  ".repeat(depth);
+    const [first = "", ...rest] = entry.lines;
+    lines.push(
+      `${indent}${entry.kind === "group" ? "▼ " : ""}${first}`,
+      ...rest.map((line) => `${indent}  ${line}`),
+    );
+    if (entry.kind === "group") {
+      depth += 1;
+    }
+  }
+  return lines;
+};
+
 /** An instrumenter call as its `call` event gives it. */
 interface Call {
   id: string;
@@ -242,6 +343,7 @@ const resultOf = (
   end: End | undefined,
   consoleErrors: readonly string[],
   tags: string[],
+  console: string[],
 ): StoryResult => {
   const calls = new Map<string, Call>();
   for (const event of events) {
@@ -267,6 +369,7 @@ const resultOf = (
       tags,
       steps,
       errors: [...reported, ...consoleErrors],
+      console,
     };
   }
   const last = events.at(-1)?.args[0] as { status?: string } | undefined;
@@ -276,6 +379,7 @@ const resultOf = (
     tags,
     steps,
     errors: reported,
+    console,
   };
 };
 
@@ -311,14 +415,17 @@ const readStories = async (dir: string) => {
     const port = typeof address === "object" && address ? address.port : 0;
     const page = await context.newPage();
     const consoleErrors: string[] = [];
+    const consoleEntries: Promise<ConsoleEntry | undefined>[] = [];
     page.on("console", (message) => {
       if (message.type() === "error") {
         consoleErrors.push(message.text().split("\n", 1)[0] ?? "");
       }
+      consoleEntries.push(consoleEntryOf(message));
     });
     await page.addInitScript(recorder);
     for (const [position, { id, tags }] of ids.entries()) {
       const errorsFrom = consoleErrors.length;
+      const entriesFrom = consoleEntries.length;
       const from =
         position === 0
           ? 0
@@ -377,6 +484,8 @@ const readStories = async (dir: string) => {
         : -1;
       const endEvent = last === -1 ? undefined : events[last];
       const end = endEvent && endOf(endEvent, id);
+      // The page's console messages up to its events' read (Playwright gives them in order).
+      const entries = await Promise.all(consoleEntries.slice(entriesFrom));
       stories.set(
         id,
         resultOf(
@@ -385,6 +494,7 @@ const readStories = async (dir: string) => {
           end,
           consoleErrors.slice(errorsFrom),
           tags,
+          consoleLines(entries),
         ),
       );
     }

@@ -1,11 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { project } from "./_meta.ts";
+import { linksError, project } from "./_meta.ts";
 
 /** The error features/button.feature fails with. */
-const error = `[@lotun/storybook-cucumber] feature file can't be linked to stories
+const error = `${linksError}
   - the support file can't be parsed (Expected \`}\` but found \`EOF\`)
-    features/steps/broken.ts:4`;
+    features/steps/broken.ts:4:1`;
 
 export default testCase({
   name: "a support file the addon can't parse fails every feature at the file",
@@ -26,7 +26,12 @@ Feature: Button
 `,
   }),
   expect: [
-    expect.vitest(expect.fileError("features/button.feature", error)),
+    expect.vitest(
+      expect.fileError("features/button.feature", linksError),
+      expect.output(`Error: the support file can't be parsed (Expected \`}\` but found \`EOF\`)
+ ❯ features/steps/broken.ts:4:1
+`),
+    ),
     expect.storybook.build(expect.buildFailed(error)),
   ],
 });

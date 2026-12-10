@@ -19,10 +19,8 @@ import {
   type FeatureTest,
   type PluginExtension,
 } from "@lotun/vitest-cucumber/internal/core";
-import path from "node:path";
 import type { Plugin } from "vitest/config";
 import { packageName } from "../../utils/packageName.ts";
-import { slash } from "../../utils/slash.ts";
 import { cucumberOptionsOf, type PresetOptions } from "../project.ts";
 import {
   featureModule,
@@ -89,7 +87,6 @@ const storyTestsExtension = (options: PresetOptions): PluginExtension => ({
         return vitestFromFeature({
           code,
           file: id,
-          uri: slash(path.relative(root(), id)),
           featureModule: featureModuleOf(id),
           testUtils,
           lines: lines.get(id) ?? 0,

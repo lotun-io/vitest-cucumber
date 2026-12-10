@@ -63,30 +63,23 @@ export const isPluginFile = (
 export type FrameFilter = NonNullable<TestProject["config"]["onStackTrace"]>;
 
 /**
- * The project's `onStackTrace`: a library's frames left out first, wherever they are (`ignored`,
- * `backtrace` or not: Storybook's, where no Storybook Vitest plugin leaves them out), then the
- * user's own (`onStackTrace`: its `false` leaves a frame out), then, unless `backtrace`, ours (a
- * plugin built on this one's own folders, `ownFolders`, the plugin's too). Vitest asks frame by frame, in order,
- * once per error, so each error has a state: `open` (only the user's frames so far), `cut` (past
- * the first internal one, or a feature file's below the first), `keep` (its first frame was
- * internal); an ignored frame never touches it.
+ * The project's `onStackTrace`: the user's own first (`onStackTrace`: its `false` leaves a frame
+ * out), then, unless `backtrace`, ours (a plugin built on this one's own folders, `ownFolders`, the
+ * plugin's too). Vitest asks frame by frame, in order, once per error, so each error has a state:
+ * `open` (only the user's frames so far), `cut` (past the first internal one, or a feature file's
+ * below the first), `keep` (its first frame was internal).
  */
 export const frameFilterOf = ({
   onStackTrace,
   backtrace,
   ownFolders = [],
-  ignored = [],
 }: {
   onStackTrace?: FrameFilter | undefined;
   backtrace: boolean;
   ownFolders?: readonly string[];
-  ignored?: readonly RegExp[];
 }): FrameFilter => {
   const states = new WeakMap<object, "open" | "cut" | "keep">();
   return (error, frame) => {
-    if (ignored.some((pattern) => pattern.test(frame.file))) {
-      return false;
-    }
     if (onStackTrace?.(error, frame) === false) {
       return false;
     }

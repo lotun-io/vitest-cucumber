@@ -57,8 +57,17 @@ Feature: Errors
       """
     When I build its Storybook
     Then its stories show:
-      | STORY                        | STATUS | STEPS                          | ERROR                                     |
-      | empty-feature-cause--refused | failed | ✗ Given a fetch that's refused | Caused by: AggregateError: [ECONNREFUSED] |
+      | STORY                        | STATUS | STEPS                          | ERROR        |
+      | empty-feature-cause--refused | failed | ✗ Given a fetch that's refused | fetch failed |
+    And the console of the story "empty-feature-cause--refused" shows:
+      """
+      ▼ Scenario: Refused
+        TypeError: fetch failed
+          Caused by: AggregateError
+        ▼ AggregateError: [ECONNREFUSED]
+          Error: connect ECONNREFUSED ::1:59321
+          Error: connect ECONNREFUSED 127.0.0.1:59321
+      """
 
   Scenario: a cycle through a cause or an AggregateError's members is cut, the repeated error its header and [Circular]
     Given the file "features/steps/steps.ts":
@@ -91,9 +100,23 @@ Feature: Errors
       """
     When I build its Storybook
     Then its stories show:
-      | STORY                                            | STATUS | STEPS                                              | ERROR                                         |
-      | empty-feature-circular--a-cyclic-cause           | failed | ✗ Given a step that throws a cyclic cause          | Caused by: Error: the order failed [Circular] |
-      | empty-feature-circular--a-cyclic-aggregate-error | failed | ✗ Given a step that throws a cyclic AggregateError | AggregateError: loop [Circular]               |
+      | STORY                                            | STATUS | STEPS                                              | ERROR            |
+      | empty-feature-circular--a-cyclic-cause           | failed | ✗ Given a step that throws a cyclic cause          | the order failed |
+      | empty-feature-circular--a-cyclic-aggregate-error | failed | ✗ Given a step that throws a cyclic AggregateError | loop             |
+    And the console of the story "empty-feature-circular--a-cyclic-cause" shows:
+      """
+      ▼ Scenario: A cyclic cause
+        Error: the order failed
+          Caused by: Error: the cart didn't load
+          Caused by: Error: the order failed [Circular]
+      """
+    And the console of the story "empty-feature-circular--a-cyclic-aggregate-error" shows:
+      """
+      ▼ Scenario: A cyclic AggregateError
+        AggregateError: loop
+        Error: first
+        AggregateError: loop [Circular]
+      """
 
   Scenario: a failing expect keeps Vitest's diff of its values, two Sets as Sets, two numbers as numbers
     Then it isn't checked in this mode: Vitest's diff is its output, a story shows its message
@@ -175,10 +198,19 @@ Feature: Errors
       """
     When I build its Storybook
     Then its stories show:
-      | STORY                                         | STATUS | STEPS                                             | ERROR                       |
-      | empty-feature-nested--nested-aggregate-errors | failed | ✗ Given a step that throws nested AggregateErrors | Caused by: Error: why outer |
+      | STORY                                         | STATUS | STEPS                                             | ERROR |
+      | empty-feature-nested--nested-aggregate-errors | failed | ✗ Given a step that throws nested AggregateErrors | top   |
+    And the console of the story "empty-feature-nested--nested-aggregate-errors" shows:
+      """
+      ▼ Scenario: Nested AggregateErrors
+        AggregateError: top
+        ▼ AggregateError: nested
+          Error: inner
+        Error: outer
+          Caused by: Error: why outer
+      """
 
-  Scenario: a feature file that doesn't parse is its error: every parse error at its place, no frame
+  Scenario: a feature file that doesn't parse is its error, a list without a frame, each parse error a member at its place
     Given the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
@@ -342,8 +374,15 @@ Feature: Errors
       """
     When I build its Storybook
     Then its stories show:
-      | STORY                          | STATUS | STEPS                     | ERROR                 |
-      | empty-feature-after--both-fail | failed | ✗ Given a step that fails | the After hook failed |
+      | STORY                          | STATUS | STEPS                     | ERROR                             |
+      | empty-feature-after--both-fail | failed | ✗ Given a step that fails | the scenario failed with 2 errors |
+    And the console of the story "empty-feature-after--both-fail" shows:
+      """
+      ▼ Scenario: Both fail
+        AggregateError: the scenario failed with 2 errors
+        AssertionError: expected 2 to be 3 // Object.is equality
+        Error: the After hook failed
+      """
 
   Scenario: a skipped Before hook skips its scenario's test, its note the hook's
     Given the file "features/steps/steps.ts":
@@ -578,6 +617,13 @@ Feature: Errors
     Then its stories show:
       | STORY                               | STATUS | STEPS                                        | ERROR      |
       | empty-feature-aggregate--two-failed | failed | ✗ Given a step that throws an AggregateError | two failed |
+    And the console of the story "empty-feature-aggregate--two-failed" shows:
+      """
+      ▼ Scenario: Two failed
+        AggregateError: two failed
+        Error: first
+        Error: second
+      """
 
   Scenario: a step's error has the user's frames, none of the plugin's or its runtime's
     Then it isn't checked in this mode: a static build's frames are its built assets'

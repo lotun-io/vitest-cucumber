@@ -4,9 +4,18 @@
 // reverse); a dry run as the options say. Its outcome is the runtime's `Run`: its success (cucumber's `shouldCauseFailure`, `./statuses.ts`: a dry
 // run never fails, `PENDING` only with `strict`; a hook run, every hook passed), its messages (the
 // support code's, the feature's, the run's), each failure's real error on its message
-// (`./failures.ts`). A run hook gets cucumber's context, `{ parameters }` (the world parameters
-// themselves), as `this` and `context`. A scenario run that throws (e.g. a World's constructor) fails
-// as cucumber's run does: its `testRunFinished` has the error as its `exception`. The host chooses
+// (`./failures.ts`). A run hook gets the run's context, whatever its convention, as `this` and as
+// cucumber's `context` (the scope's), a `"@lotun"` one as its argument too: a `context` call's
+// function's (`SupportCode["makeContext"]`), else, with cucumber's API (`RuntimeEnvironment["@cucumber"]`),
+// `{ parameters }` (cucumber makes one per hook, here one per run, shared as the World is), given
+// the runtime's copy of the world parameters (what it changes on them, as a cucumber BeforeAll
+// changes `this.parameters`, every later World's own clone has), made once per runtime as its BeforeAll hooks, AfterAll hooks or
+// first World needs it (run as a hook is: its timeout the hook timeout), else `undefined`; the
+// World's factory gets it too (`./testCaseRunner.ts`). If it fails, the run's hooks don't run (nothing they'd clean up was made):
+// the BeforeAll hooks' run (the first to need it) fails with its error as its `testRunFinished`'s
+// `exception`, a scenario's World can't be made. A dry run runs neither factory. A scenario run that
+// throws (e.g. a World's constructor) fails as cucumber's run does: its `testRunFinished` has the
+// error as its `exception`. The host chooses
 // which scenarios run, in which order, and how often (an attempt each); what it may set is
 // `environment` (`../types/runtimeEnvironment.ts`), each setting with a default. No state but each
 // runtime's own. Anywhere.
@@ -24,9 +33,9 @@ import {
   type TestStepResult,
 } from "@cucumber/messages";
 import { resolveEnvironment } from "../environment/resolve.ts";
-import type { DataTables, Run, RunOptions, ScenarioRun } from "../types/run.ts";
+import type { Run, RunOptions, ScenarioRun } from "../types/run.ts";
 import type { RuntimeEnvironment } from "../types/runtimeEnvironment.ts";
-import type { Convention, SupportCode } from "../types/supportCode.ts";
+import type { ContextFactory, SupportCall } from "../types/supportCode.ts";
 import { RuntimeError } from "../utils/errors.ts";
 import { defaultRunOptions } from "../utils/runOptions.ts";
 import { createClock, noDuration } from "./clock.ts";
@@ -34,48 +43,73 @@ import { withFailures } from "./failures.ts";
 import { formatSimpleError } from "./formatError.ts";
 import { createQuery } from "./query.ts";
 import { shouldCauseFailure } from "./statuses.ts";
+import { buildSupportCode } from "./supportCode.ts";
 import { runTestCase } from "./testCaseRunner.ts";
-import { errorOf, runUserCode } from "./userCode.ts";
+import { errorOf, runUserCode, type UserCodeOutcome } from "./userCode.ts";
 
-/** What a runtime is made of: its support code, and what may be left to the defaults. */
+/** What a runtime is made of: its support code's calls, and what may be left to the defaults. */
 export interface RuntimeOptions {
-  /** The support code (`buildSupportCode`). */
-  support: SupportCode;
+  /**
+   * The support code's calls (`Given`, `Before`, … as plain data), built into its library as the
+   * runtime is made (`./supportCode.ts`: a definition's error is a `DefinitionError`, thrown here).
+   */
+  calls: readonly SupportCall[];
   /** Cucumber's run options. Default: cucumber's (`defaultRunOptions`). */
   options?: Partial<RunOptions>;
   /** The host's settings (`RuntimeEnvironment`). Default: each one's own. */
   environment?: RuntimeEnvironment;
   /** The messages' ids. Default: random UUIDs. */
   newId?: () => string;
-  /** The messages' worker id. Default: none (`""`). */
-  workerId?: string;
-  /** An undefined step's snippets' syntax: cucumber's, or `@lotun/vitest-cucumber`'s. Default: cucumber's. */
-  snippets?: Convention;
-  /** Each convention's data table class (`DataTables`). Default: the runtime's `DataTable`. */
-  dataTables?: DataTables;
-  /**
-   * Whether a World's `attach`, `log` and `link` make attachments (cucumber's messages), as
-   * cucumber's do; else they make none (`../cucumber/noAttachments.ts`). Default: they do.
-   */
-  attachments?: boolean;
 }
 
+/** Cucumber's run context, with its API (`RuntimeEnvironment["@cucumber"]`): `{ parameters }`. */
+const cucumberContext: ContextFactory = ({ parameters }) => ({ parameters });
+
 export const createRuntime = ({
-  support,
+  calls,
   options,
   environment: host,
   newId = IdGenerator.uuid(),
-  workerId = "",
-  snippets = "@cucumber",
-  dataTables = {},
-  attachments = true,
 }: RuntimeOptions) => {
   const environment = resolveEnvironment(host);
+  const support = buildSupportCode(calls, {
+    newId,
+    compileTags: environment.compileTags,
+    parameterTypes: environment.parameterTypes,
+    cucumber: Boolean(environment["@cucumber"]),
+  });
   const clock = createClock(environment.timers);
   const defaultTimeout = environment.defaultTimeouts.hook;
-  const { worldParameters, strict, dryRun } = {
+  const { strict, dryRun, ...run } = {
     ...defaultRunOptions,
     ...options,
+  };
+  // The runtime's own copy of the world parameters: the context's factory gets it as it is, so a
+  // BeforeAll hook that updates `this.parameters` (cucumber's) updates every World made after
+  // (each one's a clone of it), as cucumber's docs have it.
+  const worldParameters: unknown = structuredClone(run.worldParameters);
+
+  /** The run's context, made once (`makeContext`'s, else `undefined`), or its failure. */
+  let runContext: Promise<UserCodeOutcome> | undefined;
+  /** Whether a run's messages have the context's failure (the next runs' hooks then don't run). */
+  let contextFailureShown = false;
+  const contextOfRun = () => {
+    const makeContext =
+      support.makeContext ??
+      (environment["@cucumber"] ? cucumberContext : undefined);
+    runContext ??=
+      makeContext && !dryRun
+        ? runUserCode({
+            args: [],
+            thisArg: undefined,
+            fn: () => makeContext({ parameters: worldParameters }),
+            timeout: defaultTimeout,
+            uncaught: environment.uncaught,
+            timers: environment.timers,
+            callback: false,
+          })
+        : Promise.resolve({ result: undefined });
+    return runContext;
   };
 
   /** Runs a BeforeAll or AfterAll hook (cucumber's `runTestRunHook`): whether it didn't fail. */
@@ -84,10 +118,13 @@ export const createRuntime = ({
     {
       label,
       emit,
+      runContext: madeContext,
     }: {
       /** `BeforeAll` or `AfterAll` (`RuntimeEnvironment["aroundTestRunHook"]`). */
       label: string;
       emit: (envelope: Envelope) => void;
+      /** The run's context: its `this`, a `"@lotun"` hook's argument too. */
+      runContext: unknown;
     },
   ) => {
     const testRunHookStartedId = newId();
@@ -95,7 +132,6 @@ export const createRuntime = ({
     emit({
       testRunHookStarted: {
         testRunStartedId: "",
-        workerId,
         id: testRunHookStartedId,
         hookId: hook.id,
         timestamp: clock.timestamp(),
@@ -107,13 +143,12 @@ export const createRuntime = ({
     } else {
       const definition = support.definitionOf(hook.fn);
       const stop = clock.startStopwatch();
-      const context = { parameters: worldParameters };
       const call = () =>
-        environment.scope.withContext(context, () =>
+        environment.scope.withContext(madeContext, () =>
           runUserCode({
-            // Its context, if its code takes it as an argument too (its call's convention).
-            args: definition.convention === "@lotun" ? [context] : [],
-            thisArg: context,
+            // The run's context, if its code takes an argument (its call's convention).
+            args: definition.convention === "@lotun" ? [madeContext] : [],
+            thisArg: madeContext,
             fn: definition.code,
             timeout: definition.timeout ?? defaultTimeout,
             uncaught: environment.uncaught,
@@ -163,9 +198,30 @@ export const createRuntime = ({
     hooks: readonly DefinedTestRunHook[],
   ): Promise<Run> => {
     const { query, emit } = startRun();
+    const made = await contextOfRun();
+    if (made.failure) {
+      if (contextFailureShown) {
+        return { success: true, query };
+      }
+      contextFailureShown = true;
+      emit({
+        testRunFinished: withFailures(
+          {
+            testRunStartedId: "",
+            success: false,
+            timestamp: clock.timestamp(),
+            exception: formatSimpleError(made.error).exception,
+          },
+          [made.failure.value],
+        ),
+      });
+      return { success: false, query };
+    }
     let success = true;
     for (const hook of hooks) {
-      if (!(await runTestRunHook(hook, { label, emit }))) {
+      if (
+        !(await runTestRunHook(hook, { label, emit, runContext: made.result }))
+      ) {
         success = false;
       }
     }
@@ -173,6 +229,8 @@ export const createRuntime = ({
   };
 
   return {
+    /** The support code's messages (its definitions, hooks, parameter types), before any run's. */
+    supportMessages: () => support.query.envelopes(),
     /** Runs the BeforeAll hooks. */
     beforeAll: () =>
       runTestRunHooks("BeforeAll", support.library.getAllBeforeAllHooks()),
@@ -224,12 +282,15 @@ export const createRuntime = ({
         [testCase] = plan.testCases;
       }
       if (!testCase) {
-        throw new RuntimeError("no test case for the scenario", {
-          kind: "internal",
-        });
+        throw new RuntimeError("no test case for the scenario");
       }
       let ran: Awaited<ReturnType<typeof runTestCase>>;
       try {
+        // The run's context, if the World's factory takes it (its failure the World's).
+        const made = support.makeWorld ? await contextOfRun() : undefined;
+        if (made?.failure) {
+          throw made.failure.value;
+        }
         ran = await runTestCase({
           gherkinDocument: document,
           pickle,
@@ -238,16 +299,13 @@ export const createRuntime = ({
           worldParameters,
           skip: dryRun,
           newId,
-          workerId,
           attempt,
           moreAttemptsRemaining,
           signal,
           emit,
           stepOf: query.stepOf,
           environment,
-          snippets,
-          dataTables,
-          attachments,
+          runContext: made?.result,
         });
       } catch (crash) {
         emit({

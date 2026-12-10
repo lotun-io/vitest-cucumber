@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { planOf } from "../../../__tests__/planOf.ts";
 import { featureLinksOf } from "../featureLinks.ts";
 import { scanSupportCode, storybookStepsOf } from "../storybookSteps.ts";
+import { asLines } from "./located.ts";
 
 const steps = storybookStepsOf([
   scanSupportCode(
@@ -40,7 +41,9 @@ const linksOf = (uri: string, lines: string[]) => {
   if (!gherkin) {
     throw new Error("no Gherkin");
   }
-  return featureLinksOf({ feature, uri, root, steps, ...gherkin });
+  const links = featureLinksOf({ feature, uri, root, steps, ...gherkin });
+  // Its errors' places as lines (`./located.ts`).
+  return { ...links, errors: links.errors.map(asLines(root)) };
 };
 
 describe("a feature's scenarios, linked to stories", () => {

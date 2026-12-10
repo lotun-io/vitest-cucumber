@@ -66,7 +66,7 @@ Feature: Support code
       | Arguments > An expression        | passed |
       | Arguments > A regular expression | passed |
 
-  Scenario: defineSupport called twice is the second call's error, at both calls
+  Scenario: defineSupport called twice is the second call's error, a list of both calls, each at its call
     Given the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
@@ -93,9 +93,52 @@ Feature: Support code
     And the file "features/any.feature" fails with:
       """
       [@lotun/vitest-cucumber] defineSupport is called twice, keep one
-        features/support/api.ts:3   # defineSupport
-        features/support/other.ts:3 # defineSupport
       """
+    And the output has:
+      """
+      Error: defineSupport
+       ❯ features/support/api.ts:3:46
+      """
+    And the output has:
+      """
+      Error: defineSupport
+       ❯ features/support/other.ts:3:26
+      """
+
+  Scenario: without defineSupport's world and context, a scenario's World and the run's context are undefined
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, BeforeAll } = defineSupport();
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { expect } from "vitest";
+      import { Before, BeforeAll, Given } from "../support/api.ts";
+      
+      const seen: unknown[] = [];
+      BeforeAll((context) => {
+        seen.push(context);
+      });
+      Before((world) => {
+        seen.push(world);
+      });
+      Given("nothing was made", (world) => {
+        expect([...seen, world]).toEqual([undefined, undefined, undefined]);
+      });
+      """
+    And the file "features/none.feature":
+      """gherkin
+      Feature: None
+      
+        Scenario: Nothing made
+          Given nothing was made
+      """
+    When I run Vitest in browser mode
+    Then the tests are:
+      | TEST                | STATE  |
+      | None > Nothing made | passed |
 
   Scenario: a definition made outside its file's loading (in a step) is that step's error
     Given the file "features/support/api.ts":
@@ -202,6 +245,51 @@ Feature: Support code
       | call                                        | error                                                                                             |
       | Given("a step", 42);                        | Given's second argument should be its options (an object) or its code (a function)                |
       | BeforeAll({ on: "COORDINATOR" }, () => {}); | BeforeAll({ on: "COORDINATOR" }) isn't supported, use Vitest's globalSetup for once-per-run setup |
+
+  Scenario: an expression cucumber refuses is its definition's error, its feature file's, at the call, cucumber's error its cause without cucumber's frames
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } = defineSupport();
+      """
+    And the file "features/support/steps.ts":
+      """ts
+      import { Given } from "./api.ts";
+      
+      Given("the {string story", () => {});
+      """
+    And the file "features/any.feature":
+      """gherkin
+      Feature: Any
+      
+        Scenario: One
+          Given anything
+      """
+    When I run Vitest in browser mode
+    Then the tests are:
+      | TEST      | STATE   |
+      | Any > One | skipped |
+    And the file "features/any.feature" fails with:
+      """
+      [@lotun/vitest-cucumber] Given can't be defined
+      """
+    And the output has:
+      """
+       ❯ features/support/steps.ts:3:1
+      """
+    And the output has:
+      """
+      Caused by: Error: This Cucumber Expression has a problem at column 5:
+      
+      the {string story
+          ^
+      The '{' does not have a matching '}'.
+      """
+    And the output doesn't have:
+      """
+      cucumber-expressions/dist
+      """
 
   Scenario: the root's steps and hooks share the World defineSupport's function makes (its type registered once)
     Given the file "features/support/world.ts":
@@ -360,14 +448,14 @@ Feature: Support code
       | TEST             | STATE  | ERROR                                                                                       |
       | Types > A colour | failed | These parameters are missing a parameter type definition:\n  'colour' in 'a {colour} apple' |
 
-  Scenario: without defineSupport, the root's steps run on the runtime's own World
+  Scenario: without defineSupport, the root's steps run without a World (undefined)
     Given the file "features/steps/steps.ts":
       """ts
       import { expect } from "vitest";
       import { Given } from "@lotun/vitest-cucumber";
       
       Given("{int} apples", (world, count) => {
-        expect(world).toBeTypeOf("object");
+        expect(world).toBeUndefined();
         expect(count).toBe(2);
       });
       """
@@ -383,15 +471,16 @@ Feature: Support code
       | TEST               | STATE  |
       | Plain > No support | passed |
 
-  Scenario: defineSupport's world function makes each scenario's World, its promise awaited
+  Scenario: defineSupport's world function makes each scenario's World, its promise awaited, given the run's context
     Given the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } = defineSupport({
-        world: async ({ parameters }) => {
+        context: ({ parameters }) => ({ parameters }),
+        world: async (context) => {
           await Promise.resolve();
-          return { items: [] as string[], parameters };
+          return { items: [] as string[], context };
         },
       });
       """
@@ -405,7 +494,7 @@ Feature: Support code
       });
       Then("the cart holds {string}", (world, items) => {
         expect(world.items.join(", ")).toBe(items);
-        expect(world.parameters).toEqual({});
+        expect(world.context).toEqual({ parameters: {} });
       });
       """
     And the file "features/world.feature":

@@ -11,13 +11,10 @@ import {
   TestStepResultStatus,
 } from "@cucumber/messages";
 import { failuresOf, type Query, type Run } from "@lotun/cucumber-runtime";
-import {
-  internalMessage,
-  pluginMessage,
-  shownError,
-} from "../../utils/errors.ts";
+import { internalMessage, pluginMessage } from "../../utils/errors.ts";
 import { isError } from "../../utils/errorTree.ts";
 import type { Failure } from "../errors/serializedErrors.ts";
+import { shownError } from "../errors/shownError.ts";
 import { type CallFrame, errorAt, type StepFrame } from "../errors/stacks.ts";
 import { placeKey } from "../platform/locate.ts";
 import { summaryOf } from "../summary/summary.ts";

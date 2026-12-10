@@ -1,7 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { gherkinOf } from "../../__tests__/gherkinOf.ts";
 import { createRuntime } from "../../runner/runner.ts";
-import { buildSupportCode } from "../../runner/supportCode.ts";
 import { currentTimers } from "../timers.ts";
 
 afterEach(() => {
@@ -39,7 +38,7 @@ test("a host's real timers, saved before a test faked them: a step's timeout sti
     "features/a.feature",
   );
   const runtime = createRuntime({
-    support: buildSupportCode([
+    calls: [
       {
         method: "Given",
         args: [
@@ -53,7 +52,7 @@ test("a host's real timers, saved before a test faked them: a step's timeout sti
             }),
         ],
       },
-    ]),
+    ],
     environment: { timers },
   });
   const [pickle] = pickles;

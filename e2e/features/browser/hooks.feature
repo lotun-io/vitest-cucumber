@@ -10,7 +10,10 @@ Feature: Hooks
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
-        defineSupport({ world: () => ({ name: "" }) });
+        defineSupport({
+          context: ({ parameters }) => ({ parameters, opened: [] as string[] }),
+          world: () => ({ name: "" }),
+        });
       
       export { log } from "./log.ts";
       """
@@ -313,7 +316,10 @@ Feature: Hooks
       """ts
       import { After, AfterAll, AfterStep, Before, BeforeAll, BeforeStep, log } from "./api.ts";
       
-      BeforeAll(({ parameters }) => log(`BeforeAll 1 ${JSON.stringify(parameters)}`));
+      BeforeAll((context) => {
+        log(`BeforeAll 1 ${JSON.stringify(context)}`);
+        context.opened.push("db");
+      });
       BeforeAll(() => log("BeforeAll 2"));
       Before((world, { pickle }) => {
         world.name = pickle.name;
@@ -328,7 +334,7 @@ Feature: Hooks
       AfterStep(() => log("AfterStep 2"));
       After((world, { result }) => log(`After 1 ${world.name} ${String(result?.status)}`));
       After(() => log("After 2"));
-      AfterAll(() => log("AfterAll 1"));
+      AfterAll((context) => log(`AfterAll 1 ${context.opened.join()}`));
       AfterAll(() => log("AfterAll 2"));
       """
     And the file "features/order.feature":
@@ -349,7 +355,7 @@ Feature: Hooks
       | Order > Two | passed |
     And the file "log.txt" is:
       """
-      BeforeAll 1 {}
+      BeforeAll 1 {"parameters":{},"opened":[]}
       BeforeAll 2
       Before 1 One
       Before 2 One
@@ -375,7 +381,7 @@ Feature: Hooks
       After 2
       After 1 Two PASSED
       AfterAll 2
-      AfterAll 1
+      AfterAll 1 db
       """
 
   Scenario: several failing AfterAll hooks: each one's error, every hook run

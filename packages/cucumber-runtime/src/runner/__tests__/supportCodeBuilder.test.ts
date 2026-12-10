@@ -106,7 +106,9 @@ test("the port builds what core's builder builds: the same envelopes, matches, h
     defineSample(buildSupportCode({ newId: IdGenerator.incrementing() })),
   );
   const ours = lookupsOf(
-    defineSample(createSupportCodeBuilder(IdGenerator.incrementing())),
+    defineSample(
+      createSupportCodeBuilder({ newId: IdGenerator.incrementing() }),
+    ),
   );
   expect(ours).toEqual(core);
   // The sample has a match of each kind, and an undefined parameter type.
@@ -124,7 +126,7 @@ test("the port builds what core's builder builds: the same envelopes, matches, h
 test("a definition cucumber refuses: a DefinitionError with the sourceReference it was given, cucumber's error its cause", () => {
   const refused = (define: (builder: SupportCodeBuilder) => unknown) => {
     try {
-      define(createSupportCodeBuilder(IdGenerator.incrementing()));
+      define(createSupportCodeBuilder({ newId: IdGenerator.incrementing() }));
     } catch (error) {
       return error;
     }

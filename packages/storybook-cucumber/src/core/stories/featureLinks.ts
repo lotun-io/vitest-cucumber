@@ -17,6 +17,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { slash } from "../../utils/slash.ts";
 import type { Located } from "../utils/errors.ts";
+import { type FeaturePlaces, featurePlacesOf } from "./featurePlaces.ts";
 import { type ReadScenario, transformLinks } from "./linksTransform.ts";
 import type { StorybookSteps } from "./storybookSteps.ts";
 
@@ -61,9 +62,10 @@ const stepLines = (document: GherkinDocument) => {
 
 /**
  * The scenarios of feature file `feature` (`uri`, its path from `root`; its Gherkin `document` and
- * `pickles`) that run on a story, by `steps`, and the errors in their links: its stories file (one
- * that exists; `named`, the one it names, whether it exists or not: what a watcher's event on it
- * concerns), the line naming it, each scenario's story.
+ * `pickles`) that run on a story, by `steps`, and the errors in their links, each at its place in
+ * the feature (`./featurePlaces.ts`), a step's matching definitions at theirs: its stories file
+ * (one that exists; `named`, the one it names, whether it exists or not: what a watcher's event on
+ * it concerns), the line naming it, each scenario's story.
  */
 export const featureLinksOf = ({
   feature,
@@ -82,8 +84,8 @@ export const featureLinksOf = ({
 }) => {
   const errors: Located[] = [];
   const lines = stepLines(document);
-  /** A place in the feature file: its line. */
-  const placeOf = (line: number) => `${uri}:${String(line)}`;
+  const places = featurePlacesOf(feature, document);
+  const { positionOf, placeOf } = places;
   /** Each pickle's Storybook steps, as written. */
   const read: ReadScenario[] = pickles.map((pickle) => {
     const line = pickle.location?.line ?? 0;
@@ -100,7 +102,7 @@ export const featureLinksOf = ({
       if (matches.length > 1) {
         errors.push({
           message: `the step "${step.text}" matches ${String(matches.length)} Storybook steps, word them so it matches one`,
-          at: [...matches.map(({ at }) => at), placeOf(stepLine)],
+          places: [...matches.map(({ place }) => place), placeOf(stepLine)],
         });
         scenario.ambiguous = true;
         continue;
@@ -158,7 +160,7 @@ export const featureLinksOf = ({
     if (story.length > 1) {
       errors.push({
         message: `${scenario} names ${String(story.length)} stories, keep one story step (the Background's steps count too)`,
-        at: [...story.map(({ line: at }) => placeOf(at)), placeOf(line)],
+        places: [...story.map((step) => placeOf(step.line)), placeOf(line)],
       });
     }
     if (storiesFiles.length === 0 || !storyStep) {
@@ -186,7 +188,7 @@ export const featureLinksOf = ({
             ? `${scenario} names no story, add a story step (a story of the stories file, or "${metaStory}" for its meta)`
             : undefined;
     if (message !== undefined && (noFile || story)) {
-      errors.push({ message, at: [placeOf(line)] });
+      errors.push({ message, at: positionOf(line) });
     }
   }
   // Its stories file: one step naming it, once.
@@ -197,15 +199,15 @@ export const featureLinksOf = ({
           error: {
             message:
               "the feature has no scenarios, add one (each scenario is a story)",
-            at: [placeOf(document.feature?.location.line ?? 1)],
+            at: positionOf(document.feature?.location.line ?? 1),
           },
         }
       : storiesFileOf({
           feature,
-          uri,
           root,
           featureLine: document.feature?.location.line ?? 1,
           storiesSteps,
+          places,
         });
   if ("error" in named) {
     errors.push(named.error);
@@ -221,7 +223,7 @@ export const featureLinksOf = ({
   if (!exists) {
     errors.push({
       message: `the stories file "${named.written}" doesn't exist (looked for ${slash(path.relative(root, named.file))})`,
-      at: [placeOf(named.line)],
+      at: positionOf(named.line),
     });
   }
   const storiesFile = exists ? named.file : undefined;
@@ -249,34 +251,32 @@ export const featureLinksOf = ({
 };
 
 /**
- * The stories file of feature file `feature` (`uri`, from `root`) its stories file steps name
+ * The stories file of feature file `feature` (from `root`) its stories file steps name
  * (`storiesSteps`: each step's line, the files it names), resolved; or why it has none: no step,
- * two, one naming two (an Outline's rows), a path that starts with `/`.
+ * two, one naming two (an Outline's rows), a path that starts with `/` (each at its `places`).
  */
 const storiesFileOf = ({
   feature,
-  uri,
   root,
   featureLine,
   storiesSteps,
+  places: { positionOf, placeOf },
 }: {
   feature: string;
-  uri: string;
   root: string;
   /** The `Feature:` line. */
   featureLine: number;
   storiesSteps: ReadonlyMap<number, ReadonlySet<string>>;
+  places: FeaturePlaces;
 }):
   | { file: string; written: string; line: number; relative: boolean }
   | { error: Located } => {
-  /** A place in the feature file: its line. */
-  const placeOf = (line: number) => `${uri}:${String(line)}`;
   if (storiesSteps.size === 0) {
     return {
       error: {
         message:
           "the feature names no stories file, add a stories file step to its Background",
-        at: [placeOf(featureLine)],
+        at: positionOf(featureLine),
       },
     };
   }
@@ -285,7 +285,7 @@ const storiesFileOf = ({
     return {
       error: {
         message: `the feature has ${String(found.length)} stories file steps, keep one, in its Background`,
-        at: found.map(([line]) => placeOf(line)),
+        places: found.map(([line]) => placeOf(line)),
       },
     };
   }
@@ -295,7 +295,7 @@ const storiesFileOf = ({
     return {
       error: {
         message: `the stories file step names ${String(files.size)} stories files (${[...files].join(", ")}), split the feature into one per stories file`,
-        at: [placeOf(line)],
+        at: positionOf(line),
       },
     };
   }
@@ -303,7 +303,7 @@ const storiesFileOf = ({
     return {
       error: {
         message: `the stories file "${written}" starts with "/", drop the "/" to start from the project's root, or start it with "./" or "../" from the feature's folder`,
-        at: [placeOf(line)],
+        at: positionOf(line),
       },
     };
   }

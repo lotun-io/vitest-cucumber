@@ -61,15 +61,13 @@ const testImportOf = (code: string) => {
 export const vitestFromFeature = ({
   code,
   file,
-  uri,
   featureModule,
   testUtils,
   lines,
 }: {
   code: string;
+  /** The feature file (its error's place). */
   file: string;
-  /** The feature file's path from the project's root (its error's place). */
-  uri: string;
   featureModule: string;
   testUtils: string;
   lines: number;
@@ -80,7 +78,7 @@ export const vitestFromFeature = ({
     if (!found) {
       throw locatedError(
         `Storybook's story tests aren't written as the addon expects, your Storybook may be newer than the addon supports (no \`test\` imported from "vitest")`,
-        [uri],
+        { file, line: 1, column: 1 },
       );
     }
     s.overwrite(

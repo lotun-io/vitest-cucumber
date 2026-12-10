@@ -1,7 +1,6 @@
 // One test case, run as cucumber's test case runner runs one attempt (a port of 13.3.0's
-// `lib/runtime/test_case_runner.ts`, with its `step_runner.ts`): a World per test case (its `attach`,
-// `log` and `link` emit attachments while a step or hook runs, its parameters a clone of the world
-// parameters), then each test step in order with its messages (`testStepStarted`, `testStepFinished`).
+// `lib/runtime/test_case_runner.ts`, with its `step_runner.ts`): a World per test case, then each
+// test step in order with its messages (`testStepStarted`, `testStepFinished`).
 // Once a result isn't `PASSED`, later steps are skipped and Before hooks too, After hooks still run
 // (they get the worst result so far). A hook's `result` (an After hook's, an AfterStep hook's) is a
 // copy of its own (the user's call, 2026-11-28): cucumber hands over the recorded result itself, so
@@ -13,8 +12,13 @@
 // reverse), unless a BeforeStep hook failed. Each definition gets cucumber's parameters (a step: its
 // arguments' values, then its data table or doc string; a hook: its hook parameter) and its arity
 // check, or, a `"@lotun"` call's, the World first, a step's `{ dataTable, docString }` always, no
-// arity check (its
-// call's convention). The World is a `world` call's function's, if there's one (awaited). An
+// arity check (its call's convention); a data table the runtime's `DataTable`, a `"@cucumber"`
+// step's cucumber's (the host's, `RuntimeEnvironment["@cucumber"]`). The World: a `world` call's
+// function's, given the run's context (awaited, not in a dry run: `undefined` there); else, with
+// cucumber's API, a class's (`setWorldConstructor`'s, else cucumber's `World`), made with cucumber's
+// options (its `attach`, `log` and `link` the host's, on the runtime's `record`, which emits an
+// attachment while a step or hook runs; its parameters a clone of the world parameters); else
+// none, `undefined`. An
 // attempt is the host's (its number and whether more remain), its `willBeRetried` cucumber's (a
 // host's retries stop when it's false). An undefined step's suggestion is cucumber's
 // (`./suggestion.ts`). The host's abort (`signal`) fails the Before hook, BeforeStep hook or step
@@ -36,24 +40,18 @@ import {
   type Step,
   type TestStepResult,
 } from "@cucumber/messages";
-import { AttachmentManager } from "../cucumber/attachmentManager.ts";
 import { DataTable } from "../cucumber/dataTable.ts";
-import { noAttachments } from "../cucumber/noAttachments.ts";
-import { World as DefaultWorld } from "../cucumber/world.ts";
 import type { Timers } from "../environment/timers.ts";
-import type { DataTables } from "../types/run.ts";
+import type { RecordAttachment } from "../types/cucumber.ts";
 import type {
   ResolvedEnvironment,
   Uncaught,
 } from "../types/runtimeEnvironment.ts";
 import type {
-  Convention,
   Definition,
   StepHook,
   SupportCode,
-  WorldConstructor,
 } from "../types/supportCode.ts";
-import type { IWorldOptions } from "../types/world.ts";
 import { RuntimeError } from "../utils/errors.ts";
 import { createClock, noDuration, type Clock } from "./clock.ts";
 import { withFailures } from "./failures.ts";
@@ -75,7 +73,6 @@ interface TestCaseRun {
   /** A dry run: no hook runs, a defined step is skipped. */
   skip: boolean;
   newId: () => string;
-  workerId: string;
   /** Its attempt, Vitest's, and whether more remain (cucumber's `willBeRetried`). */
   attempt: number;
   moreAttemptsRemaining: boolean;
@@ -86,12 +83,8 @@ interface TestCaseRun {
   stepOf(pickleStep: PickleStep): Step | undefined;
   /** The host's settings, with the defaults (`../types/runtimeEnvironment.ts`). */
   environment: ResolvedEnvironment;
-  /** An undefined step's snippets' syntax (`./suggestion.ts`). */
-  snippets: Convention;
-  /** Each convention's data table class (`DataTables`; the runtime's `DataTable` by default). */
-  dataTables: DataTables;
-  /** Whether the World's `attach`, `log` and `link` make attachments (`RuntimeOptions`). */
-  attachments: boolean;
+  /** The run's context, which the World's factory gets (`./runner.ts`). */
+  runContext: unknown;
 }
 
 /**
@@ -275,17 +268,17 @@ export const runTestCase = async (
     emit,
     stepOf,
     environment,
-    snippets,
-    dataTables,
-    attachments: attaching,
     signal,
+    runContext,
   } = run;
+  const cucumber = environment["@cucumber"];
   const defaultTimeout = environment.defaultTimeouts.test;
   const clock = createClock(environment.timers);
   const testCaseStartedId = newId();
   let currentTestStepId: string | undefined;
 
-  const attachments = new AttachmentManager(({ data, media, fileName }) => {
+  /** An attachment of the step or hook running, as cucumber's runtime emits it (else its error). */
+  const record: RecordAttachment = (attachment) => {
     if (currentTestStepId === undefined) {
       throw new Error(
         "Cannot attach when a step/hook is not running. Ensure your step/hook waits for the attach to finish.",
@@ -293,37 +286,25 @@ export const runTestCase = async (
     }
     emit({
       attachment: {
-        body: data,
-        contentEncoding: media.encoding,
-        mediaType: media.contentType,
-        ...(fileName !== undefined && { fileName }),
+        ...attachment,
         testCaseStartedId,
         testStepId: currentTestStepId,
         timestamp: clock.timestamp(),
       },
     });
-  });
-  // A `world` call's function's World (given the parameters alone, awaited), else the user's
-  // class's or cucumber's, made with the test case's options.
-  const parameters = structuredClone(run.worldParameters);
-  const World: WorldConstructor = support.World ?? DefaultWorld;
-  const world = support.makeWorld
-    ? await support.makeWorld({ parameters })
-    : new World({
-        ...(attaching
-          ? {
-              // Cucumber's `attach` is overloaded (text, `Buffer`, stream); the manager implements
-              // them in one signature, as cucumber's own does, which TypeScript can't match to the
-              // overloads.
-              attach: attachments.create.bind(
-                attachments,
-              ) as IWorldOptions["attach"],
-              log: attachments.log.bind(attachments),
-              link: attachments.link.bind(attachments),
-            }
-          : noAttachments),
-        parameters,
-      });
+  };
+  // A `world` call's function's World (given the run's context, awaited), else, with cucumber's
+  // API, a class's, made with the test case's options, else none.
+  const World = support.World ?? cucumber?.World;
+  let world: unknown;
+  if (support.makeWorld) {
+    world = skip ? undefined : await support.makeWorld(runContext);
+  } else if (World && cucumber) {
+    world = new World({
+      ...cucumber.attachments(record),
+      parameters: structuredClone(run.worldParameters),
+    });
+  }
 
   const testStepResults: TestStepResult[] = [];
   const worstResult = (): TestStepResult =>
@@ -442,7 +423,7 @@ export const runTestCase = async (
           newId,
           generator: support.library.getExpressionGenerator(),
           pickleStep,
-          syntax: snippets,
+          syntax: environment.snippets,
         }),
       });
       return {
@@ -480,7 +461,10 @@ export const runTestCase = async (
           const parameters = await Promise.all(
             prepared.args.map((arg) => arg.getValue(world)),
           );
-          const Table = dataTables[definition.convention] ?? DataTable;
+          const Table =
+            (definition.convention === "@cucumber"
+              ? cucumber?.DataTable
+              : undefined) ?? DataTable;
           parameters.push(
             ...(definition.convention === "@lotun"
               ? [lotunStepData(prepared.stepArguments, Table)]
@@ -525,7 +509,6 @@ export const runTestCase = async (
       testCaseId: testCase.id,
       id: testCaseStartedId,
       timestamp: clock.timestamp(),
-      workerId: run.workerId,
     },
   });
   // Whether a hook is a Before or After one: before the first step, or after it.
@@ -562,9 +545,7 @@ export const runTestCase = async (
           const prepared = testStep.prepare();
           // A hook's step is always prepared (only a pickle's step can be undefined or ambiguous).
           if (prepared.type !== "prepared") {
-            throw new RuntimeError(`a hook's step that is ${prepared.type}`, {
-              kind: "internal",
-            });
+            throw new RuntimeError(`a hook's step that is ${prepared.type}`);
           }
           const definition = support.definitionOf(prepared.fn);
           // A Before hook with the host's abort; an After hook never.
@@ -579,9 +560,7 @@ export const runTestCase = async (
           ({ id }) => id === message.pickleStepId,
         );
         if (!pickleStep) {
-          throw new RuntimeError("a test step of a step its pickle hasn't", {
-            kind: "internal",
-          });
+          throw new RuntimeError("a test step of a step its pickle hasn't");
         }
         const outcome = await runStep(testStep, pickleStep);
         didWeRunStepsYet = true;

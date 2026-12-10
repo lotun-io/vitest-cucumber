@@ -10,7 +10,8 @@
 import type { Run, Runtime } from "@lotun/cucumber-runtime";
 import { inject, test } from "vitest";
 import type {} from "../../types/providedContext.ts";
-import { pluginError } from "../../utils/errors.ts";
+import { isPluginError, pluginError } from "../../utils/errors.ts";
+import { thrownFor } from "../errors/serializedErrors.ts";
 import {
   type FeatureSource,
   type LoadedRuntime,
@@ -24,13 +25,20 @@ const worker: { source?: FeatureSource; afterAllRan?: boolean } = {};
 
 /**
  * The feature's runtime (`../platform/loadRuntime.ts`), unless a setup file left the timers fake
- * before the plugin's saved the real ones.
+ * before the plugin's saved the real ones. The plugin's error as it loads (`defineSupport` called
+ * twice, a call the runtime refuses) thrown as a run's failures are (`thrownFor`: a list's head
+ * kept, Vitest's runner keeping a thrown AggregateError's members only); a support file's own, as
+ * it is.
  */
 const loadedRuntime = (source: FeatureSource): Promise<LoadedRuntime> => {
   if (timersError) {
     throw timersError;
   }
-  return loadRuntime(source);
+  return loadRuntime(source).catch((error: unknown) => {
+    throw isPluginError(error)
+      ? thrownFor([{ value: error }], "the support code")
+      : error;
+  });
 };
 
 /** The worker fixture's value: the runtime, the BeforeAll hooks' run, each call's recorded frame. */

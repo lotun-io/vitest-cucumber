@@ -3,14 +3,14 @@
 // failures thrown. Every host's: Vitest's (the worker fixture, `../vitest/workerFixture.ts`) and
 // Storybook's preview, which has no Vitest. Vitest-free (ESLint's rule for `platform/`).
 import {
-  buildSupportCode,
   createRuntime,
+  type CucumberApi,
   type Run,
   type Runtime,
 } from "@lotun/cucumber-runtime";
-import { shownError } from "../../utils/errors.ts";
 import { parseVitestTagExpression } from "../../utils/vitestTagExpression.ts";
 import { thrownFor } from "../errors/serializedErrors.ts";
+import { shownError } from "../errors/shownError.ts";
 import { outcomeOf } from "../scenario/outcome.ts";
 import {
   type Recorded,
@@ -38,8 +38,8 @@ export interface LoadedRuntime {
 
 /**
  * The support code, recorded as its files are imported (its host's way: cucumber's calls too, with
- * node mode's `compatibility`), each call located, and a runtime on it; each call's recorded frame
- * by its place.
+ * node mode's `compatibility`, and cucumber's API then), each call located, and a runtime on it,
+ * the host's settings, `"@lotun"`'s hooks' tags Vitest's; each call's recorded frame by its place.
  */
 export const loadRuntime = async ({
   feature,
@@ -49,35 +49,29 @@ export const loadRuntime = async ({
   const { cwd, options } = feature;
   startRecording();
   let recorded: Recorded;
+  let cucumber: CucumberApi | undefined;
   try {
-    await host.loadSupport(feature, importSupport);
+    cucumber = await host.loadSupport(feature, importSupport);
   } finally {
     recorded = stopRecording();
   }
-  const calls = await locateCalls(recorded, host.locate(cwd));
-  let support;
   try {
-    support = buildSupportCode(calls, {
-      // `@lotun/vitest-cucumber`'s hooks: Vitest's tag expressions.
-      compileTags: { "@lotun": parseVitestTagExpression },
-      ...(host.expressionOf && { expressionOf: host.expressionOf }),
+    const calls = await locateCalls(recorded, host.locate(cwd));
+    const runtime = createRuntime({
+      calls,
+      options,
+      environment: {
+        ...host.environment,
+        // `@lotun/vitest-cucumber`'s hooks: Vitest's tag expressions.
+        compileTags: { "@lotun": parseVitestTagExpression },
+        ...(cucumber && { "@cucumber": cucumber }),
+      },
     });
+    return { runtime, callFrames: callFramesOf(calls) };
   } catch (error) {
-    // A call it refuses: the runtime's error, the plugin's (at the call).
+    // `defineSupport` called twice, a call it refuses (the runtime's error, the plugin's).
     throw shownError(error);
   }
-  const runtime = createRuntime({
-    support,
-    options,
-    environment: host.environment,
-    // Snippets as the plugin's API writes a step (`(world, …) => …`).
-    snippets: "@lotun",
-    dataTables: await host.dataTables(feature),
-    // A World's `attach`, `log` and `link` make nothing: the plugin reads no messages, a project
-    // annotates its Vitest tests itself.
-    attachments: false,
-  });
-  return { runtime, callFrames: callFramesOf(calls) };
 };
 
 /** Throws a BeforeAll or AfterAll run's failures (`what` failed), if it has any. */
