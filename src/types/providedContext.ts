@@ -2,7 +2,6 @@
 // `import`), so its `declare module "vitest"` augments Vitest's types: in a script it would
 // declare a module "vitest" of its own, Vitest's exports gone (under `moduleResolution: "bundler"`,
 // where a file is a module only by its imports and exports).
-import type { RunOptions } from "./feature.ts";
 
 declare module "vitest" {
   interface ProvidedContext {
@@ -11,8 +10,11 @@ declare module "vitest" {
       isolate: boolean;
       /** Whether Vitest's output has colors: cucumber's summaries have them then. */
       colors: boolean;
-      /** Support code written for other libraries (the plugin's `compatibility`): the setup file's. */
-      compatibility: RunOptions["compatibility"];
+      /**
+       * Support code written for other libraries (node mode's, as main read it at the run's
+       * start: `src/core/support/compatibility.ts`; else none): the setup file's.
+       */
+      compatibility: readonly "@cucumber/cucumber"[];
       /** Vitest's `maxWorkers`: cucumber's `CUCUMBER_TOTAL_WORKERS` (`compatibility`, node mode). */
       maxWorkers: number;
     };

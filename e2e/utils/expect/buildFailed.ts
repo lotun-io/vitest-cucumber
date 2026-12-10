@@ -2,8 +2,9 @@
 // stops; `expect.storybook.build(…)` only, a build failing as a whole): a part of what it printed (`Then
 // storybook build fails with:`, a doc string), or a regular expression it matches (`Then storybook
 // build fails matching:`, `/…/flags`). Compared flat: Storybook prints its messages wrapped to its
-// width behind a `│` gutter (`can't be linked to\n│  stories`), a wrap no different from a line
-// break, so the output's and the text's every run of whitespace and `│` is one space.
+// width behind a `│` gutter (`can't be linked to\n│  stories`; on Windows an ASCII `|` starting the
+// line), a wrap no different from a line break, so the output's and the text's every gutter and
+// run of whitespace is one space.
 import type { E2ESupport, World } from "../../features/support/world.ts";
 import type { Check } from "../cases.ts";
 import { docString, regexOf } from "../gherkin.ts";
@@ -17,8 +18,12 @@ export const buildFailed = (text: string | RegExp): Check<"build"> => ({
       : ["storybook build fails matching:", ...docString(String(text))],
 });
 
-/** `text` flat: each run of whitespace and Storybook's `│` gutter one space. */
-const flat = (text: string) => text.replace(/[\s│]+/g, " ").trim();
+/** `text` flat: each run of whitespace and Storybook's gutters (`│`, a line's `|`) one space. */
+const flat = (text: string) =>
+  text
+    .replace(/(^|\n)[ \t]*\|(?=\s|$)/g, "$1")
+    .replace(/[\s│]+/g, " ")
+    .trim();
 
 /** What the failed build printed (it built: the stories it read, as the failure). */
 const failedBuildOf = ({ buildError: output, preview }: World) => {

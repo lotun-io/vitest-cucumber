@@ -244,3 +244,18 @@ test("cucumber's builder its own again after (and after an error): outside the l
     "isn't running",
   );
 });
+
+test("each step call with cucumber's `DataTable` (its code's `instanceof` holds), no other call", async () => {
+  const calls = await recorded(() => {
+    cucumber.Given("a step", function given() {});
+    cucumber.defineStep("any step", function anything() {});
+    cucumber.Before(function before() {});
+    cucumber.BeforeAll(function beforeAll() {});
+  });
+  expect(calls.map(({ method, DataTable }) => [method, DataTable])).toEqual([
+    ["Given", cucumber.DataTable],
+    ["defineStep", cucumber.DataTable],
+    ["Before", undefined],
+    ["BeforeAll", undefined],
+  ]);
+});

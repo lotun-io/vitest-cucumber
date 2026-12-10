@@ -1,4 +1,4 @@
-import { Callout, FileTree } from "nextra/components";
+import { FileTree } from "nextra/components";
 
 # Writing features
 
@@ -62,64 +62,99 @@ Feature: Pricing
         |        3 | Free     | $159.95 |
 ```
 
-Each scenario gets a new World, the `world` argument of its steps and hooks:
+Each scenario gets a new World, the first argument of its steps and hooks:
 
 ```ts filename="features/support/world.ts"
-import { setWorldConstructor, World } from "@cucumber/cucumber";
+import { defineSupport } from "@lotun/vitest-cucumber";
 import { Cart } from "../../src/cart.ts";
 
-export class ShopWorld extends World {
-  cart = new Cart();
-}
+/** Each scenario's World: its cart. */
+export const support = defineSupport({
+  world: () => ({ cart: new Cart() }),
+});
 
-setWorldConstructor(ShopWorld);
+// The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
+declare module "@lotun/vitest-cucumber" {
+  interface Register {
+    support: typeof support;
+  }
+}
 ```
 
 ```ts filename="features/support/hooks.ts"
-import { After } from "@cucumber/cucumber";
-import type { ShopWorld } from "./world.ts";
+import { After } from "@lotun/vitest-cucumber";
+import { TestRunner } from "vitest";
 
-// After each scenario, its cart as it ended, attached to its test
-After((world: ShopWorld) => {
-  world.attach(JSON.stringify(world.cart.lines), "application/json");
+// After each scenario, its cart as it ended, on its test (a Vitest annotation).
+After(async (world) => {
+  await TestRunner.getCurrentTest()?.context.annotate("the cart as it ended", "cart", {
+    contentType: "application/json",
+    body: JSON.stringify(world.cart.lines),
+  });
 });
 ```
 
 ```ts filename="features/steps/cart.ts"
-import { Given, Then, When } from "@cucumber/cucumber";
+import { Given, Then, When } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
 import { Cart, formatPrice } from "../../src/cart.ts";
-import type { ShopWorld } from "../support/world.ts";
 
-Given("a cart with:", (world: ShopWorld, lines: string) => {
-  world.cart = new Cart(JSON.parse(lines));
+Given("a cart with:", (world, { docString }) => {
+  world.cart = new Cart(JSON.parse(docString ?? "[]"));
 });
 
-When(
-  "I change the quantity of {string} to {int}",
-  (world: ShopWorld, product: string, quantity: number) => {
-    world.cart.setQuantity(product, quantity);
-  },
-);
+When("I change the quantity of {string} to {int}", (world, product, quantity) => {
+  world.cart.setQuantity(product, quantity);
+});
 
-Then("the subtotal is {}", (world: ShopWorld, price: string) => {
+Then("the subtotal is {}", (world, price) => {
   expect(formatPrice(world.cart.subtotal)).toBe(price);
 });
 
-Then("shipping is {}", (world: ShopWorld, price: string) => {
+Then("shipping is {}", (world, price) => {
   expect(world.cart.shipping === 0 ? "Free" : formatPrice(world.cart.shipping)).toBe(price);
 });
 
-Then("the total is {}", (world: ShopWorld, price: string) => {
+Then("the total is {}", (world, price) => {
   expect(formatPrice(world.cart.total)).toBe(price);
 });
 ```
 
-<Callout>
-  Your support code imports `@cucumber/cucumber` as usual. While it loads, the plugin swaps
-  Cucumber's definition functions (`Given`, `Before`, …) for its own, for both `import` and
-  `require`.
-</Callout>
+## Cucumber's own support code
+
+Code written for `@cucumber/cucumber` (its `Given`, hooks and parameter types, a package of steps
+too) runs in node mode once your support code says so, in its `defineSupport` call:
+
+```ts filename="features/support/world.ts"
+import { World } from "@cucumber/cucumber";
+import { defineSupport } from "@lotun/vitest-cucumber";
+
+// Cucumber's World takes your own attach, log and link: these do nothing.
+const attachments = { attach: () => undefined, log: () => undefined, link: () => undefined };
+
+export const support = defineSupport({
+  compatibility: ["@cucumber/cucumber"],
+  context: ({ parameters }) => ({ parameters }),
+  world: ({ parameters }) => new World({ parameters: structuredClone(parameters), ...attachments }),
+});
+```
+
+- **Write `compatibility` as it's written here**, in a file the `import` option lists: the plugin
+  reads it from the file before your support code runs. Any other value (a variable, the options
+  built as the code runs) or a call in a file `import` doesn't list fails with the plugin's error,
+  at the call.
+- **Cucumber's functions get the World as `this`**, what `world` returns, and the plugin's own get
+  it as their first argument: one World for both, its definitions run in the order they're written.
+  `BeforeAll` and `AfterAll` get what `context` returns (given `{ parameters }`, the
+  [`worldParameters`](/reference/options#worldparameters) option's); `world` gets it in turn. Without `world`,
+  `this` is `undefined`; Cucumber's `world` and `context` exports are the same values.
+- **`setWorldConstructor` isn't supported**: make the World with `world`, as above. Cucumber's
+  `World` keeps the `attach`, `log` and `link` you give it: send them to Vitest's annotations, or
+  give it ones that do nothing.
+- **A cucumber step's data table** is Cucumber's own `DataTable`.
+- **Without the call**, support code importing `@cucumber/cucumber` fails with the plugin's error
+  telling you to add it.
+- Browser mode and Storybook ignore `compatibility`: Cucumber's own code needs Node.js.
 
 ## Driving a browser with Playwright
 

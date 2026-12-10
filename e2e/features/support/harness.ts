@@ -34,6 +34,7 @@ import {
   defaultLinks as linksTo,
   setLinksTransform,
 } from "../../../packages/storybook-cucumber/src/core/stories/linksTransform.ts";
+import { slash } from "../../../src/utils/slash.ts";
 import { sourcePattern } from "../../../vitest.utils.ts";
 import type {} from "../../utils/browsers.ts";
 import {
@@ -323,9 +324,9 @@ export const projectFilesOf = (
     ? storybookFiles(
         config,
         defaultLinks
-          ? path
-              .relative(path.join(dir, ".storybook"), linksTransformModule)
-              .replaceAll("\\", "/")
+          ? slash(
+              path.relative(path.join(dir, ".storybook"), linksTransformModule),
+            )
           : undefined,
       )
     : {}),
@@ -345,7 +346,8 @@ export const projectFilesOf = (
  */
 export const emptyFolder = async (mode: Mode, name: string) => {
   const dir = path.join(workerDir, mode, name);
-  await rm(dir, { recursive: true, force: true });
+  // Windows: a process just stopped (a dev server, its esbuild) may hold it a moment (`EBUSY`).
+  await rm(dir, { recursive: true, force: true, maxRetries: 10 });
   if (isStorybookProject(mode)) {
     await linkStorybookPackages(dir);
   } else {
@@ -437,10 +439,14 @@ export class StartFailed extends Error {
   }
 }
 
-/** A file of the open Vitest's folder changed: as its watcher would tell it. */
+/**
+ * A file of the open Vitest's folder changed: as its watcher would tell it, by its module id (with
+ * `/`, as the watcher gives it: Vitest looks it up as it is, a Windows path finding nothing).
+ */
 const changed = ({ vitest }: Open, file: string) => {
-  vitest.invalidateFile(file);
-  vitest.logger.clearHighlightCache(file);
+  const id = slash(file);
+  vitest.invalidateFile(id);
+  vitest.logger.clearHighlightCache(id);
 };
 
 /**
@@ -521,7 +527,7 @@ export const resultsOf = (modules: readonly TestModule[]) => {
   const tests = new Map<string, TestResult>();
   const files = new Map<string, FileResult>();
   for (const module of modules) {
-    files.set(module.relativeModuleId.replaceAll("\\", "/"), {
+    files.set(slash(module.relativeModuleId), {
       state: module.state(),
       errors: module.errors().map(messageOf),
     });

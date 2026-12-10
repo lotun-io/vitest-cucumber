@@ -2,11 +2,9 @@
 // host adds its own to the top error, `@lotun/vitest-cucumber`'s `src/worker/errors/shownError.ts`),
 // marked as the runtime's (`runtimeErrorKind`: a host tells them from the user's own errors, which
 // pass the same way). Two kinds:
-// - the user's mistake (`userError`, `userErrors`): its sentence (what's wrong, then what to do), its
-//   frames the user's call's (its recorded stack: a host shows the call's code), none without one;
-//   a list kind an `AggregateError` whatever its count (`userErrors`, no frames of its own), each
-//   call a member with its own stack (`callError`: two calls' stacks are never one stack); a reason
-//   someone else wrote (cucumber's, a parser's) its `cause`;
+// - the user's mistake (`userError`): its sentence (what's wrong, then what to do), its frames the
+//   user's call's (its recorded stack, `callError`: a host shows the call's code), none without
+//   one; a reason someone else wrote (cucumber's, a parser's) its `cause`;
 // - a bug of the runtime's (`RuntimeError`): its sentence, its own stack (where it broke).
 // Only the top error is marked. Anywhere.
 
@@ -62,13 +60,3 @@ export const userError = (
   message: string,
   { stack, cause }: { stack?: string; cause?: unknown } = {},
 ) => marked(callError(message, stack, cause), "user");
-
-/**
- * The user's mistake that's a list (a list kind's, whatever its count): an `AggregateError` of
- * `members` (each with its own frames: `callError`), none of its own.
- */
-export const userErrors = (message: string, members: readonly Error[]) =>
-  marked(
-    Object.assign(new AggregateError(members, message), { stack: "" }),
-    "user",
-  );

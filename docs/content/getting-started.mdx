@@ -89,8 +89,8 @@ code:
 }
 ```
 
-They type Cucumber's hooks for arrow functions that take the World, the way the steps below are
-written: [TypeScript](/guides/support-code#typescript).
+They type the steps below with your World (`Register`, in your support code):
+[TypeScript](/guides/support-code#typescript).
 
 ### Write a feature
 
@@ -111,37 +111,49 @@ Feature: Cart
 
 ### Write its steps
 
-```ts filename="features/steps/cart.ts"
-import { Given, setWorldConstructor, Then, When, World } from "@cucumber/cucumber";
-import { expect } from "vitest";
+```ts filename="features/support/world.ts"
+import { defineSupport } from "@lotun/vitest-cucumber";
 
-class Cart extends World {
-  lines: { product: string; price: number; quantity: number }[] = [];
-}
+type Line = { product: string; price: number; quantity: number };
 
-setWorldConstructor(Cart);
-
-Given("a cart with:", (world: Cart, lines: string) => {
-  world.lines = JSON.parse(lines);
+/** Each scenario's World: its cart's lines. */
+export const support = defineSupport({
+  world: () => ({ lines: [] as Line[] }),
 });
 
-When("I remove {string}", (world: Cart, product: string) => {
+// The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
+declare module "@lotun/vitest-cucumber" {
+  interface Register {
+    support: typeof support;
+  }
+}
+```
+
+```ts filename="features/steps/cart.ts"
+import { Given, Then, When } from "@lotun/vitest-cucumber";
+import { expect } from "vitest";
+
+Given("a cart with:", (world, { docString }) => {
+  world.lines = JSON.parse(docString ?? "[]");
+});
+
+When("I remove {string}", (world, product) => {
   world.lines = world.lines.filter((line) => line.product !== product);
 });
 
-Then("the cart has {int} item(s)", (world: Cart, count: number) => {
+Then("the cart has {int} item(s)", (world, count) => {
   const items = world.lines.reduce((sum, line) => sum + line.quantity, 0);
   expect(items).toBe(count);
 });
 ```
 
-Each scenario gets a new `Cart`, its [World](/guides/support-code#world): the place to keep state
-between steps. A step gets it as its first argument when that parameter is named `world`.
-Cucumber's own form, a `function` with the World as `this`, works too:
-[World in an arrow function](/guides/support-code#world-in-an-arrow-function).
+Each scenario gets a new [World](/guides/support-code#world), what `defineSupport`'s `world`
+returns: the place to keep state between steps. Every step and hook gets it as its first argument,
+then the step's own arguments, typed by `Register`. Code written for `@cucumber/cucumber` runs too,
+in node mode: [Cucumber's own support code](/modes/node/features#cucumbers-own-support-code).
 
-- A step's doc string, the text between its `"""`, is its last argument: here the cart's lines
-  as JSON, which `JSON.parse` reads with their numbers as numbers.
+- A step's doc string, the text between its `"""`, is its last argument's `docString`: here the
+  cart's lines as JSON, which `JSON.parse` reads with their numbers as numbers.
 - `item(s)` is Cucumber's optional text: the step matches "1 item" and "2 items".
 - Any assertion library works. Vitest's `expect` gives you its diffs.
 

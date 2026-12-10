@@ -27,8 +27,8 @@ const refused = (message: string, line: number, cause?: unknown) =>
     }),
   });
 /**
- * The support code of `calls`, with cucumber's API, each with its recorded stack at its location's
- * line, a call of no convention cucumber's.
+ * The support code of `calls`, each with its recorded stack at its location's line, a call of no
+ * convention cucumber's.
  */
 const build = (calls: SupportCall[]) =>
   buildSupportCode(
@@ -37,7 +37,7 @@ const build = (calls: SupportCall[]) =>
       ...(call.location && { stack: recordedAt(call.location.line) }),
       ...call,
     })),
-    { newId: IdGenerator.incrementing(), cucumber: true },
+    { newId: IdGenerator.incrementing() },
   );
 
 describe("steps", () => {
@@ -608,37 +608,18 @@ test('the definition function wrapper leaves the plugin\'s own definitions (`"@l
   ).toBe(code);
 });
 
-test("cucumber's API without the host's (`cucumber` off): a `\"@cucumber\"` call, a `setWorldConstructor` call, refused as the host's mistake, at the call", () => {
-  const calls: SupportCall[] = [
-    {
-      method: "Given",
-      args: ["a step", () => undefined],
-      convention: "@cucumber",
-    },
-    { method: "setWorldConstructor", args: [Date], convention: "@lotun" },
-  ];
-  for (const call of calls) {
-    expect(() => buildSupportCode([{ ...call, location: at(3) }])).toThrow(
-      expect.objectContaining({
-        name: "RuntimeError",
-        message: `${call.method} is cucumber's API, which the host doesn't give (no "@cucumber" environment) at features/steps.ts:3`,
-      }),
-    );
-  }
-  // A call of no convention: `"@lotun"`, built.
-  expect(() =>
-    buildSupportCode([{ method: "Given", args: ["a step", () => undefined] }]),
-  ).not.toThrow();
-});
-
-test("the World class", () => {
-  class CustomWorld {
-    readonly custom = true;
+test("a step's data table class: its call's (a `\"@cucumber\"` step's cucumber's), else none (the runtime's)", () => {
+  class Table {
+    readonly cucumber = true;
   }
   const support = build([
-    { method: "setWorldConstructor", args: [CustomWorld] },
+    { method: "Given", args: ["with", () => undefined], DataTable: Table },
+    { method: "Given", args: ["without", () => undefined] },
   ]);
-  expect(support.World).toBe(CustomWorld);
+  const definitionAt = (text: string) =>
+    support.definitionOf(support.library.findAllStepsBy(text)[0]?.def.fn);
+  expect(definitionAt("with").DataTable).toBe(Table);
+  expect(definitionAt("without")).not.toHaveProperty("DataTable");
 });
 
 test("the World's and the run context's functions (the host's `world` and `context` calls)", () => {
@@ -696,6 +677,14 @@ test("the methods the plugin doesn't support: refused, with what to use instead,
     refused(
       "setDefaultTimeout isn't supported, set Vitest's testTimeout and hookTimeout instead",
       3,
+    ),
+  );
+  expect(() =>
+    build([{ method: "setWorldConstructor", args: [Date], location: at(4) }]),
+  ).toThrow(
+    refused(
+      "setWorldConstructor isn't supported, make the World with defineSupport's world function instead",
+      4,
     ),
   );
   expect(() =>

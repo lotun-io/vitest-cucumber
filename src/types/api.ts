@@ -232,6 +232,13 @@ export type Support<T extends SupportTypes> = SupportOf<
 
 export interface SupportOptions<Parameters, C, W, P> {
   /**
+   * Support code written for other libraries, run as theirs (node mode; browser mode and Storybook
+   * ignore it): `["@cucumber/cucumber"]`, cucumber's `Given`, hooks, … recorded with the plugin's,
+   * in one order. Read before the support code runs, from the support files' text: written as a
+   * literal, in a file the `import` option lists.
+   */
+  compatibility?: readonly "@cucumber/cucumber"[];
+  /**
    * Makes the run's context, once per run (a worker's, a page's), given the run's world
    * parameters: what every `BeforeAll` and `AfterAll` hook and `world` get, one object for the run.
    * Without it, the context is `undefined`.

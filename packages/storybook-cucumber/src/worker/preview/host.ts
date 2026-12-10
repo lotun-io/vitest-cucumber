@@ -18,7 +18,6 @@ export const previewHost = (locate: Locate): Host => ({
   },
   loadSupport: async (_run, importSupport) => {
     await importSupport();
-    return undefined;
   },
   locate: () => locate,
 });

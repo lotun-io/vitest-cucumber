@@ -5,7 +5,13 @@ Feature: The cucumberFirst config
     Given the config "cucumberFirst"
 
   Scenario: compatibility: cucumber imported before the plugin's setup file (another plugin's setup file put first): the plugin's error
-    Given the file "features/support/log.ts":
+    Given the file "features/support/compatible.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      defineSupport({ compatibility: ["@cucumber/cucumber"] });
+      """
+    And the file "features/support/log.ts":
       """ts
       import { appendFileSync } from "node:fs";
       import { fileURLToPath } from "node:url";

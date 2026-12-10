@@ -16,7 +16,6 @@ They can be TypeScript (or TSX): Vite transforms them, with no loader or `requir
 | `Given` / `When` / `Then` / `defineStep` (Cucumber expressions, regular expressions) | ✅ | ✅ | ✅ |
 | `Before` / `After` / `BeforeStep` / `AfterStep` (tags, names, timeouts) | ✅ | ✅ | ✅ |
 | `BeforeAll` / `AfterAll` | ✅ | ✅ | ✅ |
-| `setWorldConstructor` / `World` | ✅ | ✅ | ✅ |
 | `world` / `context` / `version` | ✅ | ✅ | ✅ |
 | `defineParameterType` (incl. async transformers) | ✅ | ✅ | ✅ |
 | `DataTable` / doc strings / `Status` | ✅ | ✅ | ✅ |
@@ -30,38 +29,41 @@ They can be TypeScript (or TSX): Vite transforms them, with no loader or `requir
 | `BeforeAll` / `AfterAll` with `on: "COORDINATOR"` | 🔀 | 🔀 | 🔀 |
 | `@cucumber/cucumber/api`, formatter classes | ✅ | ❌ | ❌ |
 | `setParallelCanAssign` | ❌ | ❌ | ❌ |
+| `setWorldConstructor` | ❌ | ❌ | ❌ |
 
 - ⚠️ **Attachments in a page** are strings only: [Attachments](#attachments).
 - 🔀 **Not supported, use Vitest's alternative**: `testTimeout` and `hookTimeout` (or a definition's
   [`timeout`](#timeouts)) for `setDefaultTimeout`, [`globalSetup`](https://vitest.dev/config/globalsetup)
   for a once-per-run `BeforeAll`/`AfterAll`.
-- ❌ **Not supported.**
+- ❌ **Not supported.** Make the World with `defineSupport`'s `world`: [World](#world).
 
 What isn't supported fails where it's used, with the plugin's error:
 [Limitations](/reference/limitations).
 
 ## World
 
-Each scenario gets a new World, shared by its steps and its `Before`/`After`/`BeforeStep`/`AfterStep`
-hooks. An arrow function takes it [as its first argument](#world-in-an-arrow-function), named
-`world`, which is how these docs write steps and hooks. Cucumber's own form works too: a `function`
-gets the World as `this`.
+Each scenario gets a new World, what `defineSupport`'s `world` returns, shared by its steps and its
+`Before`/`After`/`BeforeStep`/`AfterStep` hooks. The plugin's own steps and hooks get it as their
+first argument; Cucumber's own code ([node mode](/modes/node/features#cucumbers-own-support-code))
+as `this`. Without `world`, the World is `undefined`.
 
 ```ts filename="features/support/world.ts"
-import { setWorldConstructor, World, type IWorldOptions } from "@cucumber/cucumber";
+import { defineSupport } from "@lotun/vitest-cucumber";
 
-export class CartWorld extends World<{ currency: string }> {
-  items: string[] = [];
+/** Each scenario's World. */
+export const support = defineSupport({
+  world: () => ({ items: [] as string[] }),
+});
 
-  constructor(options: IWorldOptions<{ currency: string }>) {
-    super(options); // gives this.attach, this.log, this.link, this.parameters
+// The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
+declare module "@lotun/vitest-cucumber" {
+  interface Register {
+    support: typeof support;
   }
 }
-
-setWorldConstructor(CartWorld);
 ```
 
-A World constructor that throws fails every scenario.
+A `world` that throws fails every scenario. Cucumber's `setWorldConstructor` isn't supported.
 
 ### World in an arrow function
 
@@ -301,28 +303,34 @@ from the test's [context](https://vitest.dev/guide/test-context), with Vitest's
 `TestRunner.getCurrentTest()`, here through the World:
 
 ```ts filename="features/support/world.ts"
-import { setWorldConstructor, World } from "@cucumber/cucumber";
+import { defineSupport } from "@lotun/vitest-cucumber";
 import { TestRunner } from "vitest";
 
-export class VitestWorld extends World {
-  /** The scenario's Vitest test context. */
-  testContext() {
-    const context = TestRunner.getCurrentTest()?.context;
-    if (!context) {
-      throw new Error("No Vitest test is running");
-    }
-    return context;
+export const support = defineSupport({
+  world: () => ({
+    /** The scenario's Vitest test context. */
+    testContext() {
+      const context = TestRunner.getCurrentTest()?.context;
+      if (!context) {
+        throw new Error("No Vitest test is running");
+      }
+      return context;
+    },
+  }),
+});
+
+// The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
+declare module "@lotun/vitest-cucumber" {
+  interface Register {
+    support: typeof support;
   }
 }
-
-setWorldConstructor(VitestWorld);
 ```
 
 ```ts filename="features/steps/report.ts"
-import { When } from "@cucumber/cucumber";
-import type { VitestWorld } from "../support/world.ts";
+import { When } from "@lotun/vitest-cucumber";
 
-When("the report is ready", async (world: VitestWorld) => {
+When("the report is ready", async (world) => {
   // Aborted if Vitest cancels the scenario's test: its tag's timeout, Ctrl+C, `--bail`
   await fetch("https://example.com/report", { signal: world.testContext().signal });
 });

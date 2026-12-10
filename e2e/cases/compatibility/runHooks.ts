@@ -1,17 +1,19 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { compatible } from "../configs.ts";
 import { log } from "./_meta.ts";
 
 export default testCase({
-  name: "cucumber's BeforeAll and AfterAll: the run's context as `this`, the plugin's hooks' too, its parameters the world parameters, which a BeforeAll's update reaches the scenarios' World with",
-  config: compatible,
+  name: "cucumber's BeforeAll and AfterAll: defineSupport's context as `this`, the plugin's hooks' too, its parameters the world parameters, which a BeforeAll's update reaches the scenarios' World with",
   files: {
     "features/support/log.ts": log,
     "features/support/api.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-export const { AfterAll } = defineSupport();
+export const { AfterAll } = defineSupport({
+  compatibility: ["@cucumber/cucumber"],
+  context: ({ parameters }) => ({ parameters }),
+  world: (context) => ({ parameters: structuredClone(context.parameters) }),
+});
 `,
     "features/support/hooks.ts": `
 import * as cucumber from "@cucumber/cucumber";
@@ -28,7 +30,7 @@ cucumber.BeforeAll(function (this: Context) {
 cucumber.AfterAll(function (this: Context) {
   log(\`AfterAll \${JSON.stringify(this.parameters)} \${String(this.opened)}\`);
 });
-// Without \`defineSupport\`'s \`context\`, cucumber's: the same object.
+// \`defineSupport\`'s \`context\`: the same object as cucumber's hooks' \`this\`.
 AfterAll((context: unknown) => log(\`plugin AfterAll \${JSON.stringify(context)}\`));
 `,
     "features/steps/cart.ts": `

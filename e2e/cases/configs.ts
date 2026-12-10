@@ -98,14 +98,9 @@ export const unknownLanguage = config("unknownLanguage", {
   plugin: { language: "xx" },
 });
 
-/** A `compatibility` library the plugin doesn't know. */
-export const unknownCompatibility = config("unknownCompatibility", {
-  plugin: untyped({ compatibility: ["cucumber"] }),
-});
-
-/** Cucumber's own support code run as cucumber's (`@cucumber/cucumber`'s imports). */
-export const compatible = config("compatible", {
-  plugin: { compatibility: ["@cucumber/cucumber"] },
+/** The `compatibility` option, gone (`defineSupport`'s since 2026-12-10). */
+export const compatibilityOption = config("compatibilityOption", {
+  plugin: untyped({ compatibility: ["@cucumber/cucumber"] }),
 });
 
 /** Vitest's `retry`: a failed test run again, twice. */
@@ -131,9 +126,8 @@ export const happyDom = config("happyDom", {
   vitest: { environment: "happy-dom" },
 });
 
-/** A setup file's fake timers (`vi.useFakeTimers()`), cucumber's code too, a short test timeout. */
+/** A setup file's fake timers (`vi.useFakeTimers()`), a short test timeout. */
 export const fakeTimers = config("fakeTimers", {
-  plugin: { compatibility: ["@cucumber/cucumber"] },
   vitest: { setupFiles: ["fake.ts"], testTimeout: 500 },
   files: {
     "fake.ts": `
@@ -159,25 +153,14 @@ vi.useFakeTimers();
   },
 });
 
-/** `isolate: false`, one worker, cucumber's code run as cucumber's: its feature files share cucumber. */
-export const compatibleNotIsolated = config("compatibleNotIsolated", {
-  plugin: { compatibility: ["@cucumber/cucumber"] },
-  vitest: { isolate: false, maxWorkers: 1 },
-});
-
-/** Cucumber's code run as cucumber's, two workers. */
-export const compatibleTwoWorkers = config("compatibleTwoWorkers", {
-  plugin: { compatibility: ["@cucumber/cucumber"] },
-  vitest: { maxWorkers: 2 },
-});
+/** Two workers. */
+export const twoWorkers = config("twoWorkers", { vitest: { maxWorkers: 2 } });
 
 /**
- * A Vitest pool, with what a worker of it runs: cucumber's code too, a setup file's fake timers
- * (`vi.useFakeTimers()`), a short test timeout.
+ * A Vitest pool, with a setup file's fake timers (`vi.useFakeTimers()`), a short test timeout.
  */
 const pooled = (pool: "forks" | "threads" | "vmForks" | "vmThreads") =>
   config(pool, {
-    plugin: { compatibility: ["@cucumber/cucumber"] },
     vitest: { pool, setupFiles: ["fake.ts"], testTimeout: 500 },
     files: {
       "fake.ts": `
@@ -229,13 +212,13 @@ vi.useFakeTimers();
 `),
 );
 
-/** A setup file that imports cucumber before the plugin's, cucumber's code run as cucumber's. */
-export const cucumberFirst = config("cucumberFirst", {
-  plugin: { compatibility: ["@cucumber/cucumber"] },
-  ...firstSetupFile(`
+/** A setup file that imports cucumber before the plugin's. */
+export const cucumberFirst = config(
+  "cucumberFirst",
+  firstSetupFile(`
 import "@cucumber/cucumber";
 `),
-});
+);
 
 /** A project's own Vitest config file: the plugin's options in it, `worldParameters` among them. */
 const ownConfigFile = (greeting: string) => `

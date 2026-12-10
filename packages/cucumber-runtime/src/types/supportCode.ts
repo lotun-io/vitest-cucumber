@@ -1,8 +1,8 @@
 // The support code as the runtime runs it, built from its calls (a host's support code made them:
 // `SupportCall`, `createRuntime`'s `calls`, built by `../runner/supportCode.ts`). Anywhere.
 import type { SupportCodeLibrary } from "@cucumber/core";
+import type { PickleTable } from "@cucumber/messages";
 import type { Node } from "@cucumber/tag-expressions";
-import type { WorldConstructor } from "./cucumber.ts";
 import type { Query } from "./query.ts";
 
 /**
@@ -24,7 +24,7 @@ export type WorldFactory = (context: unknown) => unknown;
 
 /**
  * A function that makes the run's context, as the runtime calls it once per run (a `context`
- * call's: the plugin's `defineSupport`; else, with cucumber's API, `{ parameters }`), given the runtime's copy
+ * call's: the plugin's `defineSupport`; none, the context is `undefined`), given the runtime's copy
  * of the world parameters (what it changes on them, every later World's clone has), its promise
  * awaited. Its value is what every BeforeAll and AfterAll hook gets (as
  * `this`, a `"@lotun"` one as its argument too) and the World's factory.
@@ -61,12 +61,17 @@ export interface SupportCall {
    * call, `defineSupport`'s world): an error that's a list of calls names each by it. Default: `method`.
    */
   label?: string;
-  /**
-   * How its definition's code is called (a step's, a hook's). Default: `"@lotun"`. A `"@cucumber"`
-   * call needs the host's cucumber API (`RuntimeEnvironment["@cucumber"]`).
-   */
+  /** How its definition's code is called (a step's, a hook's). Default: `"@lotun"`. */
   convention?: Convention;
+  /**
+   * A step's data table class (a `"@cucumber"` step's: the `DataTable` of the cucumber its call was
+   * made on, so its code's `instanceof` holds). Default: the runtime's `DataTable`.
+   */
+  DataTable?: TableClass;
 }
+
+/** A data table's class, made from the step's Gherkin table. */
+export type TableClass = new (table: PickleTable) => unknown;
 
 /** A step's or hook's code (wrapped, if there's a wrapper), with what the runner needs of it. */
 export interface Definition {
@@ -75,6 +80,8 @@ export interface Definition {
   timeout?: number;
   /** How its code is called (its call's `convention`). */
   convention: Convention;
+  /** A step's data table class (its call's `DataTable`), if not the runtime's. */
+  DataTable?: TableClass;
 }
 
 /** A `BeforeStep` or `AfterStep` hook (core has none). */
@@ -97,9 +104,7 @@ export interface SupportCode {
   /** In definition order (cucumber runs `AfterStep` hooks in reverse). */
   beforeStepHooks: StepHook[];
   afterStepHooks: StepHook[];
-  /** `setWorldConstructor`'s class, if it was called. */
-  World?: WorldConstructor;
-  /** A `world` call's function, if one was made (never with `World`). */
+  /** A `world` call's function, if one was made. */
   makeWorld?: WorldFactory;
   /** A `context` call's function, if one was made. */
   makeContext?: ContextFactory;

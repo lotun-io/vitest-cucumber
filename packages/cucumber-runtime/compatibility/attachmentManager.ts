@@ -1,7 +1,7 @@
-// The samples' World's `attach`, `log` and `link` (`managerOf`, cucumber's API's `attachments`,
-// `./runSample.ts`): cucumber's attachment manager, on the runtime's `record` (which emits each
-// attachment as cucumber's message, only while a step or hook runs:
-// `../src/runner/testCaseRunner.ts`). No `Buffer`, no `node:stream`.
+// The samples' World's `attach`, `log` and `link` (`managerOf`, given to cucumber's `World` by the
+// kit's `world` function, `./runSample.ts`): cucumber's attachment manager, on the runtime's
+// `attach` (which emits each attachment as cucumber's message, only while a step or hook runs:
+// `../src/runner/runner.ts`). No `Buffer`, no `node:stream`.
 //
 // A copy of cucumber 13.3.0's `lib/runtime/attachment_manager/index.ts` (its `value_checker`'s
 // `doesNotHaveValue` as `== null`), its branches on the standard types: text (binary data as a
@@ -11,10 +11,21 @@
 // attachment goes to `onAttachment` as cucumber's runtime gets it. Options given as an object are
 // copied, not completed in place.
 import { AttachmentContentEncoding } from "@cucumber/messages";
-import type {
-  RecordAttachment,
-  WorldAttachments,
-} from "../src/types/cucumber.ts";
+import type { RecordAttachment } from "../src/types/attachments.ts";
+
+/**
+ * A World's attachment function: its types cucumber's (`attach` is overloaded on Node's types),
+ * which the kit only hands over.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AttachmentFunction = (...args: any[]) => any;
+
+/** A World's attachment functions, as cucumber's `World` takes them. */
+export interface WorldAttachments {
+  attach: AttachmentFunction;
+  log: AttachmentFunction;
+  link: AttachmentFunction;
+}
 
 /** An attachment's media type and file name. */
 interface ICreateAttachmentOptions {

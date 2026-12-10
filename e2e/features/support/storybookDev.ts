@@ -11,11 +11,12 @@
 // started again (`restartReason`) only when the case's `.storybook/` is another (`config`: Storybook
 // reads it as it starts) or it's gone or its last case didn't settle (`unhealthy`: one failure
 // doesn't spread).
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
+import { slash } from "../../../src/utils/slash.ts";
 import type { Config } from "../../utils/cases.ts";
 import { emptyFolder, filesOf, projectFilesOf, workerDir } from "./harness.ts";
 import {
@@ -27,6 +28,8 @@ import {
   type StoryIndex,
 } from "./storybookPreview.ts";
 import { writeAtomically } from "./writeAtomically.ts";
+
+const windows = process.platform === "win32";
 
 /** How long a server may take to answer its first index. */
 const startTimeout = 90_000;
@@ -93,7 +96,26 @@ const indexAnswer = async (url: string): Promise<IndexAnswer | undefined> => {
   }
 };
 
-/** Stops the kept server, if any (its process group: Storybook and what it started). */
+/**
+ * Stops process `pid` and every process it started: its process group (`detached` on Linux and
+ * macOS, `SIGTERM`, then `SIGKILL`), on Windows its tree (`taskkill`: no process groups, no signal
+ * but a kill).
+ */
+const stopTree = (pid: number, force: boolean) => {
+  if (windows) {
+    execFile("taskkill", ["/T", "/F", "/PID", String(pid)], () => {
+      // Gone already: nothing to stop.
+    });
+    return;
+  }
+  try {
+    process.kill(-pid, force ? "SIGKILL" : "SIGTERM");
+  } catch {
+    // Gone meanwhile.
+  }
+};
+
+/** Stops the kept server, if any (Storybook and what it started). */
 export const closeDevServer = async () => {
   const current = server;
   server = undefined;
@@ -104,18 +126,8 @@ export const closeDevServer = async () => {
     current.child.once("exit", () => resolve()),
   );
   const pid = current.child.pid ?? 0;
-  try {
-    process.kill(-pid, "SIGTERM");
-  } catch {
-    return;
-  }
-  const timer = setTimeout(() => {
-    try {
-      process.kill(-pid, "SIGKILL");
-    } catch {
-      // Gone meanwhile.
-    }
-  }, stopTimeout);
+  stopTree(pid, false);
+  const timer = setTimeout(() => stopTree(pid, true), stopTimeout);
   await exited;
   clearTimeout(timer);
 };
@@ -141,8 +153,9 @@ const start = async (dir: string, attempts = 3): Promise<DevServer> => {
     {
       cwd: dir,
       env: buildEnv(),
-      // Its own process group: stopped with what it started.
-      detached: true,
+      // Its own process group, stopped with what it started (Windows: its tree, `stopTree`).
+      detached: !windows,
+      windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
@@ -215,7 +228,7 @@ const writeFiles = async (
 ) => {
   // Whatever the last case wrote, and what it left (its log, …), but the folder's own.
   for (const file of await filesOf(current.dir)) {
-    const name = path.relative(current.dir, file).replaceAll("\\", "/");
+    const name = slash(path.relative(current.dir, file));
     if (name !== "package.json" && !files.has(name)) {
       await rm(file, { force: true });
     }

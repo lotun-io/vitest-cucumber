@@ -24,6 +24,7 @@ import { IdGenerator } from "@cucumber/messages";
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { slash } from "../../src/utils/slash.ts";
 import * as configs from "../cases/configs.ts";
 import {
   type Case,
@@ -479,7 +480,7 @@ export const writtenFiles = async () => {
     files.push(
       ...entries
         .filter((entry) => entry.endsWith(".feature"))
-        .map((entry) => `${mode}/${entry.replaceAll("\\", "/")}`),
+        .map((entry) => `${mode}/${slash(entry)}`),
     );
   }
   return files.sort();

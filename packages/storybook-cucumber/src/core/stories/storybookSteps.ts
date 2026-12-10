@@ -11,8 +11,8 @@
 // code runs only in the page. A Storybook step's expression is a string literal with one of the
 // plugin's placeholders, the first argument of a step definition (`Given(`, `When(`, `Then(`,
 // `defineStep(`, with TypeScript's type arguments or not: `Given<StoryWorld>(`), so it's found in
-// each support file's syntax tree (`oxc-parser`, Vite 8's parser: TypeScript and JSX by the file's
-// extension; a comment is no code, an old copy commented out no step cucumber defines; a file it
+// each support file's syntax tree (`oxc-parser`, Vite 8's parser, the plugin's by `internal/core`:
+// TypeScript and JSX by the file's extension; a comment is no code, an old copy commented out no step cucumber defines; a file it
 // can't parse is the features' error), its value is the literal's, and it's compiled as written
 // with the types Storybook's hosts have (cucumber's built-in ones, the placeholders their aliases
 // of `{string}`), matching a step's text exactly as cucumber will, and refused as cucumber refuses
@@ -20,17 +20,15 @@
 // type in it (the user's own) is an error: main doesn't know its pattern.
 import { CucumberExpression } from "@cucumber/cucumber-expressions";
 import {
-  createParameterTypeRegistry,
-  type Position,
-} from "@lotun/vitest-cucumber/internal/core";
-import {
   type BindingPattern,
   type CallExpression,
+  createParameterTypeRegistry,
   type ModuleExportName,
   parseSync,
+  type Position,
   type PropertyKey,
   Visitor,
-} from "oxc-parser";
+} from "@lotun/vitest-cucumber/internal/core";
 import {
   hasStorybookPlaceholder,
   parameterNamesOf,

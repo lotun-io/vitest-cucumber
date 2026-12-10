@@ -1,9 +1,8 @@
 // The plugin's options, each with its value: cucumber's default where none is given (its
 // `DEFAULT_CONFIGURATION`, for the options the plugin has), but `import`, which must be given.
 // Anything else given is ignored; no options file is read. Throws as the plugin is made for an
-// `import` that isn't a list of globs, a `language` Gherkin doesn't have, and a `compatibility`
-// entry the plugin doesn't know or that isn't installed (an optional peer: the plugin finds it as its
-// workers import it).
+// `import` that isn't a list of globs, a `language` Gherkin doesn't have, and `compatibility`,
+// which the support code says itself now (`defineSupport`'s: `../support/compatibility.ts`).
 import { dialects } from "@cucumber/gherkin";
 import type { CucumberOptions } from "../../types/options.ts";
 import { pluginError } from "../../utils/errors.ts";
@@ -11,19 +10,6 @@ import { slash } from "../../utils/slash.ts";
 
 /** The plugin's options, every one set. */
 export type Configuration = Required<CucumberOptions>;
-
-/** The libraries `compatibility` may name. */
-const compatibleLibraries = new Set(["@cucumber/cucumber"]);
-
-/** Whether `library` is installed where the plugin finds it. */
-const installed = (library: string) => {
-  try {
-    import.meta.resolve(library);
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 /**
  * `options` (as a config gives them, whatever their type says) with cucumber's defaults. The
@@ -51,18 +37,10 @@ export const configurationOf = (
       `the "language" option "${language}" isn't a Gherkin language, use one of Gherkin's language codes`,
     );
   }
-  const compatibility = options.compatibility ?? [];
-  for (const library of compatibility as unknown[]) {
-    if (typeof library !== "string" || !compatibleLibraries.has(library)) {
-      throw pluginError(
-        `the "compatibility" option can't name ${JSON.stringify(library)}, only "@cucumber/cucumber"`,
-      );
-    }
-    if (!installed(library)) {
-      throw pluginError(
-        `the "compatibility" option names "${library}", which isn't installed: install it`,
-      );
-    }
+  if ((options as { compatibility?: unknown }).compatibility !== undefined) {
+    throw pluginError(
+      `the "compatibility" option is gone: the support code says it in its defineSupport call, defineSupport({ compatibility: ["@cucumber/cucumber"] })`,
+    );
   }
   return {
     import: platform === "win32" ? globs.map(slash) : [...globs],
@@ -74,6 +52,5 @@ export const configurationOf = (
     worldParameters: JSON.parse(
       JSON.stringify(options.worldParameters ?? {}),
     ) as Configuration["worldParameters"],
-    compatibility,
   };
 };

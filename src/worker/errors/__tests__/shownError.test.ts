@@ -1,11 +1,9 @@
-import { DataTable, World } from "@cucumber/cucumber";
 import {
   createRuntime,
   RuntimeError,
   type SupportCall,
 } from "@lotun/cucumber-runtime";
 import { expect, test } from "vitest";
-import { noAttachments } from "../../node/noAttachments.ts";
 import { shownError } from "../shownError.ts";
 
 const report =
@@ -13,15 +11,10 @@ const report =
 const recorded = (line: number) =>
   `Error\n    at features/support/steps.ts:${String(line)}:1\n    at features/support/index.ts:2:1`;
 
-/** What the runtime throws building `calls` (node mode's, with cucumber's API). */
+/** What the runtime throws building `calls`. */
 const thrown = (calls: SupportCall[]) => {
   try {
-    createRuntime({
-      calls,
-      environment: {
-        "@cucumber": { World, DataTable, attachments: () => noAttachments },
-      },
-    });
+    createRuntime({ calls });
   } catch (error) {
     return error;
   }
@@ -55,39 +48,6 @@ test("the user's mistake without a call's stack: no frames", () => {
     thrown([{ method: "Given", args: ["a step", 42] }]),
   ) as Error;
   expect(shown.stack).toBe("");
-});
-
-test("the user's mistake that's a list: the prefix on the top error only, the members the same objects", () => {
-  const error = thrown([
-    {
-      method: "world",
-      args: [() => ({})],
-      convention: "@lotun",
-      label: "defineSupport's world",
-      stack: recorded(3),
-    },
-    {
-      method: "setWorldConstructor",
-      args: [
-        class Cart {
-          items = [];
-        },
-      ],
-      stack: recorded(7),
-    },
-  ]) as AggregateError;
-  const shown = shownError(error) as AggregateError;
-  expect(shown).toBeInstanceOf(AggregateError);
-  expect(shown.message).toBe(
-    "[@lotun/vitest-cucumber] the World has two makers, keep one",
-  );
-  expect(shown.stack).toBe("");
-  expect(shown.errors).toEqual(error.errors);
-  expect(shown.errors[0]).toBe(error.errors[0]);
-  expect(shown.errors.map(({ message }: Error) => message)).toEqual([
-    "defineSupport's world",
-    "setWorldConstructor",
-  ]);
 });
 
 test("the runtime's bug: the plugin's error asking to report it, no frames, the runtime's error its cause as it is", () => {

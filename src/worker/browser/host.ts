@@ -13,7 +13,6 @@ export const browserHost: Host = {
   environment: { timers: realTimers, defaultTimeouts: { test: -1, hook: -1 } },
   loadSupport: async (_feature, importSupport) => {
     await importSupport();
-    return undefined;
   },
   locate: () => locateInMain,
 };

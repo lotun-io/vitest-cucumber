@@ -1,17 +1,22 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { compatible } from "../configs.ts";
 import { feature, log } from "./_meta.ts";
 
 export default testCase({
-  name: "cucumber's steps, hooks and parameter types run with the plugin's, the hooks in the order they're defined across both",
-  config: compatible,
+  name: "cucumber's steps, hooks and parameter types run with the plugin's, the hooks in the order they're defined across both, `this` defineSupport's World",
   files: {
     "features/support/log.ts": log,
     "features/support/api.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-export const { Before, After } = defineSupport();
+export class Cart {
+  items: string[] = [];
+}
+
+export const { Before, After } = defineSupport({
+  compatibility: ["@cucumber/cucumber"],
+  world: () => new Cart(),
+});
 `,
     "features/support/hooks.ts": `
 import * as cucumber from "@cucumber/cucumber";
@@ -35,13 +40,9 @@ After(() => log("plugin After"));
 `,
     "features/steps/cart.ts": `
 import { createRequire } from "node:module";
-import { defineParameterType, Given, setWorldConstructor, Then, When } from "@cucumber/cucumber";
+import { defineParameterType, Given, Then, When } from "@cucumber/cucumber";
+import type { Cart } from "../support/api.ts";
 import { log } from "../support/log.ts";
-
-class Cart {
-  items: string[] = [];
-}
-setWorldConstructor(Cart);
 
 defineParameterType({
   name: "color",

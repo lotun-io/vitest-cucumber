@@ -17,6 +17,4 @@ export interface CucumberOptions {
   strict?: boolean;
   /** The World's parameters (`world`'s `{ parameters }`). Default: `{}`. */
   worldParameters?: { [key: string]: JsonValue };
-  /** Support code written for other libraries, run as theirs (node mode only). Default: none. */
-  compatibility?: "@cucumber/cucumber"[];
 }

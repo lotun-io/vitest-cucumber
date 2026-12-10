@@ -1,12 +1,18 @@
 import type { Position } from "@lotun/vitest-cucumber/internal/core";
-import path from "node:path";
+import { slash } from "../../../utils/slash.ts";
 import type { Located } from "../../utils/errors.ts";
 
-/** A position as a line: `path:line`, its path from `root` (one outside it as it is). */
+/**
+ * A position as a line: `path:line`, its path from `root` (one outside it as it is), compared with
+ * `/` (a test's root and a position's path may have Windows' `\`).
+ */
 const lineOf =
   (root: string) =>
-  ({ file, line }: Position) =>
-    `${file.startsWith(`${root}${path.sep}`) ? path.relative(root, file).replaceAll(path.sep, "/") : file}:${String(line)}`;
+  ({ file, line }: Position) => {
+    const from = `${slash(root)}/`;
+    const at = slash(file);
+    return `${at.startsWith(from) ? at.slice(from.length) : file}:${String(line)}`;
+  };
 
 /**
  * A reason as the tests compare it: its sentence and its places as lines (`path:line`, from

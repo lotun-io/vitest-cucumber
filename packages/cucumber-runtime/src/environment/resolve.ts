@@ -20,7 +20,6 @@ export const resolveEnvironment = ({
   compileTags = {},
   parameterTypes = [],
   snippets = "@lotun",
-  "@cucumber": cucumber,
 }: RuntimeEnvironment = {}): ResolvedEnvironment => ({
   scope,
   uncaught,
@@ -31,5 +30,4 @@ export const resolveEnvironment = ({
   snippets,
   ...(aroundTestStep && { aroundTestStep }),
   ...(aroundTestRunHook && { aroundTestRunHook }),
-  ...(cucumber && { "@cucumber": cucumber }),
 });

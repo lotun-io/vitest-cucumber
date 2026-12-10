@@ -101,10 +101,10 @@ Two step definitions of yours, worded as you like, with the plugin's placeholder
 nothing: the plugin reads them to link each scenario to its story.
 
 ```ts filename="features/steps/stories.ts"
-import { Given } from "@cucumber/cucumber";
+import { Given } from "@lotun/vitest-cucumber";
 
-Given("the stories of {storybook:storiesFile}", (_file: string) => {});
-Given("the {storybook:story} story", (_story: string) => {});
+Given("the stories of {storybook:storiesFile}", () => {});
+Given("the {storybook:story} story", () => {});
 ```
 
 - Write the values **in quotes**: `Given the "WithItems" story`.
@@ -121,53 +121,58 @@ Storybook has rendered the story when its steps run, so the steps use it as a us
 running story's context, from `story()`. Give your World a getter for it:
 
 ```ts filename="features/support/world.ts"
-import { setWorldConstructor, World } from "@cucumber/cucumber";
-import { story } from "@lotun/vitest-cucumber/storybook";
+import { story } from "@lotun/storybook-cucumber";
+import { defineSupport } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
 
-export class StoryWorld extends World {
-  get story() {
-    return story<StoryContext>();
+/** Each scenario's World: its `story` is the running story's context. */
+export const support = defineSupport({
+  world: () => ({
+    get story() {
+      return story<StoryContext>();
+    },
+  }),
+});
+
+// The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
+declare module "@lotun/vitest-cucumber" {
+  interface Register {
+    support: typeof support;
   }
 }
-
-setWorldConstructor(StoryWorld);
 ```
 
 ```ts filename="features/steps/cart.ts"
-import { Then, When } from "@cucumber/cucumber";
+import { Then, When } from "@lotun/vitest-cucumber";
+import type { StoryContext } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import type { StoryWorld } from "../support/world.ts";
 
 /** The cart's line of `product`. */
-const line = (world: StoryWorld, product: string) =>
-  within(world.story.canvas.getByRole("listitem", { name: product }));
+const line = (story: StoryContext, product: string) =>
+  within(story.canvas.getByRole("listitem", { name: product }));
 
 /** The amount the summary shows for `label` (Subtotal, Shipping, Total). */
-const amount = (world: StoryWorld, label: string) =>
-  world.story.canvas.getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
+const amount = (story: StoryContext, label: string) =>
+  story.canvas.getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
 
-When(
-  "I change the quantity of {string} to {int}",
-  async (world: StoryWorld, product: string, quantity: number) => {
-    const { userEvent } = world.story;
-    const input = line(world, product).getByRole("spinbutton", { name: "Quantity" });
-    await userEvent.clear(input);
-    await userEvent.type(input, String(quantity));
-    await userEvent.tab();
-  },
-);
-
-Then("the subtotal is {}", async (world: StoryWorld, price: string) => {
-  await expect(amount(world, "Subtotal")).toBe(price);
+When("I change the quantity of {string} to {int}", async (world, product, quantity) => {
+  const { userEvent } = world.story;
+  const input = line(world.story, product).getByRole("spinbutton", { name: "Quantity" });
+  await userEvent.clear(input);
+  await userEvent.type(input, String(quantity));
+  await userEvent.tab();
 });
 
-Then("shipping is {}", async (world: StoryWorld, price: string) => {
-  await expect(amount(world, "Shipping")).toBe(price);
+Then("the subtotal is {}", async (world, price) => {
+  await expect(amount(world.story, "Subtotal")).toBe(price);
 });
 
-Then("the total is {}", async (world: StoryWorld, price: string) => {
-  await expect(amount(world, "Total")).toBe(price);
+Then("shipping is {}", async (world, price) => {
+  await expect(amount(world.story, "Shipping")).toBe(price);
+});
+
+Then("the total is {}", async (world, price) => {
+  await expect(amount(world.story, "Total")).toBe(price);
 });
 ```
 

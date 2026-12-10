@@ -1,41 +1,36 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { compatible } from "../configs.ts";
 import { log } from "./_meta.ts";
 
 export default testCase({
-  name: "cucumber's `attach`, `log` and `link` make nothing: nothing checked, a stream's promise resolved, its callback called, the stream unread",
-  config: compatible,
+  name: "cucumber's `attach`, `log` and `link`: the project's own, given to cucumber's World by defineSupport's world",
   files: {
     "features/support/log.ts": log,
+    "features/support/world.ts": `
+import { World } from "@cucumber/cucumber";
+import { defineSupport } from "@lotun/vitest-cucumber";
+import { log } from "./log.ts";
+
+const attachments = {
+  attach: (...args: unknown[]) => log(\`attach \${JSON.stringify(args)}\`),
+  log: (text: string) => log(\`log \${text}\`),
+  link: (...urls: string[]) => log(\`link \${urls.join(" ")}\`),
+};
+
+defineSupport({
+  compatibility: ["@cucumber/cucumber"],
+  world: () => new World({ parameters: {}, ...attachments }),
+});
+`,
     "features/steps/cart.ts": `
 import { Before, Given, World } from "@cucumber/cucumber";
-import { Readable } from "node:stream";
-import { log } from "../support/log.ts";
-
-const stream = () =>
-  new Readable({
-    read() {
-      log("stream read");
-      this.push(null);
-    },
-  });
 
 Before(function (this: World) {
-  log(\`Before log: \${String(this.log("hello"))}\`);
+  this.log("hello");
 });
-Given("an empty cart", async function (this: World) {
-  log(\`link: \${String(this.link("https://example.com"))}\`);
-  // Cucumber's own would throw: a buffer needs a media type.
-  log(\`buffer: \${String(this.attach(Buffer.from("x") as never))}\`);
-  await this.attach(stream(), "text/plain");
-  log("stream's promise resolved");
-});
-Given("a receipt", function (this: World, done: () => void) {
-  this.attach(stream(), "text/plain", () => {
-    log("stream's callback called");
-    done();
-  });
+Given("an empty cart", function (this: World) {
+  this.link("https://example.com");
+  this.attach("a receipt", "text/plain");
 });
 `,
     "features/cart.feature": `
@@ -43,7 +38,6 @@ Feature: Cart
 
   Scenario: Attaching
     Given an empty cart
-    And a receipt
 `,
   },
   expect: [
@@ -52,11 +46,9 @@ Feature: Cart
       expect.written(
         "log.txt",
         `
-Before log: undefined
-link: undefined
-buffer: undefined
-stream's promise resolved
-stream's callback called
+log hello
+link https://example.com
+attach ["a receipt","text/plain"]
 `,
       ),
     ),

@@ -1,11 +1,5 @@
 import { expect, test } from "vitest";
-import {
-  callError,
-  RuntimeError,
-  runtimeErrorKind,
-  userError,
-  userErrors,
-} from "../errors.ts";
+import { RuntimeError, runtimeErrorKind, userError } from "../errors.ts";
 
 const recorded =
   "Error\n    at features/steps.ts:7:1\n    at features/index.ts:2:1";
@@ -43,23 +37,6 @@ test("without a call's stack: no frames, no cause", () => {
   const error = userError("the support code can't be built");
   expect(error.stack).toBe("");
   expect("cause" in error).toBe(false);
-});
-
-test("a list: an AggregateError, no frames of its own, its members unmarked with their own frames", () => {
-  const members = [callError("world", recorded), callError("Given")];
-  const error = userErrors("two makers", members);
-  expect(error).toBeInstanceOf(AggregateError);
-  expect(error.stack).toBe("");
-  expect(error.errors).toEqual(members);
-  expect(runtimeErrorKind(error)).toBe("user");
-  expect(members.map((member) => runtimeErrorKind(member))).toEqual([
-    undefined,
-    undefined,
-  ]);
-  expect(members.map(({ stack }) => stack)).toEqual([
-    "Error: world\n    at features/steps.ts:7:1\n    at features/index.ts:2:1",
-    "",
-  ]);
 });
 
 test("the mark: not enumerable, nothing of anyone else's", () => {

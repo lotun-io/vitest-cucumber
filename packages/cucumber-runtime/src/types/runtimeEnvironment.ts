@@ -4,7 +4,6 @@
 // between hosts is here. Anywhere.
 import type { Timers } from "../environment/timers.ts";
 import type { HostParameterType } from "../runner/parameterTypes.ts";
-import type { CucumberApi } from "./cucumber.ts";
 import type { Convention, TagCompiler } from "./supportCode.ts";
 
 /**
@@ -76,15 +75,6 @@ export interface RuntimeEnvironment {
    * compatibility kit compares cucumber's). Default: `@lotun`'s.
    */
   snippets?: Convention;
-  /**
-   * Cucumber's API, for support code written for cucumber-js (a project migrating): the
-   * `"@cucumber"` calls' (`SupportCall["convention"]`). With it, a scenario's World where the
-   * support code makes none is cucumber's `World` (every call's, either convention: a scenario has
-   * one), the run's context where it makes none cucumber's `{ parameters }`, a `"@cucumber"` step's
-   * table cucumber's `DataTable`. Without it, none of cucumber's objects: the World and the
-   * context `undefined` unless the support code makes them, and a `"@cucumber"` call refused.
-   */
-  "@cucumber"?: CucumberApi;
 }
 
 /**
@@ -97,7 +87,7 @@ export type Around = <T extends { failure?: { value: unknown } }>(
 ) => Promise<T>;
 
 /** The settings that stay unset where the host gives none. */
-type Optional = "aroundTestStep" | "aroundTestRunHook" | "@cucumber";
+type Optional = "aroundTestStep" | "aroundTestRunHook";
 
 /** What the runtime runs with: the host's settings, the defaults for the rest. */
 export interface ResolvedEnvironment

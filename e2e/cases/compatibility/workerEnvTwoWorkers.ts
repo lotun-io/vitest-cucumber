@@ -1,6 +1,7 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { compatibleTwoWorkers } from "../configs.ts";
+import { twoWorkers } from "../configs.ts";
+import { compatible } from "./_meta.ts";
 
 const feature = (name: string) => `
 Feature: ${name}
@@ -11,8 +12,9 @@ Feature: ${name}
 
 export default testCase({
   name: "with two workers, each worker's CUCUMBER_WORKER_ID is 0 or 1, CUCUMBER_TOTAL_WORKERS 2",
-  config: compatibleTwoWorkers,
+  config: twoWorkers,
   files: {
+    "features/support/compatible.ts": compatible,
     "features/steps/env.ts": `
 import { Given } from "@cucumber/cucumber";
 import { expect } from "vitest";

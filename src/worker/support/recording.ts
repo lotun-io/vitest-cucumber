@@ -3,11 +3,18 @@
 // out), in order; where each was made is its host's to read from its stack once the support code
 // has loaded (`../platform/locate.ts`: node mode's worker reads it itself, its stacks mapped, a
 // page asks main, which has the maps). The plugin's own calls (`"@lotun"`) and, with
-// `compatibility`, cucumber's (`"@cucumber"`: `../node/cucumberSupport.ts`) in one order; each
-// `defineSupport` call's stack (once per project: `../platform/locate.ts` checks it). One recording
-// at a time (the support files load one after the other); a call of the plugin's outside one is the
-// plugin's error. Anywhere.
-import type { Convention, SupportCall } from "@lotun/cucumber-runtime";
+// `compatibility`, cucumber's (`"@cucumber"`: `../node/cucumberSupport.ts`, each step with
+// cucumber's `DataTable`) in one order; each `defineSupport` call's stack (once per project:
+// `../platform/locate.ts` checks it). A recording knows the feature's `compatibility`, as main read
+// it from the support files (node mode's: `defineSupport` checks its own against it; a host that
+// runs no cucumber code, browser mode's page and Storybook's, has none). One recording at a time
+// (the support files load one after the other); a call of the plugin's outside one is the plugin's
+// error. Anywhere.
+import type {
+  Convention,
+  SupportCall,
+  TableClass,
+} from "@lotun/cucumber-runtime";
 import { parseStacktrace } from "@vitest/utils/source-map";
 import { pluginError } from "../../utils/errors.ts";
 import { slash } from "../../utils/slash.ts";
@@ -19,19 +26,30 @@ export interface Recorded {
   supportStacks: string[];
 }
 
-let current: Recorded | undefined;
+/** A recording: its calls, and the feature's `compatibility` (main's read), if it has one. */
+interface Recording extends Recorded {
+  compatibility: readonly string[] | undefined;
+}
 
-/** Starts recording the support code's calls. */
-export const startRecording = () => {
-  current = { calls: [], supportStacks: [] };
+let current: Recording | undefined;
+
+/**
+ * Starts recording the support code's calls, for a feature of `compatibility` (main's read; none:
+ * not read, its host runs no cucumber code).
+ */
+export const startRecording = (compatibility?: readonly string[]) => {
+  current = { calls: [], supportStacks: [], compatibility };
 };
 
 /** Stops recording: the calls, in order, and `defineSupport`'s. */
 export const stopRecording = (): Recorded => {
-  const recorded = current ?? { calls: [], supportStacks: [] };
+  const { calls, supportStacks } = current ?? { calls: [], supportStacks: [] };
   current = undefined;
-  return recorded;
+  return { calls, supportStacks };
 };
+
+/** The recording feature's `compatibility`, as main read it; not read, or none recording, `undefined`. */
+export const recordedCompatibility = () => current?.compatibility;
 
 /** A frame's file as a path, with `/` (a `file:` URL's too). */
 export const pathOf = (file: string) => {
@@ -83,6 +101,8 @@ interface RecordedAs {
   library?: string;
   /** What the user called, where it isn't the method (`SupportCall["label"]`). */
   label?: string;
+  /** A step's data table class (`SupportCall["DataTable"]`: a cucumber step's cucumber's). */
+  DataTable?: TableClass;
 }
 
 /**
@@ -95,7 +115,7 @@ export const record = (
   args: unknown[],
   // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
   below: Function,
-  { convention = "@lotun", library, label }: RecordedAs = {},
+  { convention = "@lotun", library, label, DataTable }: RecordedAs = {},
 ) => {
   if (!current) {
     throw callError(
@@ -112,6 +132,7 @@ export const record = (
     convention,
     stack,
     ...(label !== undefined && { label }),
+    ...(DataTable && { DataTable }),
   });
 };
 

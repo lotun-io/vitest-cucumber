@@ -11,7 +11,7 @@ Feature: The fakeTimers config
       import { defineSupport } from "@lotun/vitest-cucumber";
       import { expect, vi } from "vitest";
       
-      const plugin = defineSupport();
+      const plugin = defineSupport({ compatibility: ["@cucumber/cucumber"] });
       
       Given("a cucumber step that never ends", { timeout: 200 }, () => new Promise(() => {}));
       plugin.Given("a step that never ends", () => new Promise(() => {}));

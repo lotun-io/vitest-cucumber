@@ -78,8 +78,8 @@ const answerPage = <K extends DevServerRequest>(
 /** The preview's Vite plugin, for the Storybook project of `options`. */
 export const previewPlugin = (options: PresetOptions): Plugin => {
   const { root, configuration, plans, storybookPlans } = projectOf(options);
-  const { dryRun, strict, worldParameters, compatibility } = configuration;
-  const runOptions = { dryRun, strict, worldParameters, compatibility };
+  const { dryRun, strict, worldParameters } = configuration;
+  const runOptions = { dryRun, strict, worldParameters };
   /** Whether Vite builds (`storybook build`), not serves (`storybook dev`). */
   let building = false;
   /**

@@ -6,7 +6,8 @@
 // the setters' fields (`World`, the wrapper, the default timeout, `parallelCanAssign`) accessors on
 // the builder, recording each assignment, removed after. Each call recorded at that moment, in the
 // one order the plugin's own calls are recorded in (`../support/recording.ts`, as `"@cucumber"`;
-// its place the first frame outside cucumber's package). Cucumber's methods run as they are (its
+// its place the first frame outside cucumber's package; a step's data table class the same
+// cucumber's `DataTable`, so its code's `instanceof` holds). Cucumber's methods run as they are (its
 // checks, its errors); the runtime refuses what the plugin doesn't support (`setDefaultTimeout`,
 // `setParallelCanAssign`, a coordinator's hook) at the recorded call. Relies on cucumber's
 // builder's fields (13.3.0, `lib/support_code_library_builder/index.js`): typed by cucumber's public
@@ -106,7 +107,7 @@ export const withCucumberSupport = async (
   cwd: string,
   importSupport: () => Promise<void>,
 ) => {
-  const { supportCodeLibraryBuilder: builder } =
+  const { supportCodeLibraryBuilder: builder, DataTable } =
     await import("@cucumber/cucumber");
   const recorded = {
     convention: "@cucumber",
@@ -134,7 +135,10 @@ export const withCucumberSupport = async (
     state.stepDefinitionConfigs as StepConfig[],
     ({ keyword, pattern, options, code }, below) => {
       const method = keyword === "Unknown" ? "defineStep" : keyword;
-      record(method, [pattern, options, code], below, recorded);
+      record(method, [pattern, options, code], below, {
+        ...recorded,
+        DataTable,
+      });
     },
   );
   for (const field of keysOf(hooks)) {

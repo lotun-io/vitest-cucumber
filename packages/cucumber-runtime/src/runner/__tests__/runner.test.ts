@@ -1,11 +1,14 @@
-import { DataTable as CucumberDataTable, World } from "@cucumber/cucumber";
-import { IdGenerator, type Pickle } from "@cucumber/messages";
+import { World } from "@cucumber/cucumber";
+import {
+  AttachmentContentEncoding,
+  IdGenerator,
+  type Pickle,
+} from "@cucumber/messages";
 import { describe, expect, test } from "vitest";
 import { managerOf } from "../../../compatibility/attachmentManager.ts";
 import { gherkinOf as gherkinAt } from "../../__tests__/gherkinOf.ts";
 import { DataTable } from "../../cucumber/dataTable.ts";
 import { variableScope } from "../../environment/scope.ts";
-import type { CucumberApi } from "../../types/cucumber.ts";
 import type { Query } from "../../types/query.ts";
 import type { FeatureGherkin, RunOptions } from "../../types/run.ts";
 import type {
@@ -14,7 +17,7 @@ import type {
 } from "../../types/runtimeEnvironment.ts";
 import type { Code, SupportCall } from "../../types/supportCode.ts";
 import { failuresOf } from "../failures.ts";
-import { createRuntime } from "../runner.ts";
+import { createRuntime, type Runtime } from "../runner.ts";
 
 const uri = "features/a.feature";
 
@@ -35,28 +38,45 @@ const lotun = (method: string, ...args: unknown[]): SupportCall => ({
 });
 
 /**
- * Cucumber's API, as a host that has loaded cucumber gives it: its `World` and `DataTable`, its
- * attachment manager (the compatibility kit's copy).
+ * A runtime of `calls`, first a `context` and a `world` call as a project's `defineSupport` makes
+ * cucumber's (unless `calls` has its own): the context `{ parameters }`, the World cucumber's
+ * `World` (its parameters a clone of the context's), its attachments cucumber's attachment manager
+ * (the compatibility kit's copy) on the runtime's `attach`.
  */
-const cucumberApi: CucumberApi = {
-  World,
-  DataTable: CucumberDataTable,
-  attachments: managerOf,
-};
-
-/** A runtime of `calls`, with cucumber's API unless `environment` sets its own. */
 const runnerOf = (
   calls: SupportCall[],
   options: Partial<RunOptions> = {},
   environment: RuntimeEnvironment = {},
 ) => {
-  const newId = IdGenerator.incrementing();
-  return createRuntime({
-    calls,
-    newId,
+  const has = (method: string) => calls.some((made) => made.method === method);
+  const runtime: Runtime = createRuntime({
+    calls: [
+      ...(has("context")
+        ? []
+        : [
+            lotun("context", ({ parameters }: { parameters: unknown }) => ({
+              parameters,
+            })),
+          ]),
+      ...(has("world")
+        ? []
+        : [
+            lotun(
+              "world",
+              (context: { parameters?: unknown } | undefined) =>
+                new World({
+                  parameters: structuredClone(context?.parameters),
+                  ...managerOf(runtime.attach),
+                }),
+            ),
+          ]),
+      ...calls,
+    ],
+    newId: IdGenerator.incrementing(),
     options,
-    environment: { "@cucumber": cucumberApi, ...environment },
+    environment,
   });
+  return runtime;
 };
 
 /**
@@ -283,7 +303,7 @@ test("arguments: parameter types (their transformer's `this` the World), a data 
   const scope = variableScope();
   const runner = runnerOf(
     [
-      call("setWorldConstructor", TestWorld),
+      lotun("world", () => new TestWorld()),
       call("defineParameterType", {
         name: "color",
         regexp: /red|blue/,
@@ -342,40 +362,6 @@ test.for([{ thrown: undefined }, { thrown: null }])(
   },
 );
 
-test("a class's World (`setWorldConstructor`'s over cucumber's `World`): cucumber's options", async () => {
-  const options: unknown[] = [];
-  class Mine {
-    readonly given: unknown;
-    constructor(given: unknown) {
-      this.given = given;
-      options.push(given);
-    }
-  }
-  const seen: unknown[] = [];
-  const run = await runnerOf(
-    [
-      call("setWorldConstructor", Mine),
-      call("Given", "a step", function (this: unknown) {
-        seen.push(this);
-      }),
-    ],
-    { worldParameters: { currency: "EUR" } },
-    {},
-  ).runScenario(
-    ...scenario(gherkinOf("Feature: A\n  Scenario: one\n    Given a step\n")),
-  );
-  expect(run.success).toBe(true);
-  expect(seen[0]).toBeInstanceOf(Mine);
-  expect(options).toEqual([
-    {
-      attach: expect.any(Function),
-      log: expect.any(Function),
-      link: expect.any(Function),
-      parameters: { currency: "EUR" },
-    },
-  ]);
-});
-
 test("the World's attach/log/link: attachments of the running step", async () => {
   const feature = gherkinOf(`Feature: A
   Scenario: one
@@ -411,6 +397,35 @@ test("the World's attach/log/link: attachments of the running step", async () =>
     contentEncoding: "BASE64",
     mediaType: "application/json",
   });
+});
+
+test("the runtime's `attach` with no step or hook running: cucumber's error, nothing recorded", async () => {
+  const feature = gherkinOf(`Feature: A
+  Scenario: one
+    Given a step
+`);
+  let attachLater: (() => void) | undefined;
+  const runner = runnerOf([
+    call("Given", "a step", function (this: { log(text: string): void }) {
+      attachLater = () => {
+        this.log("late");
+      };
+    }),
+  ]);
+  const notRunning =
+    "Cannot attach when a step/hook is not running. Ensure your step/hook waits for the attach to finish.";
+  expect(() =>
+    runner.attach({
+      body: "x",
+      mediaType: "text/plain",
+      contentEncoding: AttachmentContentEncoding.IDENTITY,
+    }),
+  ).toThrow(notRunning);
+  const run = await runner.runScenario(...scenario(feature));
+  expect(run.success).toBe(true);
+  // After its test case: no step running.
+  expect(attachLater).toThrow(notRunning);
+  expect(run.query.attachments()).toEqual([]);
 });
 
 describe("user code", () => {
@@ -495,7 +510,7 @@ describe("user code", () => {
   });
 });
 
-test('a step\'s data table: a `"@cucumber"` step\'s cucumber\'s (`RuntimeEnvironment["@cucumber"]`), a `"@lotun"` step\'s the runtime\'s `DataTable`', async () => {
+test("a step's data table: its call's class (a `\"@cucumber\"` step's cucumber's, `SupportCall[\"DataTable\"]`), else the runtime's `DataTable`", async () => {
   class CucumberTable {
     readonly table: unknown;
     constructor(table: unknown) {
@@ -503,19 +518,22 @@ test('a step\'s data table: a `"@cucumber"` step\'s cucumber\'s (`RuntimeEnviron
     }
   }
   const tables: unknown[] = [];
-  const runner = runnerOf(
-    [
-      call("Given", "cucumber's", (table: unknown) => void tables.push(table)),
-      lotun(
+  const runner = runnerOf([
+    {
+      ...call(
         "Given",
-        "the plugin's",
-        (_world: unknown, { dataTable }: { dataTable: unknown }) =>
-          void tables.push(dataTable),
+        "cucumber's",
+        (table: unknown) => void tables.push(table),
       ),
-    ],
-    {},
-    { "@cucumber": { ...cucumberApi, DataTable: CucumberTable } },
-  );
+      DataTable: CucumberTable,
+    },
+    lotun(
+      "Given",
+      "the plugin's",
+      (_world: unknown, { dataTable }: { dataTable: unknown }) =>
+        void tables.push(dataTable),
+    ),
+  ]);
   const { query } = await runner.runScenario(
     ...scenario(
       gherkinOf(
@@ -761,27 +779,19 @@ describe('a call\'s `convention: "@lotun"`', () => {
     ]);
   });
 
-  test("a test run hook without a `context` call: `undefined`, or with cucumber's API, `{ parameters }`", async () => {
+  test("a test run hook without a `context` call: `undefined`", async () => {
     const seen: unknown[] = [];
     const calls = [
       lotun("BeforeAll", (context: unknown) => void seen.push(context)),
       lotun("AfterAll", (context: unknown) => void seen.push(context)),
     ];
-    for (const environment of [{}, { "@cucumber": cucumberApi }]) {
-      const runtime = createRuntime({
-        calls,
-        options: { worldParameters: { url: "x" } },
-        environment,
-      });
-      expect((await runtime.beforeAll()).success).toBe(true);
-      expect((await runtime.afterAll()).success).toBe(true);
-    }
-    expect(seen).toEqual([
-      undefined,
-      undefined,
-      { parameters: { url: "x" } },
-      { parameters: { url: "x" } },
-    ]);
+    const runtime = createRuntime({
+      calls,
+      options: { worldParameters: { url: "x" } },
+    });
+    expect((await runtime.beforeAll()).success).toBe(true);
+    expect((await runtime.afterAll()).success).toBe(true);
+    expect(seen).toEqual([undefined, undefined]);
   });
 
   test("a parameter type's transformer: the World first, then the match's groups (cucumber's: `this` alone)", async () => {
@@ -932,22 +942,6 @@ describe("the run's context (a `context` call's function: the plugin's `defineSu
     expect(parameters).toEqual({ url: "x" });
   });
 
-  test("a `context` call's over cucumber's `{ parameters }`", async () => {
-    const seen: unknown[] = [];
-    const runner = runnerOf(
-      [
-        lotun("context", () => "the support code's"),
-        call("BeforeAll", function (this: unknown) {
-          seen.push(this);
-        }),
-      ],
-      {},
-      {},
-    );
-    expect((await runner.beforeAll()).success).toBe(true);
-    expect(seen).toEqual(["the support code's"]);
-  });
-
   test("made for a scenario's World alone, without BeforeAll", async () => {
     const runner = runnerOf([
       lotun("context", () => "the context"),
@@ -1068,56 +1062,6 @@ describe("a `world` call's function (the plugin's `defineSupport`)", () => {
     ]).runScenario(...scenario(feature));
     expect(run.success).toBe(false);
     expect(failuresOf(run.query.testRunFinished())).toEqual([failure]);
-  });
-
-  test("never with setWorldConstructor: the World's two makers, a list of both calls (each by its label, else its method, at its call), the first first", () => {
-    const Cart = class {
-      items = [];
-    };
-    const onLine = (made: SupportCall, line: number): SupportCall => ({
-      ...made,
-      stack: `Error\n    at ${at.uri}:${String(line)}:1`,
-    });
-    const world = { ...lotun("world", () => ({})), label: "the host's world" };
-    /** The list: an AggregateError, each call a member, its frames the call's. */
-    const twoMakers = (first: string, second: string) =>
-      expect.objectContaining({
-        name: "AggregateError",
-        message: "the World has two makers, keep one",
-        stack: "",
-        errors: [
-          expect.objectContaining({
-            message: first,
-            stack: `Error: ${first}\n    at ${at.uri}:3:1`,
-          }),
-          expect.objectContaining({
-            message: second,
-            stack: `Error: ${second}\n    at ${at.uri}:7:1`,
-          }),
-        ],
-      });
-    expect(() =>
-      runnerOf([
-        onLine(world, 3),
-        onLine(call("setWorldConstructor", Cart), 7),
-      ]),
-    ).toThrow(twoMakers("the host's world", "setWorldConstructor"));
-    expect(() =>
-      runnerOf([
-        onLine(call("setWorldConstructor", Cart), 3),
-        onLine(
-          lotun("world", () => ({})),
-          7,
-        ),
-      ]),
-    ).toThrow(twoMakers("setWorldConstructor", "world"));
-    // Two classes: cucumber's last wins.
-    expect(() =>
-      runnerOf([
-        call("setWorldConstructor", Cart),
-        call("setWorldConstructor", Cart),
-      ]),
-    ).not.toThrow();
   });
 });
 
@@ -1328,7 +1272,7 @@ test("step hooks: BeforeStep by tags; a failing one skips the step; AfterStep in
   expect(order).not.toContain("not run");
 });
 
-test("BeforeAll and AfterAll: the host's default context as `this` (cucumber's `{ parameters }`), AfterAll in reverse, a failure kept", async () => {
+test("BeforeAll and AfterAll: the run's context as `this` (here cucumber's `{ parameters }`), AfterAll in reverse, a failure kept", async () => {
   const order: unknown[] = [];
   const failure = new Error("AfterAll failed");
   const runner = runnerOf(
@@ -1457,7 +1401,6 @@ describe("a hook's tags compiled by its call's convention (`RuntimeEnvironment[\
       ],
       environment: {
         compileTags: { "@lotun": allOf },
-        "@cucumber": cucumberApi,
       },
     });
     await runtime.runScenario(...scenario(feature));

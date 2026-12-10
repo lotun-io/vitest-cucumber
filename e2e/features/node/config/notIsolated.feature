@@ -3,7 +3,109 @@ Feature: The notIsolated config
 
   Background:
     Given the config "notIsolated"
-    And the file "features/support/api.ts":
+
+  Scenario: compatibility: without isolate, cucumber's `world` is the running World in every feature file of the worker
+    Given the file "features/support/world.ts":
+      """ts
+      import { World } from "@cucumber/cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      const attachments = { attach: () => undefined, log: () => undefined, link: () => undefined };
+      
+      defineSupport({
+        compatibility: ["@cucumber/cucumber"],
+        context: ({ parameters }) => ({ parameters }),
+        world: ({ parameters }) => new World({ parameters: structuredClone(parameters), ...attachments }),
+      });
+      """
+    And the file "features/steps/world.ts":
+      """ts
+      import { Given, world } from "@cucumber/cucumber";
+      import { expect } from "vitest";
+      
+      Given("the world is named {string}", function (this: { name?: string }, name: string) {
+        this.name = name;
+        expect(world.name).toBe(name);
+      });
+      """
+    And the file "features/a.feature":
+      """gherkin
+      Feature: A
+      
+        Scenario: Named
+          Given the world is named "A"
+      """
+    And the file "features/b.feature":
+      """gherkin
+      Feature: B
+      
+        Scenario: Named
+          Given the world is named "B"
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST      | STATE  |
+      | A > Named | passed |
+      | B > Named | passed |
+
+  Scenario: compatibility: cucumber's parallel workers' environment: CUCUMBER_PARALLEL, CUCUMBER_WORKER_ID from 0, CUCUMBER_TOTAL_WORKERS Vitest's maxWorkers, as the support code loads
+    Given the file "features/support/compatible.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      defineSupport({ compatibility: ["@cucumber/cucumber"] });
+      """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
+      """
+    And the file "features/steps/env.ts":
+      """ts
+      import { Given } from "@cucumber/cucumber";
+      import { log } from "../support/log.ts";
+      
+      const { CUCUMBER_PARALLEL, CUCUMBER_WORKER_ID, CUCUMBER_TOTAL_WORKERS } = process.env;
+      log(`loaded: ${String(CUCUMBER_PARALLEL)} ${String(CUCUMBER_WORKER_ID)} ${String(CUCUMBER_TOTAL_WORKERS)}`);
+      
+      Given("the worker's environment", () => {
+        log(`step: ${String(process.env.CUCUMBER_WORKER_ID)}`);
+      });
+      """
+    And the file "features/a.feature":
+      """gherkin
+      Feature: A
+      
+        Scenario: Reading
+          Given the worker's environment
+      """
+    And the file "features/b.feature":
+      """gherkin
+      Feature: B
+      
+        Scenario: Reading
+          Given the worker's environment
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST        | STATE  |
+      | A > Reading | passed |
+      | B > Reading | passed |
+    And the file "log.txt" is:
+      """
+      loaded: true 0 1
+      step: 0
+      step: 0
+      """
+
+  Scenario: hooks: without isolate, BeforeAll runs once for every feature file of the worker, AfterAll once at its end
+    Given the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
@@ -25,6 +127,13 @@ Feature: The notIsolated config
       export const log = (line: string) => {
         appendFileSync(logFile, `${line}\n`);
       };
+      """
+    And the file "features/support/hooks.ts":
+      """ts
+      import { AfterAll, BeforeAll, log } from "./api.ts";
+      
+      BeforeAll(() => log("BeforeAll"));
+      AfterAll(() => log("AfterAll"));
       """
     And the file "features/steps/steps.ts":
       """ts
@@ -51,15 +160,6 @@ Feature: The notIsolated config
         Scenario: Two
           Given step b
       """
-
-  Scenario: hooks: without isolate, BeforeAll runs once for every feature file of the worker, AfterAll once at its end
-    Given the file "features/support/hooks.ts":
-      """ts
-      import { AfterAll, BeforeAll, log } from "./api.ts";
-      
-      BeforeAll(() => log("BeforeAll"));
-      AfterAll(() => log("AfterAll"));
-      """
     When I run Vitest in node mode
     Then the tests are:
       | TEST    | STATE  |
@@ -74,13 +174,61 @@ Feature: The notIsolated config
       """
 
   Scenario: hooks: without isolate, a failing AfterAll hook is the run's error at the worker's end, its files' scenarios passed
-    Given the file "features/support/hooks.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport({
+          context: ({ parameters }) => ({ parameters, opened: [] as string[] }),
+          world: () => ({ name: "" }),
+        });
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
+      """
+    And the file "features/support/hooks.ts":
       """ts
       import { AfterAll } from "./api.ts";
       
       AfterAll(() => {
         throw new Error("the shop won't close");
       });
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { Given, log } from "../support/api.ts";
+      
+      Given("step {word}", (_world, name) => {
+        log(`step ${name}`);
+      });
+      Given("a step fails", () => {
+        throw new Error("the step failed");
+      });
+      """
+    And the file "features/a.feature":
+      """gherkin
+      Feature: A
+      
+        Scenario: One
+          Given step a
+      """
+    And the file "features/b.feature":
+      """gherkin
+      Feature: B
+      
+        Scenario: Two
+          Given step b
       """
     When I run Vitest in node mode
     Then the tests are:
@@ -93,13 +241,61 @@ Feature: The notIsolated config
       """
 
   Scenario: hooks: without isolate, a failing BeforeAll hook fails every feature file of its worker
-    Given the file "features/support/hooks.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport({
+          context: ({ parameters }) => ({ parameters, opened: [] as string[] }),
+          world: () => ({ name: "" }),
+        });
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
+      """
+    And the file "features/support/hooks.ts":
       """ts
       import { BeforeAll } from "./api.ts";
       
       BeforeAll(() => {
         throw new Error("no database");
       });
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { Given, log } from "../support/api.ts";
+      
+      Given("step {word}", (_world, name) => {
+        log(`step ${name}`);
+      });
+      Given("a step fails", () => {
+        throw new Error("the step failed");
+      });
+      """
+    And the file "features/a.feature":
+      """gherkin
+      Feature: A
+      
+        Scenario: One
+          Given step a
+      """
+    And the file "features/b.feature":
+      """gherkin
+      Feature: B
+      
+        Scenario: Two
+          Given step b
       """
     When I run Vitest in node mode
     Then the tests are:

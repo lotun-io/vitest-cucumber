@@ -1,6 +1,7 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { compatibleNotIsolated } from "../configs.ts";
+import { notIsolated } from "../configs.ts";
+import { cucumberWorld } from "./_meta.ts";
 
 const feature = (name: string) => `
 Feature: ${name}
@@ -11,8 +12,9 @@ Feature: ${name}
 
 export default testCase({
   name: "without isolate, cucumber's `world` is the running World in every feature file of the worker",
-  config: compatibleNotIsolated,
+  config: notIsolated,
   files: {
+    "features/support/world.ts": cucumberWorld,
     "features/steps/world.ts": `
 import { Given, world } from "@cucumber/cucumber";
 import { expect } from "vitest";

@@ -6,8 +6,7 @@
 // support code's, the feature's, the run's), each failure's real error on its message
 // (`./failures.ts`). A run hook gets the run's context, whatever its convention, as `this` and as
 // cucumber's `context` (the scope's), a `"@lotun"` one as its argument too: a `context` call's
-// function's (`SupportCode["makeContext"]`), else, with cucumber's API (`RuntimeEnvironment["@cucumber"]`),
-// `{ parameters }` (cucumber makes one per hook, here one per run, shared as the World is), given
+// function's (`SupportCode["makeContext"]`, one per run, shared as the World is), given
 // the runtime's copy of the world parameters (what it changes on them, as a cucumber BeforeAll
 // changes `this.parameters`, every later World's own clone has), made once per runtime as its BeforeAll hooks, AfterAll hooks or
 // first World needs it (run as a hook is: its timeout the hook timeout), else `undefined`; the
@@ -33,9 +32,10 @@ import {
   type TestStepResult,
 } from "@cucumber/messages";
 import { resolveEnvironment } from "../environment/resolve.ts";
+import type { AttachmentBody, RecordAttachment } from "../types/attachments.ts";
 import type { Run, RunOptions, ScenarioRun } from "../types/run.ts";
 import type { RuntimeEnvironment } from "../types/runtimeEnvironment.ts";
-import type { ContextFactory, SupportCall } from "../types/supportCode.ts";
+import type { SupportCall } from "../types/supportCode.ts";
 import { RuntimeError } from "../utils/errors.ts";
 import { defaultRunOptions } from "../utils/runOptions.ts";
 import { createClock, noDuration } from "./clock.ts";
@@ -44,7 +44,7 @@ import { formatSimpleError } from "./formatError.ts";
 import { createQuery } from "./query.ts";
 import { shouldCauseFailure } from "./statuses.ts";
 import { buildSupportCode } from "./supportCode.ts";
-import { runTestCase } from "./testCaseRunner.ts";
+import { notAttaching, runTestCase } from "./testCaseRunner.ts";
 import { errorOf, runUserCode, type UserCodeOutcome } from "./userCode.ts";
 
 /** What a runtime is made of: its support code's calls, and what may be left to the defaults. */
@@ -62,9 +62,6 @@ export interface RuntimeOptions {
   newId?: () => string;
 }
 
-/** Cucumber's run context, with its API (`RuntimeEnvironment["@cucumber"]`): `{ parameters }`. */
-const cucumberContext: ContextFactory = ({ parameters }) => ({ parameters });
-
 export const createRuntime = ({
   calls,
   options,
@@ -76,7 +73,6 @@ export const createRuntime = ({
     newId,
     compileTags: environment.compileTags,
     parameterTypes: environment.parameterTypes,
-    cucumber: Boolean(environment["@cucumber"]),
   });
   const clock = createClock(environment.timers);
   const defaultTimeout = environment.defaultTimeouts.hook;
@@ -84,19 +80,18 @@ export const createRuntime = ({
     ...defaultRunOptions,
     ...options,
   };
-  // The runtime's own copy of the world parameters: the context's factory gets it as it is, so a
-  // BeforeAll hook that updates `this.parameters` (cucumber's) updates every World made after
-  // (each one's a clone of it), as cucumber's docs have it.
+  // The runtime's own copy of the world parameters: the context's factory gets it as it is, so
+  // what a BeforeAll hook changes on the context's parameters, a World made from the context sees.
   const worldParameters: unknown = structuredClone(run.worldParameters);
+  /** The running test case's attachment recorder (its `record`), while one runs. */
+  let attaching: RecordAttachment | undefined;
 
   /** The run's context, made once (`makeContext`'s, else `undefined`), or its failure. */
   let runContext: Promise<UserCodeOutcome> | undefined;
   /** Whether a run's messages have the context's failure (the next runs' hooks then don't run). */
   let contextFailureShown = false;
   const contextOfRun = () => {
-    const makeContext =
-      support.makeContext ??
-      (environment["@cucumber"] ? cucumberContext : undefined);
+    const { makeContext } = support;
     runContext ??=
       makeContext && !dryRun
         ? runUserCode({
@@ -231,6 +226,18 @@ export const createRuntime = ({
   return {
     /** The support code's messages (its definitions, hooks, parameter types), before any run's. */
     supportMessages: () => support.query.envelopes(),
+    /**
+     * Adds an attachment of the running test case's step or hook to its messages (its ids and time
+     * the runtime's: the test case's `record`); none running, cucumber's error. For whoever makes
+     * the World to give its `attach`, `log` and `link` (the compatibility kit: cucumber's
+     * attachment manager); it changes no result.
+     */
+    attach: (attachment: AttachmentBody) => {
+      if (!attaching) {
+        throw new Error(notAttaching);
+      }
+      attaching(attachment);
+    },
     /** Runs the BeforeAll hooks. */
     beforeAll: () =>
       runTestRunHooks("BeforeAll", support.library.getAllBeforeAllHooks()),
@@ -296,7 +303,6 @@ export const createRuntime = ({
           pickle,
           testCase,
           support,
-          worldParameters,
           skip: dryRun,
           newId,
           attempt,
@@ -306,6 +312,9 @@ export const createRuntime = ({
           stepOf: query.stepOf,
           environment,
           runContext: made?.result,
+          attaching: (record) => {
+            attaching = record;
+          },
         });
       } catch (crash) {
         emit({
@@ -320,6 +329,8 @@ export const createRuntime = ({
           ),
         });
         return { success: false, query, willBeRetried: false, testCase };
+      } finally {
+        attaching = undefined;
       }
       return {
         success: !shouldCauseFailure(ran.status, { dryRun, strict }),

@@ -78,11 +78,22 @@ export const createPlugin = (
   };
   /** Whether this instance runs its project (`./instances.ts`), read in `configResolved`. */
   let runs = true;
-  const { backtrace, dryRun, strict, worldParameters, compatibility } =
-    configuration;
+  const { backtrace, dryRun, strict, worldParameters } = configuration;
   let root = process.cwd();
+  /** Whether the project reads its support code's compatibility: node mode's, not an extension's. */
+  const readsCompatibility = () => mode === nodeMode && !extension;
   /** What the plugin knows of the feature files (`../feature/plans.ts`). */
-  const plans = createFeaturePlans({ root: () => root, configuration });
+  const plans = createFeaturePlans({
+    root: () => root,
+    configuration,
+    readsCompatibility,
+  });
+  /**
+   * The support code's compatibility, where the project reads it: none if it can't be read (the
+   * feature modules throw its error).
+   */
+  const compatibilityOfRun = async () =>
+    readsCompatibility() ? await plans.compatibility().catch(() => []) : [];
   const extended = extension?.setUp({
     root: () => root,
     configuration,
@@ -94,13 +105,14 @@ export const createPlugin = (
     return extended?.declaredTagsOf?.(file, tags) ?? tags;
   };
   /**
-   * A watching Vitest's file event: the plans told; the support files' list another, every
-   * feature file rerun (their modules import the old one); the feature files the extension says
-   * are out of date, rerun.
+   * A watching Vitest's file event: the plans told; the support files' list or the compatibility
+   * another, every feature file rerun (their modules hold the old one); the feature files the
+   * extension says are out of date, rerun.
    */
   const fileChanged = async (type: FileChange, file: string) => {
-    const { supportFilesChanged } = await plans.onFileChange(type, file);
-    if (supportFilesChanged) {
+    const { supportFilesChanged, compatibilityChanged } =
+      await plans.onFileChange(type, file);
+    if (supportFilesChanged || compatibilityChanged) {
       await rerunEveryFeature(vitestState.current());
     }
     const stale =
@@ -179,17 +191,23 @@ export const createPlugin = (
       ownProject = project;
       vitestState.add(vitest, project);
       await declareProjectTags(project, tagsOf);
+      /** What the workers get, the compatibility read again (each run's start: before its workers). */
+      const provide = async () => {
+        project.provide("vitestCucumber", {
+          isolate: project.config.isolate,
+          colors: colorsOf(vitest),
+          compatibility: await compatibilityOfRun(),
+          maxWorkers: project.config.maxWorkers,
+        });
+      };
+      await provide();
       // Vitest makes its reporters after `configureVitest`.
-      vitest.config.reporters.push(runStartReporter(project, plans, tagsOf));
-      project.provide("vitestCucumber", {
-        isolate: project.config.isolate,
-        colors: colorsOf(vitest),
-        compatibility,
-        maxWorkers: project.config.maxWorkers,
-      });
+      vitest.config.reporters.push(
+        runStartReporter(project, plans, tagsOf, provide),
+      );
       // The plugin's setup file first, before the project's own: the real timers saved (node mode's
-      // with `compatibility` naming cucumber: its `world` and `context` made the plugin's,
-      // `../../worker/node/setupFile.ts`).
+      // with the support code's compatibility naming cucumber: its `world` and `context` made the
+      // plugin's, `../../worker/node/setupFile.ts`).
       project.config.setupFiles.unshift(mode.setupFile);
       // A feature module holds the plugin's options and the support files' list, not only its
       // file's text: Vitest's file system module cache must not keep it.
@@ -217,7 +235,7 @@ export const createPlugin = (
               { cause, stack: "" },
             );
           });
-        const options = { dryRun, strict, worldParameters, compatibility };
+        const options = { dryRun, strict, worldParameters };
         if (extended) {
           const checked = checkedPlan(uri, file, plan);
           const { code, map, tags } = await extended.featureModule({
@@ -240,7 +258,9 @@ export const createPlugin = (
           uri,
           content,
           plan,
-          options,
+          options: readsCompatibility()
+            ? { ...options, compatibility: await plans.compatibility() }
+            : options,
           supportFiles,
         });
       } catch (error) {

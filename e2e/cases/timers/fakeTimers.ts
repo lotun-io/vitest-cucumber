@@ -5,7 +5,7 @@ import { fakeTimers } from "../configs.ts";
 export default testCase({
   name: "a setup file's fake timers stop neither a cucumber step's timeout nor Vitest's, and stay the steps'",
   config: fakeTimers,
-  // A cucumber step's (`compatibility`: node mode's).
+  // A cucumber step's (`defineSupport`'s `compatibility`: node mode's).
   modes: ["node"],
   files: {
     "features/steps/timers.ts": `
@@ -13,7 +13,7 @@ import { Given } from "@cucumber/cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { expect, vi } from "vitest";
 
-const plugin = defineSupport();
+const plugin = defineSupport({ compatibility: ["@cucumber/cucumber"] });
 
 Given("a cucumber step that never ends", { timeout: 200 }, () => new Promise(() => {}));
 plugin.Given("a step that never ends", () => new Promise(() => {}));

@@ -1,11 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { compatible } from "../configs.ts";
+import { compatible } from "./_meta.ts";
 
 export default testCase({
   name: "a cucumber step taking more arguments than its step gives: cucumber's arity error",
-  config: compatible,
   files: {
+    "features/support/compatible.ts": compatible,
     "features/steps/cart.ts": `
 import { Given } from "@cucumber/cucumber";
 

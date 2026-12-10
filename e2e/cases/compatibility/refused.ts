@@ -1,10 +1,9 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { compatible } from "../configs.ts";
+import { compatible } from "./_meta.ts";
 
 export default testCase({
   name: "a cucumber call the plugin doesn't support is its feature file's error, its frames the call's (none of cucumber's): <call>",
-  config: compatible,
   examples: [
     {
       call: "setDefaultTimeout(1000);",
@@ -20,10 +19,16 @@ export default testCase({
       call: `BeforeAll({ on: "COORDINATOR" }, function () {});`,
       error: `BeforeAll({ on: "COORDINATOR" }) isn't supported, use Vitest's globalSetup for once-per-run setup`,
     },
+    {
+      call: "setWorldConstructor(class Cart {});",
+      error:
+        "setWorldConstructor isn't supported, make the World with defineSupport's world function instead",
+    },
   ],
   files: {
+    "features/support/compatible.ts": compatible,
     "features/support/steps.ts": `
-import { BeforeAll, setDefaultTimeout, setParallelCanAssign } from "@cucumber/cucumber";
+import { BeforeAll, setDefaultTimeout, setParallelCanAssign, setWorldConstructor } from "@cucumber/cucumber";
 
 <call>
 `,

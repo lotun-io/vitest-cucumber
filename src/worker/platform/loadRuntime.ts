@@ -2,12 +2,7 @@
 // are imported, each call located, the runtime built on it; and a BeforeAll or AfterAll run's
 // failures thrown. Every host's: Vitest's (the worker fixture, `../vitest/workerFixture.ts`) and
 // Storybook's preview, which has no Vitest. Vitest-free (ESLint's rule for `platform/`).
-import {
-  createRuntime,
-  type CucumberApi,
-  type Run,
-  type Runtime,
-} from "@lotun/cucumber-runtime";
+import { createRuntime, type Run, type Runtime } from "@lotun/cucumber-runtime";
 import { parseVitestTagExpression } from "../../utils/vitestTagExpression.ts";
 import { thrownFor } from "../errors/serializedErrors.ts";
 import { shownError } from "../errors/shownError.ts";
@@ -38,8 +33,8 @@ export interface LoadedRuntime {
 
 /**
  * The support code, recorded as its files are imported (its host's way: cucumber's calls too, with
- * node mode's `compatibility`, and cucumber's API then), each call located, and a runtime on it,
- * the host's settings, `"@lotun"`'s hooks' tags Vitest's; each call's recorded frame by its place.
+ * node mode's `compatibility`), each call located, and a runtime on it, the host's settings,
+ * `"@lotun"`'s hooks' tags Vitest's; each call's recorded frame by its place.
  */
 export const loadRuntime = async ({
   feature,
@@ -47,11 +42,10 @@ export const loadRuntime = async ({
   host,
 }: FeatureSource): Promise<LoadedRuntime> => {
   const { cwd, options } = feature;
-  startRecording();
+  startRecording(options.compatibility);
   let recorded: Recorded;
-  let cucumber: CucumberApi | undefined;
   try {
-    cucumber = await host.loadSupport(feature, importSupport);
+    await host.loadSupport(feature, importSupport);
   } finally {
     recorded = stopRecording();
   }
@@ -64,7 +58,6 @@ export const loadRuntime = async ({
         ...host.environment,
         // `@lotun/vitest-cucumber`'s hooks: Vitest's tag expressions.
         compileTags: { "@lotun": parseVitestTagExpression },
-        ...(cucumber && { "@cucumber": cucumber }),
       },
     });
     return { runtime, callFrames: callFramesOf(calls) };

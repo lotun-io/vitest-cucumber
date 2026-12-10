@@ -12,15 +12,14 @@
 // `"@cucumber"` definition, before or after it, as cucumber applies it as it finalizes; never to a
 // `"@lotun"` one), how its code is
 // called (its call's `convention`: a `"@lotun"` parameter type's transformer given the World first
-// here), the World: `setWorldConstructor`'s class, or a `world` call's function (the plugin's
-// `defineSupport`: never both, the World's two makers one error at both calls; two
-// `setWorldConstructor`s, cucumber's last wins), and the run's context: a `context` call's
-// function (the plugin's `defineSupport`). The default timeout is the host's: `setDefaultTimeout` isn't supported,
-// refused here with `setParallelCanAssign`. Each call's location is the host's
+// here), a `"@cucumber"` step's data table class (its call's `DataTable`), the World: a `world`
+// call's function, and the run's context: a `context` call's function (both the plugin's
+// `defineSupport`'s; none, `undefined`). The World is never a class: `setWorldConstructor` isn't
+// supported, nor is `setDefaultTimeout` (the default timeout is the host's) or
+// `setParallelCanAssign`, each refused here. Each call's location is the host's
 // (`SupportCall["location"]`).
 import { IdGenerator, type SourceReference } from "@cucumber/messages";
 import { parse } from "@cucumber/tag-expressions";
-import type { WorldConstructor } from "../types/cucumber.ts";
 import type {
   Code,
   ContextFactory,
@@ -32,13 +31,7 @@ import type {
   TagCompiler,
   WorldFactory,
 } from "../types/supportCode.ts";
-import {
-  callError,
-  RuntimeError,
-  runtimeErrorKind,
-  userError,
-  userErrors,
-} from "../utils/errors.ts";
+import { RuntimeError, runtimeErrorKind, userError } from "../utils/errors.ts";
 import type { HostParameterType } from "./parameterTypes.ts";
 import { createQuery } from "./query.ts";
 import {
@@ -57,6 +50,10 @@ const stepMethods = new Set(["Given", "When", "Then", "defineStep"]);
  */
 const unsupportedMethods = new Map([
   ["setDefaultTimeout", "set Vitest's testTimeout and hookTimeout instead"],
+  [
+    "setWorldConstructor",
+    "make the World with defineSupport's world function instead",
+  ],
   [
     "setParallelCanAssign",
     "Vitest decides which worker runs each feature file",
@@ -134,7 +131,6 @@ export const buildSupportCode = (
     newId = IdGenerator.uuid(),
     compileTags = {},
     parameterTypes = [],
-    cucumber = false,
   }: {
     /** The messages' ids. Default: random UUIDs. */
     newId?: IdGenerator.NewId;
@@ -145,12 +141,6 @@ export const buildSupportCode = (
      * hosts: `{storybook:story}`, an alias of `{string}`). Default: none.
      */
     parameterTypes?: readonly HostParameterType[];
-    /**
-     * Whether the host gives cucumber's API (`RuntimeEnvironment["@cucumber"]`): else a
-     * `"@cucumber"` call, or a `setWorldConstructor` call, is refused, the host's mistake (a
-     * `RuntimeError`). Default: it doesn't.
-     */
-    cucumber?: boolean;
   } = {},
 ): SupportCode => {
   const builder = createSupportCodeBuilder({ newId, parameterTypes });
@@ -159,11 +149,8 @@ export const buildSupportCode = (
   const definitions = new Map<unknown, Definition>();
   const beforeStepHooks: StepHook[] = [];
   const afterStepHooks: StepHook[] = [];
-  let World: WorldConstructor | undefined;
   let makeWorld: WorldFactory | undefined;
   let makeContext: ContextFactory | undefined;
-  /** The call that made the World's maker (a `world` or `setWorldConstructor` call), if any. */
-  let worldMadeAt: Call | undefined;
 
   // The last `setDefinitionFunctionWrapper`'s, as cucumber keeps one (unchecked, as cucumber takes it).
   const wrapper = calls.findLast(
@@ -203,17 +190,9 @@ export const buildSupportCode = (
     stack,
     label,
     convention = "@lotun",
+    DataTable,
   } of calls) {
     const compile = compileTags[convention] ?? parse;
-    // Cucumber's API: a `"@cucumber"` call's code, a World's class (`setWorldConstructor`).
-    if (
-      (convention === "@cucumber" || method === "setWorldConstructor") &&
-      !cucumber
-    ) {
-      throw new RuntimeError(
-        `${method} is cucumber's API, which the host doesn't give (no "@cucumber" environment)${location ? ` at ${location.uri}:${String(location.line)}` : ""}`,
-      );
-    }
     try {
       // Its line only, as cucumber writes a definition's (`getDefinitionLineAndUri`).
       const uri = location?.uri ?? "unknown";
@@ -231,14 +210,6 @@ export const buildSupportCode = (
           throw errorAt(call, problem);
         }
       };
-      /** The World's two makers: one error, a list of both calls, the first made first. */
-      const twoMakers = (first: Call) =>
-        userErrors(
-          "the World has two makers, keep one",
-          [first, call].map((made) =>
-            callError(made.label ?? made.method, made.stack),
-          ),
-        );
       const instead = unsupportedMethods.get(method);
       if (instead !== undefined) {
         throw errorAt(call, `${method} isn't supported, ${instead}`);
@@ -270,6 +241,7 @@ export const buildSupportCode = (
             code: wrap(code as Code, convention, wrapperOptions),
             timeout: timeout as number | undefined,
             convention,
+            ...(DataTable && { DataTable }),
           }),
           sourceReference,
         });
@@ -342,22 +314,11 @@ export const buildSupportCode = (
               : false,
           sourceReference,
         });
-      } else if (method === "setWorldConstructor") {
-        if (makeWorld && worldMadeAt) {
-          throw twoMakers(worldMadeAt);
-        }
-        // The user's class, as cucumber takes it (unchecked); a second one replaces it.
-        World = args[0] as WorldConstructor;
-        worldMadeAt = call;
       } else if (method === "setDefinitionFunctionWrapper") {
         // Read before the calls (`wrapper`): it wraps the definitions before it too.
       } else if (method === "world") {
-        if (World && worldMadeAt) {
-          throw twoMakers(worldMadeAt);
-        }
         // The host's own (the plugin's `defineSupport`): checked there.
         makeWorld = args[0] as WorldFactory;
-        worldMadeAt = call;
       } else if (method === "context") {
         // The host's own (the plugin's `defineSupport`): checked there.
         makeContext = args[0] as ContextFactory;
@@ -414,7 +375,6 @@ export const buildSupportCode = (
     },
     beforeStepHooks,
     afterStepHooks,
-    ...(World && { World }),
     ...(makeWorld && { makeWorld }),
     ...(makeContext && { makeContext }),
   };

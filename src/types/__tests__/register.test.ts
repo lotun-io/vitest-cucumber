@@ -38,7 +38,14 @@ const typeErrors = (files: Record<string, string>) => {
     },
   );
   return ts.getPreEmitDiagnostics(program).flatMap(({ file, start, code }) => {
-    if (!file?.fileName.startsWith(folder)) {
+    // The program's own files only (TypeScript's names have `/`, Windows' folder `\`: compared as paths).
+    const relative = file && path.relative(folder, file.fileName);
+    if (
+      !file ||
+      !relative ||
+      relative.startsWith("..") ||
+      path.isAbsolute(relative)
+    ) {
       return [];
     }
     const { line } = file.getLineAndCharacterOfPosition(start ?? 0);
