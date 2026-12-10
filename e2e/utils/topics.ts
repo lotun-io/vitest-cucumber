@@ -43,7 +43,7 @@ const topicOf = async (name: string): Promise<Topic> => {
     names.add(testCase.name);
     cases.push(testCase);
   }
-  return { name, description, ...(modes && { modes }), cases };
+  return { name, description, modes, cases };
 };
 
 /** Every topic, by its folder's name. */

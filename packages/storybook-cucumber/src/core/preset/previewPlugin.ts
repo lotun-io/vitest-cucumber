@@ -10,7 +10,8 @@
 // pre-bundled at startup, the plugin and the addon never, one copy of each module; the support
 // files named to Vite's scanner, the `import` globs from the project's root, Storybook's Vite root
 // being its own: `./rootedGlob.ts`), the plugin's and the addon's folders served. In `storybook dev`,
-// the page's support code calls located by the dev server (`../../worker/preview/devServer.ts`).
+// the page's support code calls located by the dev server (`../../worker/preview/devServer.ts`), and
+// its watcher's events followed (`./devWatch.ts`).
 // Main only.
 import {
   browserDependencies,
@@ -37,6 +38,7 @@ import {
 } from "../stories/featureRuntimeModule.ts";
 import { isFeatureFile } from "../utils/featureFile.ts";
 import { ownRoot } from "../utils/ownModule.ts";
+import { type IndexGenerator, watchDevServer } from "./devWatch.ts";
 import { rootedGlob } from "./rootedGlob.ts";
 import {
   isPreviewSupport,
@@ -106,10 +108,19 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
       }
     },
     // `storybook dev`: the page's support code calls located with the served modules' source maps
-    // (the plugin's `devServerLocate`).
+    // (the plugin's `devServerLocate`); the watcher's events followed, Storybook's index by its
+    // `storyIndexGenerator` preset (internal: its `invalidate`).
     configureServer: (server) => {
       const locate = devServerLocate(server, root);
       answerPage(server, "locate", ({ stacks }) => locate(stacks));
+      watchDevServer({
+        server,
+        project: { plans, storybookPlans },
+        indexGenerator: () =>
+          options.presets.apply<IndexGenerator | undefined>(
+            "storyIndexGenerator",
+          ),
+      });
     },
     async resolveId(source, importer) {
       const featureModule = featureModuleIdOf(source);

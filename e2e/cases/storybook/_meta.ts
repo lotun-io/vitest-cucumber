@@ -3,7 +3,7 @@ import { meta } from "../../utils/cases.ts";
 export default meta({
   description:
     "Story tests and the built preview: a feature names its stories file in its Background and a story\nin each scenario (the Storybook steps, the project's own), and each scenario runs as its story's\ntest and plays as its story, on the story, its steps reaching it through `story()`.",
-  modes: ["storybook", "storybook-build"],
+  modes: ["storybook", "storybook-build", "storybook-dev"],
 });
 
 // The files its cases share: the support code, the Storybook steps (each does nothing: the addon

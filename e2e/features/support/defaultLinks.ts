@@ -9,7 +9,6 @@ import type { GherkinDocument, Pickle } from "@cucumber/messages";
 import path from "node:path";
 import {
   defaultLinksFor,
-  defaultModes,
   isStorybookProject,
   type Mode,
   modes,
@@ -58,5 +57,5 @@ export const defaultLinksOf = async (
       `no case "${caseName}" of e2e/cases/${topicName}/ for ${pickle.uri}`,
     );
   }
-  return defaultLinksFor(testCase.modes ?? topic.modes ?? defaultModes);
+  return defaultLinksFor(testCase.modes ?? topic.modes);
 };

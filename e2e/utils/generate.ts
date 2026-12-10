@@ -5,7 +5,8 @@
 // scenario named `<topic>: <case>`), a scenario per case (a Scenario Outline for one with
 // `examples`, a row each): its files (`Given the file "…":`; a file every scenario of a feature of
 // two or more has, the same, in its Background), the run (`When I run Vitest in <mode> mode`, `When I run "<command>" in <mode> mode`;
-// the `storybook-build` mode's `When I build its Storybook`;
+// the `storybook-build` mode's `When I build its Storybook`, the `storybook-dev` mode's `When I start
+// its Storybook dev server`;
 // a `watch` case's `When I start Vitest in watch mode in <mode> mode` (`When I start "<command>" in
 // watch mode in <mode> mode` with its filters), then each change, `When I
 // save the file "…":` or `When I delete the file "…"`, with its own checks) and its checks
@@ -28,7 +29,6 @@ import {
   type Case,
   type Change,
   type Check,
-  defaultModes,
   type Group,
   type Mode,
   modes,
@@ -169,10 +169,13 @@ const scenarioSteps = (
   const added = Object.entries(testCase.added ?? {});
   if (
     !runsVitest(mode) &&
-    (testCase.watch || testCase.command !== undefined || added.length > 0)
+    (testCase.command !== undefined ||
+      added.length > 0 ||
+      (testCase.watch && mode !== "storybook-dev") ||
+      testCase.watch?.some(({ whileItRuns }) => whileItRuns))
   ) {
     throw new Error(
-      `the case "${testCase.name}" runs in ${mode} mode (\`storybook build\`): no command, no watching, no file added`,
+      `the case "${testCase.name}" runs in ${mode} mode (Storybook's own, no Vitest): no command, no file added, no watching but \`storybook dev\`'s, no change during a run`,
     );
   }
   return [
@@ -183,15 +186,17 @@ const scenarioSteps = (
       `${index === 0 && files.length === 0 ? "Given" : "And"} the file ${quoted(file)}, added once Vitest is running:`,
       ...docString(content, mediaTypeOf(file)),
     ]),
-    !runsVitest(mode)
+    mode === "storybook-build"
       ? "When I build its Storybook"
-      : testCase.watch
-        ? testCase.command === undefined
-          ? `When I start Vitest in watch mode in ${mode} mode`
-          : `When I start ${quoted(testCase.command)} in watch mode in ${mode} mode`
-        : testCase.command === undefined
-          ? `When I run Vitest in ${mode} mode`
-          : `When I run ${quoted(testCase.command)} in ${mode} mode`,
+      : mode === "storybook-dev"
+        ? "When I start its Storybook dev server"
+        : testCase.watch
+          ? testCase.command === undefined
+            ? `When I start Vitest in watch mode in ${mode} mode`
+            : `When I start ${quoted(testCase.command)} in watch mode in ${mode} mode`
+          : testCase.command === undefined
+            ? `When I run Vitest in ${mode} mode`
+            : `When I run ${quoted(testCase.command)} in ${mode} mode`,
     ...checkSteps(testCase.expect),
     ...(testCase.watch ?? []).flatMap(({ file, text, whileItRuns, expect }) => [
       ...(text === undefined
@@ -405,7 +410,7 @@ export const generatedFiles = async () => {
         if (definition.expect.length === 0) {
           throw new Error(`the case "${name}" of ${topic} checks nothing`);
         }
-        const ofTopic = topicModes ?? defaultModes;
+        const ofTopic = topicModes;
         if (definition.modes?.some((each) => !ofTopic.includes(each))) {
           throw new Error(
             `the case "${name}" of ${topic} runs in a mode its topic doesn't (${ofTopic.join(", ")})`,

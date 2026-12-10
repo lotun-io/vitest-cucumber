@@ -3,6 +3,7 @@ import { meta } from "../../utils/cases.ts";
 export default meta({
   description:
     "Vitest in watch mode: a feature file saved reruns it; a support file saved, added or deleted\nreruns the feature files with the support code as it is now (a first run whose support code throws\ntoo); a feature file added runs with its new tags.",
+  modes: ["node", "browser"],
 });
 
 // The files its cases share: the plugin's API, a step file, a feature (its two steps: one the

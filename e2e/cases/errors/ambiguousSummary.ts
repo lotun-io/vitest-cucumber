@@ -46,5 +46,15 @@ Ambiguous steps:
         },
       }),
     ),
+    expect.storybook.dev(
+      expect.stories({
+        "empty-feature-ambiguous--two-matches": {
+          status: "failed",
+          steps: ["✓ Given a basket"],
+          error:
+            /^And an apple\n\nAmbiguous steps:\n  And an apple\n      Multiple matching step definitions found:\n        • an apple # features\/steps\/steps\.ts:7\n        • \^an\? apple\$ # features\/steps\/steps\.ts:8$/,
+        },
+      }),
+    ),
   ],
 });

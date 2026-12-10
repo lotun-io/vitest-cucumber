@@ -40,5 +40,15 @@ Pending steps:
         },
       }),
     ),
+    expect.storybook.dev(
+      expect.stories({
+        "empty-feature-hooks--a-pending-hook": {
+          status: "failed",
+          steps: [],
+          error:
+            /^Before \(open the shop\)\n\nPending steps:\n  Before \(open the shop\) # features\/steps\/steps\.ts:5$/,
+        },
+      }),
+    ),
   ],
 });

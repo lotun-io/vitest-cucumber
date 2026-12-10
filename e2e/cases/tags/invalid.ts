@@ -48,5 +48,8 @@ Feature: Invalid
     expect.storybook.build(
       expect.buildFailed("[@lotun/vitest-cucumber] <error>"),
     ),
+    expect.storybook.dev(
+      expect.indexFailed("[@lotun/vitest-cucumber] <error>"),
+    ),
   ],
 });

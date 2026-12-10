@@ -35,5 +35,15 @@ Pending steps:
         },
       }),
     ),
+    expect.storybook.dev(
+      expect.stories({
+        "empty-feature-pending--not-done": {
+          status: "failed",
+          steps: ["✓ Given the total is 3", "✓ And a step that isn't done"],
+          error:
+            /^And a step that isn't done\n\nPending steps:\n  And a step that isn't done # features\/steps\/steps\.ts:27$/,
+        },
+      }),
+    ),
   ],
 });

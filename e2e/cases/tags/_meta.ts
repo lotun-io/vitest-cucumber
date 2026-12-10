@@ -3,7 +3,7 @@ import { meta, withExpect } from "../../utils/cases.ts";
 export default meta({
   description:
     "A scenario's Gherkin tags are its test's Vitest tags: combined from its feature's, rule's, own and\nexamples', `@tag(<name>)` adding a tag as written, `@tag(!<name>)` taking one away; a hook's tags a\nVitest tag expression.",
-  modes: ["node", "browser", "storybook", "storybook-build"],
+  modes: ["node", "browser", "storybook", "storybook-build", "storybook-dev"],
 });
 
 // The files its cases share: a World logging the hooks that ran, and steps checking it.

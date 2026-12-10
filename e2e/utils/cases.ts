@@ -10,9 +10,10 @@ import type { TestUserConfig } from "vitest/node";
 /**
  * The modes a case runs in (each a generated feature file's folder): node mode, browser mode in
  * each of Playwright's engines (`browser` Chromium's), Storybook's story tests (`@lotun/storybook-cucumber`
- * with Storybook's Vitest addon) in each (`storybook` Chromium's), and Storybook's preview built
- * (`storybook-build`: `storybook build`, no Vitest, each story read as Chromium plays it:
- * `../features/support/storybookPreview.ts`).
+ * with Storybook's Vitest addon) in each (`storybook` Chromium's), and Storybook's preview, no
+ * Vitest, each story read as Chromium plays it (`../features/support/storybookPreview.ts`): built
+ * (`storybook-build`: `storybook build`) and served (`storybook-dev`: `storybook dev`, one server
+ * kept per worker, `../features/support/storybookDev.ts`).
  */
 export type Mode =
   | "node"
@@ -22,7 +23,8 @@ export type Mode =
   | "storybook"
   | "storybook-firefox"
   | "storybook-webkit"
-  | "storybook-build";
+  | "storybook-build"
+  | "storybook-dev";
 export const modes: readonly Mode[] = [
   "node",
   "browser",
@@ -32,15 +34,21 @@ export const modes: readonly Mode[] = [
   "storybook-firefox",
   "storybook-webkit",
   "storybook-build",
+  "storybook-dev",
 ];
 
-/** Whether `mode` is one of Storybook's story tests' (not `storybook-build`: no Vitest). */
+/** The modes of Storybook's own UI: the preview built and served, no Vitest (`expect.storybook.ui`). */
+export const storybookUIModes: readonly Mode[] = [
+  "storybook-build",
+  "storybook-dev",
+];
+
+/** Whether `mode` is one of Storybook's story tests' (not Storybook's own UI's: no Vitest). */
 export const isStorybook = (mode: Mode) =>
-  mode.startsWith("storybook") && mode !== "storybook-build";
+  mode.startsWith("storybook") && !storybookUIModes.includes(mode);
 
 /** Whether `mode`'s project is a Storybook project (story tests', the preview's). */
-export const isStorybookProject = (mode: Mode) =>
-  isStorybook(mode) || mode === "storybook-build";
+export const isStorybookProject = (mode: Mode) => mode.startsWith("storybook");
 
 /**
  * Whether a case of `modes` gets the default links in a Storybook mode: written for node or browser
@@ -51,28 +59,17 @@ export const isStorybookProject = (mode: Mode) =>
 export const defaultLinksFor = (modes: readonly Mode[]) =>
   modes.some((mode) => !isStorybookProject(mode));
 
-/**
- * A case's modes unless its topic names its own: node and Chromium's. The other engines' rows only
- * where they differ in what the plugin reads (a page's stacks: `errors`; `engines`).
- */
-export const defaultModes: readonly Mode[] = ["node", "browser"];
-
 /** Where a mode's tests run: Vitest's worker or a page. */
 export type Host = "node" | "browser";
 
 export const hostOf = (mode: Mode): Host =>
   mode === "node" ? "node" : "browser";
 
-/** Whether a case in `mode` runs Vitest (else Storybook's own: `storybook build`). */
-export const runsVitest = (mode: Mode) => mode !== "storybook-build";
+/** Whether a case in `mode` runs Vitest (else Storybook's own: `storybook build`, `storybook dev`). */
+export const runsVitest = (mode: Mode) => !storybookUIModes.includes(mode);
 
 /** The modes Vitest runs: node mode's, browser mode's, story tests' (`expect.vitest`). */
 export const vitestModes: readonly Mode[] = modes.filter(runsVitest);
-
-/** The modes of Storybook's own UI: `storybook build`'s, later `storybook dev`'s (`expect.storybook.ui`). */
-export const storybookUIModes: readonly Mode[] = modes.filter(
-  (mode) => !runsVitest(mode),
-);
 
 /** A Playwright engine. */
 export type Engine = "chromium" | "firefox" | "webkit";
@@ -159,10 +156,10 @@ export type Placeholder = `<${string}>`;
 
 /**
  * What a check reads: what Vitest reports (`vitest`), what Storybook's UI shows (`storybook`), a
- * failed `storybook build`'s output (`build`), or what any host leaves (`any`: a project's file, a
- * skip). A group takes only the checks of what its modes have (`expect.vitest`, `expect.storybook`).
+ * failed `storybook build`'s output (`build`), `storybook dev`'s index that fails (`index`), or what
+ * any host leaves (`any`: a project's file, a skip). A group takes only the checks of what its modes have (`expect.vitest`, `expect.storybook`).
  */
-export type Reads = "vitest" | "storybook" | "build" | "any";
+export type Reads = "vitest" | "storybook" | "build" | "index" | "any";
 
 /**
  * Something a case's run is checked for (`./expect/`: `expect.tests`, `expect.stories`, …): a step
@@ -214,7 +211,7 @@ export interface Case {
    * tags never read as the project was set up.
    */
   added?: Record<string, string>;
-  /** The modes it runs in. Default: its topic's (`Meta`'s `modes`), else `defaultModes`. */
+  /** The modes it runs in, a choice among its topic's (`Meta`'s `modes`). Default: its topic's. */
   modes?: readonly Mode[];
   /** Its named config. Default: the base one (the mode's kept Vitest). */
   config?: Config;
@@ -247,15 +244,19 @@ export interface Case {
 export interface Meta {
   /** Its feature files' description. */
   description: string;
-  /** The modes its cases run in (a case's own `modes` a choice among them). Default: `defaultModes`. */
-  modes?: readonly Mode[];
+  /**
+   * The modes its cases run in (a case's own `modes` a choice among them), each topic's written out:
+   * usually node and Chromium's (`["node", "browser"]`), the other engines' only where they differ
+   * in what the plugin reads (a page's stacks: `errors`; `engines`).
+   */
+  modes: readonly Mode[];
 }
 
 /** A topic: its folder's name, its `_meta.ts`, its cases in their files' order. */
 export interface Topic {
   name: string;
   description: string;
-  modes?: readonly Mode[];
+  modes: readonly Mode[];
   cases: Case[];
 }
 

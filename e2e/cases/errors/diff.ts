@@ -24,5 +24,8 @@ Feature: Sets
     expect.storybook.build(
       expect.skipped("Vitest's diff is its output, a story shows its message"),
     ),
+    expect.storybook.dev(
+      expect.skipped("Vitest's diff is its output, a story shows its message"),
+    ),
   ],
 });

@@ -5,7 +5,7 @@
 // `e2e/support/watch.ts`: one save may start two runs of the same files, the last one's is what the
 // save left; the plugin's own handling of a file event, `fileEventsHandled`, may start a run after
 // Vitest's). Closed by the next case's run, or as the worker's run ends.
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
@@ -29,6 +29,7 @@ import {
   StartFailed,
   vitestOptions,
 } from "./harness.ts";
+import { writeAtomically } from "./writeAtomically.ts";
 
 /** A run that ended: its number (runs counted as they start), its modules, its output. */
 interface EndedRun {
@@ -218,14 +219,13 @@ export const startWatching = async ({
       .filter((run) => filesOf(run) === filesOf(first));
     return same.at(-1) ?? first;
   };
-  /** Writes (`text`) or deletes (none) `file` in the project. */
+  /** Writes (`text`, whole: as an editor saves it) or deletes (none) `file` in the project. */
   const write = async (file: string, text: string | undefined) => {
     const target = path.join(dir, file);
     if (text === undefined) {
       await rm(target);
     } else {
-      await mkdir(path.dirname(target), { recursive: true });
-      await writeFile(target, text);
+      await writeAtomically(target, text);
     }
   };
   /** `running` within `noRunAfter`, else the change started none (the check's failure, not a hang). */

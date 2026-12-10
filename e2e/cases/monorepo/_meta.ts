@@ -3,6 +3,7 @@ import { meta } from "../../utils/cases.ts";
 export default meta({
   description:
     "Every package of a monorepo is a Vitest project of its own, its config file its own: its support code\nand feature files its package's (the project's root), wherever Vitest runs from.",
+  modes: ["node", "browser"],
 });
 
 /** A package's files: its step and its feature, named by the package. */

@@ -16,7 +16,8 @@
 // Measured before choosing it (`notes/packages.md`, "reading
 // without the UI"): 400 story reads, 8 pages at once beside 8 busy processes, every one the same.
 // One page per case, on the e2e run's Chromium (`../../utils/browsers.ts`); the case's folder this
-// worker's (`./harness.ts`' `folderOf`), made again for each case.
+// worker's (`./harness.ts`' `folderOf`), made again for each case. `storybook dev`'s stories are read
+// the same way, from its server (`./storybookDev.ts`).
 import { execFile } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -33,7 +34,7 @@ import { folderOf } from "./harness.ts";
 const repository = path.resolve(import.meta.dirname, "../../..");
 
 /** Storybook's CLI, as the `storybook/` workspace resolves it (the case's `node_modules` link it). */
-const storybookCli = path.join(
+export const storybookCli = path.join(
   path.dirname(
     createRequire(path.join(repository, "storybook/package.json")).resolve(
       "storybook/package.json",
@@ -74,12 +75,38 @@ export interface StoryResult {
   console: string[];
 }
 
-/** What a build gives: the built feature stories' results by story id, what the build printed. */
+/**
+ * What a preview gives (a build's, a dev server's): its feature stories' results by story id, what
+ * Storybook printed.
+ */
 export interface PreviewRun {
   dir: string;
   stories: Map<string, StoryResult>;
   output: string;
 }
+
+/** Storybook's index (`index.json`), what the harness reads of it. */
+export interface StoryIndex {
+  entries: Record<
+    string,
+    { id: string; type: string; importPath: string; tags?: string[] }
+  >;
+}
+
+/** A story to read: its id, its tags in the index. */
+interface IndexedStory {
+  id: string;
+  tags: string[];
+}
+
+/** The feature stories of `index`, in its order. */
+export const featureStoriesOf = ({ entries }: StoryIndex): IndexedStory[] =>
+  Object.values(entries)
+    .filter(
+      ({ type, importPath }) =>
+        type === "story" && /\.feature(\.md)?$/.test(importPath),
+    )
+    .map(({ id, tags = [] }) => ({ id, tags }));
 
 /** `storybook build` didn't build: what it printed. */
 export class BuildFailed extends Error {}
@@ -103,7 +130,7 @@ export const closePreviewBrowser = async () => {
  * worker's coverage starts), the repository's TypeScript loaded as Node loads it, not by
  * Storybook's own hook (`../../utils/sourceLoader.ts`): its counts on the right lines.
  */
-const buildEnv = () => ({
+export const buildEnv = () => ({
   ...Object.fromEntries(
     Object.entries(process.env).filter(
       ([name]) =>
@@ -383,36 +410,19 @@ const resultOf = (
   };
 };
 
-/** Each feature story of the built preview in `dir`, read in one page, in the index's order. */
-const readStories = async (dir: string) => {
-  const root = path.join(dir, outDir);
-  const index = JSON.parse(
-    await readFile(path.join(root, "index.json"), "utf8"),
-  ) as {
-    entries: Record<
-      string,
-      { id: string; type: string; importPath: string; tags?: string[] }
-    >;
-  };
-  const ids = Object.values(index.entries)
-    .filter(
-      ({ type, importPath }) =>
-        type === "story" && /\.feature(\.md)?$/.test(importPath),
-    )
-    .map(({ id, tags = [] }) => ({ id, tags }));
-  const server = await preview({
-    configFile: false,
-    root,
-    build: { outDir: root },
-    preview: { host: "127.0.0.1", port: 0, open: false },
-    logLevel: "silent",
-  });
+/**
+ * Each of `stories`, read in one page of the preview served at `url`, in order; the project's log
+ * written into `dir`.
+ */
+export const readStories = async (
+  dir: string,
+  url: string,
+  ids: readonly IndexedStory[],
+) => {
   browser ??= chromium.connect(inject("browserEndpoints").chromium);
   const context = await (await browser).newContext();
   const stories = new Map<string, StoryResult>();
   try {
-    const address = server.httpServer.address();
-    const port = typeof address === "object" && address ? address.port : 0;
     const page = await context.newPage();
     const consoleErrors: string[] = [];
     const consoleEntries: Promise<ConsoleEntry | undefined>[] = [];
@@ -436,7 +446,7 @@ const readStories = async (dir: string) => {
             );
       if (position === 0) {
         await page.goto(
-          `http://127.0.0.1:${port}/iframe.html?id=${id}&viewMode=story&instrument=true`,
+          `${url}/iframe.html?id=${id}&viewMode=story&instrument=true`,
         );
       } else {
         await page.evaluate((storyId) => {
@@ -511,9 +521,34 @@ const readStories = async (dir: string) => {
     }
   } finally {
     await context.close();
-    await server.close();
   }
   return stories;
+};
+
+/** Each feature story of the built preview in `dir`, read in one page, in the index's order. */
+const readBuilt = async (dir: string) => {
+  const root = path.join(dir, outDir);
+  const index = JSON.parse(
+    await readFile(path.join(root, "index.json"), "utf8"),
+  ) as StoryIndex;
+  const server = await preview({
+    configFile: false,
+    root,
+    build: { outDir: root },
+    preview: { host: "127.0.0.1", port: 0, open: false },
+    logLevel: "silent",
+  });
+  try {
+    const address = server.httpServer.address();
+    const port = typeof address === "object" && address ? address.port : 0;
+    return await readStories(
+      dir,
+      `http://127.0.0.1:${port}`,
+      featureStoriesOf(index),
+    );
+  } finally {
+    await server.close();
+  }
 };
 
 /**
@@ -538,5 +573,5 @@ export const buildStorybook = async ({
     defaultLinks,
   );
   const output = await build(dir);
-  return { dir, stories: await readStories(dir), output };
+  return { dir, stories: await readBuilt(dir), output };
 };

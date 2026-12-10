@@ -54,5 +54,9 @@ Caused by:
       expect.buildFailed(cartError),
       expect.buildFailed(otherError),
     ),
+    expect.storybook.dev(
+      expect.indexFailed(cartError),
+      expect.indexFailed(otherError),
+    ),
   ],
 });

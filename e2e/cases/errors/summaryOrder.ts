@@ -69,5 +69,15 @@ Given("a plum", (world) => {
         },
       }),
     ),
+    expect.storybook.dev(
+      expect.stories({
+        "empty-feature-order--every-status": {
+          status: "failed",
+          steps: ["✓ Given a step that isn't done"],
+          error:
+            /^Given a step that isn't done\n\nPending steps:\n  Given a step that isn't done # features\/steps\/steps\.ts:5\n\nAmbiguous steps:\n  And an apple\n      Multiple matching step definitions found:\n        • an apple # features\/steps\/steps\.ts:6\n        • \^an\? apple\$ # features\/steps\/steps\.ts:7\n\nUndefined steps:\n  And a red pear\n  And a plum\n/,
+        },
+      }),
+    ),
   ],
 });

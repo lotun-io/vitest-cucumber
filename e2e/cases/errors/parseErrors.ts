@@ -45,5 +45,16 @@ Feature: Broken
         ].join("\n"),
       ),
     ),
+    expect.storybook.dev(
+      expect.indexFailed(
+        [
+          "[@lotun/vitest-cucumber] features/broken.feature can't be parsed",
+          "  - expected: #EOF, #TableRow, #DocStringSeparator, #StepLine, #TagLine, #ExamplesLine, #ScenarioLine, #RuleLine, #Comment, #Empty, got 'Whne I add 2 apples'",
+          "    features/broken.feature:5:5",
+          "  - expected: #EOF, #TableRow, #DocStringSeparator, #StepLine, #TagLine, #ExamplesLine, #ScenarioLine, #RuleLine, #Comment, #Empty, got 'Thne the total is 3'",
+          "    features/broken.feature:9:5",
+        ].join("\n"),
+      ),
+    ),
   ],
 });

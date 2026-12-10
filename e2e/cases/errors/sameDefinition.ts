@@ -25,5 +25,10 @@ Feature: Totals
     expect.storybook.build(
       expect.skipped("a static build's frames are its built assets'"),
     ),
+    expect.storybook.dev(
+      expect.skipped(
+        "an error's frames are Vitest's output, a story shows its message",
+      ),
+    ),
   ],
 });

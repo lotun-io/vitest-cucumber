@@ -8,6 +8,12 @@ import { defineChecks } from "../../utils/expect/index.ts";
 import { defaultLinksOf } from "../support/defaultLinks.ts";
 import { closeVitest, runVitest, StartFailed } from "../support/harness.ts";
 import {
+  changeServed,
+  closeDevServer,
+  IndexFailed,
+  serveStorybook,
+} from "../support/storybookDev.ts";
+import {
   BuildFailed,
   buildStorybook,
   closePreviewBrowser,
@@ -109,9 +115,27 @@ When("I start {string} in watch mode in {word} mode", (world, command, mode) =>
   watch(world, mode, command),
 );
 
-When("I save the file {string}:", async (world, file, { docString }) => {
-  world.run = await changeWatched(file, `${docString ?? ""}\n`);
-});
+/** A watched project's file saved (`text`) or deleted (none): Vitest's run, or the dev server's stories. */
+const change = async (world: World, file: string, text: string | undefined) => {
+  if (!world.served) {
+    world.run = await changeWatched(file, text);
+    return;
+  }
+  world.preview = undefined;
+  world.indexError = undefined;
+  try {
+    world.preview = await changeServed(file, text);
+  } catch (error) {
+    if (!(error instanceof IndexFailed)) {
+      throw error;
+    }
+    world.indexError = error.answer.text;
+  }
+};
+
+When("I save the file {string}:", (world, file, { docString }) =>
+  change(world, file, `${docString ?? ""}\n`),
+);
 
 // An edit during a run: the first save's run running a test, the second save; the run after it.
 When(
@@ -128,9 +152,9 @@ When(
   },
 );
 
-When("I delete the file {string}", async (world, file) => {
-  world.run = await changeWatched(file, undefined);
-});
+When("I delete the file {string}", (world, file) =>
+  change(world, file, undefined),
+);
 
 // The `storybook-build` mode: `storybook build`, then each feature story read in the built preview.
 When("I build its Storybook", async (world) => {
@@ -148,11 +172,30 @@ When("I build its Storybook", async (world) => {
   }
 });
 
+// The `storybook-dev` mode: the case served by the worker's kept `storybook dev`, then each feature
+// story read in its preview.
+When("I start its Storybook dev server", async (world) => {
+  world.served = true;
+  try {
+    world.preview = await serveStorybook({
+      config: world.config,
+      files: world.files,
+      defaultLinks: world.defaultLinks,
+    });
+  } catch (error) {
+    if (!(error instanceof IndexFailed)) {
+      throw error;
+    }
+    world.indexError = error.answer.text;
+  }
+});
+
 defineChecks(support);
 
 // The last Vitest open, closed as the worker's run ends.
 AfterAll(async () => {
   await closeWatching();
   await closeVitest();
+  await closeDevServer();
   await closePreviewBrowser();
 });

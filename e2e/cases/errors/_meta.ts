@@ -12,6 +12,7 @@ export default meta({
     "storybook-firefox",
     "storybook-webkit",
     "storybook-build",
+    "storybook-dev",
   ],
 });
 

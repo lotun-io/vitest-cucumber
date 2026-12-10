@@ -48,5 +48,19 @@ Ambiguous steps:
         },
       }),
     ),
+    expect.storybook.dev(
+      expect.stories({
+        "button-feature-button--ambiguous": {
+          status: "failed",
+          steps: [
+            '✓ Given the stories of "src/Button.stories.ts"',
+            '✓ Given the "Primary" story',
+          ],
+          error: `Multiple matching step definitions found:
+        • an ambiguous step # features/steps/ambiguous.ts:3
+        • ^an ambiguous (step)$ # features/steps/ambiguous.ts:4`,
+        },
+      }),
+    ),
   ],
 });

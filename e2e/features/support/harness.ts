@@ -61,7 +61,7 @@ const linksTransformModule = path.join(
 );
 
 /** This worker's folders (`tmp/e2e/<worker>/`): no other worker's file writes there meanwhile. */
-const workerDir = path.join(
+export const workerDir = path.join(
   repository,
   "tmp/e2e",
   process.env.VITEST_POOL_ID ?? "0",
@@ -308,18 +308,42 @@ export const capture = () => {
 };
 
 /**
- * The folder of a mode's config, this worker's: the plugin linked as its `node_modules`' (a user's install), the
- * config's files and the first case's `files` written in (as a user's are when Vitest starts: the
- * plugin declares their tags as it sets the project up).
+ * Every file of a mode's project in `dir` with `config` and a case's `files`, by path from its root:
+ * a Storybook project's (`storybookFiles`), the config's, the case's.
  */
-export const folderOf = async (
+export const projectFilesOf = (
   mode: Mode,
+  dir: string,
   config: Config | undefined,
   files: Record<string, string>,
-  name = config?.name ?? "base",
-  /** Whether its `main.ts` sets the default links (a build's: `storybookFiles`). */
+  /** Whether its `main.ts` sets the default links (Storybook's own process: `storybookFiles`). */
   defaultLinks = false,
-) => {
+): Record<string, string> => ({
+  ...(isStorybookProject(mode)
+    ? storybookFiles(
+        config,
+        defaultLinks
+          ? path
+              .relative(path.join(dir, ".storybook"), linksTransformModule)
+              .replaceAll("\\", "/")
+          : undefined,
+      )
+    : {}),
+  ...Object.fromEntries(
+    Object.entries(config?.files ?? {}).map(([name, text]) => [
+      name,
+      textIn(text, mode),
+    ]),
+  ),
+  ...files,
+});
+
+/**
+ * A mode's empty folder, `name` in this worker's (made again): the plugin linked as its
+ * `node_modules`' (a user's install; a Storybook project's the `storybook/` workspace's), its
+ * `package.json`.
+ */
+export const emptyFolder = async (mode: Mode, name: string) => {
   const dir = path.join(workerDir, mode, name);
   await rm(dir, { recursive: true, force: true });
   if (isStorybookProject(mode)) {
@@ -333,25 +357,26 @@ export const folderOf = async (
     );
   }
   await writeFile(path.join(dir, "package.json"), '{ "type": "module" }\n');
-  for (const [file, content] of Object.entries({
-    ...(isStorybookProject(mode)
-      ? storybookFiles(
-          config,
-          defaultLinks
-            ? path
-                .relative(path.join(dir, ".storybook"), linksTransformModule)
-                .replaceAll("\\", "/")
-            : undefined,
-        )
-      : {}),
-    ...Object.fromEntries(
-      Object.entries(config?.files ?? {}).map(([name, text]) => [
-        name,
-        textIn(text, mode),
-      ]),
-    ),
-    ...files,
-  })) {
+  return dir;
+};
+
+/**
+ * The folder of a mode's config, this worker's (`emptyFolder`), the config's files and the first
+ * case's `files` written in (as a user's are when Vitest starts: the plugin declares their tags as
+ * it sets the project up).
+ */
+export const folderOf = async (
+  mode: Mode,
+  config: Config | undefined,
+  files: Record<string, string>,
+  name = config?.name ?? "base",
+  /** Whether its `main.ts` sets the default links (a build's: `storybookFiles`). */
+  defaultLinks = false,
+) => {
+  const dir = await emptyFolder(mode, name);
+  for (const [file, content] of Object.entries(
+    projectFilesOf(mode, dir, config, files, defaultLinks),
+  )) {
     await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
     await writeFile(path.join(dir, file), content);
   }
@@ -424,7 +449,7 @@ const changed = ({ vitest }: Open, file: string) => {
  * repository (its `tmp/e2e/` this folder again): a recursive `readdir` follows links on Node 26.13
  * and walks that without end (~300 MB/s of native memory, 2026-11-24).
  */
-const filesOf = async (dir: string, root = dir): Promise<string[]> => {
+export const filesOf = async (dir: string, root = dir): Promise<string[]> => {
   const files: string[] = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const file = path.join(dir, entry.name);

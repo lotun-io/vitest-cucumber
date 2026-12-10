@@ -45,5 +45,6 @@ Feature: Button
       ),
     ),
     expect.storybook.build(expect.buildFailed(error)),
+    expect.storybook.dev(expect.indexFailed(error)),
   ],
 });

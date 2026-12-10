@@ -18,10 +18,14 @@ export interface World {
   run: Run | undefined;
   /** Why Vitest didn't start (`StartFailed`'s message), if it didn't. */
   startError: string | undefined;
-  /** The preview built and read (the `storybook-build` mode), once it was. */
+  /** The preview built or served, and read (Storybook's UI's modes), once it was. */
   preview: PreviewRun | undefined;
   /** What `storybook build` printed as it failed, if it did. */
   buildError: string | undefined;
+  /** What `storybook dev`'s index answered as it failed, if it did. */
+  indexError: string | undefined;
+  /** Whether the project is served by `storybook dev` (a change saved goes to it, not to Vitest). */
+  served: boolean;
 }
 
 /** A new scenario's World. */
@@ -34,6 +38,8 @@ export const newWorld = (): World => ({
   startError: undefined,
   preview: undefined,
   buildError: undefined,
+  indexError: undefined,
+  served: false,
 });
 
 /** The e2e steps' API. */
@@ -50,13 +56,21 @@ export const runOf = ({ run, startError }: World) => {
   return run;
 };
 
-/** The preview built, or the error of a check before it or of a build that failed. */
-export const previewOf = ({ preview, buildError }: World) => {
+/**
+ * The preview built or served, or the error of a check before it, of a build that failed or of a
+ * dev server's index that failed.
+ */
+export const previewOf = ({ preview, buildError, indexError }: World) => {
   if (buildError !== undefined) {
     throw new Error(`storybook build failed:\n${buildError}`);
   }
+  if (indexError !== undefined) {
+    throw new Error(`storybook dev's index failed:\n${indexError}`);
+  }
   if (!preview) {
-    throw new Error("no build before this step (`When I build its Storybook`)");
+    throw new Error(
+      "no preview before this step (`When I build its Storybook`, `When I start its Storybook dev server`)",
+    );
   }
   return preview;
 };

@@ -10,10 +10,10 @@
 //   ]
 //
 // `expect.vitest`: every mode Vitest runs (node mode, browser mode, story tests); `expect.storybook`
-// Storybook's own UI: `.ui` all its modes, `.build` `storybook build`'s alone (later `.dev`). A group
-// takes only the checks of what its modes have (`Check`'s `reads`): Vitest's results and output,
-// Storybook's stories, a failed build's output; a project's file (`written`) and a skip (`skipped`)
-// in any.
+// Storybook's own UI: `.ui` all its modes, `.build` `storybook build`'s alone, `.dev` `storybook
+// dev`'s alone. A group takes only the checks of what its modes have (`Check`'s `reads`): Vitest's
+// results and output, Storybook's stories, a failed build's output, a dev server's failed index; a
+// project's file (`written`) and a skip (`skipped`) in any.
 import type { E2ESupport } from "../../features/support/world.ts";
 import {
   type Check,
@@ -26,6 +26,7 @@ import {
 import { buildFailed, defineBuildFailed } from "./buildFailed.ts";
 import { coverage, defineCoverage } from "./coverage.ts";
 import { defineFileError, fileError } from "./fileError.ts";
+import { defineIndexFailed, indexFailed } from "./indexFailed.ts";
 import { defineListed, listed } from "./listed.ts";
 import { defineOutput, output, outputWithout } from "./output.ts";
 import { defineSkipped, skipped } from "./skipped.ts";
@@ -59,15 +60,18 @@ export const expect = {
   stories,
   storyConsole,
   buildFailed,
+  indexFailed,
   written,
   skipped,
   /** Every mode Vitest runs: node mode, browser mode, story tests. */
   vitest: group<"vitest" | "any">(vitestModes),
   storybook: {
-    /** Every mode of Storybook's own UI (`storybook build`, later `storybook dev`). */
+    /** Every mode of Storybook's own UI (`storybook build`, `storybook dev`). */
     ui: group<"storybook" | "any">(storybookUIModes),
     /** `storybook build` alone (its places the built assets', a failed build). */
     build: group<"storybook" | "build" | "any">(["storybook-build"]),
+    /** `storybook dev` alone (its places the served modules', a failed index). */
+    dev: group<"storybook" | "index" | "any">(["storybook-dev"]),
   },
 };
 
@@ -84,5 +88,6 @@ export const defineChecks = (api: E2ESupport) => {
   defineStories(api);
   defineStoryConsole(api);
   defineBuildFailed(api);
+  defineIndexFailed(api);
   defineSkipped(api);
 };
