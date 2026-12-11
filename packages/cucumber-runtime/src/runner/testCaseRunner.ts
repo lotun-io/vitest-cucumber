@@ -11,8 +11,8 @@
 // A step runs between the `BeforeStep` hooks that apply (by tags) and the `AfterStep` hooks (in
 // reverse), unless a BeforeStep hook failed. Each definition gets cucumber's parameters (a step: its
 // arguments' values, then its data table or doc string; a hook: its hook parameter) and its arity
-// check, or, a `"@lotun"` call's, the World first, a step's `{ dataTable, docString }` always, no
-// arity check (its call's convention); a data table its call's class (a `"@cucumber"` step's:
+// check, or, a `"@lotun/vitest-cucumber"` call's, the World first, a step's `{ dataTable, docString }` always, no
+// arity check (its call's convention); a data table its call's class (a `"@cucumber/cucumber"` step's:
 // cucumber's `DataTable`, `SupportCall["DataTable"]`), else the runtime's `DataTable`. The World: a
 // `world` call's function's, given the run's context (awaited, not in a dry run: `undefined`
 // there), else none, `undefined`. Its attachments: the test case's `record`, which emits an
@@ -109,7 +109,7 @@ const hookInvocation = (hookParameter: object): Invocation => ({
 
 /**
  * The arguments `definition`'s code is called with for `invocation`, and whether it may: cucumber's,
- * with its arity check (`lengths`, or one more with its callback); a `"@lotun"` call's with the World
+ * with its arity check (`lengths`, or one more with its callback); a `"@lotun/vitest-cucumber"` call's with the World
  * first, always (no arity check, no callback).
  */
 const callOf = (
@@ -117,7 +117,7 @@ const callOf = (
   { parameters, lengths }: Invocation,
   world: unknown,
 ) => {
-  if (convention === "@lotun") {
+  if (convention === "@lotun/vitest-cucumber") {
     return {
       args: [world, ...parameters],
       valid: true,
@@ -135,7 +135,7 @@ const callOf = (
 };
 
 /**
- * A `"@lotun"` step's last argument, always passed: its data table and its doc string, each
+ * A `"@lotun/vitest-cucumber"` step's last argument, always passed: its data table and its doc string, each
  * `undefined` if it has none (a step may have both). Its keys in the step's own order (Gherkin's), the
  * missing ones after.
  */
@@ -215,7 +215,7 @@ const callDefinition = async ({
     uncaught,
     timers,
     signal,
-    callback: definition.convention !== "@lotun",
+    callback: definition.convention !== "@lotun/vitest-cucumber",
   });
 };
 
@@ -458,7 +458,7 @@ export const runTestCase = async (
           );
           const Table = definition.DataTable ?? DataTable;
           parameters.push(
-            ...(definition.convention === "@lotun"
+            ...(definition.convention === "@lotun/vitest-cucumber"
               ? [lotunStepData(prepared.stepArguments, Table)]
               : prepared.stepArguments.map((argument) =>
                   "rows" in argument ? new Table(argument) : argument.content,

@@ -11,11 +11,9 @@ declare module "vitest" {
       /** Whether Vitest's output has colors: cucumber's summaries have them then. */
       colors: boolean;
       /**
-       * Support code written for other libraries (node mode's, as main read it at the run's
-       * start: `src/core/support/compatibility.ts`; else none): the setup file's.
+       * Vitest's `maxWorkers`: cucumber's `CUCUMBER_TOTAL_WORKERS` (node mode's
+       * `cucumberCompatibility()`).
        */
-      compatibility: readonly "@cucumber/cucumber"[];
-      /** Vitest's `maxWorkers`: cucumber's `CUCUMBER_TOTAL_WORKERS` (`compatibility`, node mode). */
       maxWorkers: number;
     };
   }

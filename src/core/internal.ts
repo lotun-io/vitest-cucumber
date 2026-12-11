@@ -4,22 +4,13 @@
 // (`./plugin/extension.ts`), and what the extension writes its feature modules with; for a page
 // Vitest doesn't run (Storybook's preview), what the plugin's page needs of Vite (its packages
 // pre-bundled, itself never; its folder served) and of its dev server (a call located); a parameter
-// type registry as a host with its own types has it (the runtime's, to match steps as it will); the
-// parser the plugin reads its support files with (`oxc-parser`: the addon's Storybook steps read with
-// the same one, one version installed). Main only.
+// type registry as a host with its own types has it (the runtime's, to match steps as it will).
+// Main only.
 export {
   builtInParameterType,
   createParameterTypeRegistry,
   type HostParameterType,
 } from "@lotun/cucumber-runtime";
-export {
-  Visitor,
-  parseSync,
-  type BindingPattern,
-  type CallExpression,
-  type ModuleExportName,
-  type PropertyKey,
-} from "oxc-parser";
 export type {
   Feature,
   FeatureGherkin,

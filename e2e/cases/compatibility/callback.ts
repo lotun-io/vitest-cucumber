@@ -1,11 +1,12 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { compatible, log } from "./_meta.ts";
+import { compatible } from "../configs.ts";
+import { log } from "./_meta.ts";
 
 export default testCase({
   name: "a cucumber step or hook taking cucumber's callback: done when it's called",
+  config: compatible,
   files: {
-    "features/support/compatible.ts": compatible,
     "features/support/log.ts": log,
     "features/steps/cart.ts": `
 import { Before, Given } from "@cucumber/cucumber";

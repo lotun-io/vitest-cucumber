@@ -123,7 +123,21 @@ Then("the total is {}", (world, price) => {
 ## Cucumber's own support code
 
 Code written for `@cucumber/cucumber` (its `Given`, hooks and parameter types, a package of steps
-too) runs in node mode once your support code says so, in its `defineSupport` call:
+too) runs in node mode with a second plugin next to `cucumber()`:
+
+```ts filename="vitest.config.ts"
+import { cucumber, cucumberCompatibility } from "@lotun/vitest-cucumber/config";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  plugins: [
+    cucumber({ import: ["features/support/**/*.ts", "features/steps/**/*.ts"] }),
+    cucumberCompatibility("@cucumber/cucumber"),
+  ],
+});
+```
+
+Cucumber's World and the run's context come from your support code, as the plugin's own do:
 
 ```ts filename="features/support/world.ts"
 import { World } from "@cucumber/cucumber";
@@ -133,28 +147,29 @@ import { defineSupport } from "@lotun/vitest-cucumber";
 const attachments = { attach: () => undefined, log: () => undefined, link: () => undefined };
 
 export const support = defineSupport({
-  compatibility: ["@cucumber/cucumber"],
   context: ({ parameters }) => ({ parameters }),
   world: ({ parameters }) => new World({ parameters: structuredClone(parameters), ...attachments }),
 });
 ```
 
-- **Write `compatibility` as it's written here**, in a file the `import` option lists: the plugin
-  reads it from the file before your support code runs. Any other value (a variable, the options
-  built as the code runs) or a call in a file `import` doesn't list fails with the plugin's error,
-  at the call.
+- **Every way to `@cucumber/cucumber` gets the plugin's functions**: an `import` in your support
+  code, a `require`, a package of steps in `node_modules`. Cucumber's other exports (`World`,
+  `DataTable`, `Status`, …) and its subpaths (`@cucumber/cucumber/api`) stay Cucumber's own.
 - **Cucumber's functions get the World as `this`**, what `world` returns, and the plugin's own get
   it as their first argument: one World for both, its definitions run in the order they're written.
   `BeforeAll` and `AfterAll` get what `context` returns (given `{ parameters }`, the
   [`worldParameters`](/reference/options#worldparameters) option's); `world` gets it in turn. Without `world`,
   `this` is `undefined`; Cucumber's `world` and `context` exports are the same values.
+- **A wrong call** (a step without its function, an unknown option) fails with the plugin's message,
+  at the call.
 - **`setWorldConstructor` isn't supported**: make the World with `world`, as above. Cucumber's
   `World` keeps the `attach`, `log` and `link` you give it: send them to Vitest's annotations, or
   give it ones that do nothing.
 - **A cucumber step's data table** is Cucumber's own `DataTable`.
-- **Without the call**, support code importing `@cucumber/cucumber` fails with the plugin's error
-  telling you to add it.
-- Browser mode and Storybook ignore `compatibility`: Cucumber's own code needs Node.js.
+- **Without the plugin**, support code calling `@cucumber/cucumber`'s functions fails with
+  Cucumber's own error ("You're calling functions … on an instance of Cucumber that isn't running").
+- **Node mode only**: Cucumber's own code needs Node.js, so a browser project (Storybook's too) with
+  `cucumberCompatibility()` doesn't start.
 
 ## Driving a browser with Playwright
 

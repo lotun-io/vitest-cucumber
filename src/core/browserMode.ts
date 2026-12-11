@@ -4,8 +4,8 @@
 // named to Vite's scanner (the `import` globs, from Vite's root, the project's: what they import
 // pre-bundled too; a folder in `import` isn't scanned, Vite globbing files only), the plugin's
 // folder served (`./browser/servedOwnFiles.ts`), the command the page locates its support code's
-// calls with (`./browser/locate.ts`). `compatibility` is ignored there (cucumber's own code needs
-// Node.js).
+// calls with (`./browser/locate.ts`). No compatibility: `cucumberCompatibility()` refuses a browser
+// project (cucumber's own code needs Node.js: `./plugin/compatibility.ts`).
 import {
   browserDependencies,
   browserExcluded,

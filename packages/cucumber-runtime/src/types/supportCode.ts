@@ -27,7 +27,7 @@ export type WorldFactory = (context: unknown) => unknown;
  * call's: the plugin's `defineSupport`; none, the context is `undefined`), given the runtime's copy
  * of the world parameters (what it changes on them, every later World's clone has), its promise
  * awaited. Its value is what every BeforeAll and AfterAll hook gets (as
- * `this`, a `"@lotun"` one as its argument too) and the World's factory.
+ * `this`, a `"@lotun/vitest-cucumber"` one as its argument too) and the World's factory.
  */
 export type ContextFactory = (options: { parameters: unknown }) => unknown;
 
@@ -39,15 +39,15 @@ export interface DefinitionLocation {
 }
 
 /**
- * How a definition's code is called. `"@cucumber"`: cucumber's call, what cucumber gives (the World,
+ * How a definition's code is called. `"@cucumber/cucumber"`: cucumber's call, what cucumber gives (the World,
  * a BeforeAll or AfterAll hook's context: the run's) as `this`, its arguments, its arity check, its
- * callback form. `"@lotun"`: what cucumber gives as `this`, and as the first argument
+ * callback form. `"@lotun/vitest-cucumber"`: what cucumber gives as `this`, and as the first argument
  * the World (`(world, count) => …`) or, a BeforeAll or AfterAll hook's, the run's context,
  * no arity check, no callback (a promise awaited); a step's `{ dataTable, docString }` always passed
  * after the expression's arguments (each `undefined` when the step has none); a parameter type's
  * transformer given the World first (`(world, ...match) => …`).
  */
-export type Convention = "@cucumber" | "@lotun";
+export type Convention = "@cucumber/cucumber" | "@lotun/vitest-cucumber";
 
 /** A support code call, and where it was made. */
 export interface SupportCall {
@@ -61,10 +61,10 @@ export interface SupportCall {
    * call, `defineSupport`'s world): an error that's a list of calls names each by it. Default: `method`.
    */
   label?: string;
-  /** How its definition's code is called (a step's, a hook's). Default: `"@lotun"`. */
+  /** How its definition's code is called (a step's, a hook's). Default: `"@lotun/vitest-cucumber"`. */
   convention?: Convention;
   /**
-   * A step's data table class (a `"@cucumber"` step's: the `DataTable` of the cucumber its call was
+   * A step's data table class (a `"@cucumber/cucumber"` step's: the `DataTable` of the cucumber its call was
    * made on, so its code's `instanceof` holds). Default: the runtime's `DataTable`.
    */
   DataTable?: TableClass;

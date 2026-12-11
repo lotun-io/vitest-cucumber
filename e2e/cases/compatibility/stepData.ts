@@ -1,9 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
+import { compatible } from "../configs.ts";
 import { log } from "./_meta.ts";
 
 export default testCase({
   name: "a cucumber step's data table or doc string: its last argument, as cucumber passes it, the table cucumber's own `DataTable` (the plugin's step's the plugin's)",
+  config: compatible,
   files: {
     "features/support/log.ts": log,
     "features/steps/cart.ts": `
@@ -11,7 +13,7 @@ import { DataTable, Given, Then } from "@cucumber/cucumber";
 import * as plugin from "@lotun/vitest-cucumber";
 import { log } from "../support/log.ts";
 
-const { Given: pluginGiven } = plugin.defineSupport({ compatibility: ["@cucumber/cucumber"] });
+const { Given: pluginGiven } = plugin.defineSupport();
 
 Given("the items:", function (table: DataTable) {
   log(\`\${JSON.stringify(table.hashes())} \${String(table instanceof DataTable)}\`);

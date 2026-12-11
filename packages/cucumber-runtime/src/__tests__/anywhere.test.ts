@@ -1,5 +1,5 @@
 // The package's sources (its tests aside) run in any JavaScript environment and stand on their own:
-// no `node:*` module, nothing of `@cucumber/cucumber`'s (its types neither), no state at a module's
+// no `node:*` module, no import of `@cucumber/cucumber` (its types neither), no state at a module's
 // top level (each runtime has its own: `let` there would be every runtime's).
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -24,7 +24,11 @@ test.for([
     what: "a `node:*` module",
     pattern: /from\s+["']node:|import\(\s*["']node:/,
   },
-  { what: "`@cucumber/cucumber`", pattern: /["']@cucumber\/cucumber["'/]/ },
+  // An import of it (its types too); the name alone is a convention's (`"@cucumber/cucumber"`).
+  {
+    what: "`@cucumber/cucumber`",
+    pattern: /(?:from\s+|import\(\s*|require\(\s*)["']@cucumber\/cucumber["'/]/,
+  },
   { what: "a top-level `let` (module state)", pattern: /^(export )?let /m },
 ])("no source imports or has $what", ({ pattern }) => {
   expect(

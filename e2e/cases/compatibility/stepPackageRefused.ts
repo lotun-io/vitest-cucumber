@@ -1,11 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { compatible } from "./_meta.ts";
+import { compatible } from "../configs.ts";
 
 export default testCase({
   name: "a package's cucumber call the plugin doesn't support: its error's frames from the package's line (none of cucumber's), Vitest's code frame the support file's import (none of a package's)",
+  config: compatible,
   files: {
-    "features/support/compatible.ts": compatible,
     "node_modules/timeout-steps/package.json": `{
   "name": "timeout-steps",
   "type": "module",

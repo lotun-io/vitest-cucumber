@@ -25,6 +25,10 @@ const markOf = ({ api }: { api?: unknown }): InstanceMark | undefined =>
     ? (api as { [key]: InstanceMark })[key]
     : undefined;
 
+/** Whether `plugin` is an instance of the plugin (`cucumber()`'s or an extension's), any copy. */
+export const isInstance = (plugin: { api?: unknown }) =>
+  markOf(plugin) !== undefined;
+
 /**
  * Whether the instance marked `self` runs the project of the resolved `plugins`; two instances of
  * one kind there throw.

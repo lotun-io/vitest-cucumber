@@ -1,5 +1,5 @@
 // Cucumber's compatibility kit on the runtime: each sample run by native cucumber and by the runtime
-// (`./runSample.ts`), in each convention (cucumber's, and `"@lotun"`, the sample's code adapted:
+// (`./runSample.ts`), in each convention (cucumber's, and `"@lotun/vitest-cucumber"`, the sample's code adapted:
 // `./fakeCucumber.ts`), their messages compared (`./compare.ts`) and their verdicts (cucumber's exit
 // code, the runtime's success). Plain tests, the plugin not involved: a broken runtime doesn't check
 // itself. Native runs first, all of them, in parallel (their cache: `./native.ts`); the runtime's
@@ -33,7 +33,7 @@ describe.each(Object.entries(leftOut))("%s", (_sample, reason) => {
 
 /** Each sample in both conventions: cucumber's, and the plugin's (its code adapted). */
 const runs = run.flatMap((sample) =>
-  (["@cucumber", "@lotun"] as const).map(
+  (["@cucumber/cucumber", "@lotun/vitest-cucumber"] as const).map(
     (convention) => [sample, convention] as const,
   ),
 );

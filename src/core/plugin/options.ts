@@ -1,8 +1,7 @@
 // The plugin's options, each with its value: cucumber's default where none is given (its
 // `DEFAULT_CONFIGURATION`, for the options the plugin has), but `import`, which must be given.
 // Anything else given is ignored; no options file is read. Throws as the plugin is made for an
-// `import` that isn't a list of globs, a `language` Gherkin doesn't have, and `compatibility`,
-// which the support code says itself now (`defineSupport`'s: `../support/compatibility.ts`).
+// `import` that isn't a list of globs and a `language` Gherkin doesn't have.
 import { dialects } from "@cucumber/gherkin";
 import type { CucumberOptions } from "../../types/options.ts";
 import { pluginError } from "../../utils/errors.ts";
@@ -35,11 +34,6 @@ export const configurationOf = (
   if (!Object.hasOwn(dialects, language)) {
     throw pluginError(
       `the "language" option "${language}" isn't a Gherkin language, use one of Gherkin's language codes`,
-    );
-  }
-  if ((options as { compatibility?: unknown }).compatibility !== undefined) {
-    throw pluginError(
-      `the "compatibility" option is gone: the support code says it in its defineSupport call, defineSupport({ compatibility: ["@cucumber/cucumber"] })`,
     );
   }
   return {

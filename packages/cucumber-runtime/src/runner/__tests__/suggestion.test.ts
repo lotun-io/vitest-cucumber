@@ -11,7 +11,7 @@ import { makeSuggestion } from "../suggestion.ts";
 const snippetsOf = (
   step: Partial<PickleStep> & { text: string },
   defined: Record<string, RegExp> = {},
-  syntax?: "@cucumber" | "@lotun",
+  syntax?: "@cucumber/cucumber" | "@lotun/vitest-cucumber",
 ) => {
   const registry = new ParameterTypeRegistry();
   for (const [name, pattern] of Object.entries(defined)) {
@@ -67,7 +67,7 @@ test("in @lotun/vitest-cucumber's syntax: double quotes, the World first, the pl
     snippetsOf(
       { text: 'I pay with "card"', type: PickleStepType.ACTION },
       {},
-      "@lotun",
+      "@lotun/vitest-cucumber",
     ),
   ).toEqual([
     [
@@ -77,9 +77,9 @@ test("in @lotun/vitest-cucumber's syntax: double quotes, the World first, the pl
       "});",
     ].join("\n"),
   ]);
-  expect(snippetsOf({ text: 'it\'s "paid"' }, {}, "@lotun")[0]).toMatch(
-    /^Given\("it's \{string\}", \(world, string\) => \{\n/,
-  );
+  expect(
+    snippetsOf({ text: 'it\'s "paid"' }, {}, "@lotun/vitest-cucumber")[0],
+  ).toMatch(/^Given\("it's \{string\}", \(world, string\) => \{\n/);
 });
 
 test("in @lotun/vitest-cucumber's syntax: a data table or doc string destructured last, an argument named `world` named `world1`", () => {
@@ -87,7 +87,7 @@ test("in @lotun/vitest-cucumber's syntax: a data table or doc string destructure
     snippetsOf(
       { text: "I add 2 items", argument: { dataTable: { rows: [] } } },
       {},
-      "@lotun",
+      "@lotun/vitest-cucumber",
     )[0],
   ).toMatch(
     /^Given\("I add \{int\} items", \(world, int, \{ dataTable \}\) => \{\n/,
@@ -96,10 +96,14 @@ test("in @lotun/vitest-cucumber's syntax: a data table or doc string destructure
     snippetsOf(
       { text: "a note", argument: { docString: { content: "" } } },
       {},
-      "@lotun",
+      "@lotun/vitest-cucumber",
     )[0],
   ).toMatch(/^Given\("a note", \(world, \{ docString \}\) => \{\n/);
   expect(
-    snippetsOf({ text: "on mars" }, { world: /earth|mars/ }, "@lotun")[0],
+    snippetsOf(
+      { text: "on mars" },
+      { world: /earth|mars/ },
+      "@lotun/vitest-cucumber",
+    )[0],
   ).toMatch(/^Given\("on \{world\}", \(world, world1\) => \{\n/);
 });

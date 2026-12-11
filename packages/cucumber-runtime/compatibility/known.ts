@@ -29,9 +29,9 @@ export const knownDifferences: Record<string, string> = {};
  * difference fails.
  */
 const noArityCheck =
-  "`@lotun` has no arity check: the sample's steps take fewer parameters than their expressions give, which native cucumber fails (`function has 0 arguments, should have 1`), and the kit's reference implementation, with no arity check either, runs";
+  "`@lotun/vitest-cucumber` has no arity check: the sample's steps take fewer parameters than their expressions give, which native cucumber fails (`function has 0 arguments, should have 1`), and the kit's reference implementation, with no arity check either, runs";
 export const againstKit: Record<string, string> = {
-  "backgrounds (@lotun)": noArityCheck,
-  "multiple-features (@lotun)": noArityCheck,
-  "rules-backgrounds (@lotun)": noArityCheck,
+  "backgrounds (@lotun/vitest-cucumber)": noArityCheck,
+  "multiple-features (@lotun/vitest-cucumber)": noArityCheck,
+  "rules-backgrounds (@lotun/vitest-cucumber)": noArityCheck,
 };

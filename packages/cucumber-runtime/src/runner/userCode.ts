@@ -1,7 +1,7 @@
 // Runs a step's or hook's code as cucumber's user code runner does (a port of 13.3.0's
 // `lib/user_code_runner.ts`): a function that takes one more argument than it's given gets a
 // callback (any value but `null` or `undefined` is its error), unless `callback` is off (a
-// `"@lotun"` definition's: no callback form); one that returns a promise is awaited;
+// `"@lotun/vitest-cucumber"` definition's: no callback form); one that returns a promise is awaited;
 // both is cucumber's error; anything else is its result as it is. An async one is waited for until
 // it ends or is stopped, whichever comes first: by an uncaught error while it runs (the
 // environment's: `RuntimeEnvironment["uncaught"]`), its timeout (`timeout` < 0: none; on the

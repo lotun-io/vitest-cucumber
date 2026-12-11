@@ -1,11 +1,12 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { compatible, log } from "./_meta.ts";
+import { compatible } from "../configs.ts";
+import { log } from "./_meta.ts";
 
 export default testCase({
   name: "a package's cucumber steps and hooks (its `@cucumber/cucumber` a peer: the project's), recorded as the support code imports it, in order with the project's own",
+  config: compatible,
   files: {
-    "features/support/compatible.ts": compatible,
     "features/support/log.ts": log,
     "node_modules/cart-steps/package.json": `{
   "name": "cart-steps",

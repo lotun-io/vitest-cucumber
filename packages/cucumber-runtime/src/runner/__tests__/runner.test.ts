@@ -29,12 +29,12 @@ const call = (method: string, ...args: unknown[]): SupportCall => ({
   method,
   args,
   location: at,
-  convention: "@cucumber",
+  convention: "@cucumber/cucumber",
 });
 /** A call whose code takes the World (a test run hook's: the run's context) as its first argument too. */
 const lotun = (method: string, ...args: unknown[]): SupportCall => ({
   ...call(method, ...args),
-  convention: "@lotun",
+  convention: "@lotun/vitest-cucumber",
 });
 
 /**
@@ -510,7 +510,7 @@ describe("user code", () => {
   });
 });
 
-test("a step's data table: its call's class (a `\"@cucumber\"` step's cucumber's, `SupportCall[\"DataTable\"]`), else the runtime's `DataTable`", async () => {
+test("a step's data table: its call's class (a `\"@cucumber/cucumber\"` step's cucumber's, `SupportCall[\"DataTable\"]`), else the runtime's `DataTable`", async () => {
   class CucumberTable {
     readonly table: unknown;
     constructor(table: unknown) {
@@ -553,7 +553,7 @@ test("a step's data table: its call's class (a `\"@cucumber\"` step's cucumber's
   expect((tables[1] as DataTable).raw()).toEqual([["b"]]);
 });
 
-describe('a call\'s `convention: "@lotun"`', () => {
+describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
   type Cart = { parameters: unknown; items?: unknown[] };
   const oneStep = (step: string) =>
     gherkinOf(`Feature: A\n  Scenario: one\n    Given ${step}\n`);
@@ -825,7 +825,7 @@ describe('a call\'s `convention: "@lotun"`', () => {
     expect(seen).toEqual(["#a", "#b"]);
   });
 
-  test("the call's convention decides, not the code: a `world` parameter with cucumber's is its first argument; a `function` with `@lotun` gets the World first and as `this`", async () => {
+  test("the call's convention decides, not the code: a `world` parameter with cucumber's is its first argument; a `function` with `@lotun/vitest-cucumber` gets the World first and as `this`", async () => {
     const seen: unknown[] = [];
     const runner = runnerOf([
       // Cucumber's convention (the default): its first parameter is the step's argument, its name
@@ -1377,7 +1377,7 @@ describe("a hook's tags compiled by its call's convention (`RuntimeEnvironment[\
     };
   };
 
-  test("a `\"@lotun\"` hook's by the host's compiler, a cucumber hook's by cucumber's", async () => {
+  test("a `\"@lotun/vitest-cucumber\"` hook's by the host's compiler, a cucumber hook's by cucumber's", async () => {
     const order: string[] = [];
     const runtime = createRuntime({
       calls: [
@@ -1400,7 +1400,7 @@ describe("a hook's tags compiled by its call's convention (`RuntimeEnvironment[\
         call("Given", "a step", () => void order.push("step")),
       ],
       environment: {
-        compileTags: { "@lotun": allOf },
+        compileTags: { "@lotun/vitest-cucumber": allOf },
       },
     });
     await runtime.runScenario(...scenario(feature));
@@ -1416,7 +1416,7 @@ describe("a hook's tags compiled by its call's convention (`RuntimeEnvironment[\
     const build = (method: string) =>
       createRuntime({
         calls: [lotun(method, "@a and @b", () => undefined)],
-        environment: { compileTags: { "@lotun": allOf } },
+        environment: { compileTags: { "@lotun/vitest-cucumber": allOf } },
       });
     for (const method of ["BeforeStep", "Before"]) {
       expect(() => build(method)).toThrow(

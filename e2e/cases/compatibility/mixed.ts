@@ -1,9 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
+import { compatible } from "../configs.ts";
 import { feature, log } from "./_meta.ts";
 
 export default testCase({
   name: "cucumber's steps, hooks and parameter types run with the plugin's, the hooks in the order they're defined across both, `this` defineSupport's World",
+  config: compatible,
   files: {
     "features/support/log.ts": log,
     "features/support/api.ts": `
@@ -14,7 +16,6 @@ export class Cart {
 }
 
 export const { Before, After } = defineSupport({
-  compatibility: ["@cucumber/cucumber"],
   world: () => new Cart(),
 });
 `,

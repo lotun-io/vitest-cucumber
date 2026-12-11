@@ -1,9 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
+import { compatible } from "../configs.ts";
 import { log } from "./_meta.ts";
 
 export default testCase({
   name: "cucumber's `attach`, `log` and `link`: the project's own, given to cucumber's World by defineSupport's world",
+  config: compatible,
   files: {
     "features/support/log.ts": log,
     "features/support/world.ts": `
@@ -18,7 +20,6 @@ const attachments = {
 };
 
 defineSupport({
-  compatibility: ["@cucumber/cucumber"],
   world: () => new World({ parameters: {}, ...attachments }),
 });
 `,

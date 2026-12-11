@@ -33,8 +33,8 @@ export interface LoadedRuntime {
 
 /**
  * The support code, recorded as its files are imported (its host's way: cucumber's calls too, with
- * node mode's `compatibility`), each call located, and a runtime on it, the host's settings,
- * `"@lotun"`'s hooks' tags Vitest's; each call's recorded frame by its place.
+ * node mode's `cucumberCompatibility()`), each call located, and a runtime on it, the host's settings,
+ * `"@lotun/vitest-cucumber"`'s hooks' tags Vitest's; each call's recorded frame by its place.
  */
 export const loadRuntime = async ({
   feature,
@@ -42,7 +42,7 @@ export const loadRuntime = async ({
   host,
 }: FeatureSource): Promise<LoadedRuntime> => {
   const { cwd, options } = feature;
-  startRecording(options.compatibility);
+  startRecording();
   let recorded: Recorded;
   try {
     await host.loadSupport(feature, importSupport);
@@ -57,7 +57,7 @@ export const loadRuntime = async ({
       environment: {
         ...host.environment,
         // `@lotun/vitest-cucumber`'s hooks: Vitest's tag expressions.
-        compileTags: { "@lotun": parseVitestTagExpression },
+        compileTags: { "@lotun/vitest-cucumber": parseVitestTagExpression },
       },
     });
     return { runtime, callFrames: callFramesOf(calls) };

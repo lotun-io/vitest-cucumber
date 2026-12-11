@@ -1,5 +1,9 @@
 // The named configs the cases use (each needing a Vitest of its own).
-import { cucumber, type CucumberOptions } from "@lotun/vitest-cucumber/config";
+import {
+  cucumber,
+  cucumberCompatibility,
+  type CucumberOptions,
+} from "@lotun/vitest-cucumber/config";
 import path from "node:path";
 import type { Plugin } from "vitest/config";
 import { byMode, config } from "../utils/cases.ts";
@@ -9,6 +13,9 @@ type ConfigureVitest = Extract<
   Plugin["configureVitest"],
   (...args: never[]) => unknown
 >;
+
+/** Cucumber's own support code run as cucumber's: `cucumberCompatibility()`, one per config. */
+const compatibility = () => [cucumberCompatibility("@cucumber/cucumber")];
 
 /** Options as a JavaScript config may give them, whatever their type says (a wrong one's case). */
 const untyped = (options: Record<string, unknown>) =>
@@ -98,9 +105,52 @@ export const unknownLanguage = config("unknownLanguage", {
   plugin: { language: "xx" },
 });
 
-/** The `compatibility` option, gone (`defineSupport`'s since 2026-12-10). */
-export const compatibilityOption = config("compatibilityOption", {
-  plugin: untyped({ compatibility: ["@cucumber/cucumber"] }),
+/** Cucumber's own support code run as cucumber's (`@cucumber/cucumber`'s imports). */
+export const compatible = config("compatible", { plugins: compatibility() });
+
+/** `isolate: false`, one worker, cucumber's code run as cucumber's: its feature files share cucumber. */
+export const compatibleNotIsolated = config("compatibleNotIsolated", {
+  plugins: compatibility(),
+  vitest: { isolate: false, maxWorkers: 1 },
+});
+
+/** Cucumber's code run as cucumber's, two workers. */
+export const compatibleTwoWorkers = config("compatibleTwoWorkers", {
+  plugins: compatibility(),
+  vitest: { maxWorkers: 2 },
+});
+
+/** A project's own config file with `plugins` (its text), its feature files Vitest's tests. */
+const pluginsConfigFile = (imports: string, plugins: string) => `
+import { ${imports} } from "@lotun/vitest-cucumber/config";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig(() => ({
+  plugins: [${plugins}],
+  test: { include: ["features/**/*.feature"] },
+}));
+`;
+
+/** `cucumberCompatibility()` without `cucumber()` (a config file of its own: no base `cucumber()`). */
+export const compatibilityAlone = config("compatibilityAlone", {
+  configFile: "vitest.config.ts",
+  files: {
+    "vitest.config.ts": pluginsConfigFile(
+      "cucumberCompatibility",
+      'cucumberCompatibility("@cucumber/cucumber")',
+    ),
+  },
+});
+
+/** `cucumberCompatibility()` of a library it doesn't run (JavaScript: nothing checks its type). */
+export const unknownCompatibility = config("unknownCompatibility", {
+  configFile: "vitest.config.ts",
+  files: {
+    "vitest.config.ts": pluginsConfigFile(
+      "cucumber, cucumberCompatibility",
+      'cucumber({ import: ["features/**/*.ts"] }), cucumberCompatibility("cucumber" as never)',
+    ),
+  },
 });
 
 /** Vitest's `retry`: a failed test run again, twice. */
@@ -126,8 +176,9 @@ export const happyDom = config("happyDom", {
   vitest: { environment: "happy-dom" },
 });
 
-/** A setup file's fake timers (`vi.useFakeTimers()`), a short test timeout. */
+/** A setup file's fake timers (`vi.useFakeTimers()`), cucumber's code too, a short test timeout. */
 export const fakeTimers = config("fakeTimers", {
+  plugins: compatibility(),
   vitest: { setupFiles: ["fake.ts"], testTimeout: 500 },
   files: {
     "fake.ts": `
@@ -157,10 +208,12 @@ vi.useFakeTimers();
 export const twoWorkers = config("twoWorkers", { vitest: { maxWorkers: 2 } });
 
 /**
- * A Vitest pool, with a setup file's fake timers (`vi.useFakeTimers()`), a short test timeout.
+ * A Vitest pool, with what a worker of it runs: cucumber's code too, a setup file's fake timers
+ * (`vi.useFakeTimers()`), a short test timeout.
  */
 const pooled = (pool: "forks" | "threads" | "vmForks" | "vmThreads") =>
   config(pool, {
+    plugins: compatibility(),
     vitest: { pool, setupFiles: ["fake.ts"], testTimeout: 500 },
     files: {
       "fake.ts": `
@@ -182,7 +235,7 @@ export const vmThreads = pooled("vmThreads");
  * and the plugin's puts its setup files first after an `await`: only a hook that does so later, an
  * `async` one, gets ahead of them.
  */
-const firstSetupFile = (text: string) => ({
+const firstSetupFile = (text: string, after = ["setupFile"]) => ({
   plugins: [
     {
       name: "setup-file-first",
@@ -190,7 +243,10 @@ const firstSetupFile = (text: string) => ({
         const { setupFiles } = project.config;
         for (
           let wait = 0;
-          wait < 1000 && !setupFiles.some((file) => file.includes("setupFile"));
+          wait < 1000 &&
+          !after.every((name) =>
+            setupFiles.some((file) => file.includes(name)),
+          );
           wait += 1
         ) {
           await new Promise((resolve) => setTimeout(resolve, 1));
@@ -212,11 +268,27 @@ vi.useFakeTimers();
 `),
 );
 
-/** A setup file that imports cucumber before the plugin's. */
+/** A setup file put before the plugins' (`cucumberCompatibility()`'s too), its text `text`. */
+const compatibleFirst = (text: string) => {
+  const first = firstSetupFile(text, ["setupFile", "compatibilitySetup"]);
+  return { ...first, plugins: [...first.plugins, ...compatibility()] };
+};
+
+/** A setup file that imports cucumber before the plugins', cucumber's code run as cucumber's. */
 export const cucumberFirst = config(
   "cucumberFirst",
-  firstSetupFile(`
+  compatibleFirst(`
 import "@cucumber/cucumber";
+`),
+);
+
+/** A setup file that requires cucumber before the plugins', cucumber's code run as cucumber's. */
+export const cucumberRequiredFirst = config(
+  "cucumberRequiredFirst",
+  compatibleFirst(`
+import { createRequire } from "node:module";
+
+createRequire(import.meta.url)("@cucumber/cucumber");
 `),
 );
 

@@ -1,11 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { compatible } from "./_meta.ts";
+import { compatible } from "../configs.ts";
 
 export default testCase({
   name: "a package on another instance of cucumber (its own copy): cucumber's own error (an invalid installation), at the package's call",
+  config: compatible,
   files: {
-    "features/support/compatible.ts": compatible,
     "node_modules/other-steps/package.json": `{
   "name": "other-steps",
   "type": "module",

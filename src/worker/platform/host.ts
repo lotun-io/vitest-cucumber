@@ -21,8 +21,8 @@ export interface Host {
    */
   environment: RuntimeEnvironment;
   /**
-   * Imports the support code (`importSupport`, the feature module's), a recording running; with
-   * node mode's `compatibility`, cucumber's calls recorded too.
+   * Imports the support code (`importSupport`, the feature module's), a recording running (node
+   * mode's `cucumberCompatibility()`: cucumber's calls recorded too, by its stand-in).
    */
   loadSupport: (
     run: FeatureRun,

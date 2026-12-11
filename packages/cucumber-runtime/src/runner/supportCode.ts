@@ -9,10 +9,10 @@
 // the runtime (`./runner.ts`,
 // `./testCaseRunner.ts`): `BeforeStep` and `AfterStep`, each definition's timeout and wrapper options,
 // the definition function wrapper (`setDefinitionFunctionWrapper`'s, the last call's: applied to every
-// `"@cucumber"` definition, before or after it, as cucumber applies it as it finalizes; never to a
-// `"@lotun"` one), how its code is
-// called (its call's `convention`: a `"@lotun"` parameter type's transformer given the World first
-// here), a `"@cucumber"` step's data table class (its call's `DataTable`), the World: a `world`
+// `"@cucumber/cucumber"` definition, before or after it, as cucumber applies it as it finalizes; never to a
+// `"@lotun/vitest-cucumber"` one), how its code is
+// called (its call's `convention`: a `"@lotun/vitest-cucumber"` parameter type's transformer given the World first
+// here), a `"@cucumber/cucumber"` step's data table class (its call's `DataTable`), the World: a `world`
 // call's function, and the run's context: a `context` call's function (both the plugin's
 // `defineSupport`'s; none, `undefined`). The World is never a class: `setWorldConstructor` isn't
 // supported, nor is `setDefaultTimeout` (the default timeout is the host's) or
@@ -105,13 +105,16 @@ const tagsOf = (tags: string, call: Call, compileTags: TagCompiler) => {
 
 /**
  * A parameter type's transformer as cucumber calls it (`this` the World, then the match's groups):
- * a `"@lotun"` call's function given the World first too; anything else as it is.
+ * a `"@lotun/vitest-cucumber"` call's function given the World first too; anything else as it is.
  */
 const transformerOf = (
   transformer: unknown,
   convention: SupportCall["convention"],
 ) => {
-  if (convention === "@lotun" && typeof transformer === "function") {
+  if (
+    convention === "@lotun/vitest-cucumber" &&
+    typeof transformer === "function"
+  ) {
     const code = transformer as Code;
     return function (this: unknown, ...match: string[]) {
       return code.call(this, this, ...match);
@@ -157,13 +160,13 @@ export const buildSupportCode = (
     ({ method }) => method === "setDefinitionFunctionWrapper",
   )?.args[0] as ((code: Code, wrapperOptions: unknown) => Code) | undefined;
 
-  /** Cucumber's `wrapCode` (a `"@cucumber"` definition's): the wrapper's code, with the original's length. */
+  /** Cucumber's `wrapCode` (a `"@cucumber/cucumber"` definition's): the wrapper's code, with the original's length. */
   const wrap = (
     code: Code,
     convention: Convention,
     wrapperOptions?: unknown,
   ): Code => {
-    if (!wrapper || convention !== "@cucumber") {
+    if (!wrapper || convention !== "@cucumber/cucumber") {
       return code;
     }
     const wrapped = wrapper(code, wrapperOptions);
@@ -189,7 +192,7 @@ export const buildSupportCode = (
     location,
     stack,
     label,
-    convention = "@lotun",
+    convention = "@lotun/vitest-cucumber",
     DataTable,
   } of calls) {
     const compile = compileTags[convention] ?? parse;

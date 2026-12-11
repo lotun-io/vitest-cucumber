@@ -1,24 +1,19 @@
 // The support code's calls, recorded while it loads: each call's method, its arguments and its
-// stack (from the first frame below the API's own function, a library's own frames on top left
-// out), in order; where each was made is its host's to read from its stack once the support code
+// stack (from the first frame below the API's own function: the user's call), in order; where each was made is its host's to read from its stack once the support code
 // has loaded (`../platform/locate.ts`: node mode's worker reads it itself, its stacks mapped, a
-// page asks main, which has the maps). The plugin's own calls (`"@lotun"`) and, with
-// `compatibility`, cucumber's (`"@cucumber"`: `../node/cucumberSupport.ts`, each step with
-// cucumber's `DataTable`) in one order; each `defineSupport` call's stack (once per project:
-// `../platform/locate.ts` checks it). A recording knows the feature's `compatibility`, as main read
-// it from the support files (node mode's: `defineSupport` checks its own against it; a host that
-// runs no cucumber code, browser mode's page and Storybook's, has none). One recording at a time
-// (the support files load one after the other); a call of the plugin's outside one is the plugin's
-// error. Anywhere.
+// page asks main, which has the maps). The plugin's own calls (`"@lotun/vitest-cucumber"`) and, with
+// `cucumberCompatibility("@cucumber/cucumber")`, cucumber's (`"@cucumber/cucumber"`: node mode's
+// methods for cucumber, `../node/cucumberMethods.ts`, each step with cucumber's `DataTable`) in one
+// order; each `defineSupport` call's stack (once per project:
+// `../platform/locate.ts` checks it). One recording at a time (the support files load one after the
+// other); a call of the plugin's outside one is the plugin's error. Anywhere.
 import type {
   Convention,
   SupportCall,
   TableClass,
 } from "@lotun/cucumber-runtime";
-import { parseStacktrace } from "@vitest/utils/source-map";
 import { pluginError } from "../../utils/errors.ts";
 import { slash } from "../../utils/slash.ts";
-import { framesOf } from "../../utils/stackFrames.ts";
 
 /** What a recording gives: the calls, in order, and each `defineSupport` call's stack. */
 export interface Recorded {
@@ -26,30 +21,19 @@ export interface Recorded {
   supportStacks: string[];
 }
 
-/** A recording: its calls, and the feature's `compatibility` (main's read), if it has one. */
-interface Recording extends Recorded {
-  compatibility: readonly string[] | undefined;
-}
+let current: Recorded | undefined;
 
-let current: Recording | undefined;
-
-/**
- * Starts recording the support code's calls, for a feature of `compatibility` (main's read; none:
- * not read, its host runs no cucumber code).
- */
-export const startRecording = (compatibility?: readonly string[]) => {
-  current = { calls: [], supportStacks: [], compatibility };
+/** Starts recording the support code's calls. */
+export const startRecording = () => {
+  current = { calls: [], supportStacks: [] };
 };
 
 /** Stops recording: the calls, in order, and `defineSupport`'s. */
 export const stopRecording = (): Recorded => {
-  const { calls, supportStacks } = current ?? { calls: [], supportStacks: [] };
+  const recorded = current ?? { calls: [], supportStacks: [] };
   current = undefined;
-  return { calls, supportStacks };
+  return recorded;
 };
-
-/** The recording feature's `compatibility`, as main read it; not read, or none recording, `undefined`. */
-export const recordedCompatibility = () => current?.compatibility;
 
 /** A frame's file as a path, with `/` (a `file:` URL's too). */
 export const pathOf = (file: string) => {
@@ -74,31 +58,10 @@ const callStackBelow = (below: Function) => {
 export const callError = (message: string, below: Function) =>
   pluginError(message, { stack: callStackBelow(below) });
 
-/**
- * `stack` without the library's frames on top (`library`: its folder, with `/` at its end): from its
- * first frame outside it on (the user's call; a library's frame further down kept), its header kept.
- * Whole if every frame is the library's.
- */
-const withoutLibraryFrames = (stack: string, library: string) => {
-  const { v8, frames } = framesOf(stack);
-  const first = frames.findIndex((line) => {
-    const [frame] = parseStacktrace(line, { ignoreStackEntries: [] });
-    return !frame || !pathOf(frame.file).startsWith(library);
-  });
-  if (first <= 0) {
-    return stack;
-  }
-  const lines = stack.split("\n");
-  const header = v8 ? lines.slice(0, lines.indexOf(frames[0] as string)) : [];
-  return [...header, ...frames.slice(first)].join("\n");
-};
-
-/** How a call is recorded: whose API it is, and the folder of the library's own frames, if any. */
+/** How a call is recorded: whose API it is. */
 interface RecordedAs {
-  /** Default: `"@lotun"`. */
+  /** Default: `"@lotun/vitest-cucumber"`. */
   convention?: Convention;
-  /** The library's folder (absolute, with `/`): its frames aren't the call's place. */
-  library?: string;
   /** What the user called, where it isn't the method (`SupportCall["label"]`). */
   label?: string;
   /** A step's data table class (`SupportCall["DataTable"]`: a cucumber step's cucumber's). */
@@ -106,16 +69,15 @@ interface RecordedAs {
 }
 
 /**
- * Records a call of `method` with `args`, made below the function `below` (its stack from there,
- * `library`'s frames on top left out: `withoutLibraryFrames`; its place the stack's first frame,
- * located later).
+ * Records a call of `method` with `args`, made below the function `below` (its stack from there; its
+ * place the stack's first frame, located later).
  */
 export const record = (
   method: string,
   args: unknown[],
   // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
   below: Function,
-  { convention = "@lotun", library, label, DataTable }: RecordedAs = {},
+  { convention = "@lotun/vitest-cucumber", label, DataTable }: RecordedAs = {},
 ) => {
   if (!current) {
     throw callError(
@@ -123,9 +85,7 @@ export const record = (
       below,
     );
   }
-  const stack = library
-    ? withoutLibraryFrames(callStackBelow(below), `${library}/`)
-    : callStackBelow(below);
+  const stack = callStackBelow(below);
   current.calls.push({
     method,
     args,

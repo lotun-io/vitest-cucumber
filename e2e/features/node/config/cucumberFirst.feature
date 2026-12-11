@@ -4,14 +4,8 @@ Feature: The cucumberFirst config
   Background:
     Given the config "cucumberFirst"
 
-  Scenario: compatibility: cucumber imported before the plugin's setup file (another plugin's setup file put first): the plugin's error
-    Given the file "features/support/compatible.ts":
-      """ts
-      import { defineSupport } from "@lotun/vitest-cucumber";
-      
-      defineSupport({ compatibility: ["@cucumber/cucumber"] });
-      """
-    And the file "features/support/log.ts":
+  Scenario: compatibility: cucumber imported in a setup file before the plugins' (through the alias, another plugin's setup file put first): its methods the plugin's already
+    Given the file "features/support/log.ts":
       """ts
       import { appendFileSync } from "node:fs";
       import { fileURLToPath } from "node:url";
@@ -24,9 +18,14 @@ Feature: The cucumberFirst config
       """
     And the file "features/steps/cart.ts":
       """ts
-      import { Given } from "@cucumber/cucumber";
+      import { Given, Then, When } from "@cucumber/cucumber";
+      import { log } from "../support/log.ts";
       
-      Given("an empty cart", () => {});
+      Given("an empty cart", () => {
+        log("Given");
+      });
+      When("I add a red ball", () => {});
+      Then("the cart has 1 item", () => {});
       """
     And the file "features/cart.feature":
       """gherkin
@@ -39,7 +38,10 @@ Feature: The cucumberFirst config
           Then the cart has 1 item
       """
     When I run Vitest in node mode
-    Then the file "features/cart.feature" fails with:
+    Then the tests are:
+      | TEST          | STATE  |
+      | Cart > Adding | passed |
+    And the file "log.txt" is:
       """
-      [@lotun/vitest-cucumber] @cucumber/cucumber imported before the plugin's setup file: its `world` and `context` can't be the running ones
+      Given
       """

@@ -4,7 +4,7 @@ import { expect } from "../../utils/expect/index.ts";
 export default meta({
   modes: ["node"],
   description:
-    "Each of Vitest's pools (`forks`, `threads`, `vmForks`, `vmThreads`) runs a project's features the same: the\nplugin's steps and World, cucumber's code (`defineSupport`'s `compatibility`: its `world` and `context`,\nits `DataTable`), a cucumber step's own timeout under a setup file's fake timers, the steps keeping the\nfakes; two feature files.",
+    "Each of Vitest's pools (`forks`, `threads`, `vmForks`, `vmThreads`) runs a project's features the same: the\nplugin's steps and World, cucumber's code (`cucumberCompatibility()`: its `world` and `context`, its\n`DataTable`), a cucumber step's own timeout under a setup file's fake timers, the steps keeping the\nfakes; two feature files.",
 });
 
 /** The case, run on `config`'s pool. */
@@ -17,7 +17,6 @@ export const pooledCase = (config: Config) =>
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 export const { Given, Then } = defineSupport({
-  compatibility: ["@cucumber/cucumber"],
   context: ({ parameters }) => ({ parameters }),
   world: () => ({ items: [] as string[] }),
 });

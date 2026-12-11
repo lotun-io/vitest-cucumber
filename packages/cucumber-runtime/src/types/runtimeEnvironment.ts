@@ -72,7 +72,7 @@ export interface RuntimeEnvironment {
   parameterTypes?: readonly HostParameterType[];
   /**
    * An undefined step's snippets' syntax: `@lotun/vitest-cucumber`'s, or cucumber's (the
-   * compatibility kit compares cucumber's). Default: `@lotun`'s.
+   * compatibility kit compares cucumber's). Default: `"@lotun/vitest-cucumber"`'s.
    */
   snippets?: Convention;
 }

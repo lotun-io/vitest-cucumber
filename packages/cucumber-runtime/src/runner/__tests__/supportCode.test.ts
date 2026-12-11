@@ -33,7 +33,7 @@ const refused = (message: string, line: number, cause?: unknown) =>
 const build = (calls: SupportCall[]) =>
   buildSupportCode(
     calls.map((call) => ({
-      convention: "@cucumber" as const,
+      convention: "@cucumber/cucumber" as const,
       ...(call.location && { stack: recordedAt(call.location.line) }),
       ...call,
     })),
@@ -587,7 +587,7 @@ test("the definition function wrapper (the last call's) wraps every cucumber def
   ]);
 });
 
-test('the definition function wrapper leaves the plugin\'s own definitions (`"@lotun"`) as they are', () => {
+test('the definition function wrapper leaves the plugin\'s own definitions (`"@lotun/vitest-cucumber"`) as they are', () => {
   const code = () => "step";
   const support = build([
     {
@@ -599,7 +599,7 @@ test('the definition function wrapper leaves the plugin\'s own definitions (`"@l
       method: "Given",
       args: ["plain", code],
       location: at(2),
-      convention: "@lotun",
+      convention: "@lotun/vitest-cucumber",
     },
   ]);
   expect(
@@ -608,7 +608,7 @@ test('the definition function wrapper leaves the plugin\'s own definitions (`"@l
   ).toBe(code);
 });
 
-test("a step's data table class: its call's (a `\"@cucumber\"` step's cucumber's), else none (the runtime's)", () => {
+test("a step's data table class: its call's (a `\"@cucumber/cucumber\"` step's cucumber's), else none (the runtime's)", () => {
   class Table {
     readonly cucumber = true;
   }
@@ -626,8 +626,16 @@ test("the World's and the run context's functions (the host's `world` and `conte
   const makeWorld = () => ({});
   const makeContext = () => ({});
   const support = build([
-    { method: "world", args: [makeWorld], convention: "@lotun" },
-    { method: "context", args: [makeContext], convention: "@lotun" },
+    {
+      method: "world",
+      args: [makeWorld],
+      convention: "@lotun/vitest-cucumber",
+    },
+    {
+      method: "context",
+      args: [makeContext],
+      convention: "@lotun/vitest-cucumber",
+    },
   ]);
   expect(support.makeWorld).toBe(makeWorld);
   expect(support.makeContext).toBe(makeContext);

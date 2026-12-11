@@ -10,7 +10,6 @@ Feature: The forks config
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, Then } = defineSupport({
-        compatibility: ["@cucumber/cucumber"],
         context: ({ parameters }) => ({ parameters }),
         world: () => ({ items: [] as string[] }),
       });

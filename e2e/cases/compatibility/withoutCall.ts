@@ -2,7 +2,7 @@ import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 
 export default testCase({
-  name: "cucumber's support code without defineSupport's compatibility: the plugin's error, cucumber's its cause",
+  name: "cucumber's support code without cucumberCompatibility(): cucumber's own error (its builder isn't running), at the call",
   files: {
     "features/steps/cart.ts": `
 import { Given } from "@cucumber/cucumber";
@@ -21,11 +21,9 @@ Feature: Cart
       expect.tests({ "Cart > Empty": "skipped" }),
       expect.fileError(
         "features/cart.feature",
-        `[@lotun/vitest-cucumber] the support code calls @cucumber/cucumber: to run it, add defineSupport({ compatibility: ["@cucumber/cucumber"] }) to a support file`,
+        /You're calling functions \(e\.g\. "Given"\) on an instance of Cucumber that isn't running \(status: PENDING\)\./,
       ),
-      expect.output(
-        `You're calling functions (e.g. "Given") on an instance of Cucumber that isn't running (status: PENDING).`,
-      ),
+      expect.output(" ❯ features/steps/cart.ts:3:1"),
     ),
   ],
 });

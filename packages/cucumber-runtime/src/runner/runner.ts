@@ -5,7 +5,7 @@
 // run never fails, `PENDING` only with `strict`; a hook run, every hook passed), its messages (the
 // support code's, the feature's, the run's), each failure's real error on its message
 // (`./failures.ts`). A run hook gets the run's context, whatever its convention, as `this` and as
-// cucumber's `context` (the scope's), a `"@lotun"` one as its argument too: a `context` call's
+// cucumber's `context` (the scope's), a `"@lotun/vitest-cucumber"` one as its argument too: a `context` call's
 // function's (`SupportCode["makeContext"]`, one per run, shared as the World is), given
 // the runtime's copy of the world parameters (what it changes on them, as a cucumber BeforeAll
 // changes `this.parameters`, every later World's own clone has), made once per runtime as its BeforeAll hooks, AfterAll hooks or
@@ -118,7 +118,7 @@ export const createRuntime = ({
       /** `BeforeAll` or `AfterAll` (`RuntimeEnvironment["aroundTestRunHook"]`). */
       label: string;
       emit: (envelope: Envelope) => void;
-      /** The run's context: its `this`, a `"@lotun"` hook's argument too. */
+      /** The run's context: its `this`, a `"@lotun/vitest-cucumber"` hook's argument too. */
       runContext: unknown;
     },
   ) => {
@@ -142,13 +142,16 @@ export const createRuntime = ({
         environment.scope.withContext(madeContext, () =>
           runUserCode({
             // The run's context, if its code takes an argument (its call's convention).
-            args: definition.convention === "@lotun" ? [madeContext] : [],
+            args:
+              definition.convention === "@lotun/vitest-cucumber"
+                ? [madeContext]
+                : [],
             thisArg: madeContext,
             fn: definition.code,
             timeout: definition.timeout ?? defaultTimeout,
             uncaught: environment.uncaught,
             timers: environment.timers,
-            callback: definition.convention !== "@lotun",
+            callback: definition.convention !== "@lotun/vitest-cucumber",
           }),
         );
       const ran = await (environment.aroundTestRunHook

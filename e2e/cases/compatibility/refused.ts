@@ -1,6 +1,6 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { compatible } from "./_meta.ts";
+import { compatible } from "../configs.ts";
 
 export default testCase({
   name: "a cucumber call the plugin doesn't support is its feature file's error, its frames the call's (none of cucumber's): <call>",
@@ -25,8 +25,8 @@ export default testCase({
         "setWorldConstructor isn't supported, make the World with defineSupport's world function instead",
     },
   ],
+  config: compatible,
   files: {
-    "features/support/compatible.ts": compatible,
     "features/support/steps.ts": `
 import { BeforeAll, setDefaultTimeout, setParallelCanAssign, setWorldConstructor } from "@cucumber/cucumber";
 

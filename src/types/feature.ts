@@ -29,12 +29,6 @@ export interface RunOptions {
   dryRun: boolean;
   strict: boolean;
   worldParameters: { [key: string]: JsonValue };
-  /**
-   * Support code written for other libraries, run as theirs: node mode's, as main read it from the
-   * support files' `defineSupport` calls (`src/core/support/compatibility.ts`); none in a host that
-   * runs no cucumber code (browser mode's page, Storybook's).
-   */
-  compatibility?: readonly "@cucumber/cucumber"[];
 }
 
 /** What a feature module gives the worker: the feature file, its Gherkin, the run's options. */

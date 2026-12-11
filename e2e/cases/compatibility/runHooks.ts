@@ -1,16 +1,17 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
+import { compatible } from "../configs.ts";
 import { log } from "./_meta.ts";
 
 export default testCase({
   name: "cucumber's BeforeAll and AfterAll: defineSupport's context as `this`, the plugin's hooks' too, its parameters the world parameters, which a BeforeAll's update reaches the scenarios' World with",
+  config: compatible,
   files: {
     "features/support/log.ts": log,
     "features/support/api.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 export const { AfterAll } = defineSupport({
-  compatibility: ["@cucumber/cucumber"],
   context: ({ parameters }) => ({ parameters }),
   world: (context) => ({ parameters: structuredClone(context.parameters) }),
 });

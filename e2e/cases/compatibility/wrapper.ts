@@ -1,11 +1,12 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { compatible, log } from "./_meta.ts";
+import { compatible } from "../configs.ts";
+import { log } from "./_meta.ts";
 
 export default testCase({
   name: "cucumber's definition function wrapper wraps cucumber's definitions, not the plugin's own",
+  config: compatible,
   files: {
-    "features/support/compatible.ts": compatible,
     "features/support/log.ts": log,
     "features/support/wrapper.ts": `
 import { setDefinitionFunctionWrapper } from "@cucumber/cucumber";

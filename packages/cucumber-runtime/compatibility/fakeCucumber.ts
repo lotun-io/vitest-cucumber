@@ -1,9 +1,9 @@
 // The kit's samples' `@cucumber/fake-cucumber` (the package's Vitest config aliases it here): its
 // functions record each call as the runtime's support call (`SupportCall`), its location the
 // sample's line it was made on (its stack, which Vitest maps to the sample's source). Cucumber's
-// calling convention (`this` the World), or the plugin's (`"@lotun"`: the World first), each call's
+// calling convention (`this` the World), or the plugin's (`"@lotun/vitest-cucumber"`: the World first), each call's
 // code then adapted to it (`asLotun`), doing what the sample's code does: the kit's samples, written
-// for cucumber, check the runtime's `"@lotun"` convention too. One sample's support code loads at a
+// for cucumber, check the runtime's `"@lotun/vitest-cucumber"` convention too. One sample's support code loads at a
 // time (`recordSupport`).
 import { DataTable } from "../src/cucumber/dataTable.ts";
 import type {
@@ -18,14 +18,14 @@ let recording: { calls: SupportCall[]; convention: Convention } | undefined;
 
 /**
  * A sample's hook or transformer code (cucumber's: `this` the World, a test run hook's context) as a
- * `"@lotun"` definition's, which gets it first: called with it as `this`, the rest as they are.
+ * `"@lotun/vitest-cucumber"` definition's, which gets it first: called with it as `this`, the rest as they are.
  */
 const asLotun = (code: Code): Code =>
   function (this: unknown, first: unknown, ...rest: unknown[]) {
     return code.call(first, ...rest);
   };
 
-/** A parameter type's options with its transformer adapted (`"@lotun"`: the World first). */
+/** A parameter type's options with its transformer adapted (`"@lotun/vitest-cucumber"`: the World first). */
 const transformerAsLotun = (options: unknown) => {
   if (
     typeof options !== "object" ||
@@ -39,7 +39,7 @@ const transformerAsLotun = (options: unknown) => {
 };
 
 /**
- * A sample's step code as a `"@lotun"` step's: its last argument, `{ dataTable, docString }`,
+ * A sample's step code as a `"@lotun/vitest-cucumber"` step's: its last argument, `{ dataTable, docString }`,
  * given back as cucumber gives them, those the step has, in its order (the object's keys').
  */
 const stepAsLotun = (code: Code): Code =>
@@ -56,7 +56,7 @@ const stepMethods = new Set(["Given", "When", "Then", "defineStep"]);
 
 /** `args` of a call of `method` in `convention`: its code (its last function) adapted. */
 const argsIn = (method: string, args: unknown[], convention: Convention) => {
-  if (convention === "@cucumber") {
+  if (convention === "@cucumber/cucumber") {
     return args;
   }
   if (method === "defineParameterType") {
@@ -108,7 +108,7 @@ const record =
 /** Records the calls `load` makes (a sample's support code as it's imported), in `convention`. */
 export const recordSupport = async (
   load: () => Promise<unknown>,
-  convention: Convention = "@cucumber",
+  convention: Convention = "@cucumber/cucumber",
 ) => {
   recording = { calls: [], convention };
   try {

@@ -51,7 +51,7 @@ const featuresOf = (sample: string, newId: IdGenerator.NewId) =>
  */
 export const runSample = async (
   sample: string,
-  convention: Convention = "@cucumber",
+  convention: Convention = "@cucumber/cucumber",
 ) => {
   const newId = IdGenerator.uuid();
   const { support: supportFiles } = filesOf(sample);
@@ -99,7 +99,7 @@ export const runSample = async (
     ],
     newId,
     options: { strict: true },
-    environment: { snippets: "@cucumber" },
+    environment: { snippets: "@cucumber/cucumber" },
   });
 
   const messages: Envelope[] = [

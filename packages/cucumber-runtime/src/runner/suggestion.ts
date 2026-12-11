@@ -6,7 +6,7 @@
 // named by the step's keyword type, in cucumber's default interface (synchronous: the plugin has no
 // snippet options). Its function an arrow function, as the docs write a step, where cucumber's is a
 // `function` (the user's call, 2026-11-25; the compatibility kit compares cucumber's as one). In
-// `@lotun/vitest-cucumber`'s syntax (`"@lotun"`, a host's choice: the user's call, 2026-12-01), a
+// `@lotun/vitest-cucumber`'s syntax (`"@lotun/vitest-cucumber"`, a host's choice: the user's call, 2026-12-01), a
 // step as its API calls it: double quotes, the World first, then the expression's arguments, then
 // the step's data table or doc string as `{ dataTable }`, `{ docString }`. Anywhere.
 import type {
@@ -77,7 +77,7 @@ export const makeSuggestion = ({
   newId,
   generator,
   pickleStep,
-  syntax = "@cucumber",
+  syntax = "@cucumber/cucumber",
 }: {
   newId: () => string;
   generator: CucumberExpressionGenerator;
@@ -86,7 +86,8 @@ export const makeSuggestion = ({
   syntax?: Convention;
 }): Suggestion => {
   const functionName = functionNameOf(pickleStep);
-  const build = syntax === "@lotun" ? lotunSnippetOf : snippetOf;
+  const build =
+    syntax === "@lotun/vitest-cucumber" ? lotunSnippetOf : snippetOf;
   return {
     id: newId(),
     pickleStepId: pickleStep.id,

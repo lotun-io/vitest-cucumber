@@ -71,6 +71,8 @@ export default defineConfig({
             "e2e/**/__tests__/**/*.test.ts",
             "packages/storybook-cucumber/src/**/__tests__/**/*.test.ts",
           ],
+          // What the plugin provides its workers (here none runs it).
+          globalSetup: ["src/__tests__/provide.ts"],
         },
       },
       {

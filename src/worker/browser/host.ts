@@ -3,8 +3,8 @@
 // uncaught error is the window's `error`, the runtime's default too; the real timers, saved before
 // the project's setup files: `../vitest/realTimers.ts`; no timeout of a definition's own, so
 // Vitest's bound its scenario and BeforeAll and AfterAll); the support code imported as it is
-// (`compatibility` ignored: cucumber's own code needs Node.js, a support file importing it fails as
-// it loads); a call's place asked of main (`./locate.ts`), which has the source maps. Browser-safe.
+// (no compatibility: `cucumberCompatibility()` refuses a browser project, cucumber's own code needs
+// Node.js; a support file importing cucumber fails as it loads); a call's place asked of main (`./locate.ts`), which has the source maps. Browser-safe.
 import type { Host } from "../platform/host.ts";
 import { realTimers } from "../vitest/realTimers.ts";
 import { locateInMain } from "./locate.ts";

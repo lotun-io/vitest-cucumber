@@ -19,7 +19,7 @@ export const resolveEnvironment = ({
   aroundTestRunHook,
   compileTags = {},
   parameterTypes = [],
-  snippets = "@lotun",
+  snippets = "@lotun/vitest-cucumber",
 }: RuntimeEnvironment = {}): ResolvedEnvironment => ({
   scope,
   uncaught,

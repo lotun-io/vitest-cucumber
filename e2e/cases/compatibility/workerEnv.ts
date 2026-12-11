@@ -1,7 +1,7 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { notIsolated } from "../configs.ts";
-import { compatible, log } from "./_meta.ts";
+import { compatibleNotIsolated } from "../configs.ts";
+import { log } from "./_meta.ts";
 
 const feature = (name: string) => `
 Feature: ${name}
@@ -12,9 +12,8 @@ Feature: ${name}
 
 export default testCase({
   name: "cucumber's parallel workers' environment: CUCUMBER_PARALLEL, CUCUMBER_WORKER_ID from 0, CUCUMBER_TOTAL_WORKERS Vitest's maxWorkers, as the support code loads",
-  config: notIsolated,
+  config: compatibleNotIsolated,
   files: {
-    "features/support/compatible.ts": compatible,
     "features/support/log.ts": log,
     "features/steps/env.ts": `
 import { Given } from "@cucumber/cucumber";

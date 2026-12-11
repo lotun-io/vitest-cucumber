@@ -1,11 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { compatible } from "./_meta.ts";
+import { compatible } from "../configs.ts";
 
 export default testCase({
   name: "without defineSupport's world, a cucumber step's `this` is undefined: a step that doesn't use it passes",
+  config: compatible,
   files: {
-    "features/support/compatible.ts": compatible,
     "features/steps/cart.ts": `
 import { Given } from "@cucumber/cucumber";
 
