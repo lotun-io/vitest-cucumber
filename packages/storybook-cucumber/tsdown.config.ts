@@ -33,7 +33,7 @@ export default defineConfig([
   {
     platform: "node",
     // Every module: pages load the addon's own by path, not by its exports.
-    entry: ["src/**/*.ts", "!**/__*__/**"],
+    entry: ["src/**/*.{ts,tsx}", "!**/__*__/**"],
     format: "esm",
     outDir: "dist",
     // Declarations for what users can import only: the exports `package.json` types.

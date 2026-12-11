@@ -62,8 +62,14 @@ Feature: Cart
 ```
 
 ```ts
-// features/steps/cart.ts
-import { Given, setWorldConstructor, Then, When, World } from "@cucumber/cucumber";
+// features/support/steps/cart.ts
+import {
+  Given,
+  setWorldConstructor,
+  Then,
+  When,
+  World,
+} from "@cucumber/cucumber";
 import { expect } from "vitest";
 
 class Cart extends World {
@@ -84,13 +90,6 @@ Then("the cart has {int} item(s)", (world: Cart, count: number) => {
   const items = world.lines.reduce((sum, line) => sum + line.quantity, 0);
   expect(items).toBe(count);
 });
-```
-
-In a TypeScript project, name the plugin's types in your `tsconfig.json`, so Cucumber's hooks are
-typed for a `world` argument too:
-
-```json
-{ "compilerOptions": { "types": ["@lotun/vitest-cucumber"] } }
 ```
 
 ```bash

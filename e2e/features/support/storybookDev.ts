@@ -19,6 +19,7 @@ import { stripVTControlCharacters } from "node:util";
 import { slash } from "../../../src/utils/slash.ts";
 import type { Config } from "../../utils/cases.ts";
 import { emptyFolder, filesOf, projectFilesOf, workerDir } from "./harness.ts";
+import { docsPagesOf, openDocsPages } from "./storybookDocs.ts";
 import {
   buildEnv,
   featureStoriesOf,
@@ -71,6 +72,16 @@ interface DevServer {
 
 let server: DevServer | undefined;
 
+/** The case's docs pages, kept open across its saves (a hot update must reach them, no reload). */
+let docsPages: ReturnType<typeof openDocsPages> | undefined;
+
+/** Closes the case's docs pages, if any. */
+const closeDocsPages = async () => {
+  const current = docsPages;
+  docsPages = undefined;
+  await current?.close();
+};
+
 /** A free port on 127.0.0.1. */
 const freePort = () =>
   new Promise<number>((resolve, reject) => {
@@ -117,6 +128,7 @@ const stopTree = (pid: number, force: boolean) => {
 
 /** Stops the kept server, if any (Storybook and what it started). */
 export const closeDevServer = async () => {
+  await closeDocsPages();
   const current = server;
   server = undefined;
   if (!current || current.exited) {
@@ -332,6 +344,7 @@ export const serveStorybook = async ({
       projectFilesOf("storybook-dev", dir, config, files, defaultLinks),
     ),
   );
+  await closeDocsPages();
   const reason = restartReason(server, all);
   let current: DevServer;
   let outputFrom = 0;
@@ -368,15 +381,21 @@ const read = async (
 ): Promise<PreviewRun> => {
   const features = new Set([...current.files.keys()].filter(isFeature));
   let stories;
+  let docs;
   try {
     const index = await settled(current, features, watcherDelay);
     if (index.status !== 200) {
       throw new IndexFailed(index, current.output.slice(outputFrom));
     }
+    const parsed = JSON.parse(index.text) as StoryIndex;
+    // The docs pages first: the first page a server serves is the one a dependency Vite finds
+    // only then would reload.
+    docsPages ??= openDocsPages();
+    docs = await docsPages.read(current.url, docsPagesOf(parsed));
     stories = await readStories(
       current.dir,
       current.url,
-      featureStoriesOf(JSON.parse(index.text) as StoryIndex),
+      featureStoriesOf(parsed),
     );
   } catch (error) {
     // A failed index is the case's (the next switch drops it); anything else, the server's.
@@ -388,6 +407,7 @@ const read = async (
   return {
     dir: current.dir,
     stories,
+    docs,
     output: current.output.slice(outputFrom),
   };
 };

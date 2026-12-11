@@ -30,6 +30,11 @@ import { inject } from "vitest";
 import type {} from "../../utils/browsers.ts";
 import type { Config } from "../../utils/cases.ts";
 import { folderOf } from "./harness.ts";
+import {
+  docsPagesOf,
+  type DocsResult,
+  openDocsPages,
+} from "./storybookDocs.ts";
 
 const repository = path.resolve(import.meta.dirname, "../../..");
 
@@ -82,6 +87,8 @@ export interface StoryResult {
 export interface PreviewRun {
   dir: string;
   stories: Map<string, StoryResult>;
+  /** Its docs pages' features (`<Features />`), by docs entry id (`./storybookDocs.ts`). */
+  docs: Map<string, DocsResult>;
   output: string;
 }
 
@@ -113,6 +120,10 @@ export class BuildFailed extends Error {}
 
 /** The run's Chromium, connected once per worker. */
 let browser: Promise<Browser> | undefined;
+
+/** The run's Chromium, connected at its first use in this worker. */
+export const previewBrowser = () =>
+  (browser ??= chromium.connect(inject("browserEndpoints").chromium));
 
 /** Disconnects from the run's Chromium (the worker's last case done). */
 export const closePreviewBrowser = async () => {
@@ -190,7 +201,7 @@ interface RecordedEvent {
  * Runs in the page before its own scripts: every event of Storybook's channel kept, in order
  * (`window.__events`), as plain data (an error its name and message, a function a mark).
  */
-const recorder = () => {
+export const recorder = () => {
   const events: unknown[] = [];
   (globalThis as unknown as { __events: unknown[] }).__events = events;
   const plain = (value: unknown, depth: number): unknown => {
@@ -419,8 +430,7 @@ export const readStories = async (
   url: string,
   ids: readonly IndexedStory[],
 ) => {
-  browser ??= chromium.connect(inject("browserEndpoints").chromium);
-  const context = await (await browser).newContext();
+  const context = await (await previewBrowser()).newContext();
   const stories = new Map<string, StoryResult>();
   try {
     const page = await context.newPage();
@@ -525,7 +535,10 @@ export const readStories = async (
   return stories;
 };
 
-/** Each feature story of the built preview in `dir`, read in one page, in the index's order. */
+/**
+ * Each feature story of the built preview in `dir`, read in one page, in the index's order, and
+ * each docs page's features.
+ */
 const readBuilt = async (dir: string) => {
   const root = path.join(dir, outDir);
   const index = JSON.parse(
@@ -541,11 +554,14 @@ const readBuilt = async (dir: string) => {
   try {
     const address = server.httpServer.address();
     const port = typeof address === "object" && address ? address.port : 0;
-    return await readStories(
-      dir,
-      `http://127.0.0.1:${port}`,
-      featureStoriesOf(index),
-    );
+    const url = `http://127.0.0.1:${port}`;
+    const stories = await readStories(dir, url, featureStoriesOf(index));
+    const pages = openDocsPages();
+    try {
+      return { stories, docs: await pages.read(url, docsPagesOf(index)) };
+    } finally {
+      await pages.close();
+    }
   } finally {
     await server.close();
   }
@@ -573,5 +589,5 @@ export const buildStorybook = async ({
     defaultLinks,
   );
   const output = await build(dir);
-  return { dir, stories: await readBuilt(dir), output };
+  return { dir, ...(await readBuilt(dir)), output };
 };

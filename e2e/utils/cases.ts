@@ -2,7 +2,7 @@
 // its own, `../cases/configs.ts`), `meta` (a topic's `_meta.ts`: its description) and `testCase` (a
 // case file's default export: its name, its project, its checks, `expect`, from `./expect/`).
 // Plain data: the generator (`./generate.ts`, the topics read by `./topics.ts`) writes them as
-// feature files, whose steps (`../features/steps/`) run them on the harness (`../features/support/harness.ts`).
+// feature files, whose steps (`../features/support/steps/`) run them on the harness (`../features/support/harness.ts`).
 import type { CucumberOptions } from "@lotun/vitest-cucumber/config";
 import type { Plugin } from "vitest/config";
 import type { TestUserConfig } from "vitest/node";
@@ -139,6 +139,11 @@ export interface Config {
   files?: Record<string, FileText>;
   /** Vite plugins of the project's own, after the plugin's (`cucumber()`), as a user lists them. */
   plugins?: readonly Plugin[];
+  /**
+   * Storybook addons of the project's own (a Storybook project's `.storybook/main.ts`), after the
+   * Vitest addon and the plugin's, by package name.
+   */
+  addons?: readonly string[];
   /**
    * The project's own Vitest config file, by path from its root (one of `files`): Vitest loads it,
    * and nothing of the base config is given (its `include`, its `cucumber()`): the file has its own.

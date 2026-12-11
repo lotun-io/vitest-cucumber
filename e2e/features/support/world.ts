@@ -1,4 +1,4 @@
-// The e2e steps' World and their functions' type (`../steps/run.ts` defines the support; each check's steps,
+// The e2e steps' World and their functions' type (`./steps/run.ts` defines the support; each check's steps,
 // `../../utils/expect/`, are defined on it).
 import type { Support } from "@lotun/vitest-cucumber";
 import type { Config } from "../../utils/cases.ts";

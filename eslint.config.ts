@@ -102,7 +102,7 @@ export default defineConfig(
       "src/**/*.ts",
       "e2e/**/*.ts",
       "compatibility/**/*.ts",
-      "packages/*/src/**/*.ts",
+      "packages/*/src/**/*.{ts,tsx}",
       "packages/*/compatibility/**/*.ts",
     ],
     extends: [
@@ -119,7 +119,10 @@ export default defineConfig(
     settings: {
       n: {
         version: ">=24.0.0",
-        typescriptExtensionMap: [[".ts", ".ts"]],
+        typescriptExtensionMap: [
+          [".ts", ".ts"],
+          [".tsx", ".tsx"],
+        ],
       },
     },
     rules: {
@@ -218,7 +221,7 @@ export default defineConfig(
     // are the plugin's, pre-bundled by its list: `browserPackages.ts`). Story tests' own code
     // (`worker/vitest/`) has its own rule, below.
     files: [
-      "packages/storybook-cucumber/src/worker/**/*.ts",
+      "packages/storybook-cucumber/src/worker/**/*.{ts,tsx}",
       "packages/storybook-cucumber/src/utils/**/*.ts",
     ],
     ignores: [
@@ -245,6 +248,26 @@ export default defineConfig(
           patterns: addonPagePatterns([
             "storybook/preview-api",
             "storybook/internal/core-events",
+          ]),
+        },
+      ],
+    },
+  },
+  {
+    // Storybook's docs blocks (`worker/blocks/`, in the preview's docs pages): React, addon-docs'
+    // blocks and Storybook's highlighter too (`storybook/internal/components`, addon-docs'
+    // `Source`'s; no preview global: the one copy is the bundle's, Vite's pre-bundle in `storybook
+    // dev`), what Storybook's docs pages are made of.
+    files: ["packages/storybook-cucumber/src/worker/blocks/**/*.{ts,tsx}"],
+    ignores: ["packages/storybook-cucumber/src/**/__tests__/**"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: addonPagePatterns([
+            "react",
+            "@storybook/addon-docs/blocks",
+            "storybook/internal/components",
           ]),
         },
       ],

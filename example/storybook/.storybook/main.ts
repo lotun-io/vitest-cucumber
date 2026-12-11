@@ -5,19 +5,13 @@ const config: StorybookConfig = {
   // Feature files are stories files of their own, in `features/`: each scenario a story on the
   // stories file its Background names, from the project's root (`Given the stories of
   // "src/components/Cart.stories.tsx"`).
-  stories: [
-    "../src/**/*.stories.@(js|jsx|mjs|ts|tsx)",
-    "../features/**/*.feature",
-  ],
+  stories: ["../src/**/*.stories.@(ts|tsx)", "../features/**/*.feature"],
   addons: [
-    "@chromatic-com/storybook",
     "@storybook/addon-vitest",
-    "@storybook/addon-a11y",
     "@storybook/addon-docs",
-    "@storybook/addon-mcp",
     // Feature files as stories, with the plugin's options (for Storybook and its story tests):
     // `import` lists the support code.
-    cucumber({ import: ["features/**/*.ts"] }),
+    cucumber({ import: ["../features/**/*.ts"] }),
   ],
 
   framework: "@storybook/react-vite",

@@ -475,3 +475,31 @@ export default defineConfig(() => ({
 export const plainCucumber = config("plainCucumber", {
   plugins: cucumber({ import: ["nothing/**/*.ts"] }),
 });
+
+/**
+ * Storybook's docs pages with the addon's block (`@lotun/storybook-cucumber/blocks`' `<Features />`)
+ * in the project's own template, after Storybook's own page, as the docs give it (without JSX:
+ * the e2e projects have none), every stories file's page made (`autodocs`, the preview's tags; the
+ * stories files among Storybook's `stories`, the project's test files' globs).
+ */
+export const docsPages = config("docsPages", {
+  vitest: { include: ["features/**/*.feature", "src/**/*.stories.ts"] },
+  addons: ["@storybook/addon-docs"],
+  files: {
+    ".storybook/preview.ts": `
+import { Features } from "@lotun/storybook-cucumber/blocks";
+import { DocsPage } from "@storybook/addon-docs/blocks";
+import { createElement, Fragment } from "react";
+
+export default {
+  tags: ["autodocs"],
+  parameters: {
+    docs: {
+      page: () =>
+        createElement(Fragment, null, createElement(DocsPage), createElement(Features)),
+    },
+  },
+};
+`,
+  },
+});

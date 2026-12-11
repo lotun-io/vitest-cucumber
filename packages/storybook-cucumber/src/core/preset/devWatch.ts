@@ -13,7 +13,13 @@
 //   labels: what the plans give back): its modules (its stories module, its feature module), and
 //   Storybook's index told (`invalidate`, the `storyIndexGenerator` preset's: Storybook watches
 //   its `stories` globs and its config folder only; it tells the pages itself,
-//   `STORY_INDEX_INVALIDATED`).
+//   `STORY_INDEX_INVALIDATED`);
+// - the features map (`./featuresModule.ts`: each stories file's features and their text, but
+//   those whose plan fails): made again as the links change (the plans tell it as they link), and
+//   after a feature file's event, the support files' list another or a feature out of date (what
+//   may change a feature's text, its links or whether its plan fails), and reloaded only if it's
+//   another than the one last made. Its own hot update tells the page's docs blocks
+//   (`../../worker/preview/linkedFeatures.ts`).
 // Main only.
 import type { FileChange } from "@lotun/vitest-cucumber/internal/core";
 import path from "node:path";
@@ -22,6 +28,7 @@ import { slash } from "../../utils/slash.ts";
 import type { projectOf } from "../project.ts";
 import { featureModuleOf } from "../stories/featureRuntimeModule.ts";
 import { isFeatureFile } from "../utils/featureFile.ts";
+import { featuresMapId } from "./featuresModule.ts";
 import { previewSupportId } from "./supportModule.ts";
 
 /** What the watcher needs of Storybook's index generator (`storyIndexGenerator`'s, internal). */
@@ -41,12 +48,15 @@ export const importPathOf = (file: string, workingDir: string) => {
 /** Follows dev server `server`'s file events for `project`, its index by `indexGenerator`. */
 export const watchDevServer = ({
   server,
-  project: { plans, storybookPlans },
+  project: { plans, storybookPlans, featuresMap, onLinkedFeaturesChanged },
   indexGenerator,
   workingDir = process.cwd(),
 }: {
   server: ViteDevServer;
-  project: Pick<ReturnType<typeof projectOf>, "plans" | "storybookPlans">;
+  project: Pick<
+    ReturnType<typeof projectOf>,
+    "plans" | "storybookPlans" | "featuresMap" | "onLinkedFeaturesChanged"
+  >;
   indexGenerator: () => Promise<IndexGenerator | undefined>;
   workingDir?: string;
 }) => {
@@ -73,6 +83,24 @@ export const watchDevServer = ({
     await reloadFeatureModule(file);
   };
 
+  /** The features map made again: reloaded if it's another than the one last made. */
+  const followFeaturesMap = async () => {
+    if (await featuresMap.changed()) {
+      await reload(featuresMapId);
+    }
+  };
+
+  /** An error with no caller to fail (an event's handler, the links' change): logged. */
+  const logged = (error: unknown) => {
+    server.config.logger.error(
+      error instanceof Error ? (error.stack ?? error.message) : String(error),
+    );
+  };
+
+  onLinkedFeaturesChanged(() => {
+    followFeaturesMap().catch(logged);
+  });
+
   /** A file added, changed or deleted: the plans told, then what they leave to do. */
   const fileChanged = async (type: FileChange, file: string) => {
     const { supportFilesChanged } = await plans.onFileChange(type, file);
@@ -95,18 +123,14 @@ export const watchDevServer = ({
         generator?.invalidate(importPathOf(feature, workingDir), false);
       }
     }
+    if (isFeatureFile(id) || supportFilesChanged || staleFeatures.length > 0) {
+      await followFeaturesMap();
+    }
   };
 
   for (const type of ["add", "change", "unlink"] as const) {
     server.watcher.on(type, (file: string) => {
-      // An event's handler has no caller to fail: its error logged.
-      fileChanged(type, file).catch((error: unknown) => {
-        server.config.logger.error(
-          error instanceof Error
-            ? (error.stack ?? error.message)
-            : String(error),
-        );
-      });
+      fileChanged(type, file).catch(logged);
     });
   }
 };

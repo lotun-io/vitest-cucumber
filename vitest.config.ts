@@ -108,18 +108,18 @@ export default defineConfig({
         },
       },
       {
-        // The same features as Storybook's story tests (`storybook/vite.config.ts`: each scenario a
-        // story, its stories file the one its Background names), as `node` and `browser` run them.
-        // Its name given again: an extended file's isn't the project's.
-        extends: "./storybook/vite.config.ts",
+        // The same features as Storybook's story tests (`storybook/suite/vitest.config.ts`, on
+        // `storybook/suite/.storybook/`: each scenario a story, all on
+        // `storybook/suite/Empty.stories.ts`, a meta only, by the repository's links transform), as
+        // `node` and `browser` run them. That file alone: a project extending a
+        // file doesn't inherit this config (its plugins are written there). Its name given again:
+        // an extended file's isn't the project's.
+        extends: "./storybook/suite/vitest.config.ts",
         test: {
           name: "storybook",
           sequence: {
             groupOrder: 3,
           },
-          // A feature file's BeforeAll runs for every file, even one whose stories its tags skip:
-          // `features/fail/`'s hooks, failing on purpose, would fail the run.
-          exclude: failFeaturesSkipped ? ["../features/fail/**"] : undefined,
         },
       },
       {
@@ -133,10 +133,7 @@ export default defineConfig({
         // runs its own suite.
         plugins: [
           cucumber({
-            import: [
-              "e2e/features/steps/**/*.ts",
-              "e2e/features/support/**/*.ts",
-            ],
+            import: ["e2e/features/support/**/*.ts"],
           }),
         ],
         test: {

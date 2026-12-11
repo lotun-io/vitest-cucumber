@@ -25,6 +25,7 @@ import {
 } from "../cases.ts";
 import { buildFailed, defineBuildFailed } from "./buildFailed.ts";
 import { coverage, defineCoverage } from "./coverage.ts";
+import { defineDocs, docs } from "./docs.ts";
 import { defineFileError, fileError } from "./fileError.ts";
 import { defineIndexFailed, indexFailed } from "./indexFailed.ts";
 import { defineListed, listed } from "./listed.ts";
@@ -59,6 +60,7 @@ export const expect = {
   coverage,
   stories,
   storyConsole,
+  docs,
   buildFailed,
   indexFailed,
   written,
@@ -87,6 +89,7 @@ export const defineChecks = (api: E2ESupport) => {
   defineCoverage(api);
   defineStories(api);
   defineStoryConsole(api);
+  defineDocs(api);
   defineBuildFailed(api);
   defineIndexFailed(api);
   defineSkipped(api);

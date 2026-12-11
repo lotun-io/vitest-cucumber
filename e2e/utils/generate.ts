@@ -10,7 +10,7 @@
 // a `watch` case's `When I start Vitest in watch mode in <mode> mode` (`When I start "<command>" in
 // watch mode in <mode> mode` with its filters), then each change, `When I
 // save the file "…":` or `When I delete the file "…"`, with its own checks) and its checks
-// (`Then …`, `And …`: `./expect/`), the steps (`../features/steps/`) doing each. Printed by
+// (`Then …`, `And …`: `./expect/`), the steps (`../features/support/steps/`) doing each. Printed by
 // Cucumber's formatter, as `pnpm lint:prettier` checks them. Committed; `pnpm e2e:generate` writes
 // them (stale ones removed), and a unit test fails while one isn't what this writes
 // (`./__tests__/generate.test.ts`).

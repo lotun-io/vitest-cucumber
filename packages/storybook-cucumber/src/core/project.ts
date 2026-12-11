@@ -2,7 +2,8 @@
 // folder, its presets) and the addon entry's (`./config.ts`: the plugin's options); and, in
 // Storybook's own process (and the Vitest addon's, which loads presets too), its feature files'
 // plans, by its config folder: the plugin's (`createFeaturePlans`) and Storybook's on them
-// (`./stories/storybookPlans.ts`), with Storybook's automatic titles. Main only.
+// (`./stories/storybookPlans.ts`), with Storybook's automatic titles; and the preview's features
+// map (`./preset/featuresModule.ts`), from the plans' links. Main only.
 import {
   configurationOf,
   createFeaturePlans,
@@ -10,7 +11,12 @@ import {
 } from "@lotun/vitest-cucumber/internal/core";
 import path from "node:path";
 import type { Options } from "storybook/internal/types";
+import type { FeatureSource } from "../utils/featureSource.ts";
+import { slash } from "../utils/slash.ts";
 import { addonOptionsKey, type AddonOptions } from "./config.ts";
+import { createFeaturesMap } from "./preset/featuresModule.ts";
+import { importPathOf } from "./preset/importPath.ts";
+import { gherkinSpans } from "./stories/gherkinTokens.ts";
 import { autoTitleOfStorybook } from "./stories/storiesTitle.ts";
 import { createStorybookPlans } from "./stories/storybookPlans.ts";
 
@@ -18,9 +24,30 @@ import { createStorybookPlans } from "./stories/storybookPlans.ts";
 export type PresetOptions = Pick<Options, "configDir" | "presets"> &
   AddonOptions;
 
-/** The plugin's options: the addon entry's (none: the preset listed by its name, `import` missing). */
-export const cucumberOptionsOf = (options: PresetOptions): CucumberOptions =>
-  options[addonOptionsKey] ?? ({} as CucumberOptions);
+/**
+ * The plugin's options: the addon entry's (none: the preset listed by its name, `import` missing),
+ * each `import` glob from the project's root, the plugin's (the config folder's parent: the root
+ * Storybook's Vitest addon gives story tests too). The entry writes them from the config folder,
+ * as Storybook reads `stories` (`normalizeStoriesEntry`: resolved from the config folder, then
+ * relative to its working folder), so `main.ts` has one rule; not with Storybook's function, which
+ * adds its stories pattern to a glob without wildcards. Anything else as written (`configurationOf`
+ * checks it).
+ */
+export const cucumberOptionsOf = (options: PresetOptions): CucumberOptions => {
+  const cucumber = options[addonOptionsKey] ?? ({} as CucumberOptions);
+  const globs: unknown = cucumber.import;
+  if (!Array.isArray(globs)) return cucumber;
+  const configDir = path.resolve(options.configDir);
+  const root = path.dirname(configDir);
+  return {
+    ...cucumber,
+    import: globs.map((glob: unknown) =>
+      typeof glob === "string"
+        ? slash(path.relative(root, path.resolve(configDir, glob)))
+        : glob,
+    ) as string[],
+  };
+};
 
 /** Each Storybook project's feature plans, by its config folder (one per process). */
 const projects = new Map<string, ReturnType<typeof createProject>>();
@@ -32,15 +59,48 @@ const createProject = (options: PresetOptions) => {
   const root = path.dirname(path.resolve(options.configDir));
   const configuration = configurationOf(cucumberOptionsOf(options));
   const plans = createFeaturePlans({ root: () => root, configuration });
+  /** `storybook dev`: who follows the linked features' changes (the features map: `./preset/devWatch.ts`). */
+  let linkedFeaturesChanged: (() => void) | undefined;
+  const storybookPlans = createStorybookPlans({
+    plans,
+    root: () => root,
+    autoTitleOf: autoTitleOfStorybook(options),
+    onLinkedFeaturesChanged: () => {
+      linkedFeaturesChanged?.();
+    },
+  });
   return {
     root,
     configuration,
     plans,
     /** The feature files' Storybook plans, on `plans`. */
-    storybookPlans: createStorybookPlans({
-      plans,
-      root: () => root,
-      autoTitleOf: autoTitleOfStorybook(options),
+    storybookPlans,
+    /** `storybook dev`: `listener` is called as the linked features change (which feature runs on which stories file). */
+    onLinkedFeaturesChanged: (listener: () => void) => {
+      linkedFeaturesChanged = listener;
+    },
+    /**
+     * Each stories file's feature files (`./preset/featuresModule.ts`), by their import paths (as
+     * Storybook's index writes them: a docs page's `parameters.fileName`, `./preset/importPath.ts`):
+     * the feature files asked for so far that name a stories file, but those whose plan fails (the
+     * user's call 2026-12-11: a broken feature on no docs page), each file's features in their paths'
+     * order, each with the text it was planned from and its highlights (`./stories/gherkinTokens.ts`).
+     */
+    featuresMap: createFeaturesMap(async () => {
+      const features: Record<string, FeatureSource[]> = {};
+      for (const [feature, storiesFile] of storybookPlans.links
+        .linked()
+        .sort(([a], [b]) => a.localeCompare(b))) {
+        const plan = await storybookPlans.storybookPlanOf(feature);
+        if (!("error" in plan)) {
+          (features[importPathOf(storiesFile)] ??= []).push({
+            fileName: importPathOf(feature),
+            source: plan.content,
+            spans: gherkinSpans(plan.content, plan.gherkin.document),
+          });
+        }
+      }
+      return features;
     }),
   };
 };

@@ -5,18 +5,22 @@ import {
   setLinksTransform,
 } from "../../packages/storybook-cucumber/src/core/stories/linksTransform.ts";
 
-// The repo's root features as stories, as a user's: each feature file a stories module of its own
-// (its scenarios), with the root features' support code, as the root's `node` and `browser`
-// projects load it (the plugin's options, from this package's folder). The features write no
-// Storybook steps: the repository's own links transform (not a user's: imported by path) links
-// each to `../src/Empty.stories.ts`'s meta (one for all, a meta only), in story tests and in
-// `storybook dev` alike (both load this file).
-setLinksTransform(defaultLinks("src/Empty.stories.ts"));
+// `pnpm storybook` here: a sandbox for trying the addon by hand, with Storybook's other addons
+// next to it (docs, accessibility, Chromatic, MCP: the example's `example/storybook` has only the
+// ones it uses). Its stories in `src/`, their features in `features/` (the support code in
+// `features/support/`). A feature without Storybook steps is linked to the suite's empty stories,
+// `../suite/Empty.stories.ts` (a meta only), by the repository's own links transform (not a
+// user's: imported by path); a feature with them keeps its own links.
+setLinksTransform(defaultLinks("suite/Empty.stories.ts"));
 
 const config: StorybookConfig = {
-  stories: ["../../features/**/*.feature"],
+  stories: ["../src/**/*.stories.@(ts|tsx)", "../features/**/*.feature"],
   addons: [
     "@storybook/addon-vitest",
+    "@storybook/addon-docs",
+    "@storybook/addon-a11y",
+    "@chromatic-com/storybook",
+    "@storybook/addon-mcp",
     cucumber({
       import: ["../features/**/*.ts"],
     }),

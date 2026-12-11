@@ -5,7 +5,7 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
-    "types": ["@lotun/vitest-cucumber", "node"]
+    "types": ["node"]
   },
   "include": ["features"]
 }

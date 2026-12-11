@@ -7,7 +7,7 @@
     "lint": "tsc"
   },
   "devDependencies": {
-    "@lotun/vitest-cucumber": "catalog:",
+    "@lotun/vitest-cucumber": "file:../../tmp/packs/lotun-vitest-cucumber-1.0.0-beta.12.tgz",
     "@tsconfig/node26": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

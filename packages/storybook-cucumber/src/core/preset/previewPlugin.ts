@@ -7,9 +7,11 @@
 // feature that can't be made, or support files that can't be listed, are thrown: a build stops,
 // `storybook dev` shows the error (Storybook's indexer has thrown the feature's already,
 // `./indexer.ts`). The page's packages as browser mode's (the plugin's `browserDependencies`
-// pre-bundled at startup, the plugin and the addon never, one copy of each module; the support
+// pre-bundled at startup, Storybook's highlighter too, the plugin and the addon never, one copy of
+// each module; the support
 // files named to Vite's scanner, the `import` globs from the project's root, Storybook's Vite root
-// being its own: `./rootedGlob.ts`), the plugin's and the addon's folders served. In `storybook dev`,
+// being its own: `./rootedGlob.ts`), the plugin's and the addon's folders served. The features map,
+// the placeholder's import (`./featuresModule.ts`), each stories file's features for its docs page. In `storybook dev`,
 // the page's support code calls located by the dev server (`../../worker/preview/devServer.ts`), and
 // its watcher's events followed (`./devWatch.ts`).
 // Main only.
@@ -39,6 +41,11 @@ import {
 import { isFeatureFile } from "../utils/featureFile.ts";
 import { ownRoot } from "../utils/ownModule.ts";
 import { type IndexGenerator, watchDevServer } from "./devWatch.ts";
+import {
+  featuresMapId,
+  isFeaturesMap,
+  mayBeFeaturesMap,
+} from "./featuresModule.ts";
 import { rootedGlob } from "./rootedGlob.ts";
 import {
   isPreviewSupport,
@@ -75,9 +82,18 @@ const answerPage = <K extends DevServerRequest>(
   });
 };
 
+/**
+ * Storybook's highlighter module (the docs block's, `../../worker/blocks/highlighter.ts`, the
+ * addon's `/blocks`, which isn't pre-bundled): pre-bundled at startup with addon-docs' blocks, so
+ * both have one copy of it (the language registered on the one `Source` draws with) and the first
+ * docs page doesn't find it as a new dependency (Vite optimizing it then reloads the page).
+ */
+const highlighterModule = "storybook/internal/components";
+
 /** The preview's Vite plugin, for the Storybook project of `options`. */
 export const previewPlugin = (options: PresetOptions): Plugin => {
-  const { root, configuration, plans, storybookPlans } = projectOf(options);
+  const project = projectOf(options);
+  const { root, configuration, plans, storybookPlans, featuresMap } = project;
   const { dryRun, strict, worldParameters } = configuration;
   const runOptions = { dryRun, strict, worldParameters };
   /** Whether Vite builds (`storybook build`), not serves (`storybook dev`). */
@@ -93,7 +109,7 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
     enforce: "pre",
     config: () => ({
       optimizeDeps: {
-        include: browserDependencies,
+        include: [...browserDependencies, highlighterModule],
         exclude: [...browserExcluded, packageName],
         entries: configuration.import.map((glob) => rootedGlob(root, glob)),
       },
@@ -115,7 +131,7 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
       answerPage(server, "locate", ({ stacks }) => locate(stacks));
       watchDevServer({
         server,
-        project: { plans, storybookPlans },
+        project,
         indexGenerator: () =>
           options.presets.apply<IndexGenerator | undefined>(
             "storyIndexGenerator",
@@ -126,6 +142,14 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
       const featureModule = featureModuleIdOf(source);
       if (featureModule) {
         return featureModule;
+      }
+      if (mayBeFeaturesMap(source)) {
+        const resolved = await this.resolve(source, importer, {
+          skipSelf: true,
+        });
+        if (resolved && isFeaturesMap(resolved.id)) {
+          return featuresMapId;
+        }
       }
       if (mayBePreviewSupport(source)) {
         const resolved = await this.resolve(source, importer, {
@@ -151,6 +175,9 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
           gherkin: plan.gherkin,
           options: runOptions,
         });
+      }
+      if (id === featuresMapId) {
+        return featuresMap.load();
       }
       if (id === previewSupportId) {
         return supportModuleCode({

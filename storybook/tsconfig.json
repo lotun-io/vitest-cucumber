@@ -1,8 +1,9 @@
 {
   "compilerOptions": {
-    "target": "es2023",
-    // `RegExp.escape` (Node 24 has it: `vite.config.ts`, the repo's `vitest.utils.ts`).
-    "lib": ["es2023", "ES2025.RegExp", "dom", "dom.iterable"],
+    "target": "es2024",
+    // ES2024 (`Promise.withResolvers`: the plugin's runtime, which `features/`' steps import) and
+    // `RegExp.escape` (`suite/vitest.config.ts`, the repo's `vitest.utils.ts`): Node 24 has both.
+    "lib": ["es2024", "ES2025.RegExp", "dom", "dom.iterable"],
     "module": "esnext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
@@ -12,5 +13,13 @@
     "skipLibCheck": true,
     "types": ["vite/client", "node"]
   },
-  "include": [".storybook", "vite.config.ts"]
+  "include": [
+    ".storybook",
+    "src",
+    "features",
+    "suite/Empty.stories.ts",
+    "suite/.storybook",
+    "vite.config.ts",
+    "suite/vitest.config.ts"
+  ]
 }

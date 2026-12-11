@@ -24,5 +24,6 @@ allowBuilds:
   esbuild: true
 
 minimumReleaseAgeExclude:
-  - "@lotun/storybook-cucumber"
-  - "@lotun/vitest-cucumber"
+  - "@lotun/*"
+  - "storybook"
+  - "@storybook/*"

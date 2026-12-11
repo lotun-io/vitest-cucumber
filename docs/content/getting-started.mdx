@@ -76,22 +76,6 @@ export default defineConfig({
 To keep the options in a file of their own, import them from it:
 [Where the options go](/reference/options#where-the-options-go).
 
-### Add the plugin's types
-
-In a TypeScript project, name the plugin's types in the `tsconfig.json` that checks your support
-code:
-
-```json filename="tsconfig.json"
-{
-  "compilerOptions": {
-    "types": ["@lotun/vitest-cucumber"]
-  }
-}
-```
-
-They type the steps below with your World (`Register`, in your support code):
-[TypeScript](/guides/support-code#typescript).
-
 ### Write a feature
 
 ```gherkin filename="features/cart.feature"

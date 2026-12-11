@@ -12,7 +12,7 @@ same meaning:
 
 | Option            | Type       | Default | |
 | ----------------- | ---------- | ------- | - |
-| `import`          | `string[]` | required | Support code: globs or folders, relative to the project's root |
+| `import`          | `string[]` | required | Support code: globs or folders, relative to the project's root (Storybook: to `.storybook`) |
 | `strict`          | `boolean`  | `true`  | `false`: a pending step skips its scenario instead of failing it |
 | `dryRun`          | `boolean`  | `false` | Match steps without running anything |
 | `backtrace`       | `boolean`  | `false` | Keep Cucumber's and the plugin's frames in errors |
@@ -23,7 +23,7 @@ same meaning:
 
 - **Node and browser mode**: `cucumber(options)` from `@lotun/vitest-cucumber`, in the project's
   `plugins`.
-- **Storybook**: `cucumber(options)` from `@lotun/vitest-cucumber/storybook/node`, in the `addons` of
+- **Storybook**: `cucumber(options)` from `@lotun/storybook-cucumber/config`, in the `addons` of
   `.storybook/main.ts`, for Storybook and its story tests alike:
   [Setup](/modes/storybook#configure).
 
@@ -58,6 +58,10 @@ matches sorted, globs in your order. To load your hooks' files first, list their
 
 It's required: there's no default. With `[]`, or globs matching no file, nothing loads and every
 step is undefined, with snippets.
+
+In `vitest.config.ts` the globs are relative to the project's root. In Storybook's addon entry
+(`.storybook/main.ts`) they're relative to Storybook's config folder, as `stories` is:
+`["../features/**/*.ts"]` for `features/` next to `.storybook`.
 
 ## strict
 

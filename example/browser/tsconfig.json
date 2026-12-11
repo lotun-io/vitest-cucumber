@@ -8,8 +8,7 @@
     "noEmit": true,
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
-    "verbatimModuleSyntax": true,
-    "types": ["@lotun/vitest-cucumber"]
+    "verbatimModuleSyntax": true
   },
   "include": ["features", "src"]
 }

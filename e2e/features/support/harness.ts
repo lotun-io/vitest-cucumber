@@ -1,4 +1,4 @@
-// Runs Vitest on an e2e case's project (`../../utils/cases.ts`, written by its steps, `../steps/`)
+// Runs Vitest on an e2e case's project (`../../utils/cases.ts`, written by its steps, `./steps/`)
 // nested, in this worker's process, and gives its results (each check, `../../utils/expect/`, reads
 // them). At most one Vitest open in a worker: each feature file runs in a process of its own
 // (`isolate`), so a Vitest is kept while a file's consecutive cases have its mode and config, and
@@ -137,7 +137,7 @@ export const vitestOptions = (
       ? { ...config?.vitest, include: undefined }
       : config?.vitest),
     // Storybook's addon disables file writing unless set: an annotation's attachment kept, as in
-    // node and browser mode (`storybook/vite.config.ts`).
+    // node and browser mode (`storybook/suite/vitest.config.ts`).
     ...(isStorybook(mode) && { api: { allowWrite: true } }),
     // The harness's browser, a config's own browser options over it (its instances, …).
     ...(config?.configFile === undefined &&
@@ -209,19 +209,34 @@ export const pluginsOf = (
 
 /**
  * A Storybook mode's project files with `config`: its `.storybook/` (the addon with the plugin's
- * options; its stories the test files' globs, from `.storybook/`), the empty stories (a meta only).
+ * options, then the config's own addons; its stories the test files' globs and its `import` the
+ * support code's, both from `.storybook/`),
+ * the empty stories (a meta only).
  * Its default stories are the feature files alone, not the base `include`'s Markdown ones:
  * Storybook warns of every glob no file matches ("No story files found"), and no Storybook case has
  * one (a case's config naming `.feature.md` in its `include` gets them). `linksModule`: the
  * repository's links transform module, from `.storybook/`, which its `main.ts` then sets to the
  * default links (a build's: Storybook's own process, where the e2e process's setting never is; as
- * `storybook/.storybook/main.ts` sets them; story tests set them in this process, per run).
+ * `storybook/suite/.storybook/main.ts` sets them; story tests set them in this process, per run).
  */
 const storybookFiles = (config: Config | undefined, linksModule?: string) => {
   const include =
     config?.vitest?.include ??
     base.vitest.include.filter((glob) => !glob.endsWith(".feature.md"));
-  const options = { ...base.plugin, ...config?.plugin };
+  const plugin: Record<string, unknown> = { ...base.plugin, ...config?.plugin };
+  // The addon entry's `import` from `.storybook/`, as `stories` (a case's from the project's root,
+  // as node and browser mode's; anything but globs as written, for the plugin's own check).
+  const globs = plugin["import"];
+  const options = Array.isArray(globs)
+    ? {
+        ...plugin,
+        import: globs.map((glob: unknown) =>
+          typeof glob === "string" && !path.isAbsolute(glob)
+            ? `../${glob}`
+            : glob,
+        ),
+      }
+    : plugin;
   return {
     ".storybook/main.ts": `import { cucumber } from "@lotun/storybook-cucumber/config";
 ${
@@ -234,7 +249,11 @@ setLinksTransform(defaultLinks(${JSON.stringify(emptyStories)}));
 }
 export default {
   stories: ${JSON.stringify(include.map((glob) => `../${glob}`))},
-  addons: ["@storybook/addon-vitest", cucumber(${JSON.stringify(options)})],
+  addons: ["@storybook/addon-vitest", cucumber(${JSON.stringify(options)})${(
+    config?.addons ?? []
+  )
+    .map((addon) => `, ${JSON.stringify(addon)}`)
+    .join("")}],
   framework: "@storybook/react-vite",
 };
 `,

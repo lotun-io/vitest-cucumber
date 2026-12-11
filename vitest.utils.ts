@@ -1,5 +1,5 @@
 // The repository's own helpers for its Vitest configs (`./vitest.config.ts`,
-// `./storybook/vite.config.ts`), so the config itself only describes the projects: the plugin's
+// `./storybook/suite/vitest.config.ts`), so the config itself only describes the projects: the plugin's
 // sources and the workspace packages' (`sourceDir`, `sourcePattern`, `packagesPattern`), what the command asks for (`failFeaturesSkipped`,
 // `isPartialRun`), the workers' allocators (`allocatorEnv`), the fix of v8 coverage for the plugin's
 // modules (`nodeSourceCoverage`), the e2e and compatibility projects' workers (`e2eMaxWorkers`).
