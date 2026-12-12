@@ -13,9 +13,15 @@ Feature: Tags
         world: () => ({ hooks: [] as string[] }),
       });
       """
-    And the file "features/steps/steps.ts":
+    And the file "features/support/expect.ts":
       """ts
       import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { expect } from "../support/expect.ts";
       import { Then } from "../support/api.ts";
       
       Then("a step passes", () => {});

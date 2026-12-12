@@ -1,5 +1,6 @@
-import { testCase, withExpect } from "../../utils/cases.ts";
+import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
+import { expectModule } from "../expectModule.ts";
 import { api } from "./_meta.ts";
 
 export default testCase({
@@ -14,14 +15,15 @@ export default testCase({
     },
   },
 }`),
-    "features/steps/steps.ts": withExpect(`
-import { expect } from "vitest";
+    "features/support/expect.ts": expectModule,
+    "features/steps/steps.ts": `
+import { expect } from "../support/expect.ts";
 import { Given } from "../support/api.ts";
 
 Given("a {color} apple", (_world, color) => {
   expect(color).toBe("fruit:red");
 });
-`),
+`,
     "features/types.feature": `
 Feature: Types
 

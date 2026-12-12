@@ -1,27 +1,32 @@
-// Storybook: a feature file as a stories module (`notes/storybook.md`, "The feature file as the CSF
-// module"). Storybook indexes it (`../preset/indexer.ts`), its preview and its story
-// tests import it (the preview's transform, `../preset/previewPlugin.ts`; story tests', `../../storybookPlugin.ts`): it imports its stories file
-// (`./linkedFeature.ts`), whose meta is its own (Storybook composes a story with the meta of the module
-// exporting it), and exports a story per scenario or Outline row: the story it runs on spread (its
-// args, render, decorators, loaders), or none (the meta's defaults), its name and tags, its `play`
-// the scenario's steps (`../../../worker/storybook/feature.ts`). Its title is the stories file's
-// (`./linkedFeature.ts`: the one written there, else Storybook's automatic one), then
-// `<Feature keyword>: <name>`: a group per feature under its component. Each story's own title
-// is its test's place in Vitest's tree (`./placesOf.ts`, the user's
-// call, 2026-11-20): its rule's name, then its outline's (an example: a story of the outline's
-// component) or its own (a scenario: a component of one story of the same name, which Storybook's
-// sidebar shows as the story alone); its name its test's. The module writes one title, so its meta
-// writes an `id` (the feature's): Storybook's index (each entry its own title: `./indexEntries.ts`),
-// its preview (the entry's title) and the addon's story tests (the module's title) make the same
-// ids from it. The stories file is never transformed: its stories are ordinary stories, listed and
-// tested there.
+// Storybook: a feature file as a stories module (`notes/packages.md`, "The feature file as the CSF
+// module"). Storybook indexes it (`../preset/indexer.ts`), its preview and its story tests import
+// it (the preview's transform, `../preset/previewPlugin.ts`; story tests',
+// `../vitest/storyTests.ts`).
+//
+// The module imports its stories file (`./linkedFeature.ts`), whose meta is its own (Storybook
+// composes a story with the meta of the module exporting it), and exports a story per scenario or
+// Outline row: the story it runs on spread (its args, render, decorators, loaders), or none (the
+// meta's defaults), its name and tags, its `play` the scenario's steps (`../../worker/feature.ts`).
+// The stories file is never transformed: its stories are ordinary stories, listed and tested
+// there.
+//
+// Titles: the module's is the stories file's (`./linkedFeature.ts`: the one written there, else
+// Storybook's automatic one), then `<Feature keyword>: <name>`: a group per feature under its
+// component. Each story's own title is its test's place in Vitest's tree (`./placesOf.ts`): its
+// rule's name, then its outline's (an example: a story of the outline's component) or its own (a
+// scenario: a component of one story of the same name, which Storybook's sidebar shows as the
+// story alone); its name its test's.
+//
+// Ids: the module writes one title, so its meta writes an `id` (the feature's): Storybook's index
+// (each entry its own title: `./indexEntries.ts`), its preview (the entry's title) and the addon's
+// story tests (the module's title) make the same ids from it.
 import type { GherkinDocument, Pickle } from "@cucumber/messages";
 import type { FeatureSuite } from "@lotun/vitest-cucumber/internal/core";
+import { stringify } from "@lotun/vitest-cucumber/internal/core";
 import path from "node:path";
 import { asRelative } from "../../utils/asRelative.ts";
 import { slash } from "../../utils/slash.ts";
-import { featureBase } from "../utils/featureFile.ts";
-import { stringify } from "../utils/stringify.ts";
+import { featureBase } from "../utils/featureBase.ts";
 import type { ScenarioLink } from "./featureLinks.ts";
 import { placesOf } from "./placesOf.ts";
 import type { StoriesOf } from "./storiesFile.ts";
@@ -101,7 +106,7 @@ interface ScenarioStory extends ScenarioLink {
  * title's id); `tag`, Storybook's built-in tags (`Tag`). Its title: the stories file's, then the feature's label; each story's, its place
  * below it (`titles`, by export). Its meta: the stories file's (`metaOf`, its parameters among
  * it), its `id` the feature title's. A feature's text for docs: `featuresOf` (by its stories file:
- * `../../../worker/storybook/features.ts`), or Vite's `?raw` import of the file.
+ * `../../worker/preview/features.ts`), or Vite's `?raw` import of the file.
  */
 export const featureStoriesOf = ({
   feature,
@@ -178,8 +183,8 @@ export const featureStoriesOf = ({
     `  title: ${json(title)},`,
     `  tags: ${json(stories.metaTags)},`,
     "};",
-    // Its scenarios' stories alone, none of the feature's own (the user's call, 2026-11-29: a story
-    // that's never meant to render). A docs page about the feature gives its own title, the
+    // Its scenarios' stories alone, none of the feature's own (a story that's never meant to
+    // render). A docs page about the feature gives its own title, the
     // feature's (`<Meta title="<stories title>/<label>" />`): attached to it (`<Meta of={…}>`),
     // Storybook would list it at the first scenario (it takes its file's first story's title).
     ...scenarios.map(

@@ -1,5 +1,5 @@
 // A cucumber run's messages, read once as they arrive, then looked up (`Query`, made by
-// `../worker/runner/query.ts`'s `createQuery`): its results, a step's text and Gherkin location, its
+// `../runner/query.ts`'s `createQuery`): its results, a step's text and Gherkin location, its
 // attachments, its parameter types, and what the summary reads. Named after `@cucumber/query`, but
 // only what the plugin needs. Anywhere.
 import type {
@@ -21,7 +21,7 @@ import type {
 
 /**
  * A finished test step's (or test run hook's) result (its real errors on it:
- * `../worker/runner/failures.ts`). `testStepId` is set only for test steps.
+ * `../runner/failures.ts`). `testStepId` is set only for test steps.
  */
 export interface Finished {
   result: TestStepResult;

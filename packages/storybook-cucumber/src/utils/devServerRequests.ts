@@ -1,7 +1,7 @@
 // The preview's requests to Storybook's dev server (`storybook dev`), over Vite's HMR connection:
 // where its support code's calls were made (`locate`: the page's stacks, each one's location).
 // Each a request event and its answer's, the request's id in both. The page's side
-// `../worker/preview/devServer.ts`, the server's `../core/preset/previewPlugin.ts`. Anywhere.
+// `../worker/preview/devServer.ts`, the server's `../core/preset/pageAnswers.ts`. Anywhere.
 import type { DefinitionLocation } from "@lotun/vitest-cucumber/internal/platform";
 
 /** Each request: what the page sends, what the server answers. */

@@ -31,14 +31,6 @@ Feature: After
           error: "the cart can't be emptied",
         },
       }),
-      expect.written(
-        "log.txt",
-        `
-step a
-After 2
-After 1
-`,
-      ),
     ),
     expect.storybook.ui(
       expect.stories({
@@ -48,6 +40,8 @@ After 1
           error: "the cart can't be emptied",
         },
       }),
+    ),
+    expect.all(
       expect.written(
         "log.txt",
         `

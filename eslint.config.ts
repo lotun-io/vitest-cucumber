@@ -103,7 +103,7 @@ export default defineConfig(
       "e2e/**/*.ts",
       "compatibility/**/*.ts",
       "packages/*/src/**/*.{ts,tsx}",
-      "packages/*/compatibility/**/*.ts",
+      "packages/*/cck/**/*.ts",
     ],
     extends: [
       ...tseslint.configs.strict,

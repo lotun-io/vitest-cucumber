@@ -2,12 +2,9 @@
 // - `shouldCauseFailure` (a port of cucumber 13.3.0's, `lib/runtime/helpers.ts`): whether a
 //   scenario's worst status fails its run, by the run's options (a dry run never fails, `PENDING`
 //   only with `strict`): the run's success (`./runner.ts`);
-// - `isFailing`: of a run that failed, the results that are its test's errors
-//   (`../platform/errors/testErrors.ts`). `PENDING` is one whatever `strict` says: it's asked of
-//   a failed run's results only;
-// - `isUnexplained`: the failing ones with no error of their own (undefined, pending, ambiguous):
-//   what cucumber's summary lists (`../platform/summary/summary.ts`), and a skipped test's note
-//   (`../platform/scenario/skipped.ts`).
+// - `isUnexplained`: the statuses that fail a test with no error of their own (undefined, pending,
+//   ambiguous): the query's `firstUnexplained` (`./query.ts`), which a host's summary and a skipped
+//   test's note start from. `PENDING` is one whatever `strict` says.
 // Anywhere.
 import { TestStepResultStatus } from "@cucumber/messages";
 
@@ -30,11 +27,7 @@ export const shouldCauseFailure = (
   return failureStatuses.includes(status);
 };
 
-const failing = new Set(["FAILED", "AMBIGUOUS", "UNDEFINED", "PENDING"]);
-
-/** Whether `status` fails its test. */
-export const isFailing = (status: string) => failing.has(status);
+const unexplained = new Set(["AMBIGUOUS", "UNDEFINED", "PENDING"]);
 
 /** Whether `status` fails its test without an error of its own: undefined, pending or ambiguous. */
-export const isUnexplained = (status: string) =>
-  status !== "FAILED" && failing.has(status);
+export const isUnexplained = (status: string) => unexplained.has(status);

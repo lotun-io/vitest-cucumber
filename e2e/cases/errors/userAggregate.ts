@@ -1,10 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { steps } from "./_meta.ts";
+import { expectModule, steps } from "./_meta.ts";
 
 export default testCase({
   name: "a step's AggregateError is its own error listing its errors, then each of them, all at the step's line",
   files: {
+    "features/support/expect.ts": expectModule,
     "features/steps/steps.ts": steps,
     "features/aggregate.feature": `
 Feature: Aggregate

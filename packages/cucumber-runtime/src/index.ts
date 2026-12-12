@@ -35,12 +35,7 @@ export { DataTable } from "./cucumber/dataTable.ts";
 
 export type { AttachmentBody, RecordAttachment } from "./types/attachments.ts";
 export type { Finished, Query } from "./types/query.ts";
-export type {
-  FeatureGherkin,
-  Run,
-  RunOptions,
-  ScenarioRun,
-} from "./types/run.ts";
+export type { Run, RunOptions, ScenarioRun } from "./types/run.ts";
 export type {
   Around,
   RuntimeEnvironment,

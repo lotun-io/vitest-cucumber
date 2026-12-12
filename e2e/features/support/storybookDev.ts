@@ -1,8 +1,8 @@
-// Serves an e2e case's project with `storybook dev` (the `storybook-dev` mode: Storybook's own
+// Serves an e2e case's project with `storybook dev` (the `storybook-ui-dev` mode: Storybook's own
 // process, no Vitest) and reads each feature's story in the served preview, as the built one's are
 // read (`./storybookPreview.ts`' `readStories`). One server kept per worker (the user's call
 // 2026-12-10: a kept server switches to the next case in ~0.65 s, a new one starts in ~2.5 s), in
-// this worker's folder (`tmp/e2e/<worker>/storybook-dev/server/`): a case's files written in, the
+// this worker's folder (`tmp/e2e/<worker>/storybook-ui-dev/server/`): a case's files written in, the
 // previous case's removed, each file only if it's another, then Storybook's index waited for until
 // it's the case's (`settled`), as a user's saves are followed (each file written whole,
 // `./writeAtomically.ts`, as an editor saves it): every switch a check of the addon's
@@ -15,7 +15,9 @@ import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
+import { isFeatureFile } from "../../../src/core/utils/featureFile.ts";
 import { slash } from "../../../src/utils/slash.ts";
 import type { Config } from "../../utils/cases.ts";
 import { emptyFolder, filesOf, projectFilesOf, workerDir } from "./harness.ts";
@@ -93,9 +95,6 @@ const freePort = () =>
       probe.close(() => resolve(port));
     });
   });
-
-const sleep = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** The server's index as it answers now, if it answers. */
 const indexAnswer = async (url: string): Promise<IndexAnswer | undefined> => {
@@ -211,9 +210,6 @@ const start = async (dir: string, attempts = 3): Promise<DevServer> => {
 
 /** Why the kept server is started again for a case (none: it's kept). */
 type RestartReason = "config" | "unhealthy";
-
-/** Whether `file` (by path from the project's root) is a feature file. */
-const isFeature = (file: string) => /\.feature(\.md)?$/.test(file);
 
 /** The `.storybook/` files of `files`, as one text. */
 const configText = (files: ReadonlyMap<string, string>) =>
@@ -338,10 +334,10 @@ export const serveStorybook = async ({
   files: Record<string, string>;
   defaultLinks: boolean;
 }): Promise<PreviewRun> => {
-  const dir = path.join(workerDir, "storybook-dev", "server");
+  const dir = path.join(workerDir, "storybook-ui-dev", "server");
   const all = new Map(
     Object.entries(
-      projectFilesOf("storybook-dev", dir, config, files, defaultLinks),
+      projectFilesOf("storybook-ui-dev", dir, config, files, defaultLinks),
     ),
   );
   await closeDocsPages();
@@ -350,12 +346,12 @@ export const serveStorybook = async ({
   let outputFrom = 0;
   if (reason) {
     await closeDevServer();
-    await emptyFolder("storybook-dev", "server");
+    await emptyFolder("storybook-ui-dev", "server");
     // Started without the case's features, then given them as a user's saves are: a feature that
     // fails its index as Storybook starts stops it (the Vitest addon's `experimental_serverChannel`
     // awaits the first index), a broken feature is one saved while it runs.
     const withoutFeatures = new Map(
-      [...all].filter(([file]) => !isFeature(file)),
+      [...all].filter(([file]) => !isFeatureFile(file)),
     );
     for (const [name, text] of withoutFeatures) {
       await mkdir(path.dirname(path.join(dir, name)), { recursive: true });
@@ -379,7 +375,7 @@ const read = async (
   current: DevServer,
   outputFrom: number,
 ): Promise<PreviewRun> => {
-  const features = new Set([...current.files.keys()].filter(isFeature));
+  const features = new Set([...current.files.keys()].filter(isFeatureFile));
   let stories;
   let docs;
   try {

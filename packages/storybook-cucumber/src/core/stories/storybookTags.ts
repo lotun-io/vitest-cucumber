@@ -1,16 +1,15 @@
 // Storybook: a scenario's tags as its story's and its test's. A Gherkin tag written `@tag(<name>)`
-// is the tag `<name>` (`../../feature/tagTransform.ts`, the user's call 2026-11-27): Storybook's
-// own tags are written so (`@tag(!dev)` leaves a scenario's story out of the sidebar, `@tag(!test)`
+// is the tag `<name>` (the plugin's `core/feature/gherkinTags.ts`): Storybook's own tags are
+// written so (`@tag(!dev)` leaves a scenario's story out of the sidebar, `@tag(!test)`
 // out of story tests, `@tag(dev)` puts back what a feature's tag, the story it runs on or its
 // stories file's meta took away); any other is as it's written (`@smoke`). A story has its stories
 // file's meta's tags, the story's own, then every tag of its scenario's, and Storybook combines
 // them in order (`combineTags`: a later `!x` takes `x` off, a later `x` puts it back).
 // Its test has what its story ends with, as the addon's own filter sees it (the preview's tags
 // first: `./previewTags.ts`), but Storybook's built-in tags (its `Tag`: `dev`, `test`, `autodocs`,
-// `manifest`, `play-fn`, …), which say what a story is in Storybook, not what a test is (the user's
-// call, 2026-11-29, replacing 2026-11-27's: a tag a scenario took off anywhere was off its test, even
-// put back). The addon reads no Vitest tag: its `tags` option filters stories by theirs (read
-// 2026-11-29, 10.6.9: `vitestTransform`'s `isValidTest`, `testStory`'s `skip`). `autodocs` and
+// `manifest`, `play-fn`, …), which say what a story is in Storybook, not what a test is. The addon
+// reads no Vitest tag: its `tags` option filters stories by theirs (`vitestTransform`'s
+// `isValidTest`, `testStory`'s `skip`). `autodocs` and
 // `manifest` are always taken off a scenario's story after its tags (`./featureStories.ts`).
 // Storybook's tags are its own constants, `Tag` (`storybook/preview-api`, public API), never
 // written here.

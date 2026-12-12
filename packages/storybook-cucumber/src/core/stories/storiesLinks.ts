@@ -3,7 +3,7 @@
 // it failed before its links were made). One map, read both ways: a stories file's features are
 // the ones naming it (a loop over what's kept, no feature linked again). What it's for: a stories
 // file's event leaves its features out of date (`./storybookPlans.ts`'s `onFileChange`), and the
-// features map is written from the linked ones (`../preset/project.ts`). `onChange` is called as
+// features map is written from the linked ones (`../project.ts`). `onChange` is called as
 // anything in it changes.
 
 /** The stories links of a project. */

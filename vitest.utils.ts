@@ -2,7 +2,7 @@
 // `./storybook/suite/vitest.config.ts`), so the config itself only describes the projects: the plugin's
 // sources and the workspace packages' (`sourceDir`, `sourcePattern`, `packagesPattern`), what the command asks for (`failFeaturesSkipped`,
 // `isPartialRun`), the workers' allocators (`allocatorEnv`), the fix of v8 coverage for the plugin's
-// modules (`nodeSourceCoverage`), the e2e and compatibility projects' workers (`e2eMaxWorkers`).
+// modules (`nodeSourceCoverage`), the e2e project's workers (`e2eMaxWorkers`).
 // None of it is the plugin's.
 import { slash } from "@vitest/utils/helpers";
 import { transformSync } from "amaro";
@@ -140,9 +140,8 @@ export const nodeSourceCoverage = (patterns: readonly RegExp[]): Plugin => {
   };
 };
 
-// The e2e and compatibility projects' workers (e2e's `isolate: true`: a process per feature file,
-// the native memory its Vitests leave behind given back as it ends; cck's `isolate: false`): each
-// keeps a nested Vitest while consecutive scenarios share a mode and a config
+// The e2e project's workers (`isolate: true`: a process per feature file, the native memory its
+// Vitests leave behind given back as it ends): each keeps a nested Vitest while consecutive scenarios share a mode and a config
 // (`e2e/features/support/harness.ts`), one scenario's at a time. A worker drives
 // more than its own process (a nested Vitest's pages in the run's Chromium, Storybook's builds and
 // dev servers, Rolldown's threads): too many overload a machine (workers fail to start, imports

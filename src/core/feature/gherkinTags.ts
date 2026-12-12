@@ -4,9 +4,8 @@
 // with `)`. A tag is a plain one (`@smoke`), `@tag(<name>)` (the tag `<name>` exactly as written:
 // Storybook's `dev`, or `@smoke`), or `@tag(!<name>)`, which takes `<name>` away from the tags before
 // it. Every name checked by Vitest's rules (`./tagNames.ts`): a `!` only as `@tag(!…)`'s first
-// character (the user's calls, 2026-12-02); a `@tag(` that isn't closed, or names nothing, Vitest's
-// message for the text as written (it has `(`: the user's call 2026-12-03, no message of the
-// plugin's own). A pickle's tags combined in Gherkin's order (its
+// character; a `@tag(` that isn't closed, or names nothing, Vitest's message for the text as
+// written (it has `(`: no message of the plugin's own). A pickle's tags combined in Gherkin's order (its
 // feature's, its rule's, its scenario's, its examples'): a removal takes the tag away, a later one
 // puts it back; a removal is never a tag of its own. The pickles get the combined tags, so every
 // hook, test and filter sees the same; the document keeps the text as written, and a pickle's tags

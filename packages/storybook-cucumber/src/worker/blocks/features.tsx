@@ -2,8 +2,8 @@
 // `parameters.fileName`), a heading (its `title`, as Storybook's `<Stories />` takes its own: a
 // string a `<Heading>`, an element drawn as it is; "Behavior" unless given, none for a falsy one,
 // `false` or `""`) then each feature's Gherkin as written, in their paths' order, highlighted
-// (`./gherkin.ts`); nothing if none runs on it. A feature whose plan failed isn't
-// there (the map's, `../../core/project.ts`; the user's call 2026-12-11). In `storybook dev` it
+// (`./gherkin.ts`); nothing if none runs on it. A feature whose plan failed isn't there (the
+// map's, `../../core/project.ts`). In `storybook dev` it
 // follows the features as they're saved, without a reload (`../preview/features.ts`'
 // `onFeaturesChange`, React's `useSyncExternalStore`). Storybook's preview only.
 import { Heading, Source, useOf } from "@storybook/addon-docs/blocks";

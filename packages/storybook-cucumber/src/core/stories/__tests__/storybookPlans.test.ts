@@ -368,6 +368,28 @@ test("a feature's stories file: out of date as that file is deleted, and as it's
   });
 });
 
+test("a feature naming a stories file that isn't there yet: out of date as that file is created, planned on it then", async () => {
+  const id = file(
+    "later/Flow.feature",
+    linked("Flow", "./parts/Page.stories.ts"),
+  );
+  const storiesFile = slash(path.join(root, "later/parts/Page.stories.ts"));
+  const { storybook, fileChanged } = project();
+  const missing = await storybook.storybookPlanOf(id);
+  expect("error" in missing && textOf(missing.error)).toContain(
+    "doesn't exist",
+  );
+  // Linked to the file it names: the file's event concerns it.
+  expect(storybook.links.featuresOf(storiesFile)).toEqual([id]);
+  stories("later/parts/Page.stories.ts", ["A"]);
+  expect((await fileChanged("add", storiesFile)).staleFeatures).toEqual([id]);
+  expect(await storybook.storybookPlanOf(id)).toMatchObject({
+    uri: "later/Flow.feature",
+  });
+  // Saved again as it is: nothing.
+  expect(await fileChanged("change", storiesFile)).toEqual(nothing);
+});
+
 test("a touch changes nothing: a stories file's event with its text as read, and a feature's with its text as read", async () => {
   const id = file("echo/Card.feature", linked("Card", "./Card.stories.ts"));
   const storiesFile = stories("echo/Card.stories.ts", ["A"]);

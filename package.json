@@ -21,9 +21,6 @@
     "plugin",
     "vite-plugin"
   ],
-  "imports": {
-    "#cucumber": "@cucumber/cucumber"
-  },
   "exports": {
     ".": {
       "import": "./src/index.ts"
@@ -45,23 +42,23 @@
     "exports": {
       ".": {
         "types": "./dist/index.d.mts",
-        "import": "./dist/index.mjs"
+        "default": "./dist/index.mjs"
       },
       "./config": {
         "types": "./dist/config.d.mts",
-        "import": "./dist/config.mjs"
+        "default": "./dist/config.mjs"
       },
       "./internal/core": {
         "types": "./dist/core/internal.d.mts",
-        "import": "./dist/core/internal.mjs"
+        "default": "./dist/core/internal.mjs"
       },
       "./internal/worker": {
         "types": "./dist/worker/internal.d.mts",
-        "import": "./dist/worker/internal.mjs"
+        "default": "./dist/worker/internal.mjs"
       },
       "./internal/platform": {
         "types": "./dist/worker/platform/internal.d.mts",
-        "import": "./dist/worker/platform/internal.mjs"
+        "default": "./dist/worker/platform/internal.mjs"
       }
     }
   },
@@ -127,7 +124,6 @@
     "@cucumber/tag-expressions": "^11.2.0",
     "@vitest/utils": "catalog:",
     "magic-string": "^1.4.5",
-    "tinyglobby": "^0.2.17",
-    "uuid": "^14.0.3"
+    "tinyglobby": "^0.2.17"
   }
 }

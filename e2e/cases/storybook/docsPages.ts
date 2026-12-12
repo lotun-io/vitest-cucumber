@@ -5,7 +5,7 @@ import { project } from "./_meta.ts";
 
 export default testCase({
   name: "a docs page whose template has `<Features />` shows its stories file's features, in their paths' order, highlighted as the parser read them, in the project's dialect, under the block's title (\"Behavior\" unless given, a string a heading, an element as it is, none for a falsy one)",
-  modes: ["storybook-build", "storybook-dev"],
+  modes: ["storybook-ui-build", "storybook-ui-dev"],
   config: docsPages,
   files: project({
     "features/button.feature": `

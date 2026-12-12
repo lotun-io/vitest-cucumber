@@ -6,11 +6,13 @@
 // placeholder's path: a file in `node_modules`, Vite would serve it with its dependencies' version
 // (`?v=`) as `immutable`, and the browser keep it across reloads and restarts (a list of support
 // files gone stale); its own id is served `no-cache`. Main only.
-import { importSupportCode } from "@lotun/vitest-cucumber/internal/core";
+import {
+  importSupportCode,
+  stringify,
+} from "@lotun/vitest-cucumber/internal/core";
 import type { FeatureRun } from "@lotun/vitest-cucumber/internal/platform";
 import { slash } from "../../utils/slash.ts";
 import { ownModule } from "../utils/ownModule.ts";
-import { stringify } from "../utils/stringify.ts";
 
 /** The placeholder's path, as Vite writes ids (`/`, on Windows too). */
 const supportPlaceholder = slash(ownModule("worker/preview/support"));

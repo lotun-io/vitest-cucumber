@@ -4,7 +4,7 @@
 // run time: nothing is written into any feature file for it. The scenario's case is found by its
 // file (`e2e/features/<mode>/<topic>.feature`, or `<mode>/config/<config>.feature` with scenarios
 // named `<topic>: <case>`: `../../utils/generate.ts`) and its scenario's name as written (an
-// Outline's, not its rows').
+// Outline's, not its rows'), in its topic's folder alone (the only one read).
 import type { GherkinDocument, Pickle } from "@cucumber/messages";
 import path from "node:path";
 import {
@@ -13,13 +13,13 @@ import {
   type Mode,
   modes,
 } from "../../utils/cases.ts";
-import { loadTopics } from "../../utils/topics.ts";
+import { loadTopic } from "../../utils/topics.ts";
 
 const repository = path.resolve(import.meta.dirname, "../../..");
 const features = path.join(repository, "e2e/features");
 
-/** The topics, read once per worker. */
-let topics: ReturnType<typeof loadTopics> | undefined;
+/** The topics read so far, by name: each once per worker. */
+const topics = new Map<string, ReturnType<typeof loadTopic>>();
 
 /** The name of `pickle`'s scenario in `document`, as written (an Outline's with its `<…>`). */
 const scenarioNameOf = (document: GherkinDocument, pickle: Pickle) => {
@@ -49,10 +49,18 @@ export const defaultLinksOf = async (
     rest[0] === "config"
       ? [name.slice(0, name.indexOf(": ")), name.slice(name.indexOf(": ") + 2)]
       : [path.basename(rest[0] ?? "", ".feature"), name];
-  topics ??= loadTopics();
-  const topic = (await topics).find(({ name: each }) => each === topicName);
-  const testCase = topic?.cases.find(({ name: each }) => each === caseName);
-  if (!topic || !testCase) {
+  const read =
+    topics.get(topicName) ??
+    loadTopic(topicName).catch((error: unknown) => {
+      throw new Error(
+        `no topic e2e/cases/${topicName}/ for ${pickle.uri} ("${name}")`,
+        { cause: error },
+      );
+    });
+  topics.set(topicName, read);
+  const topic = await read;
+  const testCase = topic.cases.find(({ name: each }) => each === caseName);
+  if (!testCase) {
     throw new Error(
       `no case "${caseName}" of e2e/cases/${topicName}/ for ${pickle.uri}`,
     );

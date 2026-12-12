@@ -155,7 +155,7 @@ a copy.
 ## Hooks
 
 `Before` and `After` run around each scenario, `BeforeStep` and `AfterStep` around each step, with
-the scenario's World as [an arrow function's `world`](#world-in-an-arrow-function) (or as a `function`'s `this`).
+the scenario's World as their first argument (Cucumber's own code gets it as `this`).
 With `tags`, a Cucumber [tag expression](https://cucumber.io/docs/cucumber/api/#tag-expressions),
 only for the scenarios that match:
 

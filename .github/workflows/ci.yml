@@ -58,7 +58,16 @@ jobs:
       # Cached: only Linux's system packages (macOS and Windows need none).
       - if: steps.browsers.outputs.cache-hit == 'true' && runner.os == 'Linux'
         run: pnpm exec playwright install-deps
-      # The whole suite, as locally: every project, the e2e and compatibility ones too, with the
+      # Native cucumber's runs of the compatibility kit's samples (`cck`): 45 processes without
+      # them. Their folder is named by the cucumber and kit versions, so an older cache is
+      # harmless: a new version writes a folder of its own, saved under the new key.
+      - uses: actions/cache@v6
+        with:
+          path: packages/cucumber-runtime/tmp/cck
+          key: cck-${{ runner.os }}-node${{ matrix.node-version }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            cck-${{ runner.os }}-node${{ matrix.node-version }}-
+      # The whole suite, as locally: every project, e2e and the compatibility kit (`cck`) too, with the
       # coverage and its thresholds. Their workers: `vitest.utils.ts`'s `e2eMaxWorkers` (half the
       # CPU threads, capped by free memory: 1 or 2 on these runners).
       - run: pnpm test

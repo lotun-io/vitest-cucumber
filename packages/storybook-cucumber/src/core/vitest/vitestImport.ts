@@ -5,7 +5,7 @@
 // Its import of Vitest (`import { test as _test, expect as _expect } from "vitest"`) is taken from
 // the feature module's `vitest` instead (Vitest's exports with `cucumberTests`'s `test`, which
 // collects each scenario's story test instead of declaring it: `../stories/featureRuntimeModule.ts`,
-// `../../../worker/storybook/vitest/cucumberTests.ts`), destructured into the addon's names (`const { test:
+// `../../worker/vitest/cucumberTests.ts`), destructured into the addon's names (`const { test:
 // _test, expect: _expect } = __cucumberVitest`): the feature's own calls, written before the
 // addon's (`describe`, `storyTest`), are its tests, each running the story test collected for its
 // line. A destructured `_test` is also no test to Vitest's static collection (`vitest list`
@@ -16,14 +16,14 @@
 //
 // The module's code is put below the feature file's last line (as many empty lines before it as
 // the feature has). An error's first frame is its step's line in the feature file
-// (`../../../worker/platform/errors/stacks.ts`), which here is the test file itself: Vitest's page
+// (the plugin's `worker/errors/stacks.ts`), which here is the test file itself: Vitest's page
 // takes it for a place in this module and maps it. A feature module in node and browser mode has
 // nothing on a step's line, so the frame stays; the addon prints the module again, its lines
 // its own, and a step's line could be a mapped call's (the scenario's line printed for its
 // step). Past the feature's last line no step has one.
+import { stringify } from "@lotun/vitest-cucumber/internal/core";
 import MagicString from "magic-string";
 import { locatedError } from "../utils/errors.ts";
-import { stringify } from "../utils/stringify.ts";
 
 /** A named import from "vitest": its specifiers. */
 const vitestImport = /import\s*\{([^}]*)\}\s*from\s*["']vitest["'];?/g;

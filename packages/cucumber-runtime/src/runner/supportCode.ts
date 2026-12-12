@@ -1,23 +1,29 @@
-// The support code, built from its calls (`Given`, `Before`, …, as a host's support code made them:
-// each one's method, its arguments and where it was made), read as cucumber 13.3.0's builder reads them (`lib/support_code_library_builder/index.ts`),
-// with its validation (`./validateArguments.ts`). Steps, `Before`/`After`, `BeforeAll`/`AfterAll`
-// and parameter types go to the plugin's port of the builder of cucumber's composition library,
-// `@cucumber/core` (`./supportCodeBuilder.ts`: a definition cucumber refuses as it builds is that
-// definition's error, made the runtime's at its call here). A refused call is the user's error at
-// the call (`userError`: its frames the call's recorded stack; cucumber's own error, a definition
-// it refuses, the cause, without its frames). What core doesn't have stays here, for
-// the runtime (`./runner.ts`,
-// `./testCaseRunner.ts`): `BeforeStep` and `AfterStep`, each definition's timeout and wrapper options,
-// the definition function wrapper (`setDefinitionFunctionWrapper`'s, the last call's: applied to every
-// `"@cucumber/cucumber"` definition, before or after it, as cucumber applies it as it finalizes; never to a
-// `"@lotun/vitest-cucumber"` one), how its code is
-// called (its call's `convention`: a `"@lotun/vitest-cucumber"` parameter type's transformer given the World first
-// here), a `"@cucumber/cucumber"` step's data table class (its call's `DataTable`), the World: a `world`
-// call's function, and the run's context: a `context` call's function (both the plugin's
-// `defineSupport`'s; none, `undefined`). The World is never a class: `setWorldConstructor` isn't
-// supported, nor is `setDefaultTimeout` (the default timeout is the host's) or
-// `setParallelCanAssign`, each refused here. Each call's location is the host's
-// (`SupportCall["location"]`).
+// The support code, built from its calls (`Given`, `Before`, …, as a host's support code made
+// them: each one's method, its arguments and where it was made), read as cucumber 13.3.0's builder
+// reads them (`lib/support_code_library_builder/index.ts`), with its validation
+// (`./validateArguments.ts`).
+//
+// Steps, `Before`/`After`, `BeforeAll`/`AfterAll` and parameter types go to the plugin's port of
+// the builder of cucumber's composition library, `@cucumber/core` (`./supportCodeBuilder.ts`: a
+// definition cucumber refuses as it builds is that definition's error, made the runtime's at its
+// call here). A refused call is the user's error at the call (`userError`: its frames the call's
+// recorded stack; cucumber's own error, a definition it refuses, the cause, without its frames).
+//
+// What core doesn't have stays here, for the runtime (`./runner.ts`, `./testCaseRunner.ts`):
+// - `BeforeStep` and `AfterStep`;
+// - each definition's timeout and wrapper options;
+// - the definition function wrapper (`setDefinitionFunctionWrapper`'s, the last call's: applied to
+//   every `"@cucumber/cucumber"` definition, before or after it, as cucumber applies it as it
+//   finalizes; never to a `"@lotun/vitest-cucumber"` one);
+// - how its code is called (its call's `convention`: a `"@lotun/vitest-cucumber"` parameter type's
+//   transformer given the World first, without `this`, here);
+// - a `"@cucumber/cucumber"` step's data table class (its call's `DataTable`);
+// - the World, a `world` call's function, and the run's context, a `context` call's function (both
+//   the plugin's `defineSupport`'s; none, `undefined`).
+//
+// The World is never a class: `setWorldConstructor` isn't supported, nor is `setDefaultTimeout`
+// (the default timeout is the host's) or `setParallelCanAssign`, each refused here. Each call's
+// location is the host's (`SupportCall["location"]`).
 import { IdGenerator, type SourceReference } from "@cucumber/messages";
 import { parse } from "@cucumber/tag-expressions";
 import type {
@@ -31,7 +37,12 @@ import type {
   TagCompiler,
   WorldFactory,
 } from "../types/supportCode.ts";
-import { RuntimeError, runtimeErrorKind, userError } from "../utils/errors.ts";
+import {
+  RuntimeError,
+  runtimeErrorKind,
+  stackAtCall,
+  userError,
+} from "../utils/errors.ts";
 import type { HostParameterType } from "./parameterTypes.ts";
 import { createQuery } from "./query.ts";
 import {
@@ -105,7 +116,8 @@ const tagsOf = (tags: string, call: Call, compileTags: TagCompiler) => {
 
 /**
  * A parameter type's transformer as cucumber calls it (`this` the World, then the match's groups):
- * a `"@lotun/vitest-cucumber"` call's function given the World first too; anything else as it is.
+ * a `"@lotun/vitest-cucumber"` call's function given the World first instead, no `this`; anything
+ * else as it is.
  */
 const transformerOf = (
   transformer: unknown,
@@ -117,7 +129,7 @@ const transformerOf = (
   ) {
     const code = transformer as Code;
     return function (this: unknown, ...match: string[]) {
-      return code.call(this, this, ...match);
+      return code.call(undefined, this, ...match);
     };
   }
   return transformer as ((...match: string[]) => unknown) | undefined;
@@ -330,18 +342,15 @@ export const buildSupportCode = (
       }
     } catch (error) {
       // Anything else thrown at the call (not the runtime's own errors, which say where): the
-      // call's frames, as node mode has it (its first line, the stack's own `Error`, replaced by
-      // the error's).
+      // call's frames, as node mode has it (a V8 stack's first line, its own `Error`, replaced by
+      // the error's; a Firefox or Safari one has none: `stackAtCall`).
       if (
         runtimeErrorKind(error) === undefined &&
         error instanceof Error &&
         error.stack &&
         stack
       ) {
-        error.stack = [
-          `${error.name}: ${error.message}`,
-          ...stack.split("\n").slice(1),
-        ].join("\n");
+        error.stack = stackAtCall(`${error.name}: ${error.message}`, stack);
       }
       throw error;
     }

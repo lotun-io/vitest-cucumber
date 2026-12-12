@@ -15,6 +15,7 @@
 // out of date are rerun. Main only.
 import {
   createPlugin,
+  isFeatureFile,
   type FeatureSuite,
   type FeatureTest,
   type PluginExtension,
@@ -37,7 +38,6 @@ import { previewTagsOf } from "../stories/previewTags.ts";
 import { autoTitleOfStorybook } from "../stories/storiesTitle.ts";
 import { createStorybookPlans } from "../stories/storybookPlans.ts";
 import { declaredTagsOf, storybookTags } from "../stories/storybookTags.ts";
-import { isFeatureFile } from "../utils/featureFile.ts";
 import { ownRoot } from "../utils/ownModule.ts";
 import { vitestFromFeature } from "./vitestImport.ts";
 

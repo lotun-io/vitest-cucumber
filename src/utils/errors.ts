@@ -10,7 +10,7 @@
 // (`placeError`: two places are never one stack); a reason someone else wrote a `cause`.
 // The runtime's errors get the prefix where a worker or page receives them
 // (`../worker/errors/shownError.ts`: the runtime throws only where the support code runs). The messages' standard:
-// `notes/design.md`, "Error messages". Anywhere.
+// `notes/rewrite.md`, "Error messages". Anywhere.
 import { framesOf } from "./stackFrames.ts";
 
 /** The plugin's package: an error's owner unless it says another. */

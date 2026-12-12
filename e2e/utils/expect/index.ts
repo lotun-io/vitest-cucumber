@@ -6,17 +6,20 @@
 //   expect: [
 //     expect.vitest(expect.tests({ … }), expect.written("log.txt", `…`)),
 //     expect.storybook.ui(expect.stories({ … })),
-//     expect.storybook.build(expect.buildFailed("…")),
+//     expect.storybook.ui.build(expect.buildFailed("…")),
+//     expect.all(expect.written("log.txt", `…`)),
 //   ]
 //
-// `expect.vitest`: every mode Vitest runs (node mode, browser mode, story tests); `expect.storybook`
-// Storybook's own UI: `.ui` all its modes, `.build` `storybook build`'s alone, `.dev` `storybook
-// dev`'s alone. A group takes only the checks of what its modes have (`Check`'s `reads`): Vitest's
+// `expect.vitest`: every mode Vitest runs (node mode, browser mode, story tests);
+// `expect.storybook.ui` Storybook's own UI, all its modes: `.ui.build` `storybook build`'s alone,
+// `.ui.dev` `storybook dev`'s alone. A group takes only the checks of what its modes have (`Check`'s `reads`): Vitest's
 // results and output, Storybook's stories, a failed build's output, a dev server's failed index; a
-// project's file (`written`) and a skip (`skipped`) in any.
+// project's file (`written`) and a skip (`skipped`) in any. `expect.all`: every mode, for what any
+// host leaves (a file the run wrote), so a case writes it once.
 import type { E2ESupport } from "../../features/support/world.ts";
 import {
   type Check,
+  modes as everyMode,
   type Group,
   type Mode,
   type Reads,
@@ -30,7 +33,7 @@ import { defineFileError, fileError } from "./fileError.ts";
 import { defineIndexFailed, indexFailed } from "./indexFailed.ts";
 import { defineListed, listed } from "./listed.ts";
 import { defineOutput, output, outputWithout } from "./output.ts";
-import { defineSkipped, skipped } from "./skipped.ts";
+import { skipped } from "./skipped.ts";
 import { defineStarted, startError } from "./started.ts";
 import { defineStories, stories } from "./stories.ts";
 import { defineStoryConsole, storyConsole } from "./storyConsole.ts";
@@ -65,15 +68,18 @@ export const expect = {
   indexFailed,
   written,
   skipped,
+  /** Every mode: what any host leaves (a project's file). */
+  all: group<"any">(everyMode),
   /** Every mode Vitest runs: node mode, browser mode, story tests. */
   vitest: group<"vitest" | "any">(vitestModes),
   storybook: {
-    /** Every mode of Storybook's own UI (`storybook build`, `storybook dev`). */
-    ui: group<"storybook" | "any">(storybookUIModes),
-    /** `storybook build` alone (its places the built assets', a failed build). */
-    build: group<"storybook" | "build" | "any">(["storybook-build"]),
-    /** `storybook dev` alone (its places the served modules', a failed index). */
-    dev: group<"storybook" | "index" | "any">(["storybook-dev"]),
+    /** Every mode of Storybook's own UI (`storybook build`, `storybook dev`), or one of them alone. */
+    ui: Object.assign(group<"storybook" | "any">(storybookUIModes), {
+      /** `storybook build` alone (its places the built assets', a failed build). */
+      build: group<"storybook" | "build" | "any">(["storybook-ui-build"]),
+      /** `storybook dev` alone (its places the served modules', a failed index). */
+      dev: group<"storybook" | "index" | "any">(["storybook-ui-dev"]),
+    }),
   },
 };
 
@@ -92,5 +98,4 @@ export const defineChecks = (api: E2ESupport) => {
   defineDocs(api);
   defineBuildFailed(api);
   defineIndexFailed(api);
-  defineSkipped(api);
 };

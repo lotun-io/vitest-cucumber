@@ -385,3 +385,30 @@ test("a play superseded as its step's code runs: the code's own run awaited, not
   await playingSecond;
   expect(code).toHaveBeenCalledTimes(1);
 });
+
+test("a play superseded as it waits for the one playing (a second update mid-play): it never runs, the newest runs once the one playing ended", async () => {
+  const ran: string[] = [];
+  let end: () => void = () => undefined;
+  const playingFirst = runStory(
+    {},
+    () =>
+      new Promise<void>((resolve) => {
+        ran.push("first");
+        end = resolve;
+      }),
+  );
+  await vi.waitFor(() => expect(ran).toEqual(["first"]));
+  const waiting = runStory({}, () => {
+    ran.push("second");
+    return Promise.resolve();
+  });
+  const newest: StoryContextLike = {};
+  const playingNewest = runStory(newest, () => {
+    ran.push(currentStory() === newest ? "newest" : "another's");
+    return Promise.resolve();
+  });
+  end();
+  await Promise.all([playingFirst, waiting, playingNewest]);
+  expect(ran).toEqual(["first", "newest"]);
+  expect(currentStory()).toBeUndefined();
+});

@@ -41,7 +41,7 @@ Caused by:
  ❯ features/requests.feature:9:3
 `),
     ),
-    expect.storybook.build(expect.buildFailed(error)),
-    expect.storybook.dev(expect.indexFailed(error)),
+    expect.storybook.ui.build(expect.buildFailed(error)),
+    expect.storybook.ui.dev(expect.indexFailed(error)),
   ],
 });

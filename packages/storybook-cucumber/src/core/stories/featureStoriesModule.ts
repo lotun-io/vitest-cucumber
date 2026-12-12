@@ -10,9 +10,9 @@ import type {
 } from "@lotun/vitest-cucumber/internal/core";
 import {
   importSupportCode,
+  stringify,
   treeCalls,
 } from "@lotun/vitest-cucumber/internal/core";
-import { stringify } from "../utils/stringify.ts";
 import { featureModuleOf } from "./featureRuntimeModule.ts";
 import { brokenFeatureStories } from "./featureStories.ts";
 import { storybookTags } from "./storybookTags.ts";

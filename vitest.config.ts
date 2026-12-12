@@ -1,7 +1,7 @@
 import { cucumber } from "@lotun/vitest-cucumber/config";
 import { playwright } from "@vitest/browser-playwright";
+import path from "node:path";
 import { defineConfig } from "vitest/config";
-import { E2ESequencer } from "./e2e/utils/sequencer.ts";
 import {
   allocatorEnv,
   e2eMaxWorkers,
@@ -24,9 +24,6 @@ export default defineConfig({
   },
   test: {
     reporters: ["default"],
-    // The e2e project's order (Vitest takes a sequencer from the root config only): by mode and
-    // config (`e2e/utils/sequencer.ts`); the unit tests' files after them, by path.
-    sequence: { sequencer: E2ESequencer },
     environment: "node",
     // The workers' allocators return freed memory at once (see `./vitest.utils.ts`).
     env: allocatorEnv,
@@ -44,10 +41,15 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reportsDirectory: "coverage",
-      include: ["src/**/*.ts", "packages/storybook-cucumber/src/**/*.ts"],
+      include: [
+        "src/**/*.ts",
+        "packages/storybook-cucumber/src/**/*.ts",
+        "packages/cucumber-runtime/src/**/*.ts",
+      ],
       exclude: [
         "src/**/__*__/**",
         "packages/storybook-cucumber/src/**/__*__/**",
+        "packages/cucumber-runtime/src/**/__*__/**",
       ],
       ...(!isPartialRun && {
         thresholds: {
@@ -70,9 +72,38 @@ export default defineConfig({
             "src/**/__tests__/**/*.test.ts",
             "e2e/**/__tests__/**/*.test.ts",
             "packages/storybook-cucumber/src/**/__tests__/**/*.test.ts",
+            "packages/cucumber-runtime/src/**/__tests__/**/*.test.ts",
           ],
           // What the plugin provides its workers (here none runs it).
           globalSetup: ["src/__tests__/provide.ts"],
+        },
+      },
+      {
+        // Cucumber's compatibility kit on the runtime (`packages/cucumber-runtime/cck/`): plain
+        // tests, the plugin not involved. The kit's samples import its reference implementation,
+        // `@cucumber/fake-cucumber`: the kit's recorder instead (`cck/fakeCucumber.ts`). The
+        // samples are a package's files: inlined, Vite transforms them, so the alias applies (Node
+        // would load them itself). With `unit`, in the first group.
+        resolve: {
+          alias: [
+            {
+              find: /^@cucumber\/fake-cucumber$/,
+              replacement: path.resolve(
+                import.meta.dirname,
+                "packages/cucumber-runtime/cck/fakeCucumber.ts",
+              ),
+            },
+          ],
+        },
+        test: {
+          name: "cck",
+          sequence: {
+            groupOrder: 1,
+          },
+          include: ["packages/cucumber-runtime/cck/**/*.test.ts"],
+          server: { deps: { inline: [/@cucumber\/compatibility-kit/] } },
+          // A native cucumber run is a process, about a second a sample, until it's cached.
+          testTimeout: 30_000,
         },
       },
       {
@@ -80,7 +111,7 @@ export default defineConfig({
         test: {
           name: "node",
           sequence: {
-            groupOrder: 1,
+            groupOrder: 2,
           },
           include: ["features/**/*.feature"],
           // `features/fail/` fails on purpose (the failures to look at): left out unless the command
@@ -94,7 +125,7 @@ export default defineConfig({
         test: {
           name: "browser",
           sequence: {
-            groupOrder: 2,
+            groupOrder: 3,
           },
           include: ["features/**/*.feature"],
           exclude: failFeaturesSkipped ? ["features/fail/**"] : undefined,
@@ -118,13 +149,13 @@ export default defineConfig({
         test: {
           name: "storybook",
           sequence: {
-            groupOrder: 3,
+            groupOrder: 4,
           },
         },
       },
       {
         // The e2e cases (`e2e/cases/`), run by their generated feature files (`e2e/features/<mode>/`,
-        // `pnpm e2e:generate`), ordered by mode and config (the root's sequencer), in parallel
+        // `pnpm e2e:generate`), in Vitest's own order (a failed file first, then the longest), in parallel
         // (`e2eMaxWorkers`: a nested Vitest open per worker, in the worker's folders,
         // `e2e/features/support/harness.ts`). Each file in a process of its own (`isolate`,
         // Vitest's default; the user's call 2026-12-03, replacing `isolate: false`): its nested
@@ -139,7 +170,7 @@ export default defineConfig({
         test: {
           name: "e2e",
           sequence: {
-            groupOrder: 4,
+            groupOrder: 5,
           },
           include: ["e2e/features/**/*.feature"],
           // A browser server per engine for the run, every nested browser mode Vitest's.
@@ -148,8 +179,11 @@ export default defineConfig({
           // A case's run starts a nested Vitest (its Vite server, its workers).
           testTimeout: 90_000,
           hookTimeout: 90_000,
-          // Collects the garbage after each nested Vitest closes (`e2e/features/support/harness.ts`): the
-          // native memory its objects hold goes back then, not as V8 gets round to it.
+          // Lets the harness collect the garbage as it closes a nested Vitest
+          // (`e2e/features/support/harness.ts`' `collectGarbage`, which does nothing without it):
+          // the native memory its objects hold goes back then, not as V8 gets round to it. It
+          // counts where a file's process opens more than one Vitest (a watch case has its own);
+          // a file's last Vitest's memory goes back with its process.
           execArgv: ["--expose-gc"],
         },
       },

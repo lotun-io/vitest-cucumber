@@ -1,10 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { feature, steps } from "./_meta.ts";
+import { expectModule, feature, steps } from "./_meta.ts";
 
 export default testCase({
   name: "a step's error has the user's frames, none of the plugin's or its runtime's",
   files: {
+    "features/support/expect.ts": expectModule,
     "features/steps/steps.ts": steps,
     "features/errors.feature": feature,
   },
@@ -17,10 +18,10 @@ export default testCase({
       expect.outputWithout("cucumber-runtime/"),
       expect.outputWithout("src/worker/"),
     ),
-    expect.storybook.build(
+    expect.storybook.ui.build(
       expect.skipped("a static build's frames are its built assets'"),
     ),
-    expect.storybook.dev(
+    expect.storybook.ui.dev(
       expect.skipped(
         "an error's frames are Vitest's output, a story shows its message",
       ),

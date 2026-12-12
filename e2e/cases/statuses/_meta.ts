@@ -1,9 +1,18 @@
-import { meta, withExpect } from "../../utils/cases.ts";
+import { meta } from "../../utils/cases.ts";
+import { expectModule } from "../expectModule.ts";
+
+export { expectModule };
 
 export default meta({
   description:
     "A scenario's outcome is its Vitest test's state: an undefined or pending step fails it (cucumber's\nstrict), a skipped step skips it.",
-  modes: ["node", "browser", "storybook", "storybook-build", "storybook-dev"],
+  modes: [
+    "node",
+    "browser",
+    "storybook",
+    "storybook-ui-build",
+    "storybook-ui-dev",
+  ],
 });
 
 // The files its cases share: a cart's World and its steps.
@@ -13,8 +22,8 @@ import { defineSupport } from "@lotun/vitest-cucumber";
 export const { Given, When, Then } = defineSupport({ world: () => ({ total: 0 }) });
 `;
 
-export const steps = withExpect(`
-import { expect } from "vitest";
+export const steps = `
+import { expect } from "../support/expect.ts";
 import { Given, Then, When } from "../support/api.ts";
 
 Given("an empty cart", (world) => {
@@ -28,4 +37,4 @@ Then("the cart holds {int} items", (world, total) => {
 });
 Then("it isn't done yet", () => "pending");
 Then("it's skipped", () => "skipped");
-`);
+`;

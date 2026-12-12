@@ -25,7 +25,6 @@ describe("a feature file's story tests, declared on Vitest's own `test` as its s
 
   // The feature's tests, as its stories module writes them: before the addon's.
   tests.storyTest("Adding an item", { tags: [] }, { line: 3, column: 3 });
-  tests.storyTest("Left out by a tag", { tags: [] }, { line: 7, column: 5 });
 
   // The addon's story tests, as its transform writes them after: a scenario's is collected
   // by its line, any other declared as it is.
@@ -38,16 +37,15 @@ describe("a feature file's story tests, declared on Vitest's own `test` as its s
     tests.testStory({ story: plainStory("Plain") }),
   );
 
-  test("each scenario's test ran the story test collected for its line, a scenario with none (Storybook's tag filter) skipped itself, and the addon's other tests ran as they are", ({
+  test("each scenario's test ran the story test collected for its line, and the addon's other tests ran as they are", ({
     task,
   }) => {
-    // The three declared through `cucumberTests`, before this file's own two.
+    // The two declared through `cucumberTests`, before this file's own two.
     const declared = (task.suite?.tasks ?? [])
-      .slice(0, 3)
+      .slice(0, 2)
       .map(({ name, result }) => [name, result?.state]);
     expect(declared).toEqual([
       ["Adding an item", "pass"],
-      ["Left out by a tag", "skip"],
       ["A story of the stories file's own", "pass"],
     ]);
     // A scenario's story test is declared once: as the feature's, not as the addon's too.
@@ -57,11 +55,10 @@ describe("a feature file's story tests, declared on Vitest's own `test` as its s
   test("each scenario's test is at its Gherkin place, the one its call carries", ({
     task,
   }) => {
-    const [adding, leftOut, plain] = task.suite?.tasks ?? [];
+    const [adding, plain] = task.suite?.tasks ?? [];
     expect(adding?.location).toEqual({ line: 3, column: 3 });
-    expect(leftOut?.location).toEqual({ line: 7, column: 5 });
     // The addon's own test: Vitest's place for it, none set here.
-    expect(plain?.location).not.toEqual({ line: 7, column: 5 });
+    expect(plain?.location).not.toEqual({ line: 3, column: 3 });
   });
 });
 
@@ -89,6 +86,24 @@ describe("a scenario's test's options", () => {
       ["Tagged", { tags: ["@smoke"], concurrent: false }],
       ["Slow", { tags: ["@slow"], concurrent: false }],
     ]);
+  });
+
+  test("a scenario with no story test collected (left out by Storybook's tag filter) skips itself, one with its story test doesn't", () => {
+    const { declared, tests } = declare();
+    // What `storyTest` declared for "Plain" (line 3): run by hand, on a context that only records
+    // a skip (a real test skipping itself would be a skipped test of this file's report).
+    const run = declared[0]?.[2] as (context: { skip: () => void }) => unknown;
+    let skips = 0;
+    const context = {
+      skip: () => {
+        skips += 1;
+      },
+    };
+    run(context);
+    expect(skips).toBe(1);
+    tests.test("Plain", tests.testStory({ story: scenarioStory("Plain", 3) }));
+    run(context);
+    expect(skips).toBe(1);
   });
 
   test("a scenario's story test given to `test` is collected, not declared; anything else is declared as it is", () => {

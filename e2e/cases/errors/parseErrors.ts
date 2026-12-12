@@ -1,10 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { steps } from "./_meta.ts";
+import { expectModule, steps } from "./_meta.ts";
 
 export default testCase({
   name: "a feature file that doesn't parse is its error, a list without a frame, each parse error a member at its place",
   files: {
+    "features/support/expect.ts": expectModule,
     "features/steps/steps.ts": steps,
     "features/broken.feature": `
 Feature: Broken
@@ -34,7 +35,7 @@ Feature: Broken
       ),
       expect.outputWithout("❯ features/broken.feature:1"),
     ),
-    expect.storybook.build(
+    expect.storybook.ui.build(
       expect.buildFailed(
         [
           "[@lotun/vitest-cucumber] features/broken.feature can't be parsed",
@@ -45,7 +46,7 @@ Feature: Broken
         ].join("\n"),
       ),
     ),
-    expect.storybook.dev(
+    expect.storybook.ui.dev(
       expect.indexFailed(
         [
           "[@lotun/vitest-cucumber] features/broken.feature can't be parsed",

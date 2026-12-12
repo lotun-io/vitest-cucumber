@@ -82,8 +82,8 @@ const createProject = (options: PresetOptions) => {
     /**
      * Each stories file's feature files (`./preset/featuresModule.ts`), by their import paths (as
      * Storybook's index writes them: a docs page's `parameters.fileName`, `./preset/importPath.ts`):
-     * the feature files asked for so far that name a stories file, but those whose plan fails (the
-     * user's call 2026-12-11: a broken feature on no docs page), each file's features in their paths'
+     * the feature files asked for so far that name a stories file, but those whose plan fails (a
+     * broken feature is on no docs page), each file's features in their paths'
      * order, each with the text it was planned from and its highlights (`./stories/gherkinTokens.ts`).
      */
     featuresMap: createFeaturesMap(async () => {

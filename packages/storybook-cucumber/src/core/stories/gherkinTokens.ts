@@ -1,16 +1,14 @@
 // A feature's highlights, as the Cucumber VS Code extension's language server classifies it: a port
 // of `@cucumber/language-service`'s `getGherkinSemanticTokens` (2.1.0,
 // `src/service/getGherkinSemanticTokens.ts`, MIT), not a dependency (22 MB of tree-sitter grammars
-// the function doesn't use, and its own Gherkin; the user's call 2026-12-07). Changed on purpose: it
-// takes the document the plan parsed (the project's `language`: every dialect's keywords as the
-// parser read them; the original parses again, English unless the file says otherwise, and keeps
-// what parsed of a broken file); it gives each token's line and column, not LSP's relative
-// encoding; its walk is its own (the original's is `@cucumber/gherkin-utils`' `walkGherkinDocument`);
-// and it marks no step parameters yet (the user's call 2026-12-11: main has no step definitions'
-// expressions; the page may add them later from the support code it has loaded). Compared with the
-// original (`tmp/docs-spike/compare.ts`): 146 feature files, 20,405 tokens, identical (2026-12-07,
-// with expressions); this file, 176 feature files, 29,257 tokens, identical (2026-12-11, no
-// expressions on either side). Main only.
+// the function doesn't use, and its own Gherkin). Changed on purpose:
+// - it takes the document the plan parsed (the project's `language`: every dialect's keywords as
+//   the parser read them; the original parses again, English unless the file says otherwise, and
+//   keeps what parsed of a broken file);
+// - it gives each token's line and column, not LSP's relative encoding;
+// - its walk is its own (the original's is `@cucumber/gherkin-utils`' `walkGherkinDocument`);
+// - it marks no step parameters (main has no step definitions' expressions).
+// Its tokens are the original's on the same files (the comparison: `notes/packages.md`). Main only.
 import type {
   Background,
   DocString,
@@ -84,12 +82,16 @@ export const gherkinTokens = (
         "type",
       );
     }
-    // The lines after the opening delimiter, the closing one with them (0-based, from its 1-based line).
-    const last = doc.location.line + doc.content.split(/\r?\n/).length;
-    for (let line = doc.location.line; line <= last; line += 1) {
+    // The lines after the opening delimiter (0-based, from its 1-based line), down to the closing
+    // one: the first that starts with the delimiter (a content line's is escaped). Not counted
+    // from the content, which is the same text for no line and for an empty one.
+    for (let line = doc.location.line; line < lines.length; line += 1) {
       const text = lines[line] ?? "";
       const indent = text.length - text.trimStart().length;
       token(line, indent, text.slice(indent), "string");
+      if (text.startsWith(doc.delimiter, indent)) {
+        break;
+      }
     }
   };
   const tableRow = (row: TableRow) => {
@@ -175,7 +177,7 @@ export const gherkinTokens = (
 /**
  * Storybook's syntax theme colors these classes as they are (`keyword`, `string`, `variable`,
  * `property`, `comment`); the other two are drawn with a class it colors as an alias
- * (`storybook/theming`'s syntax colors, light and dark: read 2026-12-07).
+ * (`storybook/theming`'s syntax colors, light and dark).
  */
 const classOf: Partial<Record<GherkinTokenType, string>> = {
   type: "type.tag",

@@ -8,9 +8,8 @@
 // `test`: `../vitest/vitestImport.ts`), its `storyTests` gives the stories module the calls its
 // tests are declared with, and its default export the feature's `storyOf`, `metaOf` and `playAt`
 // (`../../worker/feature.ts`). Main only.
-import { isFeatureFile } from "../utils/featureFile.ts";
+import { isFeatureFile, stringify } from "@lotun/vitest-cucumber/internal/core";
 import { ownModule } from "../utils/ownModule.ts";
-import { stringify } from "../utils/stringify.ts";
 
 /**
  * A feature module's import (a virtual module's, one per feature file: each browser module its own

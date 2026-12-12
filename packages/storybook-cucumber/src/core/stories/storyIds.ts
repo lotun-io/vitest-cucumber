@@ -2,8 +2,9 @@
 // (`toId(meta id, storyNameFromExport(export))`, `<meta>--<story>`: case and punctuation dropped)
 // and keeps one story per id (its index the first, its preview the last), so two of a feature's
 // scenarios with one id (the same name, names differing in case or punctuation only, an Outline's
-// rows its name doesn't tell apart) would be one story. Each is an error naming them and the id (the user's call, 2026-11-27: a name to change,
-// not a number added; node and browser mode run them as cucumber does). The ids are made by
+// rows its name doesn't tell apart) would be one story. Each is an error naming them and the id (a
+// name to change, not a number added; node and browser mode run them as cucumber does). The ids
+// are made by
 // Storybook's own functions (`storybook/internal/csf`), as Storybook will make them.
 import type { GherkinDocument, Scenario } from "@cucumber/messages";
 import { exampleName } from "@lotun/vitest-cucumber/internal/core";

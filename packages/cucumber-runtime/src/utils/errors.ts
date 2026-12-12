@@ -40,15 +40,22 @@ export class RuntimeError extends Error {
 const recordedHeader = "Error\n";
 
 /**
- * An error `message` whose frames are a call's recorded `stack`: a V8 stack's under the error's own
- * first line (the recorded one, `Error`, replaced), a Firefox or Safari one's as they are (such a
- * stack has no header, and a header there would be read as a frame); none, no frames (`""`).
+ * A call's recorded `stack` as an error's own, the error's first line `header`: a V8 stack's frames
+ * under it (the recorded first line, `Error`, replaced), a Firefox or Safari one's as they are
+ * (such a stack has no header, and a header there would be read as a frame).
+ */
+export const stackAtCall = (header: string, stack: string) =>
+  stack.startsWith(recordedHeader)
+    ? `${header}\n${stack.slice(recordedHeader.length)}`
+    : stack;
+
+/**
+ * An error `message` whose frames are a call's recorded `stack` (`stackAtCall`); none, no frames
+ * (`""`).
  */
 export const callError = (message: string, stack = "", cause?: unknown) => {
   const error = new Error(message, cause === undefined ? undefined : { cause });
-  error.stack = stack.startsWith(recordedHeader)
-    ? `Error: ${message}\n${stack.slice(recordedHeader.length)}`
-    : stack;
+  error.stack = stackAtCall(`Error: ${message}`, stack);
   return error;
 };
 

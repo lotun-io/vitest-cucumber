@@ -74,7 +74,7 @@ export default defineConfig({
 ```
 
 Each package runs with its own support code, from its own directory. This works with pnpm, npm and
-yarn workspaces, and with `npx vitest --root packages/a`. Each package's config must load as ESM
+yarn workspaces, and with `npx vitest --root packages/a`. Load each package's config as ESM
 (`"type": "module"`).
 
 ## Markdown feature files

@@ -1,10 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { steps } from "./_meta.ts";
+import { expectModule, steps } from "./_meta.ts";
 
 export default testCase({
   name: "of two steps on one definition, the failing one's line is the error's",
   files: {
+    "features/support/expect.ts": expectModule,
     "features/steps/steps.ts": steps,
     "features/totals.feature": `
 Feature: Totals
@@ -22,10 +23,10 @@ Feature: Totals
       expect.output("❯ features/totals.feature:5:5\n"),
       expect.outputWithout("❯ features/totals.feature:4:5\n"),
     ),
-    expect.storybook.build(
+    expect.storybook.ui.build(
       expect.skipped("a static build's frames are its built assets'"),
     ),
-    expect.storybook.dev(
+    expect.storybook.ui.dev(
       expect.skipped(
         "an error's frames are Vitest's output, a story shows its message",
       ),

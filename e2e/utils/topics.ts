@@ -14,8 +14,8 @@ const casesDir = path.join(path.dirname(import.meta.dirname), "cases");
 const defaultOf = async <T>(file: string) =>
   ((await import(pathToFileURL(file).href)) as { default: T }).default;
 
-/** A topic's folder read: its `_meta.ts`, its cases by their files' names. */
-const topicOf = async (name: string): Promise<Topic> => {
+/** The topic named `name`: its folder read, its `_meta.ts`, its cases by their files' names. */
+export const loadTopic = async (name: string): Promise<Topic> => {
   const dir = path.join(casesDir, name);
   if (!camelCase.test(name)) {
     throw new Error(`the topic folder e2e/cases/${name} isn't camelCase`);
@@ -53,7 +53,7 @@ export const loadTopics = async () => {
   for (const entry of entries
     .filter((candidate) => candidate.isDirectory())
     .sort((a, b) => a.name.localeCompare(b.name))) {
-    topics.push(await topicOf(entry.name));
+    topics.push(await loadTopic(entry.name));
   }
   return topics;
 };

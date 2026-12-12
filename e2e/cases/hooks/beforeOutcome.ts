@@ -37,10 +37,7 @@ Feature: Outcome
     },
   ),
   expect: [
-    expect.vitest(
-      expect.tests({ "Outcome > Returning": "<state>" }),
-      expect.written("log.txt", "After <status>"),
-    ),
+    expect.vitest(expect.tests({ "Outcome > Returning": "<state>" })),
     expect.storybook.ui(
       expect.stories({
         "empty-feature-outcome--returning": {
@@ -48,7 +45,7 @@ Feature: Outcome
           steps: ["<storySteps>"],
         },
       }),
-      expect.written("log.txt", "After <status>"),
     ),
+    expect.all(expect.written("log.txt", "After <status>")),
   ],
 });

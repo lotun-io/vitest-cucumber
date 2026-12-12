@@ -59,7 +59,7 @@ Given("a plum", (world) => {
 });`,
       ),
     ),
-    expect.storybook.build(
+    expect.storybook.ui.build(
       expect.stories({
         "empty-feature-order--every-status": {
           status: "failed",
@@ -69,7 +69,7 @@ Given("a plum", (world) => {
         },
       }),
     ),
-    expect.storybook.dev(
+    expect.storybook.ui.dev(
       expect.stories({
         "empty-feature-order--every-status": {
           status: "failed",

@@ -1,6 +1,6 @@
 // The check of `storybook dev`'s index that fails (a broken feature: the indexer throws, Storybook
-// answers `index.json` with its error; `expect.storybook.dev(…)` only, as a build that stops is
-// `expect.storybook.build(…)`'s `buildFailed`): a part of what it answered (`Then storybook dev's
+// answers `index.json` with its error; `expect.storybook.ui.dev(…)` only, as a build that stops is
+// `expect.storybook.ui.build(…)`'s `buildFailed`): a part of what it answered (`Then storybook dev's
 // index fails with:`, a doc string), or a regular expression it matches (`Then storybook dev's index
 // fails matching:`, `/…/flags`). Compared flat, as `./buildFailed.ts` compares a build's output: each
 // run of whitespace one space.

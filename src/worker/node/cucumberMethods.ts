@@ -1,6 +1,5 @@
 // Cucumber's own support code (`cucumberCompatibility("@cucumber/cucumber")`, node mode), recorded by
-// the plugin's own methods: what cucumber's exports become (the user's call 2026-12-11, replacing the
-// stand-in in `require.cache`: `tmp/compat-assign/`, all four pools). The alias module main serves
+// the plugin's own methods: what cucumber's exports become, in every pool. The alias module main serves
 // for `@cucumber/cucumber` re-exports cucumber's CommonJS exports but these
 // (`../../core/plugin/compatibility.ts`), and the plugin's setup file writes these on cucumber's
 // exports object itself (`./compatibilitySetup.ts`), so `require` and a package Node loads get them

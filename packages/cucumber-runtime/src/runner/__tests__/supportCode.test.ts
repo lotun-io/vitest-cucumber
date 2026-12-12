@@ -743,3 +743,37 @@ test("a refused call's error: the user's, its frames the call's recorded stack (
     buildSupportCode([{ method: "Given", args: ["a step", 42] }]),
   ).toThrow(expect.objectContaining({ stack: "" }));
 });
+
+test("anything else thrown at a call (not the runtime's): the error itself, its frames the call's recorded stack, a V8 one under its own first line, a Firefox or Safari one as it is", () => {
+  /** What a `defineParameterType` call without its options throws, its recorded stack `stack`. */
+  const thrownWith = (stack: string) => {
+    try {
+      buildSupportCode(
+        [
+          {
+            method: "defineParameterType",
+            args: [undefined],
+            convention: "@cucumber/cucumber",
+            location: at(3),
+            stack,
+          },
+        ],
+        { newId: IdGenerator.incrementing() },
+      );
+    } catch (error) {
+      return error as Error;
+    }
+    throw new Error("nothing thrown");
+  };
+  const v8 = thrownWith(
+    "Error\n    at features/steps.ts:3:1\n    at features/index.ts:9:1",
+  );
+  expect(v8).toBeInstanceOf(TypeError);
+  expect(runtimeErrorKind(v8)).toBeUndefined();
+  expect(v8.stack).toBe(
+    `TypeError: ${v8.message}\n    at features/steps.ts:3:1\n    at features/index.ts:9:1`,
+  );
+  const firefox =
+    "@http://localhost:63315/features/steps.ts:3:1\n@http://localhost:63315/features/index.ts:9:1";
+  expect(thrownWith(firefox).stack).toBe(firefox);
+});

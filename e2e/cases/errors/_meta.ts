@@ -1,4 +1,7 @@
-import { meta, withExpect } from "../../utils/cases.ts";
+import { meta } from "../../utils/cases.ts";
+import { expectModule } from "../expectModule.ts";
+
+export { expectModule };
 
 export default meta({
   description:
@@ -11,15 +14,15 @@ export default meta({
     "storybook",
     "storybook-firefox",
     "storybook-webkit",
-    "storybook-build",
-    "storybook-dev",
+    "storybook-ui-build",
+    "storybook-ui-dev",
   ],
 });
 
 // The files its cases share: steps that fail (their errors the user's), hooks that fail.
-export const steps = withExpect(`
+export const steps = `
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { expect } from "vitest";
+import { expect } from "../support/expect.ts";
 
 const { Given, Before, After } = defineSupport();
 
@@ -45,7 +48,7 @@ After({ tags: "@failingAfter" }, () => {
   throw new Error("the After hook failed");
 });
 Given("a step that isn't done", () => "pending");
-`);
+`;
 
 export const feature = `
 Feature: Errors

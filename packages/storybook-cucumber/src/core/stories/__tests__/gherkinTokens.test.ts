@@ -71,6 +71,51 @@ test("a feature's tokens: its tags, keywords, comments, a step's placeholders, a
   ]);
 });
 
+test("a doc string's lines end at its closing delimiter: one with no line, one empty line, an escaped delimiter in it, backticks", () => {
+  expect(
+    shown([
+      "Feature: Notes",
+      "  Scenario: Empty",
+      "    Given no line:",
+      '      """',
+      '      """',
+      "    And an empty line:",
+      '      """',
+      "",
+      '      """',
+      "    And a quoted delimiter:",
+      '      """',
+      '      \\"\\"\\" inside',
+      '      """',
+      "    And backticks:",
+      "      ```md",
+      "      text",
+      "      ```",
+      "    Then the next step",
+    ]),
+  ).toEqual([
+    "0:0 keyword Feature",
+    "1:2 keyword Scenario",
+    "2:4 keyword Given ",
+    '3:6 string """',
+    '4:6 string """',
+    "5:4 keyword And ",
+    '6:6 string """',
+    "7:0 string ",
+    '8:6 string """',
+    "9:4 keyword And ",
+    '10:6 string """',
+    '11:6 string \\"\\"\\" inside',
+    '12:6 string """',
+    "13:4 keyword And ",
+    "14:6 string ```",
+    "14:9 type md",
+    "15:6 string text",
+    "16:6 string ```",
+    "17:4 keyword Then ",
+  ]);
+});
+
 test("a dialect's keywords as the parser read them", () => {
   expect(
     shown([

@@ -12,10 +12,10 @@
 // its listeners (`../../worker/preview/linkedFeatures.ts`): the update ends here, not at Storybook's
 // annotations, and a docs block that listens renders again with the new text. No file is touched
 // for it. Main only.
+import { stringify } from "@lotun/vitest-cucumber/internal/core";
 import type { FeatureSource } from "../../utils/featureSource.ts";
 import { slash } from "../../utils/slash.ts";
 import { ownModule } from "../utils/ownModule.ts";
-import { stringify } from "../utils/stringify.ts";
 
 /** The placeholder's path, as Vite writes ids (`/`, on Windows too). */
 const featuresPlaceholder = slash(ownModule("worker/preview/featuresMap"));

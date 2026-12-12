@@ -1,10 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { steps } from "./_meta.ts";
+import { expectModule, steps } from "./_meta.ts";
 
 export default testCase({
   name: "a pending step's error is its text at its line, then cucumber's summary with its definition",
   files: {
+    "features/support/expect.ts": expectModule,
     "features/steps/steps.ts": steps,
     "features/pending.feature": `
 Feature: Pending
@@ -25,7 +26,7 @@ Pending steps:
       ),
       expect.output("❯ features/pending.feature:5:5\n"),
     ),
-    expect.storybook.build(
+    expect.storybook.ui.build(
       expect.stories({
         "empty-feature-pending--not-done": {
           status: "failed",
@@ -35,7 +36,7 @@ Pending steps:
         },
       }),
     ),
-    expect.storybook.dev(
+    expect.storybook.ui.dev(
       expect.stories({
         "empty-feature-pending--not-done": {
           status: "failed",

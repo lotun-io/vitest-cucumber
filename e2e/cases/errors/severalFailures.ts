@@ -1,10 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { steps } from "./_meta.ts";
+import { expectModule, steps } from "./_meta.ts";
 
 export default testCase({
   name: "a failing step and a failing After hook are each an error of the test, in order",
   files: {
+    "features/support/expect.ts": expectModule,
     "features/steps/steps.ts": steps,
     "features/after.feature": `
 Feature: After

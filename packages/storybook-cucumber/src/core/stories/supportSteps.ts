@@ -1,9 +1,9 @@
 // Storybook: the support files' Storybook steps (`./storybookSteps.ts`), each file read and
 // scanned for them, its scan kept by its text in the caller's cache (`scansByText`: a project's
 // plans keep one, `./storybookPlans.ts`; only a changed file is scanned again).
+import { fileCache } from "@lotun/vitest-cucumber/internal/core";
 import { readFile } from "node:fs/promises";
 import { locatedError } from "../utils/errors.ts";
-import { fileCache } from "../utils/fileCache.ts";
 import { fileErrorReason } from "../utils/fileErrorReason.ts";
 import { scanSupportCode, storybookStepsOf } from "./storybookSteps.ts";
 

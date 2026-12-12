@@ -41,17 +41,6 @@ Feature: Step
           error: "the step failed",
         },
       }),
-      expect.written(
-        "log.txt",
-        `
-step a
-AfterStep step a PASSED -
-AfterStep a step fails FAILED the step failed
-After FAILED the step failed
-AfterStep a step fails FAILED the step failed
-After FAILED the step failed
-`,
-      ),
     ),
     expect.storybook.ui(
       expect.stories({
@@ -66,6 +55,8 @@ After FAILED the step failed
           error: "the step failed",
         },
       }),
+    ),
+    expect.all(
       expect.written(
         "log.txt",
         `

@@ -18,7 +18,7 @@ export type Code = (...args: any[]) => unknown;
 /**
  * A function that makes the World, as the runtime calls it per scenario (a `world` call's: the
  * plugin's `defineSupport`): given the run's context (`ContextFactory`'s, else `undefined`), its
- * promise awaited. Any value is a World (the user's call, 2026-12-02: no check).
+ * promise awaited. Any value is a World: nothing is checked.
  */
 export type WorldFactory = (context: unknown) => unknown;
 

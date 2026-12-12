@@ -29,7 +29,7 @@ Then("the button says what's expected", async () => {
     ),
   }),
   expect: [
-    expect.storybook.dev(
+    expect.storybook.ui.dev(
       expect.stories({
         "button-feature-button--pressed": {
           status: "passed",
@@ -47,7 +47,7 @@ Then("the button says what's expected", async () => {
       file: "features/expected.ts",
       text: expected("Secondary"),
       expect: [
-        expect.storybook.dev(
+        expect.storybook.ui.dev(
           expect.stories({
             "button-feature-button--pressed": {
               status: "failed",

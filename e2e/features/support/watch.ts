@@ -1,42 +1,30 @@
 // Vitest in watch mode on a case's project (`watch` cases: `../../utils/cases.ts`), a Vitest of its own
 // in its folder (`tmp/e2e/<worker>/<mode>/watch/`, made anew per case; the kept Vitest closed first): its
-// first run, then the run each change starts. A change's run is the first run started after it,
-// taken once Vitest is idle again (the old harness's, `archive/pre-rewrite`'s
-// `e2e/support/watch.ts`: one save may start two runs of the same files, the last one's is what the
-// save left; the plugin's own handling of a file event, `fileEventsHandled`, may start a run after
-// Vitest's). Closed by the next case's run, or as the worker's run ends.
+// first run, then the run each change starts (which run that is: `./watchRuns.ts`). Closed by the
+// next case's run, or as the worker's run ends.
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
+import { setTimeout as sleep } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
-import {
-  createVitest,
-  parseCLI,
-  type TestModule,
-  type Vitest,
-} from "vitest/node";
+import { parseCLI, type Vitest } from "vitest/node";
 import { fileEventsHandled } from "../../../src/core/plugin/fileEvents.ts";
-import { type Config, isStorybook, type Mode } from "../../utils/cases.ts";
+import {
+  type Config,
+  isStorybookVitestProject,
+  type Mode,
+} from "../../utils/cases.ts";
 import {
   capture,
   closeVitest,
   collectGarbage,
   filterIn,
   folderOf,
-  pluginsOf,
   resultsOf,
   type Run,
-  StartFailed,
-  vitestOptions,
+  startedVitest,
 } from "./harness.ts";
+import { type EndedRun, watchRuns } from "./watchRuns.ts";
 import { writeAtomically } from "./writeAtomically.ts";
-
-/** A run that ended: its number (runs counted as they start), its modules, its output. */
-interface EndedRun {
-  run: number;
-  modules: readonly TestModule[];
-  output: string;
-}
 
 /** How long a change's run may take to start and end: none by then, the change started none. */
 const noRunAfter = 10_000;
@@ -83,142 +71,46 @@ export const startWatching = async ({
 }): Promise<Run> => {
   await closeVitest();
   await closeWatching();
-  if (isStorybook(mode)) {
-    throw new Error("watch mode isn't run in Storybook's modes yet (M3)");
+  if (isStorybookVitestProject(mode)) {
+    throw new Error(
+      `watch mode isn't run in ${mode} mode: no watch case has story tests' modes`,
+    );
   }
   const dir = await folderOf(mode, config, files, "watch");
   const output = capture();
-  // The runs started so far, and those not ended yet, in order: Vitest runs one at a time, so runs
-  // end in the order they start.
-  let started = 0;
-  const going: number[] = [];
-  const endedRuns: EndedRun[] = [];
-  let runEnded = Promise.withResolvers<undefined>();
-  let runStarted = Promise.withResolvers<undefined>();
-  // The runs that ran a test, and a test's start (an edit during a run waits for one).
-  const ranATest = new Set<number>();
-  let testReady = Promise.withResolvers<undefined>();
-  // A rerun Vitest's watcher announced, its run not started yet.
-  let rerunning = false;
-  // Where the last run's output ended.
-  let outputFrom = 0;
-  const recorder = {
-    onWatcherRerun: () => {
-      rerunning = true;
-    },
-    onTestRunStart: () => {
-      rerunning = false;
-      started += 1;
-      going.push(started);
-      runStarted.resolve(undefined);
-      runStarted = Promise.withResolvers();
-    },
-    onTestCaseReady: () => {
-      const [running] = going;
-      if (running !== undefined) {
-        ranATest.add(running);
-      }
-      testReady.resolve(undefined);
-      testReady = Promise.withResolvers();
-    },
-    // After the default reporter's summary (reporters are told in order).
-    onTestRunEnd: (modules: readonly TestModule[]) => {
-      const text = output.text();
-      endedRuns.push({
-        run: going.shift() ?? started,
-        modules,
-        output: text.slice(outputFrom),
+  // The Vitest once it's made: the runs' reporter is made before it.
+  let made: Vitest | undefined;
+  const runs = watchRuns({
+    output: output.text,
+    eventsHandled: fileEventsHandled,
+    waitingReruns: () => made?.watcher.changedTests.size ?? 0,
+  });
+  const filters = parseCLI(command).filter.map((filter) =>
+    filterIn(dir, filter),
+  );
+  const open = await startedVitest(
+    mode,
+    dir,
+    config,
+    { watch: true, reporters: ["default", runs.reporter as never] },
+    output,
+    async (started) => {
+      made = started;
+      // A restart (its config file saved) starts again, as Vitest's CLI does (`startVitest`: its
+      // `onAfterSetServer` and `closingPromise`, internal, left out of Vitest's types).
+      const restarted = started as Vitest & {
+        onAfterSetServer: (fn: () => Promise<void>) => void;
+        closingPromise?: Promise<void>;
+      };
+      restarted.onAfterSetServer(async () => {
+        if (!restarted.closingPromise) {
+          await restarted.start(filters);
+        }
       });
-      outputFrom = text.length;
-      runEnded.resolve(undefined);
-      runEnded = Promise.withResolvers();
+      await started.start(filters);
     },
-  };
-  let vitest: Vitest | undefined;
-  try {
-    vitest = await createVitest(
-      vitestOptions(mode, dir, config, {
-        watch: true,
-        reporters: ["default", recorder as never],
-      }),
-      { plugins: pluginsOf(mode, dir, config) },
-      { stdout: output.stream, stderr: output.stream },
-    );
-    const filters = parseCLI(command).filter.map((filter) =>
-      filterIn(dir, filter),
-    );
-    // A restart (its config file saved) starts again, as Vitest's CLI does (`startVitest`: its
-    // `onAfterSetServer` and `closingPromise`, internal, left out of Vitest's types).
-    const restarted = vitest as Vitest & {
-      onAfterSetServer: (fn: () => Promise<void>) => void;
-      closingPromise?: Promise<void>;
-    };
-    restarted.onAfterSetServer(async () => {
-      if (!restarted.closingPromise) {
-        await restarted.start(filters);
-      }
-    });
-    await vitest.start(filters);
-  } catch (error) {
-    await vitest?.close();
-    throw new StartFailed(error);
-  }
-  const open = vitest;
+  );
 
-  /** The first run started after the `before` runs, once it ended, the ones before it dropped. */
-  const runAfter = async (before: number) => {
-    for (;;) {
-      const index = endedRuns.findIndex(({ run }) => run > before);
-      const found = endedRuns[index];
-      if (found) {
-        endedRuns.splice(0, index + 1);
-        return found;
-      }
-      await runEnded.promise;
-    }
-  };
-  /**
-   * Vitest idle: no run going or on its way, the plugin's file events handled, and no rerun waiting
-   * in Vitest's watcher (its changed tests, run after its debounce; one a filter leaves out stays
-   * there: given up after a second).
-   */
-  const idle = async () => {
-    for (;;) {
-      if (going.length > 0 || rerunning) {
-        await Promise.race([runEnded.promise, runStarted.promise]);
-        continue;
-      }
-      await fileEventsHandled();
-      if (going.length > 0 || rerunning) {
-        continue;
-      }
-      if (open.watcher.changedTests.size === 0) {
-        return;
-      }
-      const startedOne = await Promise.race([
-        runStarted.promise.then(() => true),
-        delay(1000).then(() => false),
-      ]);
-      if (!startedOne && going.length === 0 && !rerunning) {
-        return;
-      }
-    }
-  };
-  /** The test files a run ran, as one key. */
-  const filesOf = ({ modules }: EndedRun) =>
-    modules
-      .map(({ moduleId }) => moduleId)
-      .sort()
-      .join("\n");
-  /** The run a change started, once Vitest is idle: a later run of the same files its last. */
-  const changeRunAfter = async (before: number) => {
-    const first = await runAfter(before);
-    await idle();
-    const same = endedRuns
-      .splice(0)
-      .filter((run) => filesOf(run) === filesOf(first));
-    return same.at(-1) ?? first;
-  };
   /** Writes (`text`, whole: as an editor saves it) or deletes (none) `file` in the project. */
   const write = async (file: string, text: string | undefined) => {
     const target = path.join(dir, file);
@@ -232,19 +124,12 @@ export const startWatching = async ({
   const inTime = async <T>(running: Promise<T>, what: string) => {
     const done = await Promise.race([
       running,
-      delay(noRunAfter, undefined, { ref: false }),
+      sleep(noRunAfter, undefined, { ref: false }),
     ]);
     if (done === undefined) {
       throw new Error(`no run ${what} within ${String(noRunAfter / 1000)} s`);
     }
     return done;
-  };
-  /** Once a run started after the `before` runs runs a test. */
-  const testRanAfter = async (before: number) => {
-    while (![...ranATest].some((run) => run > before)) {
-      await Promise.race([testReady.promise, runEnded.promise]);
-    }
-    return true;
   };
   /** The runs before a change saved by `startChange`, while its run runs. */
   let runningSince: number | undefined;
@@ -260,21 +145,24 @@ export const startWatching = async ({
     dir,
     vitest: open,
     change: async (file, text) => {
-      await idle();
-      const before = started;
+      await runs.idle();
+      const before = runs.started();
       await write(file, text);
       return runOf(
         await inTime(
-          changeRunAfter(before),
+          runs.changeRunAfter(before),
           `started of ${text === undefined ? "deleting" : "saving"} ${file}`,
         ),
       );
     },
     startChange: async (file, text) => {
-      await idle();
-      const before = started;
+      await runs.idle();
+      const before = runs.started();
       await write(file, text);
-      await inTime(testRanAfter(before), `running a test after saving ${file}`);
+      await inTime(
+        runs.testRanAfter(before),
+        `running a test after saving ${file}`,
+      );
       runningSince = before;
     },
     changeWhileRunning: async (file, text) => {
@@ -287,11 +175,11 @@ export const startWatching = async ({
       runningSince = undefined;
       await write(file, text);
       return runOf(
-        await inTime(changeRunAfter(before), `ended after saving ${file}`),
+        await inTime(runs.changeRunAfter(before), `ended after saving ${file}`),
       );
     },
   };
-  return runOf(await runAfter(0));
+  return runOf(await runs.runAfter(0));
 };
 
 /** The watching Vitest, or the step's error. */

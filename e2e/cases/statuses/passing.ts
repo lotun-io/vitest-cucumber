@@ -1,11 +1,12 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { steps, support } from "./_meta.ts";
+import { expectModule, steps, support } from "./_meta.ts";
 
 export default testCase({
   name: "a scenario whose steps pass passes",
   files: {
     "features/support/api.ts": support,
+    "features/support/expect.ts": expectModule,
     "features/steps/cart.ts": steps,
     "features/cart.feature": `
 Feature: Cart

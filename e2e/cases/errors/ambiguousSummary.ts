@@ -36,7 +36,7 @@ Ambiguous steps:
       ),
       expect.output("❯ features/ambiguous.feature:5:5\n"),
     ),
-    expect.storybook.build(
+    expect.storybook.ui.build(
       expect.stories({
         "empty-feature-ambiguous--two-matches": {
           status: "failed",
@@ -46,7 +46,7 @@ Ambiguous steps:
         },
       }),
     ),
-    expect.storybook.dev(
+    expect.storybook.ui.dev(
       expect.stories({
         "empty-feature-ambiguous--two-matches": {
           status: "failed",

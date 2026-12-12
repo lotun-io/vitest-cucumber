@@ -28,13 +28,6 @@ Feature: Before
       expect.tests({
         "Before > Failing": { state: "failed", error: "the cart is gone" },
       }),
-      expect.written(
-        "log.txt",
-        `
-Before
-After FAILED
-`,
-      ),
     ),
     expect.storybook.ui(
       expect.stories({
@@ -44,6 +37,8 @@ After FAILED
           error: "the cart is gone",
         },
       }),
+    ),
+    expect.all(
       expect.written(
         "log.txt",
         `

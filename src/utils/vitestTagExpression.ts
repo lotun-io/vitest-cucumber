@@ -2,8 +2,8 @@
 // `parseTagsExpression`, `dist/chunks/run.*.js`: not public API): `and`/`&&`, `or`/`||`,
 // `not `/`!`, parentheses, `*` wildcards, Vitest's syntax errors; a single `&` or `|` part of a tag's
 // name (`@x&y`: where Vitest's own loops forever). But a tag (or a wildcard) no test
-// has isn't an error, as Vitest's filter has it: it matches nothing, as in cucumber (the user's call,
-// 2026-12-02: support code shared by projects whose features differ). `@lotun/vitest-cucumber`'s
+// has isn't an error, as Vitest's filter has it: it matches nothing, as in cucumber (support code
+// is shared by projects whose features differ). `@lotun/vitest-cucumber`'s
 // hooks' `tags` (`@cucumber/cucumber`'s keep cucumber's). Anywhere.
 
 type Token =

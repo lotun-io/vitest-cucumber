@@ -3,7 +3,7 @@ packages:
   # (without it: "Found changeset … for package @lotun/vitest-cucumber which is not in the workspace")
   - "."
   # Storybook's dependencies for the e2e's Storybook projects, and the repo's features as stories
-  # (the plugin from `src/`: `notes/storybook.md`)
+  # (the plugin from `src/`: `notes/packages.md`)
   - "storybook"
   # The docs site (Nextra, a static export for GitHub Pages)
   - "docs"

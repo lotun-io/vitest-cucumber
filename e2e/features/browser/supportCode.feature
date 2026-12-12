@@ -37,9 +37,15 @@ Feature: Support code
       
       export const { Given, When, Then, Before } = defineSupport({ world: () => ({ cart: "mine" }) });
       """
-    And the file "features/steps/steps.ts":
+    And the file "features/support/expect.ts":
       """ts
       import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { expect } from "../support/expect.ts";
       import { Given } from "../support/api.ts";
       
       Given("{int} {float} {string} {word}", (world, int, float, string, word) => {
@@ -112,9 +118,15 @@ Feature: Support code
       
       export const { Given, Before, BeforeAll } = defineSupport();
       """
-    And the file "features/steps/steps.ts":
+    And the file "features/support/expect.ts":
       """ts
       import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { expect } from "../support/expect.ts";
       import { Before, BeforeAll, Given } from "../support/api.ts";
       
       const seen: unknown[] = [];
@@ -182,9 +194,15 @@ Feature: Support code
         },
       });
       """
-    And the file "features/steps/steps.ts":
+    And the file "features/support/expect.ts":
       """ts
       import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { expect } from "../support/expect.ts";
       import { Given } from "../support/api.ts";
       
       Given("a {color} apple", (_world, color) => {
@@ -304,9 +322,15 @@ Feature: Support code
         }
       }
       """
-    And the file "features/steps/steps.ts":
+    And the file "features/support/expect.ts":
       """ts
       import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { expect } from "../support/expect.ts";
       import { Before, Given, Then } from "@lotun/vitest-cucumber";
       
       Before((world) => {
@@ -339,9 +363,15 @@ Feature: Support code
       
       export const { Given, When, Then, Before } = defineSupport();
       """
-    And the file "features/steps/steps.ts":
+    And the file "features/support/expect.ts":
       """ts
       import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { expect } from "../support/expect.ts";
       import { Given } from "../support/api.ts";
       
       Given("{int} items:", (_world, count, { dataTable, docString }) => {
@@ -449,9 +479,15 @@ Feature: Support code
       | Types > A colour | failed | These parameters are missing a parameter type definition:\n  'colour' in 'a {colour} apple' |
 
   Scenario: without defineSupport, the root's steps run without a World (undefined)
-    Given the file "features/steps/steps.ts":
+    Given the file "features/support/expect.ts":
       """ts
       import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { expect } from "../support/expect.ts";
       import { Given } from "@lotun/vitest-cucumber";
       
       Given("{int} apples", (world, count) => {
@@ -484,9 +520,15 @@ Feature: Support code
         },
       });
       """
-    And the file "features/steps/steps.ts":
+    And the file "features/support/expect.ts":
       """ts
       import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { expect } from "../support/expect.ts";
       import { Given, Then } from "../support/api.ts";
       
       Given("I add an {word}", (world, item) => {

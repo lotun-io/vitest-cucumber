@@ -39,10 +39,10 @@ Feature: Stack
       expect.outputWithout("cucumber-runtime/"),
       expect.outputWithout("src/worker/"),
     ),
-    expect.storybook.build(
+    expect.storybook.ui.build(
       expect.skipped("a static build's frames are its built assets'"),
     ),
-    expect.storybook.dev(
+    expect.storybook.ui.dev(
       expect.skipped(
         "an error's frames are Vitest's output, a story shows its message",
       ),

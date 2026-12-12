@@ -1,10 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { steps } from "./_meta.ts";
+import { expectModule, steps } from "./_meta.ts";
 
 export default testCase({
   name: "a hook's error has the hook's frames, no Gherkin line",
   files: {
+    "features/support/expect.ts": expectModule,
     "features/steps/steps.ts": steps,
     "features/hooked.feature": `
 Feature: Hooked
@@ -22,10 +23,10 @@ Feature: Hooked
       expect.output(/features\/steps\/steps\.ts:19:\d+/),
       expect.outputWithout("❯ features/hooked.feature:"),
     ),
-    expect.storybook.build(
+    expect.storybook.ui.build(
       expect.skipped("a static build's frames are its built assets'"),
     ),
-    expect.storybook.dev(
+    expect.storybook.ui.dev(
       expect.skipped(
         "an error's frames are Vitest's output, a story shows its message",
       ),

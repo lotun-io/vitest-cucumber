@@ -45,10 +45,10 @@ Feature: Invalid
       expect.output(" ❯ features/invalid.feature:3:3\n"),
       expect.output("      3|   <tag>\n       |   ^"),
     ),
-    expect.storybook.build(
+    expect.storybook.ui.build(
       expect.buildFailed("[@lotun/vitest-cucumber] <error>"),
     ),
-    expect.storybook.dev(
+    expect.storybook.ui.dev(
       expect.indexFailed("[@lotun/vitest-cucumber] <error>"),
     ),
   ],

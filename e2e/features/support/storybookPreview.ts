@@ -1,4 +1,4 @@
-// Builds an e2e case's project with `storybook build` (the `storybook-build` mode: Storybook's own process,
+// Builds an e2e case's project with `storybook build` (the `storybook-ui-build` mode: Storybook's own process,
 // no Vitest) and reads each feature's story in the built preview, as a user's browser plays it.
 // Read without Storybook's UI (no manager, no selector, no sleep): the preview's page alone
 // (`iframe.html`, `instrument=true`: Storybook's instrumenter is off outside the manager otherwise),
@@ -27,6 +27,7 @@ import { stripVTControlCharacters } from "node:util";
 import { type Browser, chromium, type ConsoleMessage } from "playwright";
 import { preview } from "vite";
 import { inject } from "vitest";
+import { isFeatureFile } from "../../../src/core/utils/featureFile.ts";
 import type {} from "../../utils/browsers.ts";
 import type { Config } from "../../utils/cases.ts";
 import { folderOf } from "./harness.ts";
@@ -110,8 +111,7 @@ interface IndexedStory {
 export const featureStoriesOf = ({ entries }: StoryIndex): IndexedStory[] =>
   Object.values(entries)
     .filter(
-      ({ type, importPath }) =>
-        type === "story" && /\.feature(\.md)?$/.test(importPath),
+      ({ type, importPath }) => type === "story" && isFeatureFile(importPath),
     )
     .map(({ id, tags = [] }) => ({ id, tags }));
 
@@ -582,7 +582,7 @@ export const buildStorybook = async ({
   defaultLinks: boolean;
 }): Promise<PreviewRun> => {
   const dir = await folderOf(
-    "storybook-build",
+    "storybook-ui-build",
     config,
     files,
     undefined,

@@ -1,14 +1,13 @@
-// The Storybook steps' placeholders (`notes/storybook.md`, "Scenarios as tests of stories"): a step
+// The Storybook steps' placeholders (`notes/packages.md`, "Scenarios as tests of stories"): a step
 // definition whose cucumber expression has one links its scenario to a story, or its feature to a
 // stories file. The user words the steps; a placeholder is cucumber's `{string}` under another name
-// (the user's call, 2026-11-27: the feature writes the value in quotes, `Given the "Primary" story`,
-// the step gets it without them): Storybook's hosts define each one as an alias of `{string}`
-// (`storybookParameterTypes`, the runtime's built-in types of a host: `{string}`'s options,
-// `builtInParameterType`, renamed, not in snippets, no message; the user's call 2026-12-09, replacing 2026-11-27's
-// rewrite of each expression to `{string}`), and main's scan the same, by the runtime's own
-// registry (`../core/stories/storybookSteps.ts`), so
-// cucumber reads, and words its errors on, the expression as written, and main links each scenario
-// as cucumber will match its steps. Its one cost, cucumber's own for `{float}`, `{double}` and
+// (the feature writes the value in quotes, `Given the "Primary" story`, the step gets it without
+// them): Storybook's hosts define each one as an alias of `{string}` (`storybookParameterTypes`,
+// the runtime's built-in types of a host: `{string}`'s options, `builtInParameterType`, renamed,
+// not in snippets, no message), and main's scan the same, by the runtime's own registry
+// (`../core/stories/storybookSteps.ts`), so cucumber reads, and words its errors on, the
+// expression as written, and main links each scenario as cucumber will match its steps. Its one
+// cost, cucumber's own for `{float}`, `{double}` and
 // `{bigdecimal}`: a regular expression's group written as `{string}`'s pattern matches four types,
 // none preferential, cucumber's ambiguous parameter type error (Storybook's hosts only; the user
 // can make a type of that pattern preferential). Node and browser mode define none: a step with a

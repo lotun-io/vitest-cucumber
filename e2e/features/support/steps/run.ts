@@ -5,6 +5,7 @@ import { defineSupport } from "@lotun/vitest-cucumber";
 import * as configs from "../../../cases/configs.ts";
 import { type Config, type Mode, modes } from "../../../utils/cases.ts";
 import { defineChecks } from "../../../utils/expect/index.ts";
+import { fileTextOf } from "../../../utils/gherkin.ts";
 import { defaultLinksOf } from "../defaultLinks.ts";
 import { closeVitest, runVitest, StartFailed } from "../harness.ts";
 import {
@@ -51,15 +52,14 @@ Before(async (world, { gherkinDocument, pickle }) => {
   world.defaultLinks = await defaultLinksOf(gherkinDocument, pickle);
 });
 
-// A doc string loses its text's last newline: written back.
 Given("the file {string}:", (world, file, { docString }) => {
-  world.files[file] = `${docString ?? ""}\n`;
+  world.files[file] = fileTextOf(docString);
 });
 
 Given(
   "the file {string}, added once Vitest is running:",
   (world, file, { docString }) => {
-    world.added[file] = `${docString ?? ""}\n`;
+    world.added[file] = fileTextOf(docString);
   },
 );
 
@@ -134,21 +134,21 @@ const change = async (world: World, file: string, text: string | undefined) => {
 };
 
 When("I save the file {string}:", (world, file, { docString }) =>
-  change(world, file, `${docString ?? ""}\n`),
+  change(world, file, fileTextOf(docString)),
 );
 
 // An edit during a run: the first save's run running a test, the second save; the run after it.
 When(
   "I save the file {string}, its run not waited for:",
   async (_world, file, { docString }) => {
-    await startChangeWatched(file, `${docString ?? ""}\n`);
+    await startChangeWatched(file, fileTextOf(docString));
   },
 );
 
 When(
   "I save the file {string} while that run runs:",
   async (world, file, { docString }) => {
-    world.run = await changeWhileRunning(file, `${docString ?? ""}\n`);
+    world.run = await changeWhileRunning(file, fileTextOf(docString));
   },
 );
 
@@ -156,7 +156,7 @@ When("I delete the file {string}", (world, file) =>
   change(world, file, undefined),
 );
 
-// The `storybook-build` mode: `storybook build`, then each feature story read in the built preview.
+// The `storybook-ui-build` mode: `storybook build`, then each feature story read in the built preview.
 When("I build its Storybook", async (world) => {
   try {
     world.preview = await buildStorybook({
@@ -172,7 +172,7 @@ When("I build its Storybook", async (world) => {
   }
 });
 
-// The `storybook-dev` mode: the case served by the worker's kept `storybook dev`, then each feature
+// The `storybook-ui-dev` mode: the case served by the worker's kept `storybook dev`, then each feature
 // story read in its preview.
 When("I start its Storybook dev server", async (world) => {
   world.served = true;

@@ -1,13 +1,22 @@
-// The worker's unit tests' Gherkin: a feature's document and pickles from its text, as main gives
-// them to a feature module (`../../core/feature/plan.ts`), made here without main.
+// The runtime's unit tests' Gherkin: a feature's document and pickles from its text, as a host
+// gives them to `runScenario` (the plugin's from main's plan).
 import {
   AstBuilder,
   compile,
   GherkinClassicTokenMatcher,
   Parser,
 } from "@cucumber/gherkin";
-import { IdGenerator } from "@cucumber/messages";
-import type { FeatureGherkin } from "../types/run.ts";
+import {
+  type GherkinDocument,
+  IdGenerator,
+  type Pickle,
+} from "@cucumber/messages";
+
+/** A feature file's Gherkin document and pickles. */
+export interface FeatureGherkin {
+  document: GherkinDocument;
+  pickles: Pickle[];
+}
 
 /** The Gherkin document and pickles of feature file `uri`, whose text is `source`. */
 export const gherkinOf = (source: string, uri: string): FeatureGherkin => {

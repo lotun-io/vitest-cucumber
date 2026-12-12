@@ -1,6 +1,6 @@
 // Storybook: what main knows of each feature file a Storybook project lists as stories, built on
-// the plugin's feature plans (`@lotun/vitest-cucumber/internal/core`'s `FeaturePlans`: a feature's plan
-// by its text, the support files; `./featurePlan.ts`).
+// the plugin's feature plans (`@lotun/vitest-cucumber/internal/core`'s `FeaturePlans`: a feature's
+// plan by its text, the support files; `./featurePlan.ts`).
 // - `storybookPlanOf`: its plan and its stories module, linked by the support files'
 //   Storybook steps to its stories file and each scenario's story, its title its stories file's
 //   (`./storybookPlan.ts`; a stories file that writes none: Storybook's automatic one, which the
@@ -8,45 +8,45 @@
 // - `storybookIndexPlanOf`: its Storybook plan and its index entries (`./indexEntries.ts`).
 // None throws: a feature that can't be linked has a `FailedPlan`, as one that can't be parsed.
 //
-// Its parts are cached with the feature plans' (`plans.cache`, `../../feature/planCache.ts`: one
-// `clear()` for both): the Storybook steps (the support files' text), each stories file's
-// stories, and the preview's tags (a story test's first: `./previewTags.ts`, where the host gives
-// them, story tests). A plan is put together at each ask.
+// The cache. Its parts are cached with the feature plans' (`plans.cache`, the plugin's
+// `core/feature/planCache.ts`: one `clear()` for both): the Storybook steps (the support files'
+// text), each stories file's stories, and the preview's tags (a story test's first:
+// `./previewTags.ts`, where the host gives them, story tests). A plan is put together at each ask.
 // Kept across `clear()`: which feature runs on which stories file, both ways (`links`,
 // `./storiesLinks.ts`: the host's features map is written from them, `onLinkedFeaturesChanged` as
 // they change), and what each feature's last plan read (`reads`, `./planReads.ts`: the Storybook
 // steps, where they are if it failed, its stories file's stories, the others' labels, who's on
 // its stories file).
 //
-// A file event of a watching host (`onFileChange`: the one call a host makes, the feature plans
-// told first, by the host: their answer, whether the support files' list is another, given here): each part the file may change that a plan read is
-// made again and compared with what was made before (`changed`), and the features whose plans
-// read one that's another are what it gives back for the host to make again (their stories module
-// is made from their stories file, the Storybook steps and the others' labels too, which nothing
-// else follows). So
-// a file saved as it was, only touched, or edited where no plan reads it (a comment in a stories
-// file, a plain step that moves no Storybook step), changes nothing. What shows a feature's text
-// (`storybook dev`'s features map) is its host's to follow: it's made again and compared there
-// (`../preset/featuresModule.ts`).
-// One ask doesn't wait for the host: Storybook's indexer's, which its own watcher may bring
-// before the file's event: a plan is made from the file's text as it is then (read at each ask).
+// A watching host's file event (`onFileChange`: the one call a host makes, the feature plans told
+// first, by the host: their answer, whether the support files' list is another, given here). Each
+// part the file may change that a plan read is made again and compared with what was made before
+// (`changed`), and the features whose plans read one that's another are what it gives back for
+// the host to make again (their stories module is made from their stories file, the Storybook
+// steps and the others' labels too, which nothing else follows). So a file saved as it was, only
+// touched, or edited where no plan reads it (a comment in a stories file, a plain step that moves
+// no Storybook step), changes nothing. What shows a feature's text (`storybook dev`'s features
+// map) is its host's to follow: it's made again and compared there
+// (`../preset/featuresModule.ts`). One ask doesn't wait for the host: Storybook's indexer's, which
+// its own watcher may bring before the file's event: a plan is made from the file's text as it is
+// then (read at each ask).
 //
-// Two feature files on one stories file with the same label (`Feature: Login`) would share their
-// title and ids in Storybook: refused (the user's call, 2026-11-20), the feature's link error
-// naming the other, checked against the features on its stories file linked so far (Storybook's
-// index links every one; a run of some files sees theirs). A feature's label is kept as the
-// others' plans read it: another at its event, the feature deleted, or on another stories file,
-// the others that read it, or are on its stories file, old and new, are made again (the error is
-// theirs to drop, or to have).
+// One label per stories file. Two feature files on one stories file with the same label
+// (`Feature: Login`) would share their title and ids in Storybook: refused, the feature's link
+// error naming the other, checked against the features on its stories file linked so far
+// (Storybook's index links every one; a run of some files sees theirs). A feature's label is kept
+// as the others' plans read it: another at its event, the feature deleted, or on another stories
+// file, the others that read it, or are on its stories file, old and new, are made again (the
+// error is theirs to drop, or to have).
 import type { GherkinDocument } from "@cucumber/messages";
 import type {
   FeaturePlans,
   FileChange,
 } from "@lotun/vitest-cucumber/internal/core";
+import { isFeatureFile } from "@lotun/vitest-cucumber/internal/core";
 import { existsSync } from "node:fs";
 import { sanitize } from "storybook/internal/csf";
 import { slash } from "../../utils/slash.ts";
-import { isFeatureFile } from "../utils/featureFile.ts";
 import { featureLinksOf } from "./featureLinks.ts";
 import {
   failedPlan,
@@ -137,7 +137,7 @@ export const createStorybookPlans = ({
   const planOf = (file: string, content?: string) =>
     featurePlanOf(file, content).catch(failedPlan);
 
-  // What a file's text alone decides (`../../utils/fileCache.ts`): not cleared.
+  // What a file's text alone decides (the plugin's `fileCache`): not cleared.
   /** Each support file's scan for the Storybook steps, by its text. */
   const scans = plans.cache.keep(scansByText());
   /** Each stories file's stories, by its text. */
@@ -268,6 +268,15 @@ export const createStorybookPlans = ({
     if (named !== undefined) {
       read.add(readKey.stories(named));
       read.add(readKey.on(named));
+      if (linked.storiesFile === undefined) {
+        // Not there: no stories are read, so the cache would have nothing its `add` event could
+        // compare with (one never made hasn't changed). A read that failed is another than the
+        // one that event makes: the file created makes this feature again. Not read here (the
+        // file created since the links looked would be a read like the event's: no change).
+        await stories(named, () =>
+          Promise.reject(new Error(`no stories file ${named}`)),
+        ).catch(() => undefined);
+      }
     }
     return { plan, by, linked };
   };

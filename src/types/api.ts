@@ -1,8 +1,7 @@
 // The types of `@lotun/vitest-cucumber`'s support code API (`defineSupport`). Strongly typed: a step's
 // arguments from its cucumber expression, the run's context from `context`'s return, the World from
 // `world`'s (each `undefined` without its function), each parameter type's from its transformer;
-// whatever can't be known is `unknown`. Checked in `tmp/api-types/` (the
-// spikes of 2026-12-02; `notes/rewrite.md`). Anywhere.
+// whatever can't be known is `unknown`. Anywhere.
 import type {
   GherkinDocument,
   Pickle,

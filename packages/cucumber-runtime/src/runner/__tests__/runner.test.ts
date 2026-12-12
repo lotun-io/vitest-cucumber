@@ -5,12 +5,15 @@ import {
   type Pickle,
 } from "@cucumber/messages";
 import { describe, expect, test } from "vitest";
-import { managerOf } from "../../../compatibility/attachmentManager.ts";
-import { gherkinOf as gherkinAt } from "../../__tests__/gherkinOf.ts";
+import { managerOf } from "../../../cck/attachmentManager.ts";
+import {
+  type FeatureGherkin,
+  gherkinOf as gherkinAt,
+} from "../../__tests__/gherkinOf.ts";
 import { DataTable } from "../../cucumber/dataTable.ts";
 import { variableScope } from "../../environment/scope.ts";
 import type { Query } from "../../types/query.ts";
-import type { FeatureGherkin, RunOptions } from "../../types/run.ts";
+import type { RunOptions } from "../../types/run.ts";
 import type {
   Around,
   RuntimeEnvironment,
@@ -558,11 +561,11 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
   const oneStep = (step: string) =>
     gherkinOf(`Feature: A\n  Scenario: one\n    Given ${step}\n`);
 
-  test("a step: the World, the expression's arguments, then `{ dataTable, docString }`, each `undefined` without one; `this` the World too", async () => {
+  test("a step: the World, the expression's arguments, then `{ dataTable, docString }`, each `undefined` without one; no `this`", async () => {
     const seen: unknown[] = [];
     const worlds: unknown[] = [];
     const code = function (
-      this: Cart,
+      this: unknown,
       world: Cart,
       count: number,
       { dataTable, docString }: { dataTable?: DataTable; docString?: string },
@@ -595,9 +598,10 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
       [{ currency: "EUR" }, 2, [["a"]], "text"],
       [{ currency: "EUR" }, 2, undefined, undefined],
     ]);
-    // Per scenario: the Before hook's `this`, the step's `this` and its first argument.
-    expect(worlds[0]).toBe(worlds[1]);
-    expect(worlds[1]).toBe(worlds[2]);
+    // Per scenario: the Before hook's `this` (cucumber's), the step's (none) and its first
+    // argument, the same World.
+    expect(worlds[1]).toBeUndefined();
+    expect(worlds[2]).toBe(worlds[0]);
   });
 
   test("`{ dataTable, docString }`'s keys in the step's own order, the missing ones after", async () => {
@@ -745,7 +749,7 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
     ]);
   });
 
-  test("a test run hook: the run's context first (and as `this`), no callback", async () => {
+  test("a test run hook: the run's context first, no `this`, no callback", async () => {
     const seen: unknown[] = [];
     type Context = { parameters: unknown; db: string };
     const runner = runnerOf(
@@ -754,8 +758,8 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
           parameters,
           db: "down",
         })),
-        lotun("BeforeAll", function (this: Context, context: Context) {
-          seen.push(["BeforeAll", context.db, this === context]);
+        lotun("BeforeAll", function (this: unknown, context: Context) {
+          seen.push(["BeforeAll", context.db, this]);
           context.db = "up";
         }),
         lotun("AfterAll", (context: Context, done: unknown) => {
@@ -772,7 +776,7 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
     expect((await runner.beforeAll()).success).toBe(true);
     expect((await runner.afterAll()).success).toBe(true);
     expect(seen).toEqual([
-      ["BeforeAll", "down", true],
+      ["BeforeAll", "down", undefined],
       ["AfterAll, cucumber's", "function"],
       // The same context: what BeforeAll kept on it.
       ["AfterAll", "up", "undefined"],
@@ -794,15 +798,21 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
     expect(seen).toEqual([undefined, undefined]);
   });
 
-  test("a parameter type's transformer: the World first, then the match's groups (cucumber's: `this` alone)", async () => {
+  test("a parameter type's transformer: the World first, no `this`, then the match's groups (cucumber's: `this` alone)", async () => {
     const seen: unknown[] = [];
     const runner = runnerOf([
       lotun("world", () => ({ prefix: "#" })),
       lotun("defineParameterType", {
         name: "tagged",
         regexp: /#(\w+)/,
-        transformer: (world: { prefix: string }, name: string) =>
-          `${world.prefix}${name}`,
+        transformer: function (
+          this: unknown,
+          world: { prefix: string },
+          name: string,
+        ) {
+          seen.push(this);
+          return `${world.prefix}${name}`;
+        },
       }),
       call("defineParameterType", {
         name: "plain",
@@ -822,10 +832,10 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
       ...scenario(oneStep("#a and !b")),
     );
     expect(statusesOf(query)).toEqual(["#a and !b: PASSED"]);
-    expect(seen).toEqual(["#a", "#b"]);
+    expect(seen).toEqual([undefined, "#a", "#b"]);
   });
 
-  test("the call's convention decides, not the code: a `world` parameter with cucumber's is its first argument; a `function` with `@lotun/vitest-cucumber` gets the World first and as `this`", async () => {
+  test("the call's convention decides, not the code: a `world` parameter with cucumber's is its first argument; a `function` with `@lotun/vitest-cucumber` gets the World first and no `this`", async () => {
     const seen: unknown[] = [];
     const runner = runnerOf([
       // Cucumber's convention (the default): its first parameter is the step's argument, its name
@@ -834,8 +844,8 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
       lotun(
         "When",
         "{int} more",
-        function (this: Cart, world: Cart, count: number) {
-          seen.push(this === world, count);
+        function (this: unknown, world: Cart, count: number) {
+          seen.push(this, typeof world, count);
         },
       ),
     ]);
@@ -847,7 +857,7 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
       ),
     );
     expect(statusesOf(query)).toEqual(["2 items: PASSED", "3 more: PASSED"]);
-    expect(seen).toEqual([2, true, 3]);
+    expect(seen).toEqual([2, undefined, "object", 3]);
   });
 });
 
@@ -1229,6 +1239,42 @@ describe("an abort (`runScenario`'s `signal`)", () => {
     }, 1);
     expect(statusesOf((await aborted).query)[0]).toBe("a step: FAILED");
     expect([listening, aborts]).toEqual([0, 0]);
+  });
+
+  test("an uncaught error while an async step runs fails it (heard twice: once), the steps after it skipped", async () => {
+    const heard: ((error: unknown) => void)[] = [];
+    const uncaught = (fail: (error: unknown) => void) => {
+      heard.push(fail);
+      return () => {};
+    };
+    const thrown = new Error("thrown in a timer");
+    const run = await runnerOf(
+      [
+        call("Given", "a step", () => {
+          // As a timer's error reaches the environment: after the step's own synchronous part.
+          setTimeout(() => {
+            for (const fail of heard) {
+              fail(thrown);
+              fail(thrown);
+            }
+          }, 1);
+          return new Promise(() => {});
+        }),
+        call("When", "a slow step", () => {}),
+        call("Then", "a later step", () => {}),
+      ],
+      {},
+      { uncaught },
+    ).runScenario(...scenario(feature));
+    expect(statusesOf(run.query)).toEqual([
+      "a step: FAILED",
+      "a slow step: SKIPPED",
+      "a later step: SKIPPED",
+    ]);
+    const failed = run.query
+      .results()
+      .find(({ result }) => result.status === "FAILED");
+    expect(failuresOf(failed?.result)).toEqual([thrown]);
   });
 
   test("aborted by a step's own synchronous part: it fails all the same", async () => {

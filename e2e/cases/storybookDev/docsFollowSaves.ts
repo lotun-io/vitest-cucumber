@@ -19,20 +19,22 @@ export default testCase({
   name: "an open docs page follows its features without a reload: a feature saved, added, deleted",
   config: docsPages,
   files: project({ "features/button.feature": buttonFeature() }),
-  expect: [expect.storybook.dev(expect.docs("button--docs", [drawn()]))],
+  expect: [expect.storybook.ui.dev(expect.docs("button--docs", [drawn()]))],
   watch: [
     {
       file: "features/button.feature",
       text: buttonFeature("Secondary"),
       expect: [
-        expect.storybook.dev(expect.docs("button--docs", [drawn("Secondary")])),
+        expect.storybook.ui.dev(
+          expect.docs("button--docs", [drawn("Secondary")]),
+        ),
       ],
     },
     {
       file: "features/more.feature",
       text: buttonFeature().replace("Feature: Button", "Feature: More"),
       expect: [
-        expect.storybook.dev(
+        expect.storybook.ui.dev(
           expect.docs("button--docs", [
             drawn("Secondary"),
             drawn("Primary", "More"),
@@ -43,7 +45,9 @@ export default testCase({
     {
       file: "features/more.feature",
       expect: [
-        expect.storybook.dev(expect.docs("button--docs", [drawn("Secondary")])),
+        expect.storybook.ui.dev(
+          expect.docs("button--docs", [drawn("Secondary")]),
+        ),
       ],
     },
   ],

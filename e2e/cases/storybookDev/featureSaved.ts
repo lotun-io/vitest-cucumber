@@ -6,7 +6,7 @@ export default testCase({
   name: "a feature saved plays its new steps, a feature added is indexed and plays, deleted it's gone",
   files: project({ "features/button.feature": buttonFeature() }),
   expect: [
-    expect.storybook.dev(
+    expect.storybook.ui.dev(
       expect.stories({ "button-feature-button--pressed": pressed("Primary") }),
     ),
   ],
@@ -15,7 +15,7 @@ export default testCase({
       file: "features/button.feature",
       text: buttonFeature("Secondary"),
       expect: [
-        expect.storybook.dev(
+        expect.storybook.ui.dev(
           expect.stories({
             "button-feature-button--pressed": pressed("Secondary"),
           }),
@@ -29,7 +29,7 @@ export default testCase({
         "Feature: Other",
       ),
       expect: [
-        expect.storybook.dev(
+        expect.storybook.ui.dev(
           expect.stories({
             "button-feature-button--pressed": pressed("Secondary"),
             "button-feature-other--pressed": pressed("Primary"),
@@ -40,7 +40,7 @@ export default testCase({
     {
       file: "features/other.feature",
       expect: [
-        expect.storybook.dev(
+        expect.storybook.ui.dev(
           expect.stories({
             "button-feature-button--pressed": pressed("Secondary"),
           }),

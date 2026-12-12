@@ -9,7 +9,7 @@
 // `isolate: false` Vitest runs it again before each test file, its imports cached: the same values
 // written again. And first cucumber's parallel workers' environment variables, as cucumber 13.3.0
 // sets them for each worker (`lib/runtime/parallel/adapter.ts`), for support code written for
-// cucumber that reads them (the user's call 2026-12-05): `CUCUMBER_PARALLEL` "true",
+// cucumber that reads them: `CUCUMBER_PARALLEL` "true",
 // `CUCUMBER_WORKER_ID` the worker's slot from "0" (cucumber's ids run 0 to N-1: Vitest's
 // `VITEST_POOL_ID`, 1 to `maxWorkers`, less one), `CUCUMBER_TOTAL_WORKERS` Vitest's `maxWorkers`.
 // Node mode only.

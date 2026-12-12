@@ -6,7 +6,7 @@ export default testCase({
   name: "a stories file's title saved: its features' stories are under the new one",
   files: project({ "features/button.feature": buttonFeature() }),
   expect: [
-    expect.storybook.dev(
+    expect.storybook.ui.dev(
       expect.stories({ "button-feature-button--pressed": pressed("Primary") }),
     ),
   ],
@@ -15,7 +15,7 @@ export default testCase({
       file: "src/Button.stories.ts",
       text: buttonStories.replace('title: "Button"', 'title: "Widgets/Button"'),
       expect: [
-        expect.storybook.dev(
+        expect.storybook.ui.dev(
           expect.stories({
             "widgets-button-feature-button--pressed": pressed("Primary"),
           }),

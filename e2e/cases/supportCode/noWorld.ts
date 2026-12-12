@@ -1,5 +1,6 @@
-import { testCase, withExpect } from "../../utils/cases.ts";
+import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
+import { expectModule } from "../expectModule.ts";
 
 export default testCase({
   name: "without defineSupport's world and context, a scenario's World and the run's context are undefined",
@@ -9,8 +10,9 @@ import { defineSupport } from "@lotun/vitest-cucumber";
 
 export const { Given, Before, BeforeAll } = defineSupport();
 `,
-    "features/steps/steps.ts": withExpect(`
-import { expect } from "vitest";
+    "features/support/expect.ts": expectModule,
+    "features/steps/steps.ts": `
+import { expect } from "../support/expect.ts";
 import { Before, BeforeAll, Given } from "../support/api.ts";
 
 const seen: unknown[] = [];
@@ -23,7 +25,7 @@ Before((world) => {
 Given("nothing was made", (world) => {
   expect([...seen, world]).toEqual([undefined, undefined, undefined]);
 });
-`),
+`,
     "features/none.feature": `
 Feature: None
 

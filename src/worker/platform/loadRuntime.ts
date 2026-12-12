@@ -32,8 +32,8 @@ export interface LoadedRuntime {
 }
 
 /**
- * The support code, recorded as its files are imported (its host's way: cucumber's calls too, with
- * node mode's `cucumberCompatibility()`), each call located, and a runtime on it, the host's settings,
+ * The support code, recorded as its files are imported (cucumber's calls too, with node mode's
+ * `cucumberCompatibility()`: its stand-in records them), each call located, and a runtime on it, the host's settings,
  * `"@lotun/vitest-cucumber"`'s hooks' tags Vitest's; each call's recorded frame by its place.
  */
 export const loadRuntime = async ({
@@ -45,7 +45,7 @@ export const loadRuntime = async ({
   startRecording();
   let recorded: Recorded;
   try {
-    await host.loadSupport(feature, importSupport);
+    await importSupport();
   } finally {
     recorded = stopRecording();
   }

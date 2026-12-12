@@ -48,10 +48,11 @@ const abortOf = (signal: AbortSignal) =>
  * page runs one story at a time (the running story, the page's World and its uncaught errors'
  * listeners are its own). Storybook's preview reloads the page as another story is chosen or the
  * story is remounted mid-play, but not as an HMR update re-renders it: Storybook starts its new
- * play as the old one still runs, and the new one waits here. The old one is superseded: its steps
- * no longer wait for Storybook's `step` and run to their end outside it, their timeouts bounding
- * them (one paused in the Interactions panel's step debugger would never end: Storybook's new play
- * drops the paused step's resolver, `resetState`).
+ * play as the old one still runs, and the new one waits here (one superseded in turn as it waits
+ * never runs). The old one is superseded: its steps no longer wait for Storybook's `step` and run
+ * to their end outside it, their timeouts bounding them (one paused in the Interactions panel's
+ * step debugger would never end: Storybook's new play drops the paused step's resolver,
+ * `resetState`).
  */
 export const runStory = async (
   context: StoryContextLike,
@@ -63,6 +64,12 @@ export const runStory = async (
   // The story playing ends first, however it ends (its outcome its own play's).
   const run = Promise.resolve(before?.run.catch(() => undefined)).then(
     async () => {
+      // Superseded as it waited for the story playing (two updates while it plays): never
+      // started, the newest play runs alone (Storybook dropped this one: nobody reads what it
+      // would give). One that waited for none starts whatever comes after it.
+      if (before && supersede.signal.aborted) {
+        return;
+      }
       current = { context, superseded: supersede.signal };
       try {
         await scenario();

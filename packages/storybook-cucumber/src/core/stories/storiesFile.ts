@@ -3,10 +3,10 @@
 // `Story.test(…)`, left out: a scenario runs on a story), kept by the file's text in the
 // caller's cache (`storiesByText`: a project's plans keep one, `./storybookPlans.ts`; its
 // features, often several, each ask for them, and `loadCsf` parses it with Babel).
+import { fileCache } from "@lotun/vitest-cucumber/internal/core";
 import { readFile } from "node:fs/promises";
 import { loadCsf } from "storybook/internal/csf-tools";
 import { Tag } from "storybook/preview-api";
-import { fileCache } from "../utils/fileCache.ts";
 
 /**
  * A stories file's stories, as Storybook reads them: their exports, the meta's literal title (none: Storybook's automatic one) and tags, each story's own tags.

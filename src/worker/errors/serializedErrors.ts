@@ -11,7 +11,7 @@
 //   spreads a test's own one level (`notes/rewrite.md`, "Printing errors: the shape"): its copy
 //   without `errors` (Vitest would dump them), its message its own (none: its fallback, `[code]`,
 //   else its count), its cause the list of its members' headers (a cause without a name and
-//   frames: Vitest prints it under its own `Caused by:`, the user's call 2026-12-08; a reporter
+//   frames: Vitest prints it under its own `Caused by:`; a reporter
 //   that shows no cause, Vitest's JSON and TAP, has no list; a member that isn't an error as
 //   Vitest's `inspect` writes it), its own cause after the list; then each member's copy as a
 //   failure of its own, depth first; a cause that's one stays the cause, its members after its

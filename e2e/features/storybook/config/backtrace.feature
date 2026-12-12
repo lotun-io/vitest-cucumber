@@ -5,10 +5,16 @@ Feature: The backtrace config
     Given the config "backtrace"
 
   Scenario: errors: with backtrace, a step's error has every frame, the runtime's too
-    Given the file "features/steps/steps.ts":
+    Given the file "features/support/expect.ts":
+      """ts
+      import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
-      import { expect } from "vitest";
+      import { expect } from "../support/expect.ts";
       
       const { Given, Before, After } = defineSupport();
       

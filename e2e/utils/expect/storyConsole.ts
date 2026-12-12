@@ -1,4 +1,4 @@
-// The check of a story's console in Storybook's preview (`storybook build`'s, the `storybook-build`
+// The check of a story's console in Storybook's preview (`storybook build`'s, the `storybook-ui-build`
 // mode: `../../features/support/storybookPreview.ts`): all of it, from the story's selection to its
 // end, as `StoryResult`'s `console` writes it (a group `▼ <label>`, what's in it two spaces deeper,
 // an error its header and its causes' `Caused by:` lines), where the addon logs what Storybook's

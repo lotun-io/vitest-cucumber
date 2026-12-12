@@ -23,6 +23,32 @@ export const docString = (text: string, mediaType = "") => {
   return [`${delimiter}${mediaType}`, ...content.split("\n"), delimiter];
 };
 
+/**
+ * A file's text from the doc string that wrote it (`docString`, which drops its last newline): the
+ * newline written back.
+ */
+export const fileTextOf = (text: string | undefined) => `${text ?? ""}\n`;
+
+/** A table cell for a list with nothing in it (an empty cell: the list isn't given, not checked). */
+export const none = "(none)";
+
+/**
+ * A test's tags as a table cell, in their order, a space between: none given an empty cell (not
+ * checked), an empty list `none` (the test has no tag).
+ */
+export const tagsCell = (tags: readonly string[] | undefined) => {
+  if (tags === undefined) {
+    return "";
+  }
+  if (tags.includes(none)) {
+    throw new Error(`a tag can't be named ${none}: the cell of no tags`);
+  }
+  return tags.length === 0 ? none : tags.join(" ");
+};
+
+/** The tags a cell written by `tagsCell` expects, as `tags.join(" ")` gives a test's. */
+export const tagsOf = (cell: string) => (cell === none ? "" : cell);
+
 /** `name` in quotes, as a step's `{string}` reads it (no `"` in it). */
 export const quoted = (name: string) => {
   if (name.includes('"')) {
@@ -40,5 +66,30 @@ export const regexOf = (text: string) => {
   return new RegExp(match[1] ?? "", match[2]);
 };
 
-/** Whether `text` is a regular expression written `/…/flags`. */
-export const isRegexText = (text: string) => /^\/.*\/[a-z]*$/s.test(text);
+/**
+ * A table's two cells for an error a check expects: a part of its message (`ERROR`), or a regular
+ * expression it matches (`ERROR MATCHING`, written `/…/flags`); the other one empty.
+ */
+export const errorCells = (error: string | RegExp | undefined) => ({
+  part: typeof error === "string" ? error : "",
+  matching: error instanceof RegExp ? String(error) : "",
+});
+
+/**
+ * Whether some of `messages` is the error a row's cells expect (`errorCells`): none expected is
+ * `undefined`.
+ */
+export const hasError = (
+  messages: readonly string[],
+  { part, matching }: { part: string; matching: string },
+) => {
+  if (part === "" && matching === "") {
+    return undefined;
+  }
+  const regex = matching === "" ? undefined : regexOf(matching);
+  return messages.some(
+    (message) =>
+      (part === "" || message.includes(part)) &&
+      (!regex || regex.test(message)),
+  );
+};

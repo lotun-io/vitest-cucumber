@@ -9,6 +9,7 @@
 // The pages are kept until `close` (`storybook dev`: a case's pages across its saves), each read
 // telling whether its page loaded again since it was opened or last read (the addon's hot update
 // never reloads it, nor a dependency Vite finds only as the page first imports it).
+import { setTimeout as sleep } from "node:timers/promises";
 import type { Page } from "playwright";
 import {
   previewBrowser,
@@ -108,11 +109,6 @@ const featuresInPage = (): PageFeatures => {
     features: blocks.map((pre) => shown(pre.querySelector("code") ?? pre)),
   };
 };
-
-const sleep = (ms: number) =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
 
 /** Page `page`'s features once rendered and held still for `quietTime`. */
 const settledFeatures = async (page: Page, id: string) => {

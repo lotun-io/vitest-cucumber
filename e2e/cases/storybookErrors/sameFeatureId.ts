@@ -50,11 +50,11 @@ Caused by:
  ❯ features/cart.feature:1:1
 `),
     ),
-    expect.storybook.build(
+    expect.storybook.ui.build(
       expect.buildFailed(cartError),
       expect.buildFailed(otherError),
     ),
-    expect.storybook.dev(
+    expect.storybook.ui.dev(
       expect.indexFailed(cartError),
       expect.indexFailed(otherError),
     ),

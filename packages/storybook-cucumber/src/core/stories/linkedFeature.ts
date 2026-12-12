@@ -1,4 +1,4 @@
-// Storybook: a feature file, linked to its stories file (`notes/storybook.md`, "The feature file as
+// Storybook: a feature file, linked to its stories file (`notes/packages.md`, "The feature file as
 // the CSF module"): its scenarios linked (`./featureLinks.ts`, by the support files' Storybook
 // steps: `./supportSteps.ts`), each linked story checked here against the stories file's stories
 // as Storybook reads them (`./storiesFile.ts`: CSF 3 and CSF factories), and

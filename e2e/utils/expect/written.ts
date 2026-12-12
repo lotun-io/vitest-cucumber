@@ -11,7 +11,7 @@ import {
   runOf,
 } from "../../features/support/world.ts";
 import type { Check } from "../cases.ts";
-import { docString, quoted } from "../gherkin.ts";
+import { docString, fileTextOf, quoted } from "../gherkin.ts";
 
 /** The file `file` (from the project's root) the run wrote is `text`. */
 export const written = (file: string, text: string): Check<"any"> => ({
@@ -30,7 +30,7 @@ export const defineWritten = ({ Then }: E2ESupport) => {
         ? runOf(world)
         : undefined;
     const dir = run?.dir ?? previewOf(world).dir;
-    const expected = `${text ?? ""}\n`;
+    const expected = fileTextOf(text);
     const actual = await readFile(path.join(dir, file), "utf8").catch(
       () => undefined,
     );

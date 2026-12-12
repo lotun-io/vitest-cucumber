@@ -1,6 +1,6 @@
-// Storybook: the steps that link a scenario to a story, found in the support code without running it.
-// A user words them in their own step definitions, with the plugin's placeholders
-// (`../../../utils/storybookPlaceholders.ts`: aliases of `{string}` in Storybook's hosts; node
+// Storybook: the steps that link a scenario to a story, found in the support code without running
+// it. A user words them in their own step definitions, with the plugin's placeholders
+// (`../../utils/storybookPlaceholders.ts`: aliases of `{string}` in Storybook's hosts; node
 // and browser mode define none):
 //
 //   Given("the {storybook:story} story", (_story: string) => {});
@@ -8,16 +8,19 @@
 //   Given("the stories of {storybook:storiesFile}", (_file: string) => {});
 //
 // Main needs the links before anything runs (Storybook's index, the story tests), and the support
-// code runs only in the page. A Storybook step's expression is a string literal with one of the
-// plugin's placeholders, the first argument of a step definition (`Given(`, `When(`, `Then(`,
-// `defineStep(`, with TypeScript's type arguments or not: `Given<StoryWorld>(`), so it's found in
-// each support file's syntax tree (`oxc-parser`, Vite 8's parser: TypeScript and JSX by the file's
-// extension; a comment is no code, an old copy commented out no step cucumber defines; a file it
-// can't parse is the features' error), its value is the literal's, and it's compiled as written
-// with the types Storybook's hosts have (cucumber's built-in ones, the placeholders their aliases
-// of `{string}`), matching a step's text exactly as cucumber will, and refused as cucumber refuses
-// it there (its error quoting the expression as written). A Storybook step has one of the plugin's placeholders, once; another parameter
-// type in it (the user's own) is an error: main doesn't know its pattern.
+// code runs only in the page. So a step is found in each support file's syntax tree:
+// - what it is: a string literal with one of the plugin's placeholders, the first argument of a
+//   step definition (`Given(`, `When(`, `Then(`, `defineStep(`, with TypeScript's type arguments
+//   or not: `Given<StoryWorld>(`);
+// - how it's read: `oxc-parser`, Vite 8's parser (TypeScript and JSX by the file's extension; a
+//   comment is no code, an old copy commented out no step cucumber defines; a file it can't parse
+//   is the features' error), its value the literal's;
+// - how it matches: compiled as written with the types Storybook's hosts have (cucumber's built-in
+//   ones, the placeholders their aliases of `{string}`), matching a step's text exactly as
+//   cucumber will, and refused as cucumber refuses it there (its error quoting the expression as
+//   written).
+// A Storybook step has one of the plugin's placeholders, once; another parameter type in it (the
+// user's own) is an error: main doesn't know its pattern.
 import { CucumberExpression } from "@cucumber/cucumber-expressions";
 import {
   createParameterTypeRegistry,

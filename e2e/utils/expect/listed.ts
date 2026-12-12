@@ -8,9 +8,12 @@ import {
   runOf,
 } from "../../features/support/world.ts";
 import type { Check, Placeholder } from "../cases.ts";
-import { row } from "../gherkin.ts";
+import { row, tagsCell, tagsOf } from "../gherkin.ts";
 
-/** What a case expects of a listed test: its line, its tags (in Vitest's order), or nothing. */
+/**
+ * What a case expects of a listed test: its line, its tags (in Vitest's order; `[]`: it has none),
+ * or nothing.
+ */
 export interface ListedExpected {
   line?: number | Placeholder;
   tags?: string[];
@@ -18,7 +21,7 @@ export interface ListedExpected {
 
 const columns = {
   LINE: ({ line }) => (line === undefined ? "" : String(line)),
-  TAGS: ({ tags }) => tags?.join(" ") ?? "",
+  TAGS: ({ tags }) => tagsCell(tags),
 } satisfies Record<string, (expected: ListedExpected) => string>;
 
 /** Every test `vitest list` lists, by its full name (`Feature > Scenario`). */
@@ -61,9 +64,9 @@ const differencesOf = (table: DataTable, run: ReturnType<typeof runOf>) => {
         `"${TEST}": at line ${String(result.line)}, expected ${LINE}`,
       );
     }
-    if (TAGS !== "" && result.tags.join(" ") !== TAGS) {
+    if (TAGS !== "" && result.tags.join(" ") !== tagsOf(TAGS)) {
       differences.push(
-        `"${TEST}": tagged "${result.tags.join(" ")}", expected "${TAGS}"`,
+        `"${TEST}": tagged "${result.tags.join(" ")}", expected "${tagsOf(TAGS)}"`,
       );
     }
   }

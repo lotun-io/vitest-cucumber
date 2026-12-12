@@ -35,7 +35,7 @@ Ambiguous steps:
         • ^an ambiguous (step)$ # features/steps/ambiguous.ts:4`,
       ),
     ),
-    expect.storybook.build(
+    expect.storybook.ui.build(
       expect.stories({
         "button-feature-button--ambiguous": {
           status: "failed",
@@ -48,7 +48,7 @@ Ambiguous steps:
         },
       }),
     ),
-    expect.storybook.dev(
+    expect.storybook.ui.dev(
       expect.stories({
         "button-feature-button--ambiguous": {
           status: "failed",

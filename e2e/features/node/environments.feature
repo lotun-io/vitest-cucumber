@@ -137,3 +137,45 @@ Feature: Environments
       | Page > Clicking       | passed |
       | Page > Clicking again | passed |
       | Cart > In Node        | passed |
+
+  Scenario Outline: an error thrown in a timer fails the step running then, in each of Vitest's environments
+    Given the file "features/steps/timer.ts":
+      """ts
+      import { When } from "../support/api.ts";
+      
+      When("a timer throws while I wait", () => {
+        setTimeout(() => {
+          throw new Error("thrown in a timer");
+        }, 0);
+        return new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      """
+    And the file "features/timer.feature":
+      """gherkin
+      # @vitest-environment <environment>
+      Feature: Timer
+      
+        Scenario: Throwing
+          When a timer throws while I wait
+          Then the cart has 0 items
+      
+        Scenario: The next one
+          Given 1 items in the cart
+          Then the cart has 1 items
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST                 | STATE  | ERROR             |
+      | Timer > Throwing     | failed | thrown in a timer |
+      | Timer > The next one | passed |                   |
+    And the output has:
+      """
+      ❯ features/timer.feature:5:5
+      """
+
+    Examples:
+      | environment  |
+      | node         |
+      | jsdom        |
+      | happy-dom    |
+      | edge-runtime |

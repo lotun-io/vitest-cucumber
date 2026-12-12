@@ -10,9 +10,15 @@ Feature: Statuses
       
       export const { Given, When, Then } = defineSupport({ world: () => ({ total: 0 }) });
       """
-    And the file "features/steps/cart.ts":
+    And the file "features/support/expect.ts":
       """ts
       import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/cart.ts":
+      """ts
+      import { expect } from "../support/expect.ts";
       import { Given, Then, When } from "../support/api.ts";
       
       Given("an empty cart", (world) => {

@@ -3,6 +3,7 @@
 // well, once (its builder's Vite plugin asks for it as the project's config is resolved), and a
 // docs page of a feature (`<Meta of={…}>` in an MDX file) needs the feature's entries, or the index
 // fails and Vitest can't start: a broken one too (its own story alone). Main only.
+import { featureFilePattern } from "@lotun/vitest-cucumber/internal/core";
 import { loadCsf } from "storybook/internal/csf-tools";
 import { type PresetOptions, projectOf } from "../project.ts";
 import { brokenFeatureStories } from "../stories/featureStories.ts";
@@ -31,7 +32,7 @@ export interface Indexer {
  * suite throws it), as a broken feature file's tests do in node and browser mode.
  */
 export const featureIndexer = (options: PresetOptions): Indexer => ({
-  test: /\.feature(\.md)?$/,
+  test: featureFilePattern,
   createIndex: async (fileName, { makeTitle }) => {
     const project = projectOf(options);
     const plan = await project.storybookPlans.storybookIndexPlanOf(

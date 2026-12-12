@@ -1,10 +1,11 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
-import { steps } from "./_meta.ts";
+import { expectModule, steps } from "./_meta.ts";
 
 export default testCase({
   name: "a failing expect keeps Vitest's diff of its values, two Sets as Sets, two numbers as numbers",
   files: {
+    "features/support/expect.ts": expectModule,
     "features/steps/steps.ts": steps,
     "features/sets.feature": `
 Feature: Sets
@@ -21,10 +22,10 @@ Feature: Sets
       expect.output("  Set {\n-   2,\n+   1,\n  }\n"),
       expect.output("- Expected\n+ Received\n\n- 4\n+ 3\n"),
     ),
-    expect.storybook.build(
+    expect.storybook.ui.build(
       expect.skipped("Vitest's diff is its output, a story shows its message"),
     ),
-    expect.storybook.dev(
+    expect.storybook.ui.dev(
       expect.skipped("Vitest's diff is its output, a story shows its message"),
     ),
   ],

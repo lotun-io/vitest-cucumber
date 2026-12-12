@@ -96,9 +96,6 @@ importers:
       tinyglobby:
         specifier: ^0.2.17
         version: 0.2.17
-      uuid:
-        specifier: ^14.0.3
-        version: 14.0.3
     devDependencies:
       '@changesets/cli':
         specifier: ^3.1.0
@@ -221,9 +218,6 @@ importers:
       '@vitest/utils':
         specifier: 'catalog:'
         version: 5.1.2
-      uuid:
-        specifier: ^14.0.3
-        version: 14.0.3
     devDependencies:
       '@cucumber/compatibility-kit':
         specifier: ^31.0.2

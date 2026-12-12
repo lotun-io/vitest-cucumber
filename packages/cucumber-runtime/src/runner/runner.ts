@@ -1,23 +1,28 @@
 // The runtime: cucumber's runs, as cucumber's executor runs them (a port of 13.3.0's
 // `lib/runtime/executor.ts`): a run is the BeforeAll hooks, one scenario (a pickle, as
 // `@cucumber/core` makes its test case: `./testCaseRunner.ts`), or the AfterAll hooks (in
-// reverse); a dry run as the options say. Its outcome is the runtime's `Run`: its success (cucumber's `shouldCauseFailure`, `./statuses.ts`: a dry
-// run never fails, `PENDING` only with `strict`; a hook run, every hook passed), its messages (the
-// support code's, the feature's, the run's), each failure's real error on its message
-// (`./failures.ts`). A run hook gets the run's context, whatever its convention, as `this` and as
-// cucumber's `context` (the scope's), a `"@lotun/vitest-cucumber"` one as its argument too: a `context` call's
-// function's (`SupportCode["makeContext"]`, one per run, shared as the World is), given
-// the runtime's copy of the world parameters (what it changes on them, as a cucumber BeforeAll
-// changes `this.parameters`, every later World's own clone has), made once per runtime as its BeforeAll hooks, AfterAll hooks or
-// first World needs it (run as a hook is: its timeout the hook timeout), else `undefined`; the
-// World's factory gets it too (`./testCaseRunner.ts`). If it fails, the run's hooks don't run (nothing they'd clean up was made):
-// the BeforeAll hooks' run (the first to need it) fails with its error as its `testRunFinished`'s
-// `exception`, a scenario's World can't be made. A dry run runs neither factory. A scenario run that
-// throws (e.g. a World's constructor) fails as cucumber's run does: its `testRunFinished` has the
-// error as its `exception`. The host chooses
-// which scenarios run, in which order, and how often (an attempt each); what it may set is
-// `environment` (`../types/runtimeEnvironment.ts`), each setting with a default. No state but each
-// runtime's own. Anywhere.
+// reverse); a dry run as the options say.
+//
+// - Its outcome is the runtime's `Run`: its success (cucumber's `shouldCauseFailure`,
+//   `./statuses.ts`: a dry run never fails, `PENDING` only with `strict`; a hook run, every hook
+//   passed), its messages (the support code's, the feature's, the run's), each failure's real
+//   error on its message (`./failures.ts`).
+// - The run's context: a `context` call's function's (`SupportCode["makeContext"]`, one per run,
+//   shared as the World is), given the runtime's copy of the world parameters (what it changes on
+//   them, as a cucumber BeforeAll changes `this.parameters`, every later World's own clone has),
+//   made once per runtime as its BeforeAll hooks, AfterAll hooks or first World needs it (run as a
+//   hook is: its timeout the hook timeout), else `undefined`. A run hook gets it: cucumber's as
+//   `this`, a `"@lotun/vitest-cucumber"` one as its argument (no `this`), either as cucumber's
+//   `context` (the scope's); the World's factory gets it too (`./testCaseRunner.ts`). A dry run
+//   runs neither factory.
+// - If the context fails, the run's hooks don't run (nothing they'd clean up was made): the
+//   BeforeAll hooks' run (the first to need it) fails with its error as its `testRunFinished`'s
+//   `exception`, a scenario's World can't be made.
+// - A scenario run that throws (e.g. a World's constructor) fails as cucumber's run does: its
+//   `testRunFinished` has the error as its `exception`.
+// - The host chooses which scenarios run, in which order, and how often (an attempt each); what it
+//   may set is `environment` (`../types/runtimeEnvironment.ts`), each setting with a default.
+// No state but each runtime's own. Anywhere.
 import {
   makeTestPlan,
   type DefinedTestRunHook,
@@ -141,12 +146,16 @@ export const createRuntime = ({
       const call = () =>
         environment.scope.withContext(madeContext, () =>
           runUserCode({
-            // The run's context, if its code takes an argument (its call's convention).
+            // The run's context: a `"@lotun/vitest-cucumber"` hook's argument (no `this`),
+            // cucumber's `this` (its call's convention).
             args:
               definition.convention === "@lotun/vitest-cucumber"
                 ? [madeContext]
                 : [],
-            thisArg: madeContext,
+            thisArg:
+              definition.convention === "@lotun/vitest-cucumber"
+                ? undefined
+                : madeContext,
             fn: definition.code,
             timeout: definition.timeout ?? defaultTimeout,
             uncaught: environment.uncaught,

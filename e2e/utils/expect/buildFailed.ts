@@ -1,5 +1,5 @@
 // The check of a `storybook build` that failed (a broken feature: the indexer throws, the build
-// stops; `expect.storybook.build(…)` only, a build failing as a whole): a part of what it printed (`Then
+// stops; `expect.storybook.ui.build(…)` only, a build failing as a whole): a part of what it printed (`Then
 // storybook build fails with:`, a doc string), or a regular expression it matches (`Then storybook
 // build fails matching:`, `/…/flags`). Compared flat: Storybook prints its messages wrapped to its
 // width behind a `│` gutter (`can't be linked to\n│  stories`; on Windows an ASCII `|` starting the

@@ -5,12 +5,14 @@
 // scenario named `<topic>: <case>`), a scenario per case (a Scenario Outline for one with
 // `examples`, a row each): its files (`Given the file "…":`; a file every scenario of a feature of
 // two or more has, the same, in its Background), the run (`When I run Vitest in <mode> mode`, `When I run "<command>" in <mode> mode`;
-// the `storybook-build` mode's `When I build its Storybook`, the `storybook-dev` mode's `When I start
+// the `storybook-ui-build` mode's `When I build its Storybook`, the `storybook-ui-dev` mode's `When I start
 // its Storybook dev server`;
 // a `watch` case's `When I start Vitest in watch mode in <mode> mode` (`When I start "<command>" in
 // watch mode in <mode> mode` with its filters), then each change, `When I
 // save the file "…":` or `When I delete the file "…"`, with its own checks) and its checks
-// (`Then …`, `And …`: `./expect/`), the steps (`../features/support/steps/`) doing each. Printed by
+// (`Then …`, `And …`: `./expect/`), the steps (`../features/support/steps/`) doing each. A case a
+// mode can't check (`expect.skipped`) isn't written in that mode, and a file left without a
+// scenario isn't written either. Printed by
 // Cucumber's formatter, as `pnpm lint:prettier` checks them. Committed; `pnpm e2e:generate` writes
 // them (stale ones removed), and a unit test fails while one isn't what this writes
 // (`./__tests__/generate.test.ts`).
@@ -24,17 +26,20 @@ import { IdGenerator } from "@cucumber/messages";
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isFeatureFile } from "../../src/core/utils/featureFile.ts";
 import { slash } from "../../src/utils/slash.ts";
 import * as configs from "../cases/configs.ts";
 import {
   type Case,
   type Change,
   type Check,
+  type Config,
   type Group,
   type Mode,
   modes,
   runsVitest,
   textIn,
+  type Topic,
 } from "./cases.ts";
 import { docString, quoted, row } from "./gherkin.ts";
 import { loadTopics } from "./topics.ts";
@@ -78,17 +83,24 @@ const checksIn = (groups: readonly Group[], mode: Mode, what: string) => {
   return checks;
 };
 
-/** Whether `testCase` (in a mode) is skipped there: its only check a skip. */
+/** Whether `testCase` (in a mode) is skipped there (its only check a skip): no scenario of its. */
 const isSkipped = (testCase: ModeCase) =>
   testCase.expect.some(({ skipped }) => skipped !== undefined);
 
 /** `testCase` in `mode`: each file's text the mode's, its checks the mode's. */
 const caseIn = (testCase: Case, mode: Mode): ModeCase => {
+  const what = `the case "${testCase.name}"`;
   const textsIn = (files: Case["files"]) =>
     Object.fromEntries(
-      Object.entries(files).map(([file, text]) => [file, textIn(text, mode)]),
+      Object.entries(files).map(([file, text]) => [
+        file,
+        textIn(text, mode, `${what}'s ${file}`),
+      ]),
     );
-  const what = `the case "${testCase.name}"`;
+  // Its config's files, which the harness writes (`projectFilesOf`): a text for this mode each.
+  for (const [file, text] of Object.entries(testCase.config?.files ?? {})) {
+    textIn(text, mode, `${what}'s config's ${file}`);
+  }
   const { watch, ...rest } = testCase;
   return {
     ...rest,
@@ -152,18 +164,12 @@ const checkSteps = (checks: readonly Check[]) =>
     ...data,
   ]);
 
-/**
- * A scenario's steps after the Background's (`shared` files it has there); a skipped one's its skip
- * alone (nothing written, nothing run).
- */
+/** A scenario's steps after the Background's (`shared` files it has there). */
 const scenarioSteps = (
   { testCase }: Scenario,
   mode: Mode,
   shared: ReadonlySet<string>,
 ) => {
-  if (isSkipped(testCase)) {
-    return checkSteps(testCase.expect);
-  }
   const files = Object.entries(testCase.files).filter(
     ([file]) => !shared.has(file),
   );
@@ -172,7 +178,7 @@ const scenarioSteps = (
     !runsVitest(mode) &&
     (testCase.command !== undefined ||
       added.length > 0 ||
-      (testCase.watch && mode !== "storybook-dev") ||
+      (testCase.watch && mode !== "storybook-ui-dev") ||
       testCase.watch?.some(({ whileItRuns }) => whileItRuns))
   ) {
     throw new Error(
@@ -187,9 +193,9 @@ const scenarioSteps = (
       `${index === 0 && files.length === 0 ? "Given" : "And"} the file ${quoted(file)}, added once Vitest is running:`,
       ...docString(content, mediaTypeOf(file)),
     ]),
-    mode === "storybook-build"
+    mode === "storybook-ui-build"
       ? "When I build its Storybook"
-      : mode === "storybook-dev"
+      : mode === "storybook-ui-dev"
         ? "When I start its Storybook dev server"
         : testCase.watch
           ? testCase.command === undefined
@@ -259,7 +265,7 @@ const checkColumns = (testCase: Case) => {
  * An outline case's Examples in its mode (none without `examples`), checked: every row the same
  * columns, no `<…>` in its project's feature files but a column's (Gherkin would fill in its own
  * outline's too). Its columns the ones the mode's scenario uses (another mode's own left out: a
- * story's status), all of them if it's skipped there.
+ * story's status).
  */
 const examplesOf = ({ name, testCase }: Scenario) => {
   const { examples } = testCase;
@@ -289,14 +295,12 @@ const examplesOf = ({ name, testCase }: Scenario) => {
       ...expect.flatMap(({ step }) => step),
     ]),
   ].join("\n");
-  const shown = isSkipped(testCase)
-    ? columns
-    : columns.filter((column) => used.includes(`<${column}>`));
+  const shown = columns.filter((column) => used.includes(`<${column}>`));
   for (const [file, content] of Object.entries({
     ...testCase.files,
     ...testCase.added,
   })) {
-    if (!/\.feature(\.md)?$/.test(file)) {
+    if (!isFeatureFile(file)) {
       continue;
     }
     for (const [placeholder, column = ""] of content.matchAll(placeholders)) {
@@ -344,10 +348,7 @@ const featureFile = ({
   mode: Mode;
   scenarios: readonly Scenario[];
 }) => {
-  // The checked scenarios' (a skipped one writes nothing).
-  const shared = sharedFiles(
-    scenarios.filter(({ testCase }) => !isSkipped(testCase)),
-  );
+  const shared = sharedFiles(scenarios);
   const background = [
     ...(config === undefined ? [] : [`Given the config "${config}"`]),
     ...shared.flatMap(([file, content], index) =>
@@ -386,8 +387,14 @@ const featureFile = ({
   );
 };
 
-/** Every generated feature file's text, by its path from `e2e/features/`. */
-export const generatedFiles = async () => {
+/**
+ * The feature files of `topics`, each one's text by its path from `e2e/features/`, checked as they're
+ * written (`configs`: the named configs, by the name each is exported as).
+ */
+export const featureFilesOf = (
+  topics: readonly Topic[],
+  configs: Readonly<Record<string, Config>>,
+) => {
   for (const [exported, config] of Object.entries(configs)) {
     if (config.name !== exported) {
       throw new Error(
@@ -395,7 +402,6 @@ export const generatedFiles = async () => {
       );
     }
   }
-  const topics = await loadTopics();
   const files = new Map<string, string>();
   for (const mode of modes) {
     const byConfig = new Map<string, Scenario[]>();
@@ -433,6 +439,10 @@ export const generatedFiles = async () => {
           continue;
         }
         const testCase = caseIn(definition, mode);
+        // Checked as any other (its texts, its checks), then left out: nothing of it runs here.
+        if (isSkipped(testCase)) {
+          continue;
+        }
         if (testCase.config) {
           const scenarios = byConfig.get(testCase.config.name) ?? [];
           scenarios.push({ name: `${topic}: ${name}`, testCase });
@@ -469,6 +479,10 @@ export const generatedFiles = async () => {
   }
   return files;
 };
+
+/** Every generated feature file's text (the cases', `../cases/`), by its path from `e2e/features/`. */
+export const generatedFiles = async () =>
+  featureFilesOf(await loadTopics(), configs);
 
 /** The generated feature files on disk now, by path from `e2e/features/`. */
 export const writtenFiles = async () => {

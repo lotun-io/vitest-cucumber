@@ -38,7 +38,7 @@ Feature: Button
  ❯ features/broken.feature:6:3
 `),
     ),
-    expect.storybook.build(expect.buildFailed(error)),
-    expect.storybook.dev(expect.indexFailed(error)),
+    expect.storybook.ui.build(expect.buildFailed(error)),
+    expect.storybook.ui.dev(expect.indexFailed(error)),
   ],
 });

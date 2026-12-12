@@ -1,9 +1,10 @@
 // A transform of a feature's links as its Storybook steps give them, before they're checked
 // (`./featureLinks.ts`): this repository's own only, never a user's (no entry exports it, no option
-// sets it). Its Storybook projects set it by path: the root `features/` (`storybook/suite/.storybook/main.ts`, `storybook/.storybook/main.ts`)
-// and the e2e cases (`e2e/features/support/harness.ts`) run in story tests as written, without the
-// Storybook steps, on the stories file it gives them. A module variable: whoever sets it reaches the
-// copy Storybook's loader loads (one copy, checked in story tests 2026-12-06).
+// sets it). Its Storybook projects set it by path: the root `features/`
+// (`storybook/suite/.storybook/main.ts`, `storybook/.storybook/main.ts`) and the e2e cases
+// (`e2e/features/support/harness.ts`) run in story tests as written, without the Storybook steps,
+// on the stories file it gives them. A module variable: whoever sets it reaches the copy
+// Storybook's loader loads (there is one copy).
 import type { Pickle } from "@cucumber/messages";
 
 /** A scenario (or an Outline row: a pickle) as its Storybook steps link it, unchecked. */

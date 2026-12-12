@@ -8,5 +8,5 @@ const extension = import.meta.url.endsWith(".ts") ? ".ts" : ".mjs";
 export const ownModule = (name: string) =>
   fileURLToPath(new URL(`../../${name}${extension}`, import.meta.url));
 
-/** The addon's own folder (its package's: `src/` and `dist/` in it), with no `/` at its end. */
+/** The addon's own folder (its package's: `src/` and `dist/` in it), a separator at its end. */
 export const ownRoot = fileURLToPath(new URL("../../..", import.meta.url));

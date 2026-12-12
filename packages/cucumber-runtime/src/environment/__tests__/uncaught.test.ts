@@ -55,6 +55,23 @@ test("no window, a `process` (Node): its `uncaughtException`, listened to until 
   expect(process.listenerCount("uncaughtException")).toBe(before);
 });
 
+// Node with a DOM on its global object (Vitest's `jsdom` and `happy-dom` environments): a Node
+// timer's error is `process`', the window's `error` only what its own events throw.
+test("a window and a `process`: both listened to, both until it stops", () => {
+  const { listeners, throwUncaught } = windowLike();
+  const before = process.listenerCount("uncaughtException");
+  const fail = vi.fn();
+  const stop = detectedUncaught(fail);
+  expect(listeners.count).toBe(1);
+  expect(process.listenerCount("uncaughtException")).toBe(before + 1);
+  const error = new Error("Thrown by an event's listener");
+  throwUncaught(error);
+  expect(fail).toHaveBeenCalledExactlyOnceWith(error);
+  stop?.();
+  expect(listeners.count).toBe(0);
+  expect(process.listenerCount("uncaughtException")).toBe(before);
+});
+
 test("neither: no way to hear one", () => {
   vi.stubGlobal("process", undefined);
   expect(detectedUncaught(() => {})).toBeUndefined();

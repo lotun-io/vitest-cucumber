@@ -22,18 +22,22 @@
 //   (`../../worker/preview/linkedFeatures.ts`).
 // Main only.
 import type { FileChange } from "@lotun/vitest-cucumber/internal/core";
+import { isFeatureFile } from "@lotun/vitest-cucumber/internal/core";
 import path from "node:path";
 import type { ViteDevServer } from "vite";
 import { slash } from "../../utils/slash.ts";
 import type { projectOf } from "../project.ts";
 import { featureModuleOf } from "../stories/featureRuntimeModule.ts";
-import { isFeatureFile } from "../utils/featureFile.ts";
 import { featuresMapId } from "./featuresModule.ts";
 import { previewSupportId } from "./supportModule.ts";
 
-/** What the watcher needs of Storybook's index generator (`storyIndexGenerator`'s, internal). */
+/**
+ * What the preset needs of Storybook's index generator (`storyIndexGenerator`'s, internal): the
+ * watcher its `invalidate`, a static build its `getIndex` (`./previewPlugin.ts`).
+ */
 export interface IndexGenerator {
   invalidate: (importPath: string, removed: boolean) => void;
+  getIndex: () => Promise<unknown>;
 }
 
 /**

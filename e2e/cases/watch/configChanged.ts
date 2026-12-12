@@ -9,6 +9,7 @@ import { configFile } from "../configs.ts";
 const hello = textIn(
   configFile.files?.["vitest.config.ts"] ?? "",
   "node",
+  "vitest.config.ts",
 ).replace('"bye"', '"hello"');
 
 /** The greeting step, its error `message` when the greeting isn't "hello". */

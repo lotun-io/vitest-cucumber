@@ -19,11 +19,14 @@ const pageFolder = () =>
       "http://localhost/",
   ).pathname;
 
-/** The preview's `locate`: the dev server's, else each stack's first frame from the page's folder. */
-export const previewLocate = (): Locate => {
+/**
+ * The preview's `locate`: the dev server's (asked with `ask`: the page's own connection's), else
+ * each stack's first frame from the page's folder.
+ */
+export const previewLocate = (ask = askDevServer): Locate => {
   const raw = stackLocate(pageFolder());
   return async (stacks) => {
-    const located = await askDevServer(
+    const located = await ask(
       "locate",
       { stacks: [...stacks] },
       "locate the support code's calls",

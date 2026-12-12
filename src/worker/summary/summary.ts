@@ -19,8 +19,8 @@ import { CUCUMBER_THEME, GHERKIN_INDENT_LENGTH } from "./theme.ts";
 /**
  * The statuses the summary lists (a test's failures without an error of their own), in its order:
  * the steps whose definitions need fixing first, pending then ambiguous, the undefined ones last,
- * next to what's about them alone (the missing parameter types, the snippets; the user's call
- * 2026-12-03, not cucumber's order of statuses).
+ * next to what's about them alone (the missing parameter types, the snippets). Not cucumber's
+ * order of statuses.
  */
 const listed = [
   TestStepResultStatus.PENDING,

@@ -481,11 +481,20 @@ export const plainCucumber = config("plainCucumber", {
  * in the project's own template, after Storybook's own page, as the docs give it (without JSX:
  * the e2e projects have none), every stories file's page made (`autodocs`, the preview's tags; the
  * stories files among Storybook's `stories`, the project's test files' globs).
+ * Its own preset (`.storybook/devJsx.ts`, listed as an addon) has Vite pre-bundle
+ * `react/jsx-dev-runtime` (Storybook's `optimizeViteDeps`): the repository serves the block from
+ * `src/`, its TSX compiled by Vite's dev JSX, and nothing else here names that runtime (the cases'
+ * stories call `createElement`; Storybook's React renderer lists `react/jsx-runtime` only), so
+ * `storybook dev` found it as the first docs page loaded and reloaded the page. The built block
+ * imports `react/jsx-runtime`: a user's project needs none of this.
  */
 export const docsPages = config("docsPages", {
   vitest: { include: ["features/**/*.feature", "src/**/*.stories.ts"] },
-  addons: ["@storybook/addon-docs"],
+  addons: ["@storybook/addon-docs", "./devJsx.ts"],
   files: {
+    ".storybook/devJsx.ts": `
+export const optimizeViteDeps = ["react/jsx-dev-runtime"];
+`,
     ".storybook/preview.ts": `
 import { Features } from "@lotun/storybook-cucumber/blocks";
 import { DocsPage } from "@storybook/addon-docs/blocks";

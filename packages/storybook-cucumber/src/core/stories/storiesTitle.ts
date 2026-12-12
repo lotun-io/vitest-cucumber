@@ -5,8 +5,8 @@
 // pattern's `titlePrefix`: Storybook adds the prefix of the feature file's own pattern to the
 // title a feature's stories module writes, as to any written title (a stories file's literal one
 // is taken as written too). Both hosts make them from Storybook's options (its config folder,
-// its presets' `stories`: `autoTitleOfStorybook`): the preset has them (`../preset/project.ts`),
-// story tests get the same ones, the preset's (`../../storybookPlugin.ts`, from its `viteFinal`).
+// its presets' `stories`: `autoTitleOfStorybook`): the preset has them (`../project.ts`),
+// story tests get the same ones, the preset's (`../vitest/storyTests.ts`, from its `viteFinal`).
 import { getStoryTitle } from "storybook/internal/common";
 import type { StoriesEntry } from "storybook/internal/types";
 import type { PresetOptions } from "../project.ts";

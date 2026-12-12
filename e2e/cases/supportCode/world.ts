@@ -1,5 +1,6 @@
-import { testCase, withExpect } from "../../utils/cases.ts";
+import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
+import { expectModule } from "../expectModule.ts";
 import { api } from "./_meta.ts";
 
 export default testCase({
@@ -12,8 +13,9 @@ export default testCase({
     return { items: [] as string[], context };
   },
 }`),
-    "features/steps/steps.ts": withExpect(`
-import { expect } from "vitest";
+    "features/support/expect.ts": expectModule,
+    "features/steps/steps.ts": `
+import { expect } from "../support/expect.ts";
 import { Given, Then } from "../support/api.ts";
 
 Given("I add an {word}", (world, item) => {
@@ -23,7 +25,7 @@ Then("the cart holds {string}", (world, items) => {
   expect(world.items.join(", ")).toBe(items);
   expect(world.context).toEqual({ parameters: {} });
 });
-`),
+`,
     "features/world.feature": `
 Feature: World
 

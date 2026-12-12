@@ -1,13 +1,14 @@
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { notStrict } from "../configs.ts";
-import { steps, support } from "./_meta.ts";
+import { expectModule, steps, support } from "./_meta.ts";
 
 export default testCase({
   name: "without strict, a pending step skips its scenario, its note the step's",
   config: notStrict,
   files: {
     "features/support/api.ts": support,
+    "features/support/expect.ts": expectModule,
     "features/steps/cart.ts": steps,
     "features/cart.feature": `
 Feature: Cart

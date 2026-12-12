@@ -1,5 +1,5 @@
 // The plugin's handling of a watching Vitest's file events, still going (every plugin instance's
-// in the process: `../nodePlugin.ts`), for the e2e harness alone: it waits for them before it
+// in the process: `./createPlugin.ts`), for the e2e harness alone: it waits for them before it
 // takes a watching Vitest as idle, since one handled late starts a rerun after the run its change
 // started (every feature file taken as changed: `./watchReruns.ts`). Nothing else reads it. Main
 // only.

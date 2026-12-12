@@ -1,4 +1,4 @@
-// A failed scenario's error in the browser's console (the user's calls, 2026-12-09): the play
+// A failed scenario's error in the browser's console: the play
 // throws it as it is and Storybook logs it (`console.error`, or `logger.error` with the error
 // screen when the story's `throwPlayFunctionExceptions` isn't `false`), which no engine's console
 // shows all of: an AggregateError's members (none shows them; Firefox's only as the error is

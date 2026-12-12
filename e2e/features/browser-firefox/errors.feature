@@ -145,10 +145,16 @@ Feature: Errors
       """
 
   Scenario: a failing expect keeps Vitest's diff of its values, two Sets as Sets, two numbers as numbers
-    Given the file "features/steps/steps.ts":
+    Given the file "features/support/expect.ts":
+      """ts
+      import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
-      import { expect } from "vitest";
+      import { expect } from "../support/expect.ts";
       
       const { Given, Before, After } = defineSupport();
       
@@ -203,10 +209,16 @@ Feature: Errors
       """
 
   Scenario: a hook's error has the hook's frames, no Gherkin line
-    Given the file "features/steps/steps.ts":
+    Given the file "features/support/expect.ts":
+      """ts
+      import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
-      import { expect } from "vitest";
+      import { expect } from "../support/expect.ts";
       
       const { Given, Before, After } = defineSupport();
       
@@ -369,10 +381,16 @@ Feature: Errors
       """
 
   Scenario: a feature file that doesn't parse is its error, a list without a frame, each parse error a member at its place
-    Given the file "features/steps/steps.ts":
+    Given the file "features/support/expect.ts":
+      """ts
+      import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
-      import { expect } from "vitest";
+      import { expect } from "../support/expect.ts";
       
       const { Given, Before, After } = defineSupport();
       
@@ -468,10 +486,16 @@ Feature: Errors
       """
 
   Scenario: a pending step's error is its text at its line, then cucumber's summary with its definition
-    Given the file "features/steps/steps.ts":
+    Given the file "features/support/expect.ts":
+      """ts
+      import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
-      import { expect } from "vitest";
+      import { expect } from "../support/expect.ts";
       
       const { Given, Before, After } = defineSupport();
       
@@ -520,10 +544,16 @@ Feature: Errors
       """
 
   Scenario: of two steps on one definition, the failing one's line is the error's
-    Given the file "features/steps/steps.ts":
+    Given the file "features/support/expect.ts":
+      """ts
+      import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
-      import { expect } from "vitest";
+      import { expect } from "../support/expect.ts";
       
       const { Given, Before, After } = defineSupport();
       
@@ -572,10 +602,16 @@ Feature: Errors
       """
 
   Scenario: a failing step and a failing After hook are each an error of the test, in order
-    Given the file "features/steps/steps.ts":
+    Given the file "features/support/expect.ts":
+      """ts
+      import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
-      import { expect } from "vitest";
+      import { expect } from "../support/expect.ts";
       
       const { Given, Before, After } = defineSupport();
       
@@ -639,10 +675,16 @@ Feature: Errors
       | Hooks > A skipped hook | skipped | skipped hook: Before |
 
   Scenario: a step's error starts at the step's line, its code frame the Gherkin's, then its definition's
-    Given the file "features/steps/steps.ts":
+    Given the file "features/support/expect.ts":
+      """ts
+      import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
-      import { expect } from "vitest";
+      import { expect } from "../support/expect.ts";
       
       const { Given, Before, After } = defineSupport();
       
@@ -739,10 +781,16 @@ Feature: Errors
       """
 
   Scenario: a support file's error as it loads has its own frames, none of the feature module's
-    Given the file "features/steps/steps.ts":
+    Given the file "features/support/expect.ts":
+      """ts
+      import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
-      import { expect } from "vitest";
+      import { expect } from "../support/expect.ts";
       
       const { Given, Before, After } = defineSupport();
       
@@ -795,10 +843,16 @@ Feature: Errors
       """
 
   Scenario: a step throwing what isn't an error fails with its step's text at its line, the value its cause
-    Given the file "features/steps/steps.ts":
+    Given the file "features/support/expect.ts":
+      """ts
+      import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
-      import { expect } from "vitest";
+      import { expect } from "../support/expect.ts";
       
       const { Given, Before, After } = defineSupport();
       
@@ -846,11 +900,49 @@ Feature: Errors
       Caused by: boom
       """
 
+  Scenario: an error thrown in a timer fails the step running then, at its line
+    Given the file "features/steps/timer.ts":
+      """ts
+      import { Then, When } from "@lotun/vitest-cucumber";
+      
+      When("a timer throws while I wait", () => {
+        setTimeout(() => {
+          throw new Error("thrown in a timer");
+        }, 0);
+        return new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      Then("nothing more runs", () => {
+        throw new Error("a step after the failed one ran");
+      });
+      """
+    And the file "features/timer.feature":
+      """gherkin
+      Feature: Timer
+      
+        Scenario: Throwing
+          When a timer throws while I wait
+          Then nothing more runs
+      """
+    When I run Vitest in browser-firefox mode
+    Then the tests are:
+      | TEST             | STATE  | ERROR             |
+      | Timer > Throwing | failed | thrown in a timer |
+    And the output has:
+      """
+      ❯ features/timer.feature:4:5
+      """
+
   Scenario: an undefined step's error is at its line
-    Given the file "features/steps/steps.ts":
+    Given the file "features/support/expect.ts":
+      """ts
+      import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
-      import { expect } from "vitest";
+      import { expect } from "../support/expect.ts";
       
       const { Given, Before, After } = defineSupport();
       
@@ -892,10 +984,16 @@ Feature: Errors
       """
 
   Scenario: an undefined step's error is its text, then cucumber's summary and the plugin's snippets
-    Given the file "features/steps/steps.ts":
+    Given the file "features/support/expect.ts":
+      """ts
+      import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
-      import { expect } from "vitest";
+      import { expect } from "../support/expect.ts";
       
       const { Given, Before, After } = defineSupport();
       
@@ -961,10 +1059,16 @@ Feature: Errors
       """
 
   Scenario: a step's AggregateError is its own error listing its errors, then each of them, all at the step's line
-    Given the file "features/steps/steps.ts":
+    Given the file "features/support/expect.ts":
+      """ts
+      import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
-      import { expect } from "vitest";
+      import { expect } from "../support/expect.ts";
       
       const { Given, Before, After } = defineSupport();
       
@@ -1027,10 +1131,16 @@ Feature: Errors
       """
 
   Scenario: a step's error has the user's frames, none of the plugin's or its runtime's
-    Given the file "features/steps/steps.ts":
+    Given the file "features/support/expect.ts":
+      """ts
+      import { expect } from "vitest";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
-      import { expect } from "vitest";
+      import { expect } from "../support/expect.ts";
       
       const { Given, Before, After } = defineSupport();
       

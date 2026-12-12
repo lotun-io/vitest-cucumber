@@ -2,7 +2,7 @@
 // - `tagsOf`: a feature file's Gherkin tags (every feature file of a project: `../plugin/tags.ts`),
 //   read from its document alone (a quarter of what its whole plan costs);
 // - `planOf`: its plan (`./plan.ts`: its test tree, parse errors, Gherkin document and pickles),
-//   its test module's (`../nodePlugin.ts`'s transform);
+//   its test module's (`../plugin/createPlugin.ts`'s transform);
 // - `supportFiles`: the `import` option's files, every feature module's.
 // A feature file's text is its caller's (node mode reads none: Vite reads a module's file, the
 // tags' declaration reads the files it declares). Each is cached by the text it's made from

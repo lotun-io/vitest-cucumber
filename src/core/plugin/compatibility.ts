@@ -1,18 +1,18 @@
 // `cucumberCompatibility(library)`: a project's support code written for another library too, run as
 // that library's (today `@cucumber/cucumber`'s own `Given`, hooks, …), node mode only: a plugin of its
-// own next to `cucumber()` in the project's plugins (the user's call 2026-12-11, replacing
-// 2026-12-10's `defineSupport({ compatibility })` read from the support files). Cucumber's
-// definition methods, `world` and `context` made the plugin's (`../../worker/node/cucumberMethods.ts`)
-// both ways in (the user's call 2026-12-11, `tmp/compat-assign/`): an alias for what Vite
-// transforms, `@cucumber/cucumber` alone (a regular expression: a string `find` also takes its
-// subpaths, `@cucumber/cucumber/api` stays cucumber's own) to a module of the plugin's, cucumber's
-// CommonJS exports re-exported but those (its `lib/index.js`, not its ES module entry `wrapper.mjs`,
-// which copies cucumber's methods as it loads: a package Node loads imports it once the setup file
-// has changed them); and a setup file of its own, first in the project's `setupFiles`
-// (`../../worker/node/compatibilitySetup.ts`), which writes them on cucumber's exports object, for
-// `require` and a package Node loads, and sets cucumber's workers' environment variables. The plugin's errors: a library it doesn't run, as it's made;
-// a browser project (Storybook's story tests among them: cucumber's own code needs Node.js), or one
-// without `cucumber()`, as Vitest sets the project up. Main only.
+// own next to `cucumber()` in the project's plugins. Cucumber's definition methods, `world` and
+// `context` are made the plugin's (`../../worker/node/cucumberMethods.ts`) both ways in:
+// - an alias for what Vite transforms, `@cucumber/cucumber` alone (a regular expression: a string
+//   `find` also takes its subpaths, `@cucumber/cucumber/api` stays cucumber's own) to a module of
+//   the plugin's, cucumber's CommonJS exports re-exported but those (its `lib/index.js`, not its ES
+//   module entry `wrapper.mjs`, which copies cucumber's methods as it loads: a package Node loads
+//   imports it once the setup file has changed them);
+// - a setup file of its own, first in the project's `setupFiles`
+//   (`../../worker/node/compatibilitySetup.ts`), which writes them on cucumber's exports object, for
+//   `require` and a package Node loads, and sets cucumber's workers' environment variables.
+// The plugin's errors: a library it doesn't run, as it's made; a browser project (Storybook's story
+// tests among them: cucumber's own code needs Node.js), or one without `cucumber()`, as Vitest sets
+// the project up. Main only.
 import { createRequire } from "node:module";
 import type { Plugin } from "vitest/config";
 import {

@@ -19,7 +19,7 @@ export default testCase({
     "features/button.feature": buttonFeature(),
   }),
   expect: [
-    expect.storybook.dev(
+    expect.storybook.ui.dev(
       expect.stories({ "button-feature-button--pressed": pressed("Primary") }),
     ),
   ],
@@ -28,7 +28,7 @@ export default testCase({
       file: "features/steps/storybook.ts",
       text: storybookSteps("the story {storybook:story}"),
       expect: [
-        expect.storybook.dev(
+        expect.storybook.ui.dev(
           expect.indexFailed(
             'the scenario "Pressed" names no story, add a story step',
           ),
@@ -42,7 +42,7 @@ export default testCase({
         'Given the story "Primary"',
       ),
       expect: [
-        expect.storybook.dev(
+        expect.storybook.ui.dev(
           expect.stories({
             "button-feature-button--pressed": {
               status: "passed",

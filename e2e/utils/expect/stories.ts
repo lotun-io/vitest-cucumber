@@ -1,17 +1,17 @@
-// The check of Storybook's preview's stories (`storybook build`'s, the `storybook-build` mode:
+// The check of Storybook's preview's stories (`storybook build`'s, the `storybook-ui-build` mode:
 // `../../features/support/storybookPreview.ts`):
 // every feature story it has, by its id, its status, its top-level steps (each Gherkin step, `✓` or
 // `✗`, in order, all of them), if a case gives them its tags (the index's: `dev` its place in the
 // sidebar, `test` its story test, the user's; `play-fn` left out, every feature story has it) and,
 // if a case gives one, its error (a part of a message, or a regular expression one matches).
 // `Then its stories show:`, a row per step: a story's first row its id, status, tags and error, its
-// other rows its other steps. Storybook's UI's (`expect.storybook.ui(…)`, `.build(…)`), never
+// other rows its other steps. Storybook's UI's (`expect.storybook.ui(…)`, `.ui.build(…)`), never
 // Vitest's: a case's story tests are its `expect.tests`.
 import type { DataTable } from "@lotun/vitest-cucumber";
 import type { StoryResult } from "../../features/support/storybookPreview.ts";
 import { type E2ESupport, previewOf } from "../../features/support/world.ts";
 import type { Check, Placeholder } from "../cases.ts";
-import { isRegexText, regexOf, row } from "../gherkin.ts";
+import { errorCells, hasError, row } from "../gherkin.ts";
 
 /** What a case expects of a story. */
 export interface StoryExpected {
@@ -38,37 +38,36 @@ export const stories = (
 ): Check<"storybook"> => {
   const entries = Object.entries(expected);
   const withTags = entries.some(([, { tags }]) => tags !== undefined);
-  const withError = entries.some(([, { error }]) => error !== undefined);
+  const errors = entries.map(([, { error }]) => errorCells(error));
+  const withPart = errors.some(({ part }) => part !== "");
+  const withMatching = errors.some(({ matching }) => matching !== "");
   const cells = (
     story: string,
     status: string,
     tags: string,
     step: string,
-    error: string,
+    part: string,
+    matching: string,
   ) =>
     row([
       story,
       status,
       ...(withTags ? [tags] : []),
       step,
-      ...(withError ? [error] : []),
+      ...(withPart ? [part] : []),
+      ...(withMatching ? [matching] : []),
     ]);
   return {
     reads: "storybook",
     step: [
       "its stories show:",
-      cells("STORY", "STATUS", "TAGS", "STEPS", "ERROR"),
-      ...entries.flatMap(([id, { status, tags = [], steps, error }]) => {
+      cells("STORY", "STATUS", "TAGS", "STEPS", "ERROR", "ERROR MATCHING"),
+      ...entries.flatMap(([id, { status, tags = [], steps }], index) => {
         const [first = "", ...others] = steps;
+        const { part = "", matching = "" } = errors[index] ?? {};
         return [
-          cells(
-            id,
-            status,
-            tagsCell(tags),
-            first,
-            error === undefined ? "" : String(error),
-          ),
-          ...others.map((step) => cells("", "", "", step, "")),
+          cells(id, status, tagsCell(tags), first, part, matching),
+          ...others.map((step) => cells("", "", "", step, "", "")),
         ];
       }),
     ],
@@ -80,7 +79,8 @@ interface Expected {
   status: string;
   tags: string | undefined;
   steps: string[];
-  error: string;
+  /** The error it expects (`errorCells`): a part of a message, or a regular expression. */
+  error: { part: string; matching: string };
 }
 
 /** The table's stories: a row with an id starts one, its other rows its other steps. */
@@ -93,9 +93,15 @@ const expectedOf = (table: DataTable) => {
     TAGS,
     STEPS = "",
     ERROR = "",
+    "ERROR MATCHING": MATCHING = "",
   } of table.hashes()) {
     if (STORY !== "") {
-      current = { status: STATUS, tags: TAGS, steps: [], error: ERROR };
+      current = {
+        status: STATUS,
+        tags: TAGS,
+        steps: [],
+        error: { part: ERROR, matching: MATCHING },
+      };
       expected.set(STORY, current);
     }
     if (!current) {
@@ -162,16 +168,9 @@ export const defineStories = ({ Then }: E2ESupport) => {
           `"${id}": its steps are\n    ${result.steps.join("\n    ") || "none"}\n  expected\n    ${steps.join("\n    ") || "none"}`,
         );
       }
-      if (
-        error !== "" &&
-        !result.errors.some((message) =>
-          isRegexText(error)
-            ? regexOf(error).test(message)
-            : message.includes(error),
-        )
-      ) {
+      if (hasError(result.errors, error) === false) {
         differences.push(
-          `"${id}": no error matching ${error} (${result.errors.join(" / ") || "no error"})`,
+          `"${id}": no error matching ${error.part || error.matching} (${result.errors.join(" / ") || "no error"})`,
         );
       }
     }

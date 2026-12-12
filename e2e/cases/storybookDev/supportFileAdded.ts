@@ -18,7 +18,7 @@ Feature: Button
 `,
   }),
   expect: [
-    expect.storybook.dev(
+    expect.storybook.ui.dev(
       expect.stories({
         "button-feature-button--pressed": {
           status: "failed",
@@ -41,7 +41,7 @@ import { Then } from "../support/api.ts";
 Then("it's pressed", () => {});
 `,
       expect: [
-        expect.storybook.dev(
+        expect.storybook.ui.dev(
           expect.stories({
             "button-feature-button--pressed": {
               ...pressed("Primary"),
@@ -54,7 +54,7 @@ Then("it's pressed", () => {});
     {
       file: "features/steps/pressed.ts",
       expect: [
-        expect.storybook.dev(
+        expect.storybook.ui.dev(
           expect.stories({
             "button-feature-button--pressed": {
               status: "failed",

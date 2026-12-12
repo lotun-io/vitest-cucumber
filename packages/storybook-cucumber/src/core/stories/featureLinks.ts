@@ -1,7 +1,6 @@
 // Storybook: which story each scenario of a feature file runs on, from its Storybook steps
-// (`./storybookSteps.ts`; `notes/storybook.md`, "Scenarios as tests of stories"); the user's calls,
-// 2026-11-27: nothing taken for granted (no stories file found next to the feature, no story
-// meaning the meta). Each scenario (or Outline row: a pickle, its Backgrounds' steps included)
+// (`./storybookSteps.ts`; `notes/packages.md`, "Scenarios as tests of stories"). Nothing is taken
+// for granted (no stories file found next to the feature, no story meaning the meta). Each scenario (or Outline row: a pickle, its Backgrounds' steps included)
 // names its stories file and its story, once each. A feature file has one stories file step, so
 // it's written in its Background (it reaches each scenario), naming its stories file from the
 // project's root, or from the feature file's folder with `./` or `../`: a feature runs on one (its

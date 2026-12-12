@@ -34,7 +34,7 @@ type SupportQuery = Pick<
 >;
 
 /**
- * A run's query (`../../types/query.ts`): `envelopes` read and kept, and each one `update` reads.
+ * A run's query (`../types/query.ts`): `envelopes` read and kept, and each one `update` reads.
  * `context`: messages that aren't the run's, read for its lookups only, never kept (a scenario's
  * Gherkin document and pickle, a retry's test case). With `support`, the support code's messages
  * (its step definitions, hooks and parameter types) are the support query's, looked up there, never

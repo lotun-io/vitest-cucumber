@@ -1,5 +1,6 @@
-import { testCase, withExpect } from "../../utils/cases.ts";
+import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
+import { expectModule } from "../expectModule.ts";
 
 export default testCase({
   name: "the root's steps and hooks share the World defineSupport's function makes (its type registered once)",
@@ -15,8 +16,9 @@ declare module "@lotun/vitest-cucumber" {
   }
 }
 `,
-    "features/steps/steps.ts": withExpect(`
-import { expect } from "vitest";
+    "features/support/expect.ts": expectModule,
+    "features/steps/steps.ts": `
+import { expect } from "../support/expect.ts";
 import { Before, Given, Then } from "@lotun/vitest-cucumber";
 
 Before((world) => {
@@ -28,7 +30,7 @@ Given("I add an {word}", (world, item) => {
 Then("I hold {string}", (world, items) => {
   expect(world.items.join(", ")).toBe(items);
 });
-`),
+`,
     "features/root.feature": `
 Feature: Root
 

@@ -30,7 +30,7 @@ Pending steps:
       ),
       expect.output(/❯ (?:module code )?features\/steps\/steps\.ts:5:1\n/),
     ),
-    expect.storybook.build(
+    expect.storybook.ui.build(
       expect.stories({
         "empty-feature-hooks--a-pending-hook": {
           status: "failed",
@@ -40,7 +40,7 @@ Pending steps:
         },
       }),
     ),
-    expect.storybook.dev(
+    expect.storybook.ui.dev(
       expect.stories({
         "empty-feature-hooks--a-pending-hook": {
           status: "failed",

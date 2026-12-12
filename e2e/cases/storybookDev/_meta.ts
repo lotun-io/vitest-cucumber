@@ -3,7 +3,7 @@ import { meta } from "../../utils/cases.ts";
 export default meta({
   description:
     "`storybook dev` follows the project as it's saved: a feature, its stories file, the support code\n(its Storybook steps, its list, a module it imports), each change shown in its stories and its\nindex without a restart.",
-  modes: ["storybook-dev"],
+  modes: ["storybook-ui-dev"],
 });
 
 // Its cases' project: the `storybook` topic's (its support code, Storybook steps, button and stories).

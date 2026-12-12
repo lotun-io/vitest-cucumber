@@ -5,7 +5,9 @@
 // Vitest doesn't run (Storybook's preview), what the plugin's page needs of Vite (its packages
 // pre-bundled, itself never; its folder served) and of its dev server (a call located); a parameter
 // type registry as a host with its own types has it (the runtime's, to match steps as it will).
-// Main only.
+// And what the two must agree on, written once: what a feature file is (`isFeatureFile`, its
+// pattern), JSON in a module's code (`stringify`), a value kept by its file's text (`fileCache`,
+// for the plans' cache). Main only.
 export {
   builtInParameterType,
   createParameterTypeRegistry,
@@ -51,4 +53,7 @@ export type {
 } from "./plugin/extension.ts";
 export { configurationOf } from "./plugin/options.ts";
 export { importSupportCode } from "./support/importSupportCode.ts";
-export { ownRoot as pluginRoot } from "./utils/ownModule.ts";
+export { featureFilePattern, isFeatureFile } from "./utils/featureFile.ts";
+export { fileCache } from "./utils/fileCache.ts";
+export { ownRoot } from "./utils/ownModule.ts";
+export { stringify } from "./utils/stringify.ts";

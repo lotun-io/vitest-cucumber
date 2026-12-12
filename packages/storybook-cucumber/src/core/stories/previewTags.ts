@@ -1,9 +1,9 @@
 // Storybook: the tags a project's preview gives every story (`.storybook/preview`'s `tags`), read
-// as the Vitest addon reads them, without running the preview (its `getTagsFromPreview`, read
-// 2026-12-05, 11.0.2: `getInterpretedFile` of `<configDir>/preview`, then `readConfig`'s
-// `getValue(["tags"])` if `inspect(["tags"])` reads a value; the addon refuses any but strings): the first of a story's tags its test has (`./storybookTags.ts`). A
-// preview that isn't there has none; one that can't be read throws (the plans' error, as the
-// addon's would stop its Vitest).
+// as the Vitest addon reads them, without running the preview (its `getTagsFromPreview`:
+// `getInterpretedFile` of `<configDir>/preview`, then `readConfig`'s `getValue(["tags"])` if
+// `inspect(["tags"])` reads a value; the addon refuses any but strings): the first of a story's
+// tags its test has (`./storybookTags.ts`). A preview that isn't there has none; one that can't be
+// read throws (the plans' error, as the addon's would stop its Vitest).
 import path from "node:path";
 import { getInterpretedFile } from "storybook/internal/common";
 import { readConfig } from "storybook/internal/csf-tools";

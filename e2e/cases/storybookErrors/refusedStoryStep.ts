@@ -44,7 +44,7 @@ Feature: Button
         `Error: Given can't be defined\n ❯ features/steps/more.ts:3:1\n\nCaused by: Error: ${cucumberError}`,
       ),
     ),
-    expect.storybook.build(expect.buildFailed(error)),
-    expect.storybook.dev(expect.indexFailed(error)),
+    expect.storybook.ui.build(expect.buildFailed(error)),
+    expect.storybook.ui.dev(expect.indexFailed(error)),
   ],
 });

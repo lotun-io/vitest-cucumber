@@ -1,29 +1,32 @@
 // One test case, run as cucumber's test case runner runs one attempt (a port of 13.3.0's
 // `lib/runtime/test_case_runner.ts`, with its `step_runner.ts`): a World per test case, then each
 // test step in order with its messages (`testStepStarted`, `testStepFinished`).
-// Once a result isn't `PASSED`, later steps are skipped and Before hooks too, After hooks still run
-// (they get the worst result so far). A hook's `result` (an After hook's, an AfterStep hook's) is a
-// copy of its own (the user's call, 2026-11-28): cucumber hands over the recorded result itself, so
-// a hook that writes to it changes the run's verdict but not what was already reported (and in
-// parallel runs not even the reports), which its maintainers don't support (cucumber-js#1724:
-// "rewrite history doesn't seem workable"). Here a hook reads it, and shares what it needs through
-// the World.
-// A step runs between the `BeforeStep` hooks that apply (by tags) and the `AfterStep` hooks (in
-// reverse), unless a BeforeStep hook failed. Each definition gets cucumber's parameters (a step: its
-// arguments' values, then its data table or doc string; a hook: its hook parameter) and its arity
-// check, or, a `"@lotun/vitest-cucumber"` call's, the World first, a step's `{ dataTable, docString }` always, no
-// arity check (its call's convention); a data table its call's class (a `"@cucumber/cucumber"` step's:
-// cucumber's `DataTable`, `SupportCall["DataTable"]`), else the runtime's `DataTable`. The World: a
-// `world` call's function's, given the run's context (awaited, not in a dry run: `undefined`
-// there), else none, `undefined`. Its attachments: the test case's `record`, which emits an
-// attachment while a step or hook runs, is the runtime's `attach` while the test case runs
-// (`TestCaseRun["attaching"]`: whoever makes the World gives it to its `attach`). An
-// attempt is the host's (its number and whether more remain), its `willBeRetried` cucumber's (a
-// host's retries stop when it's false). An undefined step's suggestion is cucumber's
-// (`./suggestion.ts`). The host's abort (`signal`) fails the Before hook, BeforeStep hook or step
-// that's running, or the next one, as its timeout would (`./userCode.ts`), so cucumber's flow goes
-// on as after any failure: later steps and Before hooks skipped, After and AfterStep hooks run (never
-// aborted: what cleans up still runs, as after cucumber's timeout).
+//
+// - Flow: once a result isn't `PASSED`, later steps are skipped and Before hooks too, After hooks
+//   still run (they get the worst result so far). A step runs between the `BeforeStep` hooks that
+//   apply (by tags) and the `AfterStep` hooks (in reverse), unless a BeforeStep hook failed.
+// - A hook's `result` (an After hook's, an AfterStep hook's) is a copy of its own. Cucumber hands
+//   over the recorded result itself, so a hook that writes to it changes the run's verdict but not
+//   what was already reported (and in parallel runs not even the reports), which its maintainers
+//   don't support (cucumber-js#1724: "rewrite history doesn't seem workable"). Here a hook reads
+//   it, and shares what it needs through the World.
+// - A definition's arguments: cucumber's parameters (a step: its arguments' values, then its data
+//   table or doc string; a hook: its hook parameter), the World its `this`, and its arity check; a
+//   `"@lotun/vitest-cucumber"` call's, the World first and no `this`, a step's
+//   `{ dataTable, docString }` always, no arity check (its call's convention). A data table is its call's class (a
+//   `"@cucumber/cucumber"` step's: cucumber's `DataTable`, `SupportCall["DataTable"]`), else the
+//   runtime's `DataTable`.
+// - The World: a `world` call's function's, given the run's context (awaited, not in a dry run:
+//   `undefined` there), else none, `undefined`. Its attachments: the test case's `record`, which
+//   emits an attachment while a step or hook runs, is the runtime's `attach` while the test case
+//   runs (`TestCaseRun["attaching"]`: whoever makes the World gives it to its `attach`).
+// - An attempt is the host's (its number and whether more remain), its `willBeRetried` cucumber's
+//   (a host's retries stop when it's false).
+// - An undefined step's suggestion is cucumber's (`./suggestion.ts`).
+// - The host's abort (`signal`) fails the Before hook, BeforeStep hook or step that's running, or
+//   the next one, as its timeout would (`./userCode.ts`), so cucumber's flow goes on as after any
+//   failure: later steps and Before hooks skipped, After and AfterStep hooks run (never aborted:
+//   what cleans up still runs, as after cucumber's timeout).
 // Anywhere.
 import type { AssembledTestCase, AssembledTestStep } from "@cucumber/core";
 import {
@@ -109,8 +112,8 @@ const hookInvocation = (hookParameter: object): Invocation => ({
 
 /**
  * The arguments `definition`'s code is called with for `invocation`, and whether it may: cucumber's,
- * with its arity check (`lengths`, or one more with its callback); a `"@lotun/vitest-cucumber"` call's with the World
- * first, always (no arity check, no callback).
+ * with its arity check (`lengths`, or one more with its callback); a `"@lotun/vitest-cucumber"`
+ * call's with the World first, always (no arity check, no callback).
  */
 const callOf = (
   { code, convention }: Definition,
@@ -209,7 +212,10 @@ const callDefinition = async ({
   }
   return runUserCode({
     args,
-    thisArg: world,
+    // The World as `this` for cucumber's code alone: a `"@lotun/vitest-cucumber"` definition has it
+    // as its first argument, and no `this`.
+    thisArg:
+      definition.convention === "@lotun/vitest-cucumber" ? undefined : world,
     fn: definition.code,
     timeout: definition.timeout ?? defaultTimeout,
     uncaught,

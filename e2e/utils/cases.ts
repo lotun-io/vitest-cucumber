@@ -12,7 +12,7 @@ import type { TestUserConfig } from "vitest/node";
  * each of Playwright's engines (`browser` Chromium's), Storybook's story tests (`@lotun/storybook-cucumber`
  * with Storybook's Vitest addon) in each (`storybook` Chromium's), and Storybook's preview, no
  * Vitest, each story read as Chromium plays it (`../features/support/storybookPreview.ts`): built
- * (`storybook-build`: `storybook build`) and served (`storybook-dev`: `storybook dev`, one server
+ * (`storybook-ui-build`: `storybook build`) and served (`storybook-ui-dev`: `storybook dev`, one server
  * kept per worker, `../features/support/storybookDev.ts`).
  */
 export type Mode =
@@ -23,8 +23,8 @@ export type Mode =
   | "storybook"
   | "storybook-firefox"
   | "storybook-webkit"
-  | "storybook-build"
-  | "storybook-dev";
+  | "storybook-ui-build"
+  | "storybook-ui-dev";
 export const modes: readonly Mode[] = [
   "node",
   "browser",
@@ -33,18 +33,21 @@ export const modes: readonly Mode[] = [
   "storybook",
   "storybook-firefox",
   "storybook-webkit",
-  "storybook-build",
-  "storybook-dev",
+  "storybook-ui-build",
+  "storybook-ui-dev",
 ];
 
 /** The modes of Storybook's own UI: the preview built and served, no Vitest (`expect.storybook.ui`). */
 export const storybookUIModes: readonly Mode[] = [
-  "storybook-build",
-  "storybook-dev",
+  "storybook-ui-build",
+  "storybook-ui-dev",
 ];
 
-/** Whether `mode` is one of Storybook's story tests' (not Storybook's own UI's: no Vitest). */
-export const isStorybook = (mode: Mode) =>
+/**
+ * Whether `mode`'s project is a Storybook project Vitest runs (its story tests: `storybook`, each
+ * engine's), not Storybook's own UI's (no Vitest).
+ */
+export const isStorybookVitestProject = (mode: Mode) =>
   mode.startsWith("storybook") && !storybookUIModes.includes(mode);
 
 /** Whether `mode`'s project is a Storybook project (story tests', the preview's). */
@@ -82,51 +85,57 @@ export const engineOf = (mode: Mode): Engine =>
       ? "webkit"
       : "chromium";
 
+/** The Storybook modes a file may have a text of its own in (an engine's mode has its base mode's). */
+const storybookTextModes = [
+  "storybook",
+  "storybook-ui-build",
+  "storybook-ui-dev",
+] as const;
+
 /**
- * A file's text in each host (`byMode`): what only one can run (Node's file system, the page's
- * commands), the same file of each mode's project. `storybookUI`: its text in Storybook's own UI's
- * modes (a page without Vitest: no Vitest commands), if it differs from the page's (`browser`).
+ * A file's text by mode: `node`'s and `browser`'s, and each Storybook mode's it runs in
+ * (`storybook` the story tests', `storybook-ui-build`, `storybook-ui-dev`), written out: none is taken
+ * from another.
+ */
+type TextsByMode = Record<Host, string> &
+  Partial<Record<(typeof storybookTextModes)[number], string>>;
+
+/**
+ * A file's text in each mode (`byMode`): what only some can run (Node's file system, Vitest's
+ * commands in the page, Storybook's own packages), the same file of each mode's project.
  */
 export interface ModeTexts {
-  byMode: Record<Host, string> & { storybookUI?: string };
+  byMode: TextsByMode;
 }
 
 /** A case's file: its text, or its text in each mode (`byMode`). */
 export type FileText = string | ModeTexts;
 
 /** A file's text in each mode. */
-export const byMode = (
-  texts: Record<Host, string> & { storybookUI?: string },
-): ModeTexts => ({
+export const byMode = (texts: TextsByMode): ModeTexts => ({
   byMode: texts,
 });
 
-/**
- * A file importing Vitest's `expect` (`import { expect } from "vitest";`): as written where Vitest
- * runs, Storybook's own (`storybook/test`, its matchers Vitest's) in Storybook's UI, which has no
- * Vitest.
- */
-export const withExpect = (text: string): ModeTexts => {
-  const vitestImport = 'import { expect } from "vitest";';
-  if (!text.includes(vitestImport)) {
-    throw new Error(`withExpect's file has no \`${vitestImport}\`:\n${text}`);
-  }
-  return byMode({
-    node: text,
-    browser: text,
-    storybookUI: text.replace(
-      vitestImport,
-      'import { expect } from "storybook/test";',
-    ),
-  });
-};
+/** `mode` without its engine: `browser-firefox` is `browser`, `storybook-webkit` is `storybook`. */
+const withoutEngine = (mode: Mode) =>
+  mode.replace(/-(firefox|webkit)$/, "") as keyof TextsByMode;
 
-/** A file's text in `mode`. */
-export const textIn = (text: FileText, mode: Mode) =>
-  typeof text === "string"
-    ? text
-    : ((!runsVitest(mode) ? text.byMode.storybookUI : undefined) ??
-      text.byMode[hostOf(mode)]);
+/**
+ * A file's text in `mode` (`what`: the file, for its error): the mode's own, an engine's mode its
+ * base mode's. A mode it has no text for is refused: every mode a file runs in is written.
+ */
+export const textIn = (text: FileText, mode: Mode, what: string) => {
+  if (typeof text === "string") {
+    return text;
+  }
+  const own = text.byMode[withoutEngine(mode)];
+  if (own === undefined) {
+    throw new Error(
+      `${what} has no text for ${mode} mode (its \`byMode\` has ${Object.keys(text.byMode).join(", ")})`,
+    );
+  }
+  return own;
+};
 
 /** A named config: what needs a Vitest of its own. */
 export interface Config {
@@ -175,13 +184,13 @@ export interface Check<R extends Reads = Reads> {
   step: string[];
   /** What it reads. */
   reads: R;
-  /** A skip's reason (`expect.skipped`): its mode's scenario is its step alone, nothing run. */
+  /** A skip's reason (`expect.skipped`): its mode has no scenario of the case, and it no step. */
   skipped?: string;
 }
 
 /**
  * Checks and the modes they run in, of a case's (`expect.vitest(…)`, `expect.storybook.ui(…)`,
- * `expect.storybook.build(…)`): every check of a case in one.
+ * `expect.storybook.ui.build(…)`, `expect.all(…)`): every check of a case in one.
  */
 export interface Group {
   modes: readonly Mode[];
@@ -268,14 +277,13 @@ export interface Topic {
 /** A camelCase name (a topic's, a config's, a case file's: a generated feature file's). */
 export const camelCase = /^[a-z][a-zA-Z0-9]*$/;
 
-/** A named config (its name the one it's exported as: camelCase). */
+/** A file's text as written in a case: its first newlines dropped, ending with one newline. */
+const trimmed = (text: string) => `${text.replace(/^\n+/, "").trimEnd()}\n`;
+
 /**
  * Files as written in a case (each text starting on the line after its backtick, so it reads as
  * the file does): their first newlines dropped, each ending with one newline.
  */
-/** A file's text as written in a case: its first newlines dropped, ending with one newline. */
-const trimmed = (text: string) => `${text.replace(/^\n+/, "").trimEnd()}\n`;
-
 const filesOf = <T extends FileText>(files: Record<string, T>) =>
   Object.fromEntries(
     Object.entries(files).map(([file, text]) => [
@@ -285,13 +293,17 @@ const filesOf = <T extends FileText>(files: Record<string, T>) =>
         : byMode({
             node: trimmed(text.byMode.node),
             browser: trimmed(text.byMode.browser),
-            ...(text.byMode.storybookUI !== undefined && {
-              storybookUI: trimmed(text.byMode.storybookUI),
-            }),
+            ...Object.fromEntries(
+              storybookTextModes.flatMap((mode) => {
+                const own = text.byMode[mode];
+                return own === undefined ? [] : [[mode, trimmed(own)]];
+              }),
+            ),
           }),
     ]),
   ) as Record<string, T>;
 
+/** A named config (its name the one it's exported as: camelCase). */
 export const config = (name: string, definition: Omit<Config, "name">) => {
   if (!camelCase.test(name)) {
     throw new Error(`the config name "${name}" isn't camelCase`);

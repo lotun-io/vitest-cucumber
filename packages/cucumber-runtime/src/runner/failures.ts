@@ -2,7 +2,7 @@
 // result, or a run's `testRunFinished` (a crash). Under a symbol key, so a message's JSON (and a
 // structured clone) never has them: the messages stay cucumber's, the runtime keeps the originals
 // (what the user's code threw, rejected with or passed its callback, or cucumber's own error: a
-// timeout, a wrong arity), which Vitest shows as they are (`../platform/errors/testErrors.ts`). Anywhere.
+// timeout, a wrong arity), which a host shows as they are. Anywhere.
 
 /** The key of a message's failures. */
 const failuresKey = Symbol("@lotun/vitest-cucumber/failures");

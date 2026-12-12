@@ -16,10 +16,9 @@ export const browserPackages = [
   "@cucumber/messages",
   "@cucumber/cucumber-expressions",
   // The runtime's (`@lotun/cucumber-runtime`): cucumber's composition library, its tag
-  // expressions, the support code's message ids, a thrown value's text.
+  // expressions, a thrown value's text.
   "@cucumber/core",
   "@cucumber/tag-expressions",
-  "uuid",
   "@vitest/utils/display",
 ];
 

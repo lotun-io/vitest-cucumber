@@ -42,8 +42,8 @@ export interface RuntimeEnvironment {
   scope?: Scope;
   /**
    * How an uncaught error is heard of while an async definition runs. Default: the environment's own
-   * (`../environment/uncaught.ts`: a window's or worker's `error` event, else `process`'
-   * `uncaughtException`).
+   * (`../environment/uncaught.ts`: a window's or worker's `error` event and `process`'
+   * `uncaughtException`, each where it's there).
    */
   uncaught?: Uncaught;
   /**

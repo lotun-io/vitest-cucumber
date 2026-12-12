@@ -14,7 +14,14 @@
 import { cucumber } from "@lotun/vitest-cucumber/config";
 import { playwright } from "@vitest/browser-playwright";
 import { appendFileSync, existsSync } from "node:fs";
-import { mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { Writable } from "node:stream";
@@ -41,8 +48,8 @@ import {
   type Config,
   engineOf,
   hostOf,
-  isStorybook,
   isStorybookProject,
+  isStorybookVitestProject,
   type Mode,
   textIn,
 } from "../../utils/cases.ts";
@@ -114,7 +121,7 @@ const browserOptions = (mode: Mode) => ({
  * merged with the other rows' they wiped those (`vmThreads`' threads run in this process and wrote
  * theirs as they ended: 88.6% statements on 2026-12-04, `errorAt` never counted).
  */
-export const vitestOptions = (
+const vitestOptions = (
   mode: Mode,
   dir: string,
   config: Config | undefined,
@@ -132,13 +139,15 @@ export const vitestOptions = (
     cache: false,
     ...options,
     // A Storybook project's test files are its stories (the addon's `include`, from `main.ts`).
-    ...(config?.configFile === undefined && !isStorybook(mode) && base.vitest),
-    ...(isStorybook(mode)
+    ...(config?.configFile === undefined &&
+      !isStorybookVitestProject(mode) &&
+      base.vitest),
+    ...(isStorybookVitestProject(mode)
       ? { ...config?.vitest, include: undefined }
       : config?.vitest),
     // Storybook's addon disables file writing unless set: an annotation's attachment kept, as in
     // node and browser mode (`storybook/suite/vitest.config.ts`).
-    ...(isStorybook(mode) && { api: { allowWrite: true } }),
+    ...(isStorybookVitestProject(mode) && { api: { allowWrite: true } }),
     // The harness's browser, a config's own browser options over it (its instances, …).
     ...(config?.configFile === undefined &&
       hostOf(mode) === "browser" && {
@@ -193,14 +202,14 @@ const storybookTest = async (configDir: string) => {
  * The Vite plugins a Vitest in `mode` gets in `dir`: the plugin's (`cucumber()`), or in a Storybook
  * mode Storybook's Vitest addon's; then the config's; none with a config file.
  */
-export const pluginsOf = (
+const pluginsOf = (
   mode: Mode,
   dir: string,
   config: Config | undefined,
 ): PluginOption[] =>
   config?.configFile === undefined
     ? [
-        isStorybook(mode)
+        isStorybookVitestProject(mode)
           ? storybookTest(path.join(dir, ".storybook"))
           : cucumber({ ...base.plugin, ...config?.plugin }),
         ...(config?.plugins ?? []),
@@ -352,7 +361,7 @@ export const projectFilesOf = (
   ...Object.fromEntries(
     Object.entries(config?.files ?? {}).map(([name, text]) => [
       name,
-      textIn(text, mode),
+      textIn(text, mode, name),
     ]),
   ),
   ...files,
@@ -404,6 +413,34 @@ export const folderOf = async (
   return dir;
 };
 
+/**
+ * A new Vitest for `mode` and `config` in `dir`, with `options` over theirs, printing to `output`,
+ * once `begin` began it (`standalone()`, a watching one's `start(filters)`). Throws `StartFailed`
+ * if it doesn't start, the Vitest closed.
+ */
+export const startedVitest = async (
+  mode: Mode,
+  dir: string,
+  config: Config | undefined,
+  options: CliOptions,
+  output: ReturnType<typeof capture>,
+  begin: (vitest: Vitest) => Promise<unknown>,
+) => {
+  let vitest: Vitest | undefined;
+  try {
+    vitest = await createVitest(
+      vitestOptions(mode, dir, config, options),
+      { plugins: pluginsOf(mode, dir, config) },
+      { stdout: output.stream, stderr: output.stream },
+    );
+    await begin(vitest);
+    return vitest;
+  } catch (error) {
+    await vitest?.close();
+    throw new StartFailed(error);
+  }
+};
+
 /** The Vitest for `mode` and `config`: the open one if it's theirs, else a new one (the open closed). */
 const vitestFor = async (
   mode: Mode,
@@ -417,18 +454,14 @@ const vitestFor = async (
   await closeVitest();
   const dir = await folderOf(mode, config, files);
   const output = capture();
-  let vitest: Vitest | undefined;
-  try {
-    vitest = await createVitest(
-      vitestOptions(mode, dir, config, { watch: false }),
-      { plugins: pluginsOf(mode, dir, config) },
-      { stdout: output.stream, stderr: output.stream },
-    );
-    await vitest.standalone();
-  } catch (error) {
-    await vitest?.close();
-    throw new StartFailed(error);
-  }
+  const vitest = await startedVitest(
+    mode,
+    dir,
+    config,
+    { watch: false },
+    output,
+    (started) => started.standalone(),
+  );
   open = {
     key,
     dir,
@@ -490,19 +523,33 @@ export const filesOf = async (dir: string, root = dir): Promise<string[]> => {
   return files;
 };
 
-/** Writes a case's files into the open folder, the previous case's removed first. */
+/**
+ * Writes a case's files into the open folder, the previous case's others removed first. A file
+ * that already has the case's text stays on disk: a new Vitest's first case is written before it
+ * starts (`folderOf`), and Vite's dependency scan, reading the support code as the Vitest starts,
+ * would find a file missing between its removal and its write (the scan's error then in the run's
+ * output, no dependency pre-bundled).
+ */
 const writeCase = async (current: Open, files: Record<string, string>) => {
+  const texts = new Map(
+    Object.entries(files).map(([name, content]) => [
+      path.join(current.dir, name),
+      content,
+    ]),
+  );
   // Whatever the last case wrote, and what its run wrote (a log, …), but the folder's own.
   for (const file of await filesOf(current.dir)) {
-    if (!current.ownFiles.has(file)) {
+    if (!current.ownFiles.has(file) && !texts.has(file)) {
       await rm(file, { force: true });
       changed(current, file);
     }
   }
-  for (const [name, content] of Object.entries(files)) {
-    const file = path.join(current.dir, name);
-    await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, content);
+  for (const [file, content] of texts) {
+    const written = await readFile(file, "utf8").catch(() => undefined);
+    if (written !== content) {
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, content);
+    }
     changed(current, file);
   }
 };
@@ -620,7 +667,9 @@ export const runVitest = async ({
       `"${command}" has options a kept Vitest can't take per run (${others.join(", ")}): give them a named config (e2e/cases/configs.ts)`,
     );
   }
-  const list = command.trim().split(/\s+/)[1] === "list";
+  // `parseCLI` gives a command's filters and options, not its name.
+  const [, name] = command.trim().split(/\s+/);
+  const list = name === "list";
   // Vitest's static parse reads the project's resolved pattern, never the one set per run.
   if (list && options.testNamePattern !== undefined) {
     throw new Error(
@@ -630,7 +679,9 @@ export const runVitest = async ({
   // Read as each feature's module is made: set before the Vitest starts (Storybook's index, made
   // then) and before each run (a kept Vitest serves the next case).
   setLinksTransform(
-    isStorybook(mode) && defaultLinks ? linksTo(emptyStories) : undefined,
+    isStorybookVitestProject(mode) && defaultLinks
+      ? linksTo(emptyStories)
+      : undefined,
   );
   const current = await vitestFor(mode, config, files);
   await writeCase(current, { ...files, ...added });

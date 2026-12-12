@@ -1,13 +1,15 @@
-import { testCase, withExpect } from "../../utils/cases.ts";
+import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
+import { expectModule } from "../expectModule.ts";
 import { api } from "./_meta.ts";
 
 export default testCase({
   name: "a step's last argument is its { dataTable, docString }, each undefined when it has none",
   files: {
     "features/support/api.ts": api(),
-    "features/steps/steps.ts": withExpect(`
-import { expect } from "vitest";
+    "features/support/expect.ts": expectModule,
+    "features/steps/steps.ts": `
+import { expect } from "../support/expect.ts";
 import { Given } from "../support/api.ts";
 
 Given("{int} items:", (_world, count, { dataTable, docString }) => {
@@ -22,7 +24,7 @@ Given("a note:", (_world, { dataTable, docString }) => {
 Given("nothing more", (_world, data) => {
   expect(data).toEqual({ dataTable: undefined, docString: undefined });
 });
-`),
+`,
     "features/data.feature": `
 Feature: Data
 

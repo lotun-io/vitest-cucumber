@@ -10,7 +10,7 @@ import {
   runOf,
 } from "../../features/support/world.ts";
 import type { Check, Placeholder, State } from "../cases.ts";
-import { isRegexText, regexOf, row } from "../gherkin.ts";
+import { errorCells, hasError, row, tagsCell, tagsOf } from "../gherkin.ts";
 
 /** What a case expects of a test: its state, or its state and more. */
 export type TestExpected =
@@ -21,7 +21,7 @@ export type TestExpected =
       /** A part of an error's message, or a regular expression one matches. */
       error?: string | RegExp;
       line?: number | Placeholder;
-      /** Its tags, in Vitest's order. */
+      /** Its tags, in Vitest's order (`[]`: it has none). */
       tags?: string[];
       /** A skipped test's note, whole. */
       note?: string;
@@ -29,9 +29,10 @@ export type TestExpected =
 
 /** The table's optional columns, each read from a test's expectation. */
 const columns = {
-  ERROR: ({ error }) => (error === undefined ? "" : String(error)),
+  ERROR: ({ error }) => errorCells(error).part,
+  "ERROR MATCHING": ({ error }) => errorCells(error).matching,
   LINE: ({ line }) => (line === undefined ? "" : String(line)),
-  TAGS: ({ tags }) => tags?.join(" ") ?? "",
+  TAGS: ({ tags }) => tagsCell(tags),
   NOTE: ({ note }) => note ?? "",
 } satisfies Record<string, (expected: Exclude<TestExpected, string>) => string>;
 
@@ -82,6 +83,7 @@ const differencesOf = (table: DataTable, run: ReturnType<typeof runOf>) => {
     TEST = "",
     STATE = "",
     ERROR = "",
+    "ERROR MATCHING": MATCHING = "",
     LINE = "",
     TAGS = "",
     NOTE = "",
@@ -97,15 +99,10 @@ const differencesOf = (table: DataTable, run: ReturnType<typeof runOf>) => {
       );
     }
     if (
-      ERROR !== "" &&
-      !result.errors.some((message) =>
-        isRegexText(ERROR)
-          ? regexOf(ERROR).test(message)
-          : message.includes(ERROR),
-      )
+      hasError(result.errors, { part: ERROR, matching: MATCHING }) === false
     ) {
       differences.push(
-        `"${TEST}": no error matching ${ERROR} (${result.errors.join(" / ") || "no error"})`,
+        `"${TEST}": no error matching ${ERROR || MATCHING} (${result.errors.join(" / ") || "no error"})`,
       );
     }
     if (LINE !== "" && String(result.line) !== LINE) {
@@ -118,9 +115,9 @@ const differencesOf = (table: DataTable, run: ReturnType<typeof runOf>) => {
         `"${TEST}": noted ${result.note === undefined ? "nothing" : `"${result.note}"`}, expected "${NOTE}"`,
       );
     }
-    if (TAGS !== "" && result.tags.join(" ") !== TAGS) {
+    if (TAGS !== "" && result.tags.join(" ") !== tagsOf(TAGS)) {
       differences.push(
-        `"${TEST}": tagged "${result.tags.join(" ")}", expected "${TAGS}"`,
+        `"${TEST}": tagged "${result.tags.join(" ")}", expected "${tagsOf(TAGS)}"`,
       );
     }
   }
