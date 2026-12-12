@@ -6,7 +6,7 @@
 export const v8Frame = /^\s*at .*(?:\S:\d+|\(native\))/;
 
 /** A Firefox or Safari frame: `method@location`. */
-export const ffOrSafariFrame = /@/;
+const ffOrSafariFrame = /@/;
 
 /**
  * `stack`'s frames, in its own format, whether it's V8's, and a V8 stack's header (its lines before

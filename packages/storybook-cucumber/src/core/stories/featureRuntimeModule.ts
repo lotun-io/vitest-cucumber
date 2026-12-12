@@ -13,10 +13,16 @@ import { ownModule } from "../utils/ownModule.ts";
 
 /**
  * A feature module's import (a virtual module's, one per feature file: each browser module its own
- * collected tests), with its feature file's path after its `?` (never a path of its own: the
+ * collected tests), with its feature file's path as its `file` query (never a path of its own: the
  * plugin would take a `.feature` id for a feature file). Its id is the same with `\0` before it.
+ * A named query, the path as it is: Vite writes its timestamp first (`?t=…&file=…`) and takes it
+ * out again before the id is read, which Vite 6 and 7 do by a word boundary: before a value alone
+ * (a path's `/` or `.`) they leave the `&`, and the id is another (`storybook dev`, a feature
+ * saved). The path is read back as what follows the prefix, not by a URL's rules: Vite decodes a
+ * request's address its own way (`decodeURI`), so a path written encoded doesn't come back as
+ * written.
  */
-const featureModulePrefix = "virtual:storybook-cucumber-feature?";
+const featureModulePrefix = "virtual:storybook-cucumber-feature?file=";
 
 /** The addon's module of `testStory` and `convertToFilePath`. */
 export const testUtils = "@storybook/addon-vitest/internal/test-utils";

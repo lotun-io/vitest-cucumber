@@ -18,10 +18,11 @@
     "lint": "tsc -p ."
   },
   "dependencies": {
-    "@cucumber/core": "0.10.0",
-    "@cucumber/cucumber-expressions": "^20.2.0",
+    "@cucumber/core": "catalog:",
+    "@cucumber/cucumber-expressions": "catalog:",
     "@cucumber/messages": "catalog:",
-    "@cucumber/tag-expressions": "^11.2.0",
+    "@cucumber/query": "catalog:",
+    "@cucumber/tag-expressions": "catalog:",
     "@vitest/utils": "catalog:"
   },
   "devDependencies": {

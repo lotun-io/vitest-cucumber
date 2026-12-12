@@ -2,16 +2,11 @@
 Feature: Storybook dev
   `storybook dev` follows the project as it's saved: a feature, its stories file, the support code
   (its Storybook steps, its list, a module it imports), each change shown in its stories and its
-  index without a restart.
+  index without a restart; and an open page as Storybook sets its annotations up again in place
+  (the AfterAll hooks, then the BeforeAll hooks again).
 
   Background:
-    Given the file "features/support/api.ts":
-      """ts
-      import { defineSupport } from "@lotun/vitest-cucumber";
-      
-      export const { Given, When, Then, Before } = defineSupport();
-      """
-    And the file "features/steps/steps.ts":
+    Given the file "features/steps/steps.ts":
       """ts
       import { story } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
@@ -49,7 +44,13 @@ Feature: Storybook dev
       """
 
   Scenario: a feature saved plays its new steps, a feature added is indexed and plays, deleted it's gone
-    Given the file "features/steps/storybook.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } = defineSupport();
+      """
+    And the file "features/steps/storybook.ts":
       """ts
       import { Given } from "../support/api.ts";
       
@@ -117,7 +118,13 @@ Feature: Storybook dev
       |                                |        | ✓ Then the button says "Secondary"             |
 
   Scenario: a module a support file imports saved: the steps run with it
-    Given the file "features/steps/storybook.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } = defineSupport();
+      """
+    And the file "features/steps/storybook.ts":
       """ts
       import { Given } from "../support/api.ts";
       
@@ -169,8 +176,251 @@ Feature: Storybook dev
       |                                |        | ✓ Given the "Primary" story                    |                                      |
       |                                |        | ✗ Then the button says what's expected         |                                      |
 
+  Scenario: an open story's page runs AfterAll, then BeforeAll again, as Storybook sets its annotations up again
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before, BeforeAll, AfterAll } =
+        defineSupport();
+      """
+    And the file "features/steps/storybook.ts":
+      """ts
+      import { Given } from "../support/api.ts";
+      
+      Given("the stories of {storybook:storiesFile}", () => {});
+      Given("the {storybook:story} story", () => {});
+      Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file ".storybook/preview.ts":
+      """ts
+      import { layout } from "../src/layout.ts";
+      
+      export default { parameters: { layout } };
+      """
+    And the file "src/layout.ts":
+      """ts
+      export const layout = "padded";
+      """
+    And the file "features/steps/hooks.ts":
+      """ts
+      import { AfterAll, BeforeAll } from "../support/api.ts";
+      
+      BeforeAll(() => {
+        console.error("BeforeAll ran");
+      });
+      
+      AfterAll(() => {
+        console.error("AfterAll ran");
+      });
+      """
+    And the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Pressed
+          Given the "Primary" story
+          Then the button says "Primary"
+      """
+    When I start its Storybook dev server
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      console:
+        BeforeAll ran
+      """
+    When I save the file "src/layout.ts":
+      """ts
+      export const layout = "centered";
+      """
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      console:
+        AfterAll ran
+        BeforeAll ran
+      """
+
+  Scenario: AfterAll hooks that fail in an open story's page: their errors logged in a group, then Storybook's own log
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before, BeforeAll, AfterAll } =
+        defineSupport();
+      """
+    And the file "features/steps/storybook.ts":
+      """ts
+      import { Given } from "../support/api.ts";
+      
+      Given("the stories of {storybook:storiesFile}", () => {});
+      Given("the {storybook:story} story", () => {});
+      Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file ".storybook/preview.ts":
+      """ts
+      import { layout } from "../src/layout.ts";
+      
+      export default { parameters: { layout } };
+      """
+    And the file "src/layout.ts":
+      """ts
+      export const layout = "padded";
+      """
+    And the file "features/steps/hooks.ts":
+      """ts
+      import { AfterAll } from "../support/api.ts";
+      
+      AfterAll(() => {
+        throw new Error("the first AfterAll hook failed");
+      });
+      
+      AfterAll(() => {
+        throw new TypeError("the second AfterAll hook failed");
+      });
+      """
+    And the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Pressed
+          Given the "Primary" story
+          Then the button says "Primary"
+      """
+    When I start its Storybook dev server
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      console:
+        (nothing)
+      """
+    When I save the file "src/layout.ts":
+      """ts
+      export const layout = "centered";
+      """
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      console:
+        ▼ AggregateError: AfterAll failed with 2 errors
+          TypeError: the second AfterAll hook failed
+          Error: the first AfterAll hook failed
+        Error in beforeAll hook:
+        AggregateError: AfterAll failed with 2 errors
+      """
+
+  Scenario: a support file saved, or a module one imports: an open story's page loads again, with all its support code
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before, BeforeAll, AfterAll } =
+        defineSupport();
+      """
+    And the file "features/steps/storybook.ts":
+      """ts
+      import { Given } from "../support/api.ts";
+      
+      Given("the stories of {storybook:storiesFile}", () => {});
+      Given("the {storybook:story} story", () => {});
+      Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file "features/steps/hooks.ts":
+      """ts
+      import { BeforeAll } from "../support/api.ts";
+      
+      BeforeAll(() => {
+        console.error("BeforeAll ran");
+      });
+      """
+    And the file "features/expected.ts":
+      """ts
+      export const expectedLabel = "Primary";
+      """
+    And the file "features/steps/expected.ts":
+      """ts
+      import { story } from "@lotun/storybook-cucumber";
+      import { expect } from "storybook/test";
+      import { expectedLabel } from "../expected.ts";
+      import { Then } from "../support/api.ts";
+      
+      Then("the button says what's expected", async () => {
+        await expect(
+          story<{ canvasElement: HTMLElement }>().canvasElement.textContent,
+        ).toBe(expectedLabel);
+      });
+      """
+    And the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Pressed
+          Given the "Primary" story
+          Then the button says what's expected
+      """
+    When I start its Storybook dev server
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      story: passed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Primary" story
+        ✓ Then the button says what's expected
+      console:
+        BeforeAll ran
+      """
+    When I save the file "features/steps/expected.ts":
+      """ts
+      import { story } from "@lotun/storybook-cucumber";
+      import { expect } from "storybook/test";
+      import { expectedLabel } from "../expected.ts";
+      import { Then } from "../support/api.ts";
+      
+      Then("the button says what's expected", async () => {
+        await expect(
+          story<{ canvasElement: HTMLElement }>().canvasElement.textContent,
+        ).toBe(expectedLabel);
+      });
+      
+      Then("the button says something", () => {});
+      """
+    Then the open story "button-feature-button--pressed", loaded again, shows:
+      """
+      story: passed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Primary" story
+        ✓ Then the button says what's expected
+      console:
+        BeforeAll ran
+      """
+    When I save the file "features/expected.ts":
+      """ts
+      export const expectedLabel = "Primary";
+      
+      export const otherLabel = "Secondary";
+      """
+    Then the open story "button-feature-button--pressed", loaded again, shows:
+      """
+      story: passed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Primary" story
+        ✓ Then the button says what's expected
+      console:
+        BeforeAll ran
+      """
+
   Scenario: a stories file added after the feature naming it: the feature, which couldn't be linked, plays on it; deleted, it can't be linked again
-    Given the file "features/steps/storybook.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } = defineSupport();
+      """
+    And the file "features/steps/storybook.ts":
       """ts
       import { Given } from "../support/api.ts";
       
@@ -220,7 +470,13 @@ Feature: Storybook dev
       """
 
   Scenario: a stories file saved: its story renamed fails the feature naming it, which, saved naming the new one, plays it
-    Given the file "features/steps/storybook.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } = defineSupport();
+      """
+    And the file "features/steps/storybook.ts":
       """ts
       import { Given } from "../support/api.ts";
       
@@ -281,7 +537,13 @@ Feature: Storybook dev
       |                                |        | ✓ Then the button says "Main"                  |
 
   Scenario: a stories file's title saved: its features' stories are under the new one
-    Given the file "features/steps/storybook.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } = defineSupport();
+      """
+    And the file "features/steps/storybook.ts":
       """ts
       import { Given } from "../support/api.ts";
       
@@ -327,7 +589,13 @@ Feature: Storybook dev
       |                                        |        | ✓ Then the button says "Primary"               |
 
   Scenario: a Storybook step saved: the features using the old one can't be linked, saved with the new one they play
-    Given the file "features/steps/storybook.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } = defineSupport();
+      """
+    And the file "features/steps/storybook.ts":
       """ts
       import { Given } from "../support/api.ts";
       
@@ -380,7 +648,13 @@ Feature: Storybook dev
       |                                |        | ✓ Then the button says "Primary"               |
 
   Scenario: a support file added defines its steps in every story, deleted they're undefined again
-    Given the file "features/steps/storybook.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } = defineSupport();
+      """
+    And the file "features/steps/storybook.ts":
       """ts
       import { Given } from "../support/api.ts";
       

@@ -171,6 +171,11 @@ export const shortTimeout = config("shortTimeout", {
   vitest: { testTimeout: 2000 },
 });
 
+/** That timeout and one retry: a story test that times out as its story loads, then runs again. */
+export const timeoutRetried = config("timeoutRetried", {
+  vitest: { testTimeout: 2000, retry: 1 },
+});
+
 /** Vitest's `environment` for the whole run: a DOM. */
 export const happyDom = config("happyDom", {
   vitest: { environment: "happy-dom" },

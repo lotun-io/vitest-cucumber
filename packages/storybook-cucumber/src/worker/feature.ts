@@ -1,10 +1,12 @@
 // A feature file, as its stories module gets it (`../core/stories/featureStories.ts` imports it):
 // `playAt({ line, unmounted })`, the play of the scenario, or Outline row, at that line; `storyOf`
 // and `metaOf`, what the module takes of its stories file (the story a scenario runs on, none: the
-// meta's defaults), CSF 3 and CSF factories alike. Each play is marked as a scenario's, with its
-// line (`./scenarioPlay.ts`), and runs its scenario as the running story (`./story.ts`) by the
-// host's `runAt` (story tests: the plugin's `runScenario`, in the running test; the preview: its own
-// runtime's, `./preview/feature.ts`).
+// meta's defaults), CSF 3 and CSF factories alike. Each play (`scenarioPlay`) is marked as a
+// scenario's, with what it was made of (`./scenarioPlay.ts`), and runs its scenario as the running
+// story (`./story.ts`) by the host's `runAt` (the preview: its own runtime's,
+// `./preview/feature.ts`; story tests: the plugin's `runScenario`, in the test whose run the play
+// was made for, `./vitest/tests.ts`, where the stories module's own plays have none: they say
+// which scenario a story plays, and play nothing).
 //
 // A scenario plays only its steps: the story's own `play` (and the meta's) is the story's own test.
 // Storybook renders a story before its `play` unless the play uses `mount` (destructures it), which
@@ -12,7 +14,7 @@
 // unmounted one's does (`Given the unmounted "Primary" story`), so its `Before` hooks and steps run
 // before the render, and the user's step mounts it (`story().mount(…)`): if none does, Storybook's
 // preview fails it (`NoStoryMountedError`). Browser-safe.
-import { markScenario } from "./scenarioPlay.ts";
+import { markScenario, type PlayedScenario } from "./scenarioPlay.ts";
 import { runStory, type StoryContextLike } from "./story.ts";
 
 /** A CSF factory's object (`preview.meta(…)`, `meta.story(…)`), by its tag. */
@@ -81,26 +83,44 @@ const metaOf = (stories: unknown): object => {
   return rest;
 };
 
+/** A host's run of the scenario at a Gherkin line, in the story playing it (its context). */
+export type RunAt = (line: number, context: StoryContextLike) => Promise<void>;
+
+/**
+ * The play of `scenario` (a scenario, or Outline row, at its line, unmounted or not), marked with
+ * it, its scenario run by `runAt`. Without one, or once `ended` is aborted (story tests: the test
+ * it was made for is over, `./vitest/tests.ts`), it plays nothing, and leaves the story playing
+ * alone.
+ */
+export const scenarioPlay = (
+  scenario: PlayedScenario,
+  runAt: RunAt | undefined,
+  ended?: AbortSignal,
+) => {
+  const playIn = async (context: StoryContextLike) => {
+    if (runAt && !ended?.aborted) {
+      await runStory(context, () => runAt(scenario.line, context));
+    }
+  };
+  const play: (context: StoryContextLike) => Promise<void> = scenario.unmounted
+    ? // Destructures `mount`: Storybook doesn't render the story before it.
+      async ({ mount, ...rest }) => {
+        await playIn({ ...rest, mount });
+      }
+    : async (context) => {
+        await playIn(context);
+      };
+  return markScenario(play, scenario);
+};
+
 /**
  * A feature's stories' helpers, its scenarios run by `runAt` (the scenario at a Gherkin line, in the
- * story playing it: its context).
+ * story playing it: its context), if the host has one for its stories' own plays.
  */
-export const createFeature = (
-  runAt: (line: number, context: StoryContextLike) => Promise<void>,
-) => ({
+export const createFeature = (runAt?: RunAt) => ({
   storyOf,
   metaOf,
-  /** The play of the scenario, or Outline row, at `line`, unmounted or not, marked with its line. */
-  playAt: ({ line, unmounted }: { line: number; unmounted: boolean }) => {
-    const play: (context: StoryContextLike) => Promise<void> = unmounted
-      ? // Destructures `mount`: Storybook doesn't render the story before it.
-        async ({ mount, ...rest }) => {
-          const context = { ...rest, mount };
-          await runStory(context, () => runAt(line, context));
-        }
-      : async (context) => {
-          await runStory(context, () => runAt(line, context));
-        };
-    return markScenario(play, { line });
-  },
+  /** The play of the scenario, or Outline row, at `line`, unmounted or not. */
+  playAt: ({ line, unmounted }: PlayedScenario) =>
+    scenarioPlay({ line, unmounted }, runAt),
 });

@@ -9,7 +9,7 @@ import { type PresetOptions, projectOf } from "../project.ts";
 import { brokenFeatureStories } from "../stories/featureStories.ts";
 import type { IndexInput, MakeTitle } from "../stories/indexEntries.ts";
 import { storybookTags } from "../stories/storybookTags.ts";
-import { indexingError } from "../utils/indexingError.ts";
+import { indexingError } from "./indexingError.ts";
 
 /** A Storybook indexer, as a preset's `experimental_indexers` gets and gives them. */
 export interface Indexer {

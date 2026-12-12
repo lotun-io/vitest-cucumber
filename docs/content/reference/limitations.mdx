@@ -21,8 +21,9 @@ In every mode:
 - **`test.include` and `import` have no defaults**: set both.
 - **`BeforeAll`/`AfterAll` run per worker**, so per feature file unless `isolate: false`:
   [BeforeAll and AfterAll](/guides/support-code#beforeall-and-afterall).
-- **Timeouts** are per step and hook, as Cucumber's, Vitest's `testTimeout` and `hookTimeout` their
-  defaults: [Timeouts](/guides/support-code#timeouts).
+- **Timeouts** are Vitest's: `testTimeout` for a scenario as a whole, `hookTimeout` for `BeforeAll`
+  and `AfterAll`. A step or hook has a limit of its own only with its `timeout` option, where `0`
+  is no limit: [Timeouts](/guides/support-code#timeouts).
 - **A feature file with no scenarios** fails (`No test found in suite`).
 - **A hook's `result` is a copy**: writing to it doesn't change a scenario's outcome, which
   Cucumber doesn't support either ([cucumber-js#1724](https://github.com/cucumber/cucumber-js/issues/1724)).

@@ -19,8 +19,7 @@
 //   the abort's reason, or cucumber's own error (both interfaces, a timeout).
 // Anywhere.
 import { inspect } from "@vitest/utils/display";
-import type { Timers } from "../environment/timers.ts";
-import type { Uncaught } from "../types/runtimeEnvironment.ts";
+import type { Timers, Uncaught } from "../types/runtimeEnvironment.ts";
 
 /**
  * A thrown value that isn't an error, as its text: cucumber's `util.format` (a string as it is, any

@@ -3,16 +3,7 @@
 // first and gives them to the runtime (`RuntimeEnvironment["timers"]`), so a fake neither stops a
 // step's timeout nor changes a duration; else the globals, as they are as the runtime is created.
 // Anywhere.
-
-/** The timers and clock the runtime uses. */
-export interface Timers {
-  setTimeout: (callback: () => void, milliseconds: number) => unknown;
-  clearTimeout: (id: unknown) => void;
-  /** `Date.now`. */
-  now: () => number;
-  /** `performance.now`. */
-  performanceNow: () => number;
-}
+import type { Timers } from "../types/runtimeEnvironment.ts";
 
 /** The global timers and clock as they are now, each bound (usable on its own). */
 export const currentTimers = (): Timers => {

@@ -4,13 +4,9 @@
 // `Then the tests are:`, a table with only the columns some test of it gives (none: `Then no test
 // ran`).
 import type { DataTable } from "@lotun/vitest-cucumber";
-import {
-  checkFailed,
-  type E2ESupport,
-  runOf,
-} from "../../features/support/world.ts";
 import type { Check, Placeholder, State } from "../cases.ts";
 import { errorCells, hasError, row, tagsCell, tagsOf } from "../gherkin.ts";
+import { checkFailed, type E2ESupport, runOf } from "../world.ts";
 
 /** What a case expects of a test: its state, or its state and more. */
 export type TestExpected =

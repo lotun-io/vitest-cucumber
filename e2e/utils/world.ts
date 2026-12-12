@@ -1,9 +1,9 @@
-// The e2e steps' World and their functions' type (`./steps/run.ts` defines the support; each check's steps,
-// `../../utils/expect/`, are defined on it).
+// The e2e steps' World and their functions' type (`../features/support/steps/run.ts` defines the
+// support; each check's steps, `./expect/`, are defined on it).
 import type { Support } from "@lotun/vitest-cucumber";
-import type { Config } from "../../utils/cases.ts";
-import type { Run } from "./harness.ts";
-import type { PreviewRun } from "./storybookPreview.ts";
+import type { Run } from "../features/support/harness.ts";
+import type { PreviewRun } from "../features/support/storybookPreview.ts";
+import type { Config } from "./cases.ts";
 
 export interface World {
   /** The case's named config (none: the base one). */
@@ -26,6 +26,8 @@ export interface World {
   indexError: string | undefined;
   /** Whether the project is served by `storybook dev` (a change saved goes to it, not to Vitest). */
   served: boolean;
+  /** The story its checks read in a page kept open (`./expect/openStory.ts`), if any: its id. */
+  keptOpen: string | undefined;
 }
 
 /** A new scenario's World. */
@@ -40,6 +42,7 @@ export const newWorld = (): World => ({
   buildError: undefined,
   indexError: undefined,
   served: false,
+  keptOpen: undefined,
 });
 
 /** The e2e steps' API. */

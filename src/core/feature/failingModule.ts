@@ -22,8 +22,8 @@ import {
   nameOf,
   valueText,
 } from "../../utils/errorTree.ts";
-import { ownModule } from "./ownModule.ts";
-import { stringify } from "./stringify.ts";
+import { ownModule } from "../utils/ownModule.ts";
+import { stringify } from "../utils/stringify.ts";
 
 /** Vitest's frame filter (a project's `onStackTrace`), if it has one. */
 type FrameFilter = TestProject["config"]["onStackTrace"] | undefined;

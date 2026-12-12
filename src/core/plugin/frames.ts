@@ -31,7 +31,7 @@ const packageFolder = (name: string) => {
 const folderPrefix = (folder: string) => `${slash(folder).replace(/\/$/, "")}/`;
 
 /** The plugin's folders, each with `/` and ending with one. */
-export const pluginFolders = [
+const pluginFolders = [
   path.join(ownRoot, "src"),
   path.join(ownRoot, "dist"),
   // The bundled runtime's sources, as its source maps name them.

@@ -1,4 +1,4 @@
-// A main error made again where its failing module runs (`../../core/utils/failingModule.ts`): its
+// A main error made again where its failing module runs (`../../core/feature/failingModule.ts`): its
 // tree from its data (`../../types/errorData.ts`), each error an `Error` (an `AggregateError` with
 // its members), its name, message, fields, stack and parsed frames (`stacks`, which Vitest reads as
 // they are) as main had them; thrown as a run's failures are (`thrownFor`: its AggregateErrors

@@ -2,7 +2,7 @@
 // runtime's timers (`../environment/timers.ts`: a host's real ones, so a test's fake timers don't
 // change a result's duration or a message's timestamp). Anywhere.
 import { TimeConversion, type Duration } from "@cucumber/messages";
-import type { Timers } from "../environment/timers.ts";
+import type { Timers } from "../types/runtimeEnvironment.ts";
 
 /** A zero duration (a result that didn't run). */
 export const noDuration = (): Duration =>

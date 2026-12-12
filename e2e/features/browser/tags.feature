@@ -9,7 +9,7 @@ Feature: Tags
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      export const { Given, Then, Before } = defineSupport({
+      export const { Given, Then, Before, BeforeStep, AfterStep } = defineSupport({
         world: () => ({ hooks: [] as string[] }),
       });
       """
@@ -204,6 +204,46 @@ Feature: Tags
       | Removed > Taken away                                  | passed | @cart       |
       | Removed > Without slow > Put back                     | passed | @cart @slow |
       | Removed > Without slow > Taking away what isn't there | passed | @cart       |
+
+  Scenario: a step hook's tags are a Vitest tag expression too: it runs around the steps of the scenarios it matches
+    Given the file "features/support/hooks.ts":
+      """ts
+      import { AfterStep, BeforeStep } from "./api.ts";
+      
+      BeforeStep("@smoke && !@slow", (world) => {
+        world.hooks.push("before smoke");
+      });
+      AfterStep({ tags: "@cart" }, (world) => {
+        world.hooks.push("after cart");
+      });
+      BeforeStep("@nowhere", (world) => {
+        world.hooks.push("nowhere");
+      });
+      """
+    And the file "features/steps.feature":
+      """gherkin
+      Feature: Step hooks
+      
+        @smoke @cart
+        Scenario: Both
+          Then a step passes
+          Then the hooks were: "before smoke, after cart, before smoke"
+      
+        @smoke @slow @cart
+        Scenario: After alone
+          Then a step passes
+          Then the hooks were: "after cart"
+      
+        Scenario: None
+          Then a step passes
+          Then the hooks were: ""
+      """
+    When I run Vitest in browser mode
+    Then the tests are:
+      | TEST                     | STATE  |
+      | Step hooks > Both        | passed |
+      | Step hooks > After alone | passed |
+      | Step hooks > None        | passed |
 
   Scenario: @tag(<name>) is the tag <name> exactly as written
     Given the file "features/named.feature":

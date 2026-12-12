@@ -4,11 +4,20 @@ import type { DefinitionLocation } from "@lotun/cucumber-runtime";
 import { parseStacktrace } from "@vitest/utils/source-map";
 import { slash } from "../../utils/slash.ts";
 import type { Host } from "../platform/host.ts";
-import { pathOf } from "../support/recording.ts";
 import { nodeEnvironment } from "./environment.ts";
 
+/** A frame's file as a path, with `/` (a `file:` URL's too). */
+const pathOf = (file: string) => {
+  if (!file.startsWith("file://")) {
+    return slash(file);
+  }
+  const path = decodeURIComponent(new URL(file).pathname);
+  // Windows: `/C:/…`.
+  return /^\/[A-Za-z]:\//.test(path) ? path.slice(1) : path;
+};
+
 /** Where `stack`'s first frame is: its file from the project's root (`cwd`), its line and column. */
-export const locationOf = (
+const locationOf = (
   stack: string,
   cwd: string,
 ): DefinitionLocation | undefined => {

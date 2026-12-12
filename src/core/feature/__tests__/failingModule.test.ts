@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
+import { ownModule } from "../../utils/ownModule.ts";
 import { errorData, failingSuiteCode } from "../failingModule.ts";
-import { ownModule } from "../ownModule.ts";
 
 const stack = [
   "Error: boom",

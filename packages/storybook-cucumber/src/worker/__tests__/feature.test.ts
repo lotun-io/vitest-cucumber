@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createFeature } from "../feature.ts";
+import { createFeature, scenarioPlay } from "../feature.ts";
 import { scenarioOf } from "../scenarioPlay.ts";
 import { currentStory } from "../story.ts";
 
@@ -56,14 +56,49 @@ describe("a feature's play of a scenario, or Outline row, at its line", () => {
     expect(mounts).toEqual([]);
   });
 
-  test("marked with its line, whatever its story", () => {
+  test("marked with what it was made of, whatever its story", () => {
     const feature = createFeature(none);
     expect(scenarioOf(feature.playAt({ line: 3, unmounted: false }))).toEqual({
       line: 3,
+      unmounted: false,
     });
-    expect(scenarioOf(feature.playAt({ line: 12, unmounted: false }))).toEqual({
+    expect(scenarioOf(feature.playAt({ line: 12, unmounted: true }))).toEqual({
       line: 12,
+      unmounted: true,
     });
+  });
+
+  test("a feature without a host's run: its plays are marked, and play nothing", async () => {
+    const play = createFeature().playAt({ line: 3, unmounted: false });
+    expect(scenarioOf(play)).toEqual({ line: 3, unmounted: false });
+    await play({});
+    expect(currentStory()).toBeUndefined();
+  });
+
+  test("a play whose `ended` is aborted plays nothing, and doesn't wait for the story playing", async () => {
+    const { runs, runAt } = recorded();
+    const ended = new AbortController();
+    const play = scenarioPlay(
+      { line: 3, unmounted: false },
+      runAt,
+      ended.signal,
+    );
+    await play({});
+    expect(runs.map(({ line }) => line)).toEqual([3]);
+    ended.abort();
+    // A story playing, until released: a play that ran would wait for it.
+    let release = () => {};
+    const playing = createFeature(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    ).playAt({ line: 7, unmounted: false })({});
+    await play({});
+    await scenarioPlay({ line: 3, unmounted: true }, runAt, ended.signal)({});
+    expect(runs.map(({ line }) => line)).toEqual([3]);
+    release();
+    await playing;
   });
 });
 

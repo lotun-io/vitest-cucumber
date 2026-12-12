@@ -4,14 +4,9 @@
 // `log.txt` once its stories are read: `../../features/support/storybookPreview.ts`).
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import {
-  checkFailed,
-  type E2ESupport,
-  previewOf,
-  runOf,
-} from "../../features/support/world.ts";
 import type { Check } from "../cases.ts";
 import { docString, fileTextOf, quoted } from "../gherkin.ts";
+import { checkFailed, type E2ESupport, previewOf, runOf } from "../world.ts";
 
 /** The file `file` (from the project's root) the run wrote is `text`. */
 export const written = (file: string, text: string): Check<"any"> => ({

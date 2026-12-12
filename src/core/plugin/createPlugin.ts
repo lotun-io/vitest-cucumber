@@ -12,7 +12,7 @@
 // its feature modules made again); in watch mode, a support file added or deleted reruns every
 // feature file (`./watchReruns.ts`), the rest Vitest's.
 // A feature file whose test module can't be made fails with the plugin's error, made again where
-// it runs (`../utils/failingModule.ts`): its own (a parse error, a bad tag), the support files that
+// it runs (`../feature/failingModule.ts`): its own (a parse error, a bad tag), the support files that
 // can't be listed, else a bug of the plugin's, the error its cause.
 // A plugin built on this one (`./extension.ts`: Storybook's story tests) gives each feature file's
 // test module itself, and what it reads beyond the file's text: its file events, its tests' tags.
@@ -25,16 +25,16 @@ import {
   type ViteUserConfig as UserConfig,
 } from "vitest/config";
 import type { TestProject } from "vitest/node";
-import type { CucumberOptions } from "../../types/options.ts";
+import type { Configuration, CucumberOptions } from "../../types/options.ts";
 import type {} from "../../types/providedContext.ts";
 import { isPluginError, pluginError } from "../../utils/errors.ts";
 import { slash } from "../../utils/slash.ts";
 import { browserMode } from "../browserMode.ts";
+import { failingSuiteCode } from "../feature/failingModule.ts";
 import { checkedPlan, featureModule } from "../feature/featureModule.ts";
 import { addedTagsOf } from "../feature/gherkinTags.ts";
 import { createFeaturePlans, type FileChange } from "../feature/plans.ts";
 import { nodeMode } from "../nodeMode.ts";
-import { failingSuiteCode } from "../utils/failingModule.ts";
 import { isFeatureFile } from "../utils/featureFile.ts";
 import { withoutQuery } from "../utils/withoutQuery.ts";
 import { colorsOf } from "./colors.ts";
@@ -42,7 +42,7 @@ import type { PluginExtension } from "./extension.ts";
 import { handling } from "./fileEvents.ts";
 import { frameFilterOf } from "./frames.ts";
 import { type InstanceMark, markedApi, runsProject } from "./instances.ts";
-import { type Configuration, configurationOf } from "./options.ts";
+import { configurationOf } from "./options.ts";
 import { runStartReporter } from "./runStart.ts";
 import { declareProjectTags, declareTagNames, type TagsOf } from "./tags.ts";
 import { createVitestState } from "./vitestState.ts";

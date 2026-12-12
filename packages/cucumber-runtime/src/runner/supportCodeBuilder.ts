@@ -34,11 +34,9 @@ import {
   StepDefinitionPatternType,
 } from "@cucumber/messages";
 import { parse } from "@cucumber/tag-expressions";
+import type { HostParameterType } from "../types/runtimeEnvironment.ts";
 import type { TagCompiler } from "../types/supportCode.ts";
-import {
-  createParameterTypeRegistry,
-  type HostParameterType,
-} from "./parameterTypes.ts";
+import { createParameterTypeRegistry } from "./parameterTypes.ts";
 import { createSupportCodeLibrary } from "./supportCodeLibrary.ts";
 
 type Registered<T> = { id: string; order: number } & T;

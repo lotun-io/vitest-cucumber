@@ -5,7 +5,9 @@ import { defineSupport } from "@lotun/vitest-cucumber";
 import * as configs from "../../../cases/configs.ts";
 import { type Config, type Mode, modes } from "../../../utils/cases.ts";
 import { defineChecks } from "../../../utils/expect/index.ts";
+import { openStoryIn } from "../../../utils/expect/openStory.ts";
 import { fileTextOf } from "../../../utils/gherkin.ts";
+import { newWorld, type World } from "../../../utils/world.ts";
 import { defaultLinksOf } from "../defaultLinks.ts";
 import { closeVitest, runVitest, StartFailed } from "../harness.ts";
 import {
@@ -26,7 +28,6 @@ import {
   startChangeWatched,
   startWatching,
 } from "../watch.ts";
-import { newWorld, type World } from "../world.ts";
 
 const support = defineSupport({ world: newWorld });
 const { Given, When, Before, AfterAll } = support;
@@ -48,8 +49,10 @@ Given("the config {string}", (world, name) => {
 });
 
 // In a Storybook mode, whether the case gets the default links: from its definition, not a step.
+// The story a dev server keeps open for it: the one its own checks name.
 Before(async (world, { gherkinDocument, pickle }) => {
   world.defaultLinks = await defaultLinksOf(gherkinDocument, pickle);
+  world.keptOpen = openStoryIn(pickle.steps);
 });
 
 Given("the file {string}:", (world, file, { docString }) => {
@@ -181,6 +184,7 @@ When("I start its Storybook dev server", async (world) => {
       config: world.config,
       files: world.files,
       defaultLinks: world.defaultLinks,
+      keptOpen: world.keptOpen,
     });
   } catch (error) {
     if (!(error instanceof IndexFailed)) {

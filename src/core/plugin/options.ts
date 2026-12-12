@@ -3,12 +3,9 @@
 // Anything else given is ignored; no options file is read. Throws as the plugin is made for an
 // `import` that isn't a list of globs and a `language` Gherkin doesn't have.
 import { dialects } from "@cucumber/gherkin";
-import type { CucumberOptions } from "../../types/options.ts";
+import type { Configuration, CucumberOptions } from "../../types/options.ts";
 import { pluginError } from "../../utils/errors.ts";
 import { slash } from "../../utils/slash.ts";
-
-/** The plugin's options, every one set. */
-export type Configuration = Required<CucumberOptions>;
 
 /**
  * `options` (as a config gives them, whatever their type says) with cucumber's defaults. The

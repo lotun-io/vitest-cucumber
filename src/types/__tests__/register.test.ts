@@ -1,6 +1,7 @@
 // The root's `Given`, `When`, … typed by what a project registers (`Register`, `../api.ts`): each
 // case a TypeScript program of its own (a `Register` in the repo's program would type every file of
 // it), its files in a folder of their own, `@lotun/vitest-cucumber` this package's `src/index.ts`.
+// And a step package's types (`Support`, `ParameterTypes`), against a project taking it.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -166,5 +167,129 @@ BeforeAll((context) => {
 `,
       }),
     ).toEqual(["steps.ts(8): TS18048", "steps.ts(12): TS18048"]);
+  });
+});
+
+const cartPackage = `
+import type { ParameterTypes, Support } from "@lotun/vitest-cucumber";
+
+export class Cart {
+  total = 0;
+  add(price: number) {
+    this.total += price;
+  }
+}
+
+export const cartParameterTypes = {
+  money: {
+    regexp: /\\$\\d+/,
+    // Its World typed by \`satisfies\`, its result kept.
+    transformer: (world, text) => world.cart.total + Number(text.slice(1)),
+  },
+  sku: { regexp: /[A-Z]{3}-\\d+/ },
+} satisfies ParameterTypes<{ cart: Cart }>;
+
+export const cartSteps = ({
+  Given,
+}: Support<{
+  world: { cart: Cart };
+  parameterTypes: typeof cartParameterTypes;
+}>) => {
+  Given("an item {sku} costing {money}", (world, sku, price) => {
+    world.cart.add(price);
+    sku.toUpperCase();
+  });
+};
+`;
+
+describe("a step package", () => {
+  test("its parameter types spread into the project's, its steps called with the project's functions", () => {
+    expect(
+      typeErrors({
+        "package.json": `{ "type": "module" }`,
+        "cart.ts": cartPackage,
+        "world.ts": `
+import { defineSupport } from "@lotun/vitest-cucumber";
+import { Cart, cartParameterTypes, cartSteps } from "./cart.ts";
+
+const support = defineSupport({
+  world: () => ({ cart: new Cart(), user: "ann" }),
+  parameterTypes: {
+    ...cartParameterTypes,
+    color: {
+      regexp: /red|blue/,
+      transformer: (world, text) => ({ color: text, user: world.user }),
+    },
+  },
+});
+cartSteps(support);
+
+support.Given("{money} in {color} for {sku}", (world, price, color, sku) => {
+  price.toFixed();
+  color.user.toUpperCase();
+  sku.toUpperCase();
+  world.user.toUpperCase();
+});
+`,
+      }),
+    ).toEqual([]);
+  });
+
+  test("a World without what the package needs, or a project without its parameter types, is an error", () => {
+    expect(
+      typeErrors({
+        "package.json": `{ "type": "module" }`,
+        "cart.ts": cartPackage,
+        "types.ts": `
+import type { ParameterTypes } from "@lotun/vitest-cucumber";
+
+export const types = {
+  size: { regexp: /S|M|L/, transformer: (world, text) => world.sizes[text] },
+} satisfies ParameterTypes<{ cart: string[] }>;
+`,
+        "world.ts": `
+import { defineSupport } from "@lotun/vitest-cucumber";
+import { Cart, cartParameterTypes, cartSteps } from "./cart.ts";
+
+const withoutCart = defineSupport({
+  world: () => ({ user: "ann" }),
+  parameterTypes: { ...cartParameterTypes },
+});
+cartSteps(withoutCart);
+
+const withoutTypes = defineSupport({ world: () => ({ cart: new Cart() }) });
+cartSteps(withoutTypes);
+`,
+      }),
+    ).toEqual([
+      // A transformer reading what its World doesn't have.
+      "types.ts(5): TS2339",
+      // The package's parameter types, then its steps, in a project whose World has no cart.
+      "world.ts(7): TS2322",
+      "world.ts(9): TS2345",
+      // Its steps in a project that didn't take its parameter types.
+      "world.ts(12): TS2345",
+    ]);
+  });
+});
+
+describe("Status", () => {
+  test("an After hook's result's status is one of `Status`'s", () => {
+    expect(
+      typeErrors({
+        "package.json": `{ "type": "module" }`,
+        "steps.ts": `
+import { After, AfterStep, Status } from "@lotun/vitest-cucumber";
+
+After((_world, { result }) => {
+  const failed: boolean = result?.status === Status.FAILED;
+  const wrong = result?.status === Status.BROKEN;
+});
+AfterStep((_world, { result }) => {
+  const passed: boolean = result.status === Status.PASSED;
+});
+`,
+      }),
+    ).toEqual(["steps.ts(6): TS2339"]);
   });
 });

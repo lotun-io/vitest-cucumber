@@ -254,24 +254,28 @@ streams; a page takes strings only, so attach binary data as base64 with a `base
 
 ## Timeouts
 
-Each step and hook has its own timeout, as in Cucumber:
+A scenario is one Vitest test, so Vitest's timeouts apply: `testTimeout` to the scenario as a
+whole (its hooks and steps together), `hookTimeout` to `BeforeAll` and `AfterAll` (Vitest's
+defaults: 5 and 10 seconds in Node.js, 15 and 30 in browser mode; `0` for none). A
+[tag](/guides/running#tag-options) with a `timeout` sets it for the scenarios it tags.
+
+A step or hook can have a shorter limit of its own, as in Cucumber:
 
 ```ts
-When("the report is ready", { timeout: 30_000 }, async () => {
+When("the report is ready", { timeout: 2_000 }, async () => {
   // …
 });
 ```
 
-Without one, Vitest's: its `testTimeout` for a scenario's steps and hooks, its `hookTimeout` for
-`BeforeAll` and `AfterAll` (Vitest's defaults: 5 and 10 seconds in Node.js, 15 and 30 in browser
-mode; `0` for none).
-
-- A scenario as a whole has no timeout, unless a [tag](/guides/running#tag-options) with a `timeout`
-  gives it one: the whole scenario must then finish in time.
+- Without one, a step or hook has no limit of its own, only its scenario's.
+- One longer than its scenario's can't take effect: raise Vitest's `testTimeout`, or the tag's.
+- `{ timeout: 0 }` is no limit, as Vitest's `0`. In code written for `@cucumber/cucumber`
+  ([`cucumberCompatibility()`](/modes/node/features#cucumbers-own-support-code)), Cucumber's values
+  hold: `-1` is no limit, `0` fails at once.
 - Cucumber's `setDefaultTimeout` isn't supported: set Vitest's `testTimeout` and `hookTimeout`.
 - Fake timers don't change them.
 - In Storybook's UI (`storybook dev` and static builds) there's no Vitest, and Storybook has no
-  timeout for a play function: steps and hooks have none either, unless a definition sets its own.
+  timeout for a play function: a scenario has none either, only what a definition sets for itself.
 
 ## Vitest's abort signal
 

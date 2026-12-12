@@ -36,6 +36,7 @@ import {
   type DocsResult,
   openDocsPages,
 } from "./storybookDocs.ts";
+import type { OpenStoryResult } from "./storybookOpenStory.ts";
 
 const repository = path.resolve(import.meta.dirname, "../../..");
 
@@ -53,7 +54,7 @@ export const storybookCli = path.join(
 const outDir = "storybook-static";
 
 /** How long a story may take to play to its end (a hang, then: the case fails naming it). */
-const storyTimeout = 15_000;
+export const storyTimeout = 15_000;
 
 /** How long a build may take. */
 const buildTimeout = 120_000;
@@ -90,6 +91,8 @@ export interface PreviewRun {
   stories: Map<string, StoryResult>;
   /** Its docs pages' features (`<Features />`), by docs entry id (`./storybookDocs.ts`). */
   docs: Map<string, DocsResult>;
+  /** The story kept open for the case, if it has one (`storybook dev`: `./storybookOpenStory.ts`). */
+  openStory?: OpenStoryResult;
   output: string;
 }
 
@@ -102,7 +105,7 @@ export interface StoryIndex {
 }
 
 /** A story to read: its id, its tags in the index. */
-interface IndexedStory {
+export interface IndexedStory {
   id: string;
   tags: string[];
 }
@@ -192,7 +195,7 @@ const build = (dir: string) =>
   });
 
 /** A recorded channel event: its type and its arguments as plain data. */
-interface RecordedEvent {
+export interface RecordedEvent {
   type: string;
   args: unknown[];
 }
@@ -291,11 +294,11 @@ const linesOf = (value: unknown): string[] => {
 };
 
 /** A console message as the console check reads it: a group's start, its end, an error. */
-type ConsoleEntry =
+export type ConsoleEntry =
   { kind: "group" | "error"; lines: string[] } | { kind: "end" };
 
 /** `message` as the console check reads it (its value read in the page), if it's one it reads. */
-const consoleEntryOf = (
+export const consoleEntryOf = (
   message: ConsoleMessage,
 ): Promise<ConsoleEntry | undefined> => {
   const type = message.type();
@@ -320,7 +323,9 @@ const consoleEntryOf = (
 };
 
 /** Console entries as `StoryResult`'s `console` writes them. */
-const consoleLines = (entries: readonly (ConsoleEntry | undefined)[]) => {
+export const consoleLines = (
+  entries: readonly (ConsoleEntry | undefined)[],
+) => {
   const lines: string[] = [];
   let depth = 0;
   for (const entry of entries) {
@@ -357,10 +362,10 @@ interface Call {
 const marks: Record<string, string> = { done: "✓", error: "✗" };
 
 /** How a story ended: played (`storyFinished`), or its module failed to load (`storyMissing`). */
-type End = "finished" | "missing";
+export type End = "finished" | "missing";
 
 /** How `event` ends the story `storyId`, if it does (`waitForFunction`'s check in the page is its copy). */
-const endOf = (
+export const endOf = (
   { type, args }: RecordedEvent,
   storyId: string,
 ): End | undefined =>
@@ -375,7 +380,7 @@ const endOf = (
  * The story `id`'s result from its events (from its selection to its end, if any) and the page's
  * console errors as it was read.
  */
-const resultOf = (
+export const resultOf = (
   events: readonly RecordedEvent[],
   id: string,
   end: End | undefined,

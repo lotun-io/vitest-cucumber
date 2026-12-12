@@ -20,7 +20,7 @@ import { placeKey } from "../platform/locate.ts";
 import { summaryOf } from "../summary/summary.ts";
 
 /** What a run's outcome asks of its test: to fail, to be skipped (with a note), or nothing. */
-export type Outcome =
+export type RunOutcome =
   { failures: Failure[] } | { skip: string | undefined } | Record<never, never>;
 
 /**
@@ -130,7 +130,7 @@ const unexplainedError = (
 export const outcomeOf = (
   { success, query }: Run,
   scenario?: ScenarioOf,
-): Outcome => {
+): RunOutcome => {
   const failures = [
     ...query
       .results()

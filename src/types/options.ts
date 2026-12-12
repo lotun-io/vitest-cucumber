@@ -1,4 +1,5 @@
-// The plugin's options, as `cucumber()` is given them (`../config.ts`). Anywhere.
+// The plugin's options, as `cucumber()` is given them (`../config.ts`), and with every one set
+// (`Configuration`: main sets them, `../core/plugin/options.ts`). Anywhere.
 
 /** A JSON value (`worldParameters` are taken through JSON). */
 export type JsonValue =
@@ -18,3 +19,6 @@ export interface CucumberOptions {
   /** The World's parameters (`world`'s `{ parameters }`). Default: `{}`. */
   worldParameters?: { [key: string]: JsonValue };
 }
+
+/** The plugin's options, every one set. */
+export type Configuration = Required<CucumberOptions>;

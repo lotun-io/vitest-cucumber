@@ -199,7 +199,7 @@ Feature: The compatible config
       | TEST         | STATE  |
       | Cart > Items | passed |
 
-  Scenario: compatibility: cucumber's steps, hooks and parameter types run with the plugin's, the hooks in the order they're defined across both, `this` defineSupport's World
+  Scenario: compatibility: cucumber's steps (`defineStep`'s too), hooks (a step's too) and parameter types run with the plugin's, the hooks in the order they're defined across both, `this` defineSupport's World
     Given the file "features/support/log.ts":
       """ts
       import { appendFileSync } from "node:fs";
@@ -226,7 +226,7 @@ Feature: The compatible config
     And the file "features/support/hooks.ts":
       """ts
       import * as cucumber from "@cucumber/cucumber";
-      import { After, Before } from "./api.ts";
+      import { After, Before, type Cart } from "./api.ts";
       import { log } from "./log.ts";
       
       cucumber.Before(function () {
@@ -243,11 +243,17 @@ Feature: The compatible config
         log("cucumber After");
       });
       After(() => log("plugin After"));
+      cucumber.BeforeStep(function (this: Cart, { pickleStep }) {
+        log(`cucumber BeforeStep ${pickleStep.text} (cart: ${String(this.items.length)})`);
+      });
+      cucumber.AfterStep(function (this: Cart, { pickleStep, result }) {
+        log(`cucumber AfterStep ${pickleStep.text} ${result.status} (cart: ${String(this.items.length)})`);
+      });
       """
     And the file "features/steps/cart.ts":
       """ts
       import { createRequire } from "node:module";
-      import { defineParameterType, Given, Then, When } from "@cucumber/cucumber";
+      import { defineParameterType, defineStep, When } from "@cucumber/cucumber";
       import type { Cart } from "../support/api.ts";
       import { log } from "../support/log.ts";
       
@@ -259,7 +265,7 @@ Feature: The compatible config
         },
       });
       
-      Given("an empty cart", function (this: Cart) {
+      defineStep("an empty cart", function (this: Cart) {
         log(`empty: ${String(this.items.length === 0)}`);
       });
       When("I add a {color} ball", function (this: Cart, color: string) {
@@ -293,9 +299,15 @@ Feature: The compatible config
       cucumber Before 1
       plugin Before
       cucumber Before 2, tagged
+      cucumber BeforeStep an empty cart (cart: 0)
       empty: true
+      cucumber AfterStep an empty cart PASSED (cart: 0)
+      cucumber BeforeStep I add a red ball (cart: 0)
       added red (Cart)
+      cucumber AfterStep I add a red ball PASSED (cart: 1)
+      cucumber BeforeStep the cart has 1 item (cart: 1)
       count true
+      cucumber AfterStep the cart has 1 item PASSED (cart: 1)
       plugin After
       cucumber After
       """

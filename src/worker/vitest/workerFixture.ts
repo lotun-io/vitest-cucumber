@@ -13,15 +13,15 @@ import type {} from "../../types/providedContext.ts";
 import { isPluginError, pluginError } from "../../utils/errors.ts";
 import { thrownFor } from "../errors/serializedErrors.ts";
 import {
-  type FeatureSource,
   type LoadedRuntime,
+  type RuntimeSource,
   loadRuntime,
-  throwFailure,
 } from "../platform/loadRuntime.ts";
+import { outcomeOf } from "../scenario/outcome.ts";
 import { timersError } from "./realTimers.ts";
 
 /** The worker's state: the last feature file's source, whether AfterAll ran (once per worker). */
-const worker: { source?: FeatureSource; afterAllRan?: boolean } = {};
+const worker: { source?: RuntimeSource; afterAllRan?: boolean } = {};
 
 /**
  * The feature's runtime (`../platform/loadRuntime.ts`), unless a setup file left the timers fake
@@ -30,7 +30,7 @@ const worker: { source?: FeatureSource; afterAllRan?: boolean } = {};
  * kept, Vitest's runner keeping a thrown AggregateError's members only); a support file's own, as
  * it is.
  */
-const loadedRuntime = (source: FeatureSource): Promise<LoadedRuntime> => {
+const loadedRuntime = (source: RuntimeSource): Promise<LoadedRuntime> => {
   if (timersError) {
     throw timersError;
   }
@@ -47,6 +47,14 @@ export interface CucumberWorker {
   beforeAll: Run;
   callFrames: ReadonlyMap<string, string>;
 }
+
+/** Throws a BeforeAll or AfterAll run's failures (`what` failed), if it has any. */
+const throwFailure = (run: Run, what: string) => {
+  const outcome = outcomeOf(run);
+  if ("failures" in outcome) {
+    throw thrownFor(outcome.failures, what);
+  }
+};
 
 /** Runs the AfterAll hooks, unless they ran. */
 const runAfterAll = async (runtime: Runtime) => {
@@ -81,7 +89,7 @@ export const featureTest = test.extend(
  * back the fixture's value as the file's `beforeAll` got it (`current()`: for a test that doesn't
  * use the fixture itself, a host's own).
  */
-export const useWorkerFixture = (source: FeatureSource) => {
+export const useWorkerFixture = (source: RuntimeSource) => {
   worker.source = source;
   let cucumber: CucumberWorker | undefined;
   featureTest.beforeAll(({ cucumberWorker }) => {

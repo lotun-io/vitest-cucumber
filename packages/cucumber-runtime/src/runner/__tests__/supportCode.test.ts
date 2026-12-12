@@ -1,11 +1,9 @@
 import { IdGenerator } from "@cucumber/messages";
 import { describe, expect, test } from "vitest";
+import type { HostParameterType } from "../../types/runtimeEnvironment.ts";
 import type { Code, SupportCall } from "../../types/supportCode.ts";
 import { runtimeErrorKind } from "../../utils/errors.ts";
-import {
-  builtInParameterType,
-  type HostParameterType,
-} from "../parameterTypes.ts";
+import { builtInParameterType } from "../parameterTypes.ts";
 import { buildSupportCode } from "../supportCode.ts";
 
 const at = (line: number) => ({ uri: "features/steps.ts", line, column: 1 });
@@ -134,6 +132,39 @@ test("an expression cucumber can't compile: the runtime's error at the call, cuc
       },
     ]),
   ).not.toThrow();
+});
+
+test("an option of the wrong type (cucumber's checks): the runtime's error at the call, every kind of definition", () => {
+  const code = () => undefined;
+  const timeout = { timeout: "5s" };
+  for (const [method, args] of [
+    ["Given", ["a step", timeout, code]],
+    ["Before", [timeout, code]],
+    ["AfterStep", [timeout, code]],
+    ["BeforeAll", [timeout, code]],
+  ] as const) {
+    expect(() => build([{ method, args: [...args], location: at(5) }])).toThrow(
+      refused(
+        `${method}'s timeout option should be a number of milliseconds`,
+        5,
+      ),
+    );
+  }
+  for (const method of [
+    "Before",
+    "After",
+    "BeforeStep",
+    "AfterStep",
+  ] as const) {
+    expect(() =>
+      build([{ method, args: [{ tags: ["@a"] }, code], location: at(6) }]),
+    ).toThrow(
+      refused(
+        `${method}'s tags option should be a tag expression (a string)`,
+        6,
+      ),
+    );
+  }
 });
 
 test("a hook's tags that aren't a tag expression: the runtime's error at the call, the parser's reason, every kind of hook", () => {

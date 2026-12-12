@@ -43,7 +43,7 @@ test("a stories module in story tests: its stories' code, then the feature's tes
   expect(code).toBe(
     [
       "the code",
-      `import { storyTests as __cucumberStoryTests } from "virtual:storybook-cucumber-feature?/p/a.feature";`,
+      `import { storyTests as __cucumberStoryTests } from "virtual:storybook-cucumber-feature?file=/p/a.feature";`,
       `const { describe, storyTest } = __cucumberStoryTests({ feature: ${JSON.stringify(feature)}, importSupport: async () => { await import("/p/steps.ts"); } });`,
       'describe("A", { line: 1, column: 1 }, () => {',
       "",
@@ -77,7 +77,7 @@ test("a stories module in story tests: its stories' code, then the feature's tes
 test("a feature module: one per feature file, a virtual module, the addon's test utilities its stories module's import of them; its code the same for every feature", () => {
   const testUtils = "@storybook/addon-vitest/internal/test-utils";
   const own = featureModuleOf("/p/a.feature");
-  expect(own).toBe("virtual:storybook-cucumber-feature?/p/a.feature");
+  expect(own).toBe("virtual:storybook-cucumber-feature?file=/p/a.feature");
   expect(storyTestsModuleId(own, "/p/a.feature")).toBe(`\0${own}`);
   expect(storyTestsModuleId(testUtils, "/p/a.feature")).toBe(`\0${own}`);
   // The feature module's own import of them: the addon's.

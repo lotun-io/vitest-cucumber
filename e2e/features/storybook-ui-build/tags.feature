@@ -9,7 +9,7 @@ Feature: Tags
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      export const { Given, Then, Before } = defineSupport({
+      export const { Given, Then, Before, BeforeStep, AfterStep } = defineSupport({
         world: () => ({ hooks: [] as string[] }),
       });
       """
@@ -178,6 +178,49 @@ Feature: Tags
       | empty-feature-removed--taken-away                                | passed | dev, test, @cart        | ✓ Then a step passes |
       | empty-feature-removed--without-slow-put-back                     | passed | dev, test, @cart, @slow | ✓ Then a step passes |
       | empty-feature-removed--without-slow-taking-away-what-isn-t-there | passed | dev, test, @cart        | ✓ Then a step passes |
+
+  Scenario: a step hook's tags are a Vitest tag expression too: it runs around the steps of the scenarios it matches
+    Given the file "features/support/hooks.ts":
+      """ts
+      import { AfterStep, BeforeStep } from "./api.ts";
+      
+      BeforeStep("@smoke && !@slow", (world) => {
+        world.hooks.push("before smoke");
+      });
+      AfterStep({ tags: "@cart" }, (world) => {
+        world.hooks.push("after cart");
+      });
+      BeforeStep("@nowhere", (world) => {
+        world.hooks.push("nowhere");
+      });
+      """
+    And the file "features/steps.feature":
+      """gherkin
+      Feature: Step hooks
+      
+        @smoke @cart
+        Scenario: Both
+          Then a step passes
+          Then the hooks were: "before smoke, after cart, before smoke"
+      
+        @smoke @slow @cart
+        Scenario: After alone
+          Then a step passes
+          Then the hooks were: "after cart"
+      
+        Scenario: None
+          Then a step passes
+          Then the hooks were: ""
+      """
+    When I build its Storybook
+    Then its stories show:
+      | STORY                                 | STATUS | STEPS                                                           |
+      | empty-feature-step-hooks--both        | passed | ✓ Then a step passes                                            |
+      |                                       |        | ✓ Then the hooks were: "before smoke, after cart, before smoke" |
+      | empty-feature-step-hooks--after-alone | passed | ✓ Then a step passes                                            |
+      |                                       |        | ✓ Then the hooks were: "after cart"                             |
+      | empty-feature-step-hooks--none        | passed | ✓ Then a step passes                                            |
+      |                                       |        | ✓ Then the hooks were: ""                                       |
 
   Scenario: @tag(<name>) is the tag <name> exactly as written
     Given the file "features/named.feature":

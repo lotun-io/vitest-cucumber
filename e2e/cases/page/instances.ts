@@ -42,10 +42,11 @@ Feature: B
   expect: [
     expect.vitest(
       expect.tests({ "A > Passing": "passed", "B > Passing": "passed" }),
-      expect.output(/✓ +one +features\/a\.feature/),
-      expect.output(/✓ +two +features\/a\.feature/),
-      expect.output(/✓ +one +features\/b\.feature/),
-      expect.output(/✓ +two +features\/b\.feature/),
+      // An instance's name as Vitest prints it: a badge with colors, `|one|` without them.
+      expect.output(/✓ +\|?one\|? +features\/a\.feature/),
+      expect.output(/✓ +\|?two\|? +features\/a\.feature/),
+      expect.output(/✓ +\|?one\|? +features\/b\.feature/),
+      expect.output(/✓ +\|?two\|? +features\/b\.feature/),
     ),
   ],
 });

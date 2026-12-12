@@ -326,12 +326,34 @@ export const config = (name: string, definition: Omit<Config, "name">) => {
 /** A topic's `_meta.ts` (its default export). */
 export const meta = (definition: Meta) => definition;
 
+/** Vitest's own commands (5.1.2's): after `vitest`, such a word is its command, no filter. */
+const vitestCommands = new Set([
+  "bench",
+  "dev",
+  "doctor",
+  "init",
+  "list",
+  "related",
+  "run",
+  "watch",
+]);
+
+/** Whether `command` is `vitest` and filters only: no option, none of Vitest's own commands. */
+const isWatchCommand = (command: string) => {
+  const [vitest, ...filters] = command.trim().split(/\s+/);
+  return (
+    vitest === "vitest" &&
+    filters.every((filter) => !filter.startsWith("-")) &&
+    !vitestCommands.has(filters[0] ?? "")
+  );
+};
+
 /** A case (its file's default export). */
 export const testCase = (definition: Case) => {
   if (
     definition.watch &&
     definition.command !== undefined &&
-    !/^vitest(\s+[^\s-][^\s]*)*$/.test(definition.command.trim())
+    !isWatchCommand(definition.command)
   ) {
     throw new Error(
       `the case "${definition.name}" watches: its command is \`vitest\` and its filters only ("${definition.command}")`,

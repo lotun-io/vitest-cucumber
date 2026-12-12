@@ -1,4 +1,4 @@
-// A main error as its failing module carries it (`../core/utils/failingModule.ts` writes it,
+// A main error as its failing module carries it (`../core/feature/failingModule.ts` writes it,
 // `../worker/errors/failedModule.ts` makes it again where the module runs): plain data, JSON in the
 // module's code. Anywhere.
 import type { ParsedStack } from "@vitest/utils";

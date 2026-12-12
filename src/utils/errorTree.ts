@@ -36,7 +36,7 @@ export const isAggregateError = (error: unknown): error is AggregateError =>
     Array.isArray(error.errors));
 
 /** `text`'s first line. */
-export const firstLineOf = (text: string) => text.split("\n", 1)[0] ?? "";
+const firstLineOf = (text: string) => text.split("\n", 1)[0] ?? "";
 
 /** `error`'s message, `""` if it has none. */
 export const messageOf = (error: object) =>
@@ -60,7 +60,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
 /** An error's copy (`copyOf`), and its AggregateErrors' copies. */
-export interface ErrorCopy {
+interface ErrorCopy {
   copy: unknown;
   aggregates: WeakSet<object>;
 }

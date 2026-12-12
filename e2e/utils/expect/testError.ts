@@ -1,14 +1,9 @@
 // The check of a failed test's error: its message, whole (`Then the test "…" fails with:`, a doc
 // string), or a regular expression it matches (`… fails with an error matching:`, `/…/flags`); or
 // all of its errors, in order, each message whole (`… fails with the errors:`, a table).
-import {
-  checkFailed,
-  type E2ESupport,
-  runOf,
-  type World,
-} from "../../features/support/world.ts";
 import type { Check } from "../cases.ts";
 import { docString, quoted, regexOf, row } from "../gherkin.ts";
+import { checkFailed, type E2ESupport, runOf, type World } from "../world.ts";
 
 /** The test named `name` (its full name) failed, an error of it `error` (or matching it). */
 export const testError = (

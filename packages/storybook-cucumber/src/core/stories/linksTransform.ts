@@ -21,7 +21,7 @@ export interface ReadScenario {
 }
 
 /** The feature whose scenarios a transform is given. */
-export interface LinkedFeature {
+export interface ReadFeature {
   /** Its path from the project's root. */
   uri: string;
   /** Its `Feature:` line. */
@@ -30,7 +30,7 @@ export interface LinkedFeature {
 
 export type LinksTransform = (
   scenarios: readonly ReadScenario[],
-  feature: LinkedFeature,
+  feature: ReadFeature,
 ) => readonly ReadScenario[];
 
 let current: LinksTransform | undefined;

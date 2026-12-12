@@ -5,9 +5,9 @@
 // `… shows, without a heading:`, a doc string, the features apart by a `---` line; `… shows no
 // features`), and its page not reloaded since its last read (`storybook dev`: a save reaches an
 // open docs page by a hot update). Storybook's UI's (`expect.storybook.ui(…)`, `.ui.dev(…)`).
-import { type E2ESupport, previewOf } from "../../features/support/world.ts";
 import type { Check } from "../cases.ts";
 import { docString, quoted } from "../gherkin.ts";
+import { type E2ESupport, previewOf } from "../world.ts";
 
 /** The line between two features in the step's doc string. */
 const between = "\n---\n";

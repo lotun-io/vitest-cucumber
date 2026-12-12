@@ -47,17 +47,17 @@ Feature: The twoInstances config
       | B > Passing | passed |
     And the output matches:
       """
-      /✓ +one +features\/a\.feature/
+      /✓ +\|?one\|? +features\/a\.feature/
       """
     And the output matches:
       """
-      /✓ +two +features\/a\.feature/
+      /✓ +\|?two\|? +features\/a\.feature/
       """
     And the output matches:
       """
-      /✓ +one +features\/b\.feature/
+      /✓ +\|?one\|? +features\/b\.feature/
       """
     And the output matches:
       """
-      /✓ +two +features\/b\.feature/
+      /✓ +\|?two\|? +features\/b\.feature/
       """

@@ -2,11 +2,9 @@
 // `Register`) and `defineSupport`'s, one set: each call recorded where the user made it, as an
 // `"@lotun/vitest-cucumber"` call, the World first (`./recording.ts`, `@lotun/cucumber-runtime`).
 // `defineSupport`, once per project: records the run's context's function and the World's (each if
-// it's given one) and the parameter types, and gives the methods typed by them. `defineParameterTypes`: a step package's
-// parameter types, as written. Anywhere.
+// it's given one) and the parameter types, and gives the methods typed by them. Anywhere.
 import type {
   Arguments,
-  DefinedParameterTypes,
   ParameterTypeDefinition,
   Registered,
   SupportOf,
@@ -84,10 +82,3 @@ export const defineSupport = <
   }
   return methods as unknown as SupportOf<Awaited<W>, Arguments<P>, Awaited<C>>;
 };
-
-/** A step package's parameter types: each transformer's World is what it annotates. */
-export const defineParameterTypes = <
-  const D extends Record<string, ParameterTypeDefinition<never, unknown>>,
->(
-  definitions: D,
-) => definitions as unknown as DefinedParameterTypes<D>;

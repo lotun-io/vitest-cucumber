@@ -1,6 +1,6 @@
 import { describe, expect, test, type TestAPI } from "vitest";
 import { markScenario } from "../../scenarioPlay.ts";
-import { cucumberTests } from "../cucumberTests.ts";
+import { cucumberTests, type PlayIn } from "../cucumberTests.ts";
 
 /** The stories whose test ran, by their export. */
 const ranStories: string[] = [];
@@ -16,12 +16,15 @@ const testStory = ({ story }: { story?: unknown }) => {
 /** A scenario's story (its `play` marked with its line), and any other story. */
 const scenarioStory = (name: string, line: number) => ({
   name,
-  play: markScenario(async () => undefined, { line }),
+  play: markScenario(async () => undefined, { line, unmounted: false }),
 });
 const plainStory = (name: string) => ({ name, play: async () => undefined });
 
+/** A run's play, here: what it was made of (its scenario, the run's test). */
+const playIn: PlayIn = (scenario, run) => ({ scenario, run });
+
 describe("a feature file's story tests, declared on Vitest's own `test` as its stories module declares them", () => {
-  const tests = cucumberTests(test, testStory);
+  const tests = cucumberTests(test, testStory, playIn);
 
   // The feature's tests, as its stories module writes them: before the addon's.
   tests.storyTest("Adding an item", { tags: [] }, { line: 3, column: 3 });
@@ -72,7 +75,11 @@ describe("a scenario's test's options", () => {
     const record = (...args: unknown[]) => {
       declared.push(args);
     };
-    const tests = cucumberTests(record as unknown as TestAPI, testStory);
+    const tests = cucumberTests(
+      record as unknown as TestAPI,
+      testStory,
+      playIn,
+    );
     tests.storyTest("Plain", { tags: [] }, { line: 3, column: 3 });
     tests.storyTest("Tagged", { tags: ["@smoke"] }, { line: 5, column: 3 });
     tests.storyTest("Slow", { tags: ["@slow"] }, { line: 7, column: 3 });
@@ -120,5 +127,43 @@ describe("a scenario's test's options", () => {
     expect(declared.slice(before)).toEqual([
       ["The addon's own", { retry: 1 }, own],
     ]);
+  });
+  test("each run of a scenario's story test is the addon's test of its story with a play made for that run; any other story's is the addon's as it is", () => {
+    const ran: unknown[] = [];
+    /** The addon's `testStory`, here: a test function recording its story and its run. */
+    const recording = ({ story }: { story?: unknown }) => {
+      const own = (run: unknown) => {
+        ran.push({ story, run });
+      };
+      return own;
+    };
+    const tests = cucumberTests(
+      (() => undefined) as unknown as TestAPI,
+      recording,
+      playIn,
+    );
+    const story = scenarioStory("Plain", 3);
+    const scenarioTest = tests.testStory({ story });
+    const first = { attempt: 1 };
+    const second = { attempt: 2 };
+    scenarioTest(first);
+    scenarioTest(second);
+    const scenario = { line: 3, unmounted: false };
+    expect(ran).toEqual([
+      {
+        story: { name: "Plain", play: { scenario, run: first } },
+        run: first,
+      },
+      {
+        story: { name: "Plain", play: { scenario, run: second } },
+        run: second,
+      },
+    ]);
+    // The stories module's own story is left as it is.
+    expect(story.play).toBeTypeOf("function");
+    ran.length = 0;
+    const plain = plainStory("Other");
+    tests.testStory({ story: plain })(first);
+    expect(ran).toEqual([{ story: plain, run: first }]);
   });
 });

@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { locatedError, locatedErrors, withoutFrames } from "../errors.ts";
+import {
+  locatedError,
+  locatedErrors,
+  withoutFrames,
+} from "../../utils/errors.ts";
 import { indexingError } from "../indexingError.ts";
 
 const at = (file: string, line: number, column: number) => ({

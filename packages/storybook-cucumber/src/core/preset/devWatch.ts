@@ -6,7 +6,8 @@
 // again and a page that has it updated (`reloadModule`; nothing written or touched on disk: a
 // touched file is a change to every watcher, the addon's Vitest among them):
 // - the support files' list another: the support module (the only module written from it,
-//   `./supportModule.ts`);
+//   `./supportModule.ts`, whose own hot update reloads the page: the support code loads once a
+//   page);
 // - a feature file saved: its feature module (`../stories/featureRuntimeModule.ts`: a virtual
 //   module, its id no file's, so Vite's own update of the feature file leaves it as first made);
 // - a feature's stories module out of date (its stories file, the Storybook steps, the others'
@@ -23,12 +24,12 @@
 // Main only.
 import type { FileChange } from "@lotun/vitest-cucumber/internal/core";
 import { isFeatureFile } from "@lotun/vitest-cucumber/internal/core";
-import path from "node:path";
 import type { ViteDevServer } from "vite";
 import { slash } from "../../utils/slash.ts";
 import type { projectOf } from "../project.ts";
 import { featureModuleOf } from "../stories/featureRuntimeModule.ts";
 import { featuresMapId } from "./featuresModule.ts";
+import { importPathOf } from "./importPath.ts";
 import { previewSupportId } from "./supportModule.ts";
 
 /**
@@ -39,15 +40,6 @@ export interface IndexGenerator {
   invalidate: (importPath: string, removed: boolean) => void;
   getIndex: () => Promise<unknown>;
 }
-
-/**
- * Feature file `file`'s import path in Storybook's index, as Storybook's own watcher makes it:
- * from `workingDir` (Storybook's, the process' folder), `./` before it but a `..` one's.
- */
-export const importPathOf = (file: string, workingDir: string) => {
-  const relative = slash(path.relative(workingDir, file));
-  return /^\.\.(\/|$)/.test(relative) ? relative : `./${relative}`;
-};
 
 /** Follows dev server `server`'s file events for `project`, its index by `indexGenerator`. */
 export const watchDevServer = ({

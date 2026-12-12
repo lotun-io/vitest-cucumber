@@ -10,7 +10,7 @@ import path from "node:path";
 const require = createRequire(import.meta.url);
 
 /** The kit's samples' folder. */
-export const kit = path.join(
+const kit = path.join(
   path.dirname(require.resolve("@cucumber/compatibility-kit/package.json")),
   "features",
 );

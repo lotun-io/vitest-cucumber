@@ -13,7 +13,6 @@ import type {
   TableClass,
 } from "@lotun/cucumber-runtime";
 import { pluginError } from "../../utils/errors.ts";
-import { slash } from "../../utils/slash.ts";
 
 /** What a recording gives: the calls, in order, and each `defineSupport` call's stack. */
 export interface Recorded {
@@ -35,16 +34,6 @@ export const stopRecording = (): Recorded => {
   return recorded;
 };
 
-/** A frame's file as a path, with `/` (a `file:` URL's too). */
-export const pathOf = (file: string) => {
-  if (!file.startsWith("file://")) {
-    return slash(file);
-  }
-  const path = decodeURIComponent(new URL(file).pathname);
-  // Windows: `/C:/…`.
-  return /^\/[A-Za-z]:\//.test(path) ? path.slice(1) : path;
-};
-
 /** The stack of the user's call: it starts below `below` (the API's function the user called). */
 // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
 const callStackBelow = (below: Function) => {
@@ -57,6 +46,14 @@ const callStackBelow = (below: Function) => {
 // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
 export const callError = (message: string, below: Function) =>
   pluginError(message, { stack: callStackBelow(below) });
+
+/** The plugin's error for `name` called outside a recording, at the user's call. */
+// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+const outsideLoading = (name: string, below: Function) =>
+  callError(
+    `${name} can only be called while the support code loads (a support file's top level)`,
+    below,
+  );
 
 /** How a call is recorded: whose API it is. */
 interface RecordedAs {
@@ -80,10 +77,7 @@ export const record = (
   { convention = "@lotun/vitest-cucumber", label, DataTable }: RecordedAs = {},
 ) => {
   if (!current) {
-    throw callError(
-      `${method} can only be called while the support code loads (a support file's top level)`,
-      below,
-    );
+    throw outsideLoading(method, below);
   }
   const stack = callStackBelow(below);
   current.calls.push({
@@ -99,5 +93,8 @@ export const record = (
 /** Records a `defineSupport` call, made below `below` (where the user called it). */
 // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
 export const supportDefined = (below: Function) => {
-  current?.supportStacks.push(callStackBelow(below));
+  if (!current) {
+    throw outsideLoading("defineSupport", below);
+  }
+  current.supportStacks.push(callStackBelow(below));
 };

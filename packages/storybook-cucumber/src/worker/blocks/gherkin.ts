@@ -6,7 +6,7 @@
 // the parser read them; Prism's own `gherkin` grammar is regexes over an old keyword list, without
 // `Rule` or `Example` in any dialect).
 // The hook finds a feature by the text the highlighter is given (`highlightable` first), which it
-// trims: the spans shifted by what was trimmed. Spike: `tmp/docs-spike/` (Storybook 11.0.2).
+// trims: the spans shifted by what was trimmed.
 // Registered by `./highlighter.ts`. Storybook's docs pages only (the docs block).
 import type { FeatureSource } from "../../utils/featureSource.ts";
 

@@ -2,9 +2,24 @@
 // runs with (`ResolvedEnvironment`: each setting the host's, else its default,
 // `../environment/resolve.ts`). The runtime is the same in every JavaScript environment: what differs
 // between hosts is here. Anywhere.
-import type { Timers } from "../environment/timers.ts";
-import type { HostParameterType } from "../runner/parameterTypes.ts";
+import type { NewParameterType } from "@cucumber/core";
 import type { Convention, TagCompiler } from "./supportCode.ts";
+
+/** The timers and clock the runtime uses (`../environment/timers.ts`). */
+export interface Timers {
+  setTimeout: (callback: () => void, milliseconds: number) => unknown;
+  clearTimeout: (id: unknown) => void;
+  /** `Date.now`. */
+  now: () => number;
+  /** `performance.now`. */
+  performanceNow: () => number;
+}
+
+/**
+ * A host's own parameter type (`../runner/parameterTypes.ts`): core's, without a place in the
+ * support code (it has none).
+ */
+export type HostParameterType = Omit<NewParameterType, "sourceReference">;
 
 /**
  * Where the runtime keeps the running test case's World and BeforeAll or AfterAll hook's context

@@ -76,7 +76,7 @@ export const workerDir = path.join(
 );
 
 /** The base config every case has, its own config's over it. */
-export const base = {
+const base = {
   plugin: { import: ["features/support/**/*.ts", "features/steps/**/*.ts"] },
   vitest: { include: ["features/**/*.feature", "features/**/*.feature.md"] },
 };

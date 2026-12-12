@@ -5,7 +5,7 @@
 // empty (`./treeCalls.ts`), so each call is on its Gherkin line. A feature file that doesn't parse
 // (a list, every parse error a member at its place), or has a tag that can't be read
 // (`./gherkinTags.ts`, at the tag): its error thrown, the plugin's, which its caller makes the
-// module that fails with it (`../utils/failingModule.ts`).
+// module that fails with it (`./failingModule.ts`).
 import type { ParseError } from "@cucumber/messages";
 import type {
   Feature,

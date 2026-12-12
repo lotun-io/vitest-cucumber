@@ -11,7 +11,6 @@ export { failuresOf } from "./runner/failures.ts";
 export {
   builtInParameterType,
   createParameterTypeRegistry,
-  type HostParameterType,
 } from "./runner/parameterTypes.ts";
 export {
   createRuntime,
@@ -27,7 +26,7 @@ export { defaultRunOptions } from "./utils/runOptions.ts";
 
 // A host's settings: their defaults' pieces, to build its own on.
 export { asyncScope, variableScope } from "./environment/scope.ts";
-export { currentTimers, type Timers } from "./environment/timers.ts";
+export { currentTimers } from "./environment/timers.ts";
 export { detectedUncaught } from "./environment/uncaught.ts";
 
 // What the support code uses while it runs.
@@ -38,8 +37,10 @@ export type { Finished, Query } from "./types/query.ts";
 export type { Run, RunOptions, ScenarioRun } from "./types/run.ts";
 export type {
   Around,
+  HostParameterType,
   RuntimeEnvironment,
   Scope,
+  Timers,
   Uncaught,
 } from "./types/runtimeEnvironment.ts";
 export type {

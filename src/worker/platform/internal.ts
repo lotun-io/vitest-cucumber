@@ -22,14 +22,9 @@ export {
   messageOf,
   nameOf,
 } from "../../utils/errorTree.ts";
-export { thrownFor, type Failure } from "../errors/serializedErrors.ts";
+export type { Failure } from "../errors/serializedErrors.ts";
 export { outcomeOf, shownFailure } from "../scenario/outcome.ts";
 export type { FeatureRun, Host } from "./host.ts";
-export {
-  loadRuntime,
-  throwFailure,
-  type FeatureSource,
-  type LoadedRuntime,
-} from "./loadRuntime.ts";
+export { loadRuntime, type LoadedRuntime } from "./loadRuntime.ts";
 export type { Locate } from "./locate.ts";
 export { stackLocate } from "./stackLocate.ts";

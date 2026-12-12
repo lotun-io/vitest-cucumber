@@ -228,7 +228,7 @@ The same scenarios, in two hosts. What differs:
 | --- | --- | --- |
 | `BeforeAll` | once per page, as in [browser mode](/modes/browser) | once, when the preview loads |
 | `AfterAll` | when the page is done | only when Storybook reloads its configuration in place, not when you close the tab |
-| [Timeouts](/guides/support-code#timeouts) | each step and hook has its own, Vitest's `testTimeout` the default | none, unless a definition sets its own `timeout` |
+| [Timeouts](/guides/support-code#timeouts) | Vitest's `testTimeout` for the scenario as a whole, and a definition's own `timeout` | none, unless a definition sets its own `timeout` |
 | [Attachments](/guides/support-code#attachments) | the test's annotations | notes on a failed story |
 | A skipped scenario | a skipped test | a passed story, with a "Skipped" step |
 

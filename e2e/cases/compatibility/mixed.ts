@@ -4,7 +4,7 @@ import { compatible } from "../configs.ts";
 import { feature, log } from "./_meta.ts";
 
 export default testCase({
-  name: "cucumber's steps, hooks and parameter types run with the plugin's, the hooks in the order they're defined across both, `this` defineSupport's World",
+  name: "cucumber's steps (`defineStep`'s too), hooks (a step's too) and parameter types run with the plugin's, the hooks in the order they're defined across both, `this` defineSupport's World",
   config: compatible,
   files: {
     "features/support/log.ts": log,
@@ -21,7 +21,7 @@ export const { Before, After } = defineSupport({
 `,
     "features/support/hooks.ts": `
 import * as cucumber from "@cucumber/cucumber";
-import { After, Before } from "./api.ts";
+import { After, Before, type Cart } from "./api.ts";
 import { log } from "./log.ts";
 
 cucumber.Before(function () {
@@ -38,10 +38,16 @@ cucumber.After(function () {
   log("cucumber After");
 });
 After(() => log("plugin After"));
+cucumber.BeforeStep(function (this: Cart, { pickleStep }) {
+  log(\`cucumber BeforeStep \${pickleStep.text} (cart: \${String(this.items.length)})\`);
+});
+cucumber.AfterStep(function (this: Cart, { pickleStep, result }) {
+  log(\`cucumber AfterStep \${pickleStep.text} \${result.status} (cart: \${String(this.items.length)})\`);
+});
 `,
     "features/steps/cart.ts": `
 import { createRequire } from "node:module";
-import { defineParameterType, Given, Then, When } from "@cucumber/cucumber";
+import { defineParameterType, defineStep, When } from "@cucumber/cucumber";
 import type { Cart } from "../support/api.ts";
 import { log } from "../support/log.ts";
 
@@ -53,7 +59,7 @@ defineParameterType({
   },
 });
 
-Given("an empty cart", function (this: Cart) {
+defineStep("an empty cart", function (this: Cart) {
   log(\`empty: \${String(this.items.length === 0)}\`);
 });
 When("I add a {color} ball", function (this: Cart, color: string) {
@@ -79,9 +85,15 @@ createRequire(import.meta.url)("@cucumber/cucumber").Then(
 cucumber Before 1
 plugin Before
 cucumber Before 2, tagged
+cucumber BeforeStep an empty cart (cart: 0)
 empty: true
+cucumber AfterStep an empty cart PASSED (cart: 0)
+cucumber BeforeStep I add a red ball (cart: 0)
 added red (Cart)
+cucumber AfterStep I add a red ball PASSED (cart: 1)
+cucumber BeforeStep the cart has 1 item (cart: 1)
 count true
+cucumber AfterStep the cart has 1 item PASSED (cart: 1)
 plugin After
 cucumber After
 `,

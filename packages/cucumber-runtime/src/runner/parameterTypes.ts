@@ -6,15 +6,12 @@
 // `false`). Another name for a built-in type is its options (`builtInParameterType`), renamed:
 // Storybook's hosts' placeholders are `{string}`'s. A host's own mistake (a name cucumber refuses,
 // a built-in type cucumber hasn't) is a bug: a `RuntimeError`. Anywhere.
-import type { NewParameterType } from "@cucumber/core";
 import {
   ParameterType,
   ParameterTypeRegistry,
 } from "@cucumber/cucumber-expressions";
+import type { HostParameterType } from "../types/runtimeEnvironment.ts";
 import { RuntimeError } from "../utils/errors.ts";
-
-/** A host's own parameter type: core's, without a place in the support code (it has none). */
-export type HostParameterType = Omit<NewParameterType, "sourceReference">;
 
 /**
  * Cucumber's built-in parameter type `name` (`"string"`, `"int"`, …) as a host's: its patterns, its

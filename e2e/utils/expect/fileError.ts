@@ -1,14 +1,9 @@
 // The check of a test file that failed on its own (a feature file that doesn't parse, its support
 // code throwing as it loads, …): one of its errors' messages, whole (`Then the file "…" fails
 // with:`, a doc string), or a regular expression it matches (`… fails with an error matching:`).
-import {
-  checkFailed,
-  type E2ESupport,
-  runOf,
-  type World,
-} from "../../features/support/world.ts";
 import type { Check } from "../cases.ts";
 import { docString, quoted, regexOf } from "../gherkin.ts";
+import { checkFailed, type E2ESupport, runOf, type World } from "../world.ts";
 
 /** The file `file` (from the project's root) failed, an error of its own `error` (or matching it). */
 export const fileError = (

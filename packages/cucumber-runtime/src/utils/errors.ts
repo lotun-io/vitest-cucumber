@@ -53,7 +53,7 @@ export const stackAtCall = (header: string, stack: string) =>
  * An error `message` whose frames are a call's recorded `stack` (`stackAtCall`); none, no frames
  * (`""`).
  */
-export const callError = (message: string, stack = "", cause?: unknown) => {
+const callError = (message: string, stack = "", cause?: unknown) => {
   const error = new Error(message, cause === undefined ? undefined : { cause });
   error.stack = stackAtCall(`Error: ${message}`, stack);
   return error;

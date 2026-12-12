@@ -691,6 +691,15 @@ describe("a case's own checks (`testCase`, `config`)", () => {
     assert(watching("vitest -t One")).toThrow(
       'the case "a passing scenario" watches: its command is `vitest` and its filters only ("vitest -t One")',
     );
+    // A command of Vitest's own is no filter: `vitest run` doesn't watch.
+    assert(watching("vitest run features/a.feature")).toThrow(
+      'the case "a passing scenario" watches: its command is `vitest` and its filters only ("vitest run features/a.feature")',
+    );
+    assert(watching("vitest list")).toThrow(
+      'the case "a passing scenario" watches: its command is `vitest` and its filters only ("vitest list")',
+    );
+    // A filter that only starts like one is a filter.
+    assert(watching("vitest features/run.feature")).not.toThrow();
   });
 
   test("a config's name is camelCase, its config file one of its files", () => {

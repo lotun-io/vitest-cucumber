@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, expect, test } from "vitest";
 import { slash } from "../../../utils/slash.ts";
-import { indexingError } from "../../utils/indexingError.ts";
+import { indexingError } from "../../preset/indexingError.ts";
 import type { PreviewTags } from "../previewTags.ts";
 import { createStorybookPlans } from "../storybookPlans.ts";
 

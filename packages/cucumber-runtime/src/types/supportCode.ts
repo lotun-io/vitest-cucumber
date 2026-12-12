@@ -76,7 +76,7 @@ export type TableClass = new (table: PickleTable) => unknown;
 /** A step's or hook's code (wrapped, if there's a wrapper), with what the runner needs of it. */
 export interface Definition {
   code: Code;
-  /** Its own timeout (else the default timeout applies). */
+  /** Its own timeout, in milliseconds, negative for none (else the default timeout applies). */
   timeout?: number;
   /** How its code is called (its call's `convention`). */
   convention: Convention;

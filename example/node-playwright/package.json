@@ -10,7 +10,7 @@
     "@lotun/vitest-cucumber": "file:../../tmp/packs/lotun-vitest-cucumber-1.0.0-beta.12.tgz",
     "@playwright/test": "catalog:",
     "@tsconfig/node26": "catalog:",
-    "@types/node": "^26.6.11",
+    "@types/node": "catalog:",
     "playwright": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

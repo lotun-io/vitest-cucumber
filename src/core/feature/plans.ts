@@ -16,8 +16,8 @@
 //   dropped, and the support files are listed again as a file is added or removed; what it
 //   gives back is what's left for the host to do (`../plugin/watchReruns.ts`).
 import path from "node:path";
+import type { Configuration } from "../../types/options.ts";
 import { slash } from "../../utils/slash.ts";
-import type { Configuration } from "../plugin/options.ts";
 import { supportFilesOf } from "../support/supportFiles.ts";
 import { isFeatureFile } from "../utils/featureFile.ts";
 import { fileCache } from "../utils/fileCache.ts";

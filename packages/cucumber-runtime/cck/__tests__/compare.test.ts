@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { compareMessages } from "./compare.ts";
+import { compareMessages } from "../compare.ts";
 
 /** A stream of one scenario with two steps, the second step's result on the step `finished` names. */
 const streamOf = (ids: Record<string, string>, finished = ids.second) => [

@@ -57,9 +57,7 @@ const joined = (tags: readonly Tag[]): WrittenTag[] => {
 };
 
 /** Every tag written in `document`, in order: its feature's, rules', scenarios', examples'. */
-export const writtenTagsOf = (
-  document: GherkinDocument | undefined,
-): WrittenTag[] => {
+const writtenTagsOf = (document: GherkinDocument | undefined): WrittenTag[] => {
   const feature = document?.feature;
   const written = [...joined(feature?.tags ?? [])];
   for (const child of feature?.children ?? []) {

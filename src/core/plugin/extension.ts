@@ -7,9 +7,9 @@
 // plugin's). `@lotun/vitest-cucumber/internal/core`'s, for that plugin alone. Main only.
 import type { Plugin } from "vitest/config";
 import type { Feature, FeatureGherkin } from "../../types/feature.ts";
+import type { Configuration } from "../../types/options.ts";
 import type { Plan } from "../feature/plan.ts";
 import type { FeaturePlans, FileChange } from "../feature/plans.ts";
-import type { Configuration } from "./options.ts";
 
 /** What the plugin gives its extension, as it's made. */
 export interface PluginCore {

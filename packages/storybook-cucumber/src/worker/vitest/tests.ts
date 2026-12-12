@@ -2,20 +2,19 @@
 // (`./cucumberTests.ts`: how a scenario's story test is collected and run as the feature file's
 // own test, at its Gherkin place), its feature's `playAt` and the rest (`../feature.ts`), on the
 // plugin's feature runtime with the story host (`../story.ts`). The file's `beforeAll` sets up the
-// plugin's worker fixture (the support code, BeforeAll and AfterAll), whose runtime each scenario's
-// play runs in the running test (`runScenario`). Browser-safe.
+// plugin's worker fixture (the support code, BeforeAll and AfterAll), whose runtime runs each
+// scenario (`runScenario`) in the test whose run its play was made for: that test's abort and skip,
+// and nothing once the test is over (its abort, as Vitest times it out). Browser-safe.
 import {
-  type Feature,
   featureRuntime,
-  pluginError,
+  type Feature,
 } from "@lotun/vitest-cucumber/internal/worker";
 import * as vitestModule from "vitest";
-import { packageName } from "../../utils/packageName.ts";
-import { createFeature } from "../feature.ts";
+import { createFeature, scenarioPlay } from "../feature.ts";
 import {
   cucumberTests,
   locate,
-  type Place,
+  type GherkinPlace,
   type TestStory,
 } from "./cucumberTests.ts";
 import { storyHost } from "./storyHost.ts";
@@ -42,9 +41,19 @@ export const storyTestsModule = ({
   testStory,
   convertToFilePath,
 }: StoryTests) => {
-  const tests = cucumberTests(vitestModule.test, testStory);
-  /** Runs the scenario at a Gherkin line in the running test, once `storyTests` has the feature. */
-  let runScenario: ReturnType<typeof runtimeOf>["runScenario"] | undefined;
+  /**
+   * Runs the scenario at a Gherkin line in a test. Set by `storyTests`, which the stories module
+   * calls as it loads: before any of its tests runs.
+   */
+  let runScenario!: ReturnType<typeof runtimeOf>["runScenario"];
+  // A run's play: its scenario in that run's test, its abort and skip the test's.
+  const tests = cucumberTests(vitestModule.test, testStory, (scenario, test) =>
+    scenarioPlay(
+      scenario,
+      (line) => runScenario(line, { signal: test.signal, skip: test.skip }),
+      test.signal,
+    ),
+  );
   return {
     testStory: tests.testStory,
     storyTests: ({
@@ -58,7 +67,7 @@ export const storyTestsModule = ({
       runScenario = runtime.runScenario;
       return {
         /** A suite of the feature's (the feature, a rule, an outline), at its Gherkin `place`. */
-        describe: (name: string, place: Place, body: () => void) => {
+        describe: (name: string, place: GherkinPlace, body: () => void) => {
           vitestModule.describe(name, () => {
             locate(vitestModule.TestRunner.getCurrentSuite().suite, place);
             body();
@@ -69,19 +78,8 @@ export const storyTestsModule = ({
     },
     convertToFilePath,
     vitest: { ...vitestModule, test: tests.test },
-    // A story's play runs in its story test: its abort and skip the test's.
-    feature: createFeature(async (line) => {
-      const task = vitestModule.TestRunner.getCurrentTest();
-      if (!task || !runScenario) {
-        throw pluginError("a story played outside its test", {
-          internal: true,
-          owner: packageName,
-        });
-      }
-      await runScenario(line, {
-        signal: task.context.signal,
-        skip: task.context.skip,
-      });
-    }),
+    // The stories module's own plays say which scenario each story plays, and play nothing: a
+    // test's run plays its own.
+    feature: createFeature(),
   };
 };

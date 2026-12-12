@@ -11,7 +11,8 @@
 //
 // What core doesn't have stays here, for the runtime (`./runner.ts`, `./testCaseRunner.ts`):
 // - `BeforeStep` and `AfterStep`;
-// - each definition's timeout and wrapper options;
+// - each definition's timeout (a `"@lotun/vitest-cucumber"` one's `0` is none, as Vitest's; a
+//   `"@cucumber/cucumber"` one's is cucumber's: `-1` none, `0` at once) and wrapper options;
 // - the definition function wrapper (`setDefinitionFunctionWrapper`'s, the last call's: applied to
 //   every `"@cucumber/cucumber"` definition, before or after it, as cucumber applies it as it
 //   finalizes; never to a `"@lotun/vitest-cucumber"` one);
@@ -26,6 +27,7 @@
 // location is the host's (`SupportCall["location"]`).
 import { IdGenerator, type SourceReference } from "@cucumber/messages";
 import { parse } from "@cucumber/tag-expressions";
+import type { HostParameterType } from "../types/runtimeEnvironment.ts";
 import type {
   Code,
   ContextFactory,
@@ -43,7 +45,6 @@ import {
   stackAtCall,
   userError,
 } from "../utils/errors.ts";
-import type { HostParameterType } from "./parameterTypes.ts";
 import { createQuery } from "./query.ts";
 import {
   createSupportCodeBuilder,
@@ -54,6 +55,15 @@ import { invalidArgument } from "./validateArguments.ts";
 type Options = Record<string, unknown>;
 
 const stepMethods = new Set(["Given", "When", "Then", "defineStep"]);
+
+/**
+ * A definition's own timeout, of its call's `timeout` option: a `"@lotun/vitest-cucumber"` call's
+ * `0` is none (Vitest's `testTimeout: 0`), written as cucumber's none; anything else as given.
+ */
+const timeoutOf = (timeout: unknown, convention: Convention) =>
+  convention === "@lotun/vitest-cucumber" && timeout === 0
+    ? -1
+    : (timeout as number | undefined);
 
 /**
  * Cucumber's support code methods the plugin doesn't support, recorded as the others are (so the
@@ -254,7 +264,7 @@ export const buildSupportCode = (
           pattern: pattern as string | RegExp,
           fn: handleOf({
             code: wrap(code as Code, convention, wrapperOptions),
-            timeout: timeout as number | undefined,
+            timeout: timeoutOf(timeout, convention),
             convention,
             ...(DataTable && { DataTable }),
           }),
@@ -266,7 +276,7 @@ export const buildSupportCode = (
         const hook = {
           fn: handleOf({
             code: wrap(code, convention),
-            timeout: options.timeout as number | undefined,
+            timeout: timeoutOf(options.timeout, convention),
             convention,
           }),
           name: options.name as string | undefined,
@@ -286,7 +296,7 @@ export const buildSupportCode = (
         const tags: unknown = options.tags;
         (method === "BeforeStep" ? beforeStepHooks : afterStepHooks).push({
           code: wrap(code, convention),
-          timeout: options.timeout as number | undefined,
+          timeout: timeoutOf(options.timeout, convention),
           convention,
           ...(typeof tags === "string" &&
             tags !== "" && { tags: tagsOf(tags, call, compile) }),
@@ -297,7 +307,7 @@ export const buildSupportCode = (
         const hook = {
           fn: handleOf({
             code: wrap(code, convention),
-            timeout: options.timeout as number | undefined,
+            timeout: timeoutOf(options.timeout, convention),
             convention,
           }),
           name: options.name as string | undefined,

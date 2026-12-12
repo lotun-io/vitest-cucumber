@@ -43,10 +43,10 @@ import {
   type TestStepResult,
 } from "@cucumber/messages";
 import { DataTable } from "../cucumber/dataTable.ts";
-import type { Timers } from "../environment/timers.ts";
 import type { RecordAttachment } from "../types/attachments.ts";
 import type {
   ResolvedEnvironment,
+  Timers,
   Uncaught,
 } from "../types/runtimeEnvironment.ts";
 import type {

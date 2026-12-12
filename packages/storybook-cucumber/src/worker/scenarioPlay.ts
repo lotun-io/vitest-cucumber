@@ -1,11 +1,13 @@
-// A scenario story's `play` (`./feature.ts`'s `playAt`), marked as one, with its pickle's line: its
-// story test is collected by that line and run as the feature file's scenario's
-// (`./vitest/tests.ts`).
+// A scenario story's `play` (`./feature.ts`'s `scenarioPlay`), marked as one, with what it was made
+// of (its pickle's line, unmounted or not): its story test is collected by that line and run as the
+// feature file's scenario's, each run of it on a play of its own, made of the same
+// (`./vitest/cucumberTests.ts`).
 // Browser-safe.
 
-/** The scenario a play plays: its line (its pickle's). */
+/** The scenario a play plays: its line (its pickle's), and whether its steps mount its story. */
 export interface PlayedScenario {
   line: number;
+  unmounted: boolean;
 }
 
 /** Each scenario story's `play`, and the scenario it plays. */

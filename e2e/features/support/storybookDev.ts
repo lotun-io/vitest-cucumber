@@ -7,7 +7,9 @@
 // it's the case's (`settled`), as a user's saves are followed (each file written whole,
 // `./writeAtomically.ts`, as an editor saves it): every switch a check of the addon's
 // watching (`packages/storybook-cucumber/src/core/preset/devWatch.ts`), a server that doesn't
-// follow a feature, its stories file or its support code failing the case's checks. A server is
+// follow a feature, its stories file or its support code failing the case's checks. A case may
+// have one of its stories kept open across its saves (`./storybookOpenStory.ts`: what an open page
+// shows, where the stories are each read in a new one). A server is
 // started again (`restartReason`) only when the case's `.storybook/` is another (`config`: Storybook
 // reads it as it starts) or it's gone or its last case didn't settle (`unhealthy`: one failure
 // doesn't spread).
@@ -22,6 +24,7 @@ import { slash } from "../../../src/utils/slash.ts";
 import type { Config } from "../../utils/cases.ts";
 import { emptyFolder, filesOf, projectFilesOf, workerDir } from "./harness.ts";
 import { docsPagesOf, openDocsPages } from "./storybookDocs.ts";
+import { openStoryPage } from "./storybookOpenStory.ts";
 import {
   buildEnv,
   featureStoriesOf,
@@ -77,11 +80,18 @@ let server: DevServer | undefined;
 /** The case's docs pages, kept open across its saves (a hot update must reach them, no reload). */
 let docsPages: ReturnType<typeof openDocsPages> | undefined;
 
-/** Closes the case's docs pages, if any. */
-const closeDocsPages = async () => {
+/** The story the case has kept open across its saves, if it has one: its page once opened. */
+let openStory:
+  { id: string; page?: ReturnType<typeof openStoryPage> } | undefined;
+
+/** Closes the case's kept pages, if any: its docs pages, its open story's. */
+const closeKeptPages = async () => {
   const current = docsPages;
+  const story = openStory?.page;
   docsPages = undefined;
+  openStory = undefined;
   await current?.close();
+  await story?.close();
 };
 
 /** A free port on 127.0.0.1. */
@@ -127,7 +137,7 @@ const stopTree = (pid: number, force: boolean) => {
 
 /** Stops the kept server, if any (Storybook and what it started). */
 export const closeDevServer = async () => {
-  await closeDocsPages();
+  await closeKeptPages();
   const current = server;
   server = undefined;
   if (!current || current.exited) {
@@ -323,16 +333,19 @@ export class IndexFailed extends Error {
 
 /**
  * Serves the project of `files` with `config` (none: the base one) on the kept server and reads its
- * feature stories. Throws `IndexFailed` if its index fails.
+ * feature stories, the story `keptOpen` (its id, if the case has one) in a page kept for the
+ * case's saves. Throws `IndexFailed` if its index fails.
  */
 export const serveStorybook = async ({
   config,
   files,
   defaultLinks,
+  keptOpen,
 }: {
   config: Config | undefined;
   files: Record<string, string>;
   defaultLinks: boolean;
+  keptOpen: string | undefined;
 }): Promise<PreviewRun> => {
   const dir = path.join(workerDir, "storybook-ui-dev", "server");
   const all = new Map(
@@ -340,7 +353,7 @@ export const serveStorybook = async ({
       projectFilesOf("storybook-ui-dev", dir, config, files, defaultLinks),
     ),
   );
-  await closeDocsPages();
+  await closeKeptPages();
   const reason = restartReason(server, all);
   let current: DevServer;
   let outputFrom = 0;
@@ -364,6 +377,8 @@ export const serveStorybook = async ({
     outputFrom = current.output.length;
   }
   await writeFiles(current, all);
+  // Set after a restart: closing the server closes the kept pages.
+  openStory = keptOpen === undefined ? undefined : { id: keptOpen };
   return read(current, outputFrom);
 };
 
@@ -378,6 +393,7 @@ const read = async (
   const features = new Set([...current.files.keys()].filter(isFeatureFile));
   let stories;
   let docs;
+  let open;
   try {
     const index = await settled(current, features, watcherDelay);
     if (index.status !== 200) {
@@ -388,11 +404,15 @@ const read = async (
     // only then would reload.
     docsPages ??= openDocsPages();
     docs = await docsPages.read(current.url, docsPagesOf(parsed));
-    stories = await readStories(
-      current.dir,
-      current.url,
-      featureStoriesOf(parsed),
-    );
+    const featureStories = featureStoriesOf(parsed);
+    // The open story before the stories' own read: its page as the save left it.
+    const kept = openStory;
+    const indexed = featureStories.find(({ id }) => id === kept?.id);
+    if (kept && indexed) {
+      kept.page ??= openStoryPage(kept.id);
+      open = await kept.page.read(current.url, indexed);
+    }
+    stories = await readStories(current.dir, current.url, featureStories);
   } catch (error) {
     // A failed index is the case's (the next switch drops it); anything else, the server's.
     if (!(error instanceof IndexFailed)) {
@@ -404,6 +424,7 @@ const read = async (
     dir: current.dir,
     stories,
     docs,
+    ...(open && { openStory: open }),
     output: current.output.slice(outputFrom),
   };
 };

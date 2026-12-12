@@ -16,7 +16,6 @@
 // results and output, Storybook's stories, a failed build's output, a dev server's failed index; a
 // project's file (`written`) and a skip (`skipped`) in any. `expect.all`: every mode, for what any
 // host leaves (a file the run wrote), so a case writes it once.
-import type { E2ESupport } from "../../features/support/world.ts";
 import {
   type Check,
   modes as everyMode,
@@ -26,12 +25,14 @@ import {
   storybookUIModes,
   vitestModes,
 } from "../cases.ts";
+import type { E2ESupport } from "../world.ts";
 import { buildFailed, defineBuildFailed } from "./buildFailed.ts";
 import { coverage, defineCoverage } from "./coverage.ts";
 import { defineDocs, docs } from "./docs.ts";
 import { defineFileError, fileError } from "./fileError.ts";
 import { defineIndexFailed, indexFailed } from "./indexFailed.ts";
 import { defineListed, listed } from "./listed.ts";
+import { defineOpenStory, openStory } from "./openStory.ts";
 import { defineOutput, output, outputWithout } from "./output.ts";
 import { skipped } from "./skipped.ts";
 import { defineStarted, startError } from "./started.ts";
@@ -63,6 +64,7 @@ export const expect = {
   coverage,
   stories,
   storyConsole,
+  openStory,
   docs,
   buildFailed,
   indexFailed,
@@ -95,6 +97,7 @@ export const defineChecks = (api: E2ESupport) => {
   defineCoverage(api);
   defineStories(api);
   defineStoryConsole(api);
+  defineOpenStory(api);
   defineDocs(api);
   defineBuildFailed(api);
   defineIndexFailed(api);

@@ -1,6 +1,6 @@
 // `@lotun/vitest-cucumber`: the support code API. The steps and hooks (typed by what the project
-// registers, `Register`), `defineSupport` once per project (the World, the parameter types),
-// `defineParameterTypes` for a step package's parameter types.
+// registers, `Register`), `defineSupport` once per project (the World, the parameter types). A
+// step package's own are types alone (`Support`, `ParameterTypes`).
 import { TestStepResultStatus } from "@cucumber/messages";
 
 export { DataTable } from "@lotun/cucumber-runtime";
@@ -11,7 +11,6 @@ export {
   Before,
   BeforeAll,
   BeforeStep,
-  defineParameterTypes,
   defineSupport,
   Given,
   Then,
@@ -24,6 +23,7 @@ export const Status = TestStepResultStatus;
 export type {
   Outcome,
   ParameterTypeDefinition,
+  ParameterTypes,
   Register,
   ScenarioHookParameter,
   StepData,

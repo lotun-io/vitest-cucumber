@@ -4,9 +4,9 @@
 // an error its header and its causes' `Caused by:` lines), where the addon logs what Storybook's
 // own log of a failure leaves out (an AggregateError's members, a cause chain cut where it
 // repeats). `Then the console of the story "…" shows:`, a doc string.
-import { type E2ESupport, previewOf } from "../../features/support/world.ts";
 import type { Check } from "../cases.ts";
 import { docString, quoted } from "../gherkin.ts";
+import { type E2ESupport, previewOf } from "../world.ts";
 
 /** The console of the story `id` is `text`'s lines. */
 export const storyConsole = (id: string, text: string): Check<"storybook"> => ({

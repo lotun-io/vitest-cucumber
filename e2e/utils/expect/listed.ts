@@ -2,13 +2,9 @@
 // full name, and, if a case gives them, each one's line and tags. `Then the listed tests are:`, a
 // table with only the columns some test of it gives.
 import type { DataTable } from "@lotun/vitest-cucumber";
-import {
-  checkFailed,
-  type E2ESupport,
-  runOf,
-} from "../../features/support/world.ts";
 import type { Check, Placeholder } from "../cases.ts";
 import { row, tagsCell, tagsOf } from "../gherkin.ts";
+import { checkFailed, type E2ESupport, runOf } from "../world.ts";
 
 /**
  * What a case expects of a listed test: its line, its tags (in Vitest's order; `[]`: it has none),

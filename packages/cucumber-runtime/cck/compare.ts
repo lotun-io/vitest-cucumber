@@ -1,5 +1,4 @@
-// Native cucumber's messages and the runtime's, compared message by message (a copy of the root
-// compatibility kit's, `compatibility/utils/kit.ts`, without its page's rules): each stream's ids
+// Native cucumber's messages and the runtime's, compared message by message: each stream's ids
 // numbered, times, frames and each implementation's own values left out, cucumber's test cases where
 // the runtime sends them (just before each runs), both's in their feature files' order.
 

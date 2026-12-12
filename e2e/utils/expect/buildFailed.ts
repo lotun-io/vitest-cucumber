@@ -5,9 +5,9 @@
 // width behind a `│` gutter (`can't be linked to\n│  stories`; on Windows an ASCII `|` starting the
 // line), a wrap no different from a line break, so the output's and the text's every gutter and
 // run of whitespace is one space.
-import type { E2ESupport, World } from "../../features/support/world.ts";
 import type { Check } from "../cases.ts";
 import { docString, regexOf } from "../gherkin.ts";
+import type { E2ESupport, World } from "../world.ts";
 
 /** `storybook build` failed, its output having `text` (or matching it), both flat. */
 export const buildFailed = (text: string | RegExp): Check<"build"> => ({

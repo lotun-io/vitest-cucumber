@@ -1,13 +1,14 @@
 import { meta } from "../../utils/cases.ts";
+import { buttonStories, project } from "../storybook/_meta.ts";
 
 export default meta({
   description:
-    "`storybook dev` follows the project as it's saved: a feature, its stories file, the support code\n(its Storybook steps, its list, a module it imports), each change shown in its stories and its\nindex without a restart.",
+    "`storybook dev` follows the project as it's saved: a feature, its stories file, the support code\n(its Storybook steps, its list, a module it imports), each change shown in its stories and its\nindex without a restart; and an open page as Storybook sets its annotations up again in place\n(the AfterAll hooks, then the BeforeAll hooks again).",
   modes: ["storybook-ui-dev"],
 });
 
 // Its cases' project: the `storybook` topic's (its support code, Storybook steps, button and stories).
-export { buttonStories, project } from "../storybook/_meta.ts";
+export { buttonStories, project };
 
 /** A feature on the button's stories: a scenario on `story`, its button saying `label`. */
 export const buttonFeature = (story = "Primary", label = story) => `
@@ -30,3 +31,38 @@ export const pressed = (story: string, label = story) => ({
     `✓ Then the button says "${label}"`,
   ],
 });
+
+/** The id of `buttonFeature`'s story: the one a case keeps open (`expect.openStory`). */
+export const pressedStory = "button-feature-button--pressed";
+
+/** The project's support (`project`'s), with the BeforeAll and AfterAll hooks too. */
+export const supportWithHooks = `
+import { defineSupport } from "@lotun/vitest-cucumber";
+
+export const { Given, When, Then, Before, BeforeAll, AfterAll } =
+  defineSupport();
+`;
+
+/** The module the preview config of `hooksProject` imports: its stories' `layout`. */
+export const layoutModule = (layout: string) => `
+export const layout = ${JSON.stringify(layout)};
+`;
+
+/**
+ * A project whose preview config imports a module of the project (`src/layout.ts`, a story's
+ * `layout`), its support code with `hooks` (a file of BeforeAll and AfterAll hooks): saving the
+ * module, Storybook sets an open page's annotations up again in place, the addon's `beforeAll`
+ * among them, its cleanup first (the AfterAll hooks).
+ */
+export const hooksProject = (hooks: string) =>
+  project({
+    ".storybook/preview.ts": `
+import { layout } from "../src/layout.ts";
+
+export default { parameters: { layout } };
+`,
+    "src/layout.ts": layoutModule("padded"),
+    "features/support/api.ts": supportWithHooks,
+    "features/steps/hooks.ts": hooks,
+    "features/button.feature": buttonFeature(),
+  });

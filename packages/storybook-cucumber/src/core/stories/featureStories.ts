@@ -22,11 +22,13 @@
 // story tests (the module's title) make the same ids from it.
 import type { GherkinDocument, Pickle } from "@cucumber/messages";
 import type { FeatureSuite } from "@lotun/vitest-cucumber/internal/core";
-import { stringify } from "@lotun/vitest-cucumber/internal/core";
+import {
+  featureFilePattern,
+  stringify,
+} from "@lotun/vitest-cucumber/internal/core";
 import path from "node:path";
 import { asRelative } from "../../utils/asRelative.ts";
 import { slash } from "../../utils/slash.ts";
-import { featureBase } from "../utils/featureBase.ts";
 import type { ScenarioLink } from "./featureLinks.ts";
 import { placesOf } from "./placesOf.ts";
 import type { StoriesOf } from "./storiesFile.ts";
@@ -34,6 +36,9 @@ import { type StorybookTags, without } from "./storybookTags.ts";
 
 /** A name as a title's part: a `/` would split it, a `|` splits nothing (the feature's label too). */
 const segmentOf = (name: string) => name.replaceAll("/", "|");
+
+/** `file` without its feature file extension (`cart.feature` → `cart`; `.feature.md` too). */
+const featureBase = (file: string) => file.replace(featureFilePattern, "");
 
 /**
  * The group a feature's scenarios are listed in: `<Feature keyword>: <name>`, as written (no name: the

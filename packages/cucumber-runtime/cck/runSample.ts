@@ -2,8 +2,8 @@
 // its feature files parsed as cucumber parses them, its support code loaded through the kit's
 // `@cucumber/fake-cucumber` stand-in (`./fakeCucumber.ts`) and built, then the BeforeAll hooks,
 // every scenario (each attempt, a retry its previous attempt's test case) and the AfterAll hooks.
-// Its stream is cucumber's, in the order the plugin's run reports it (`src/core/runs/runReport.ts`):
-// each feature file's source, document and pickles, the support code's messages,
+// Its stream is cucumber's messages, in the runtime's own order (`./compare.ts` allows for where it
+// isn't cucumber's): each feature file's source, document and pickles, the support code's messages,
 // `testRunStarted`, each run's messages as it ends, `testRunFinished`. Its samples get what
 // cucumber gives them, made as a project's `defineSupport` makes it (the runtime makes no World):
 // a `context` call's run context, cucumber's `{ parameters }`, and a `world` call's World,

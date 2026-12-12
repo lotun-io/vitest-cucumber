@@ -431,6 +431,36 @@ test("the runtime's `attach` with no step or hook running: cucumber's error, not
   expect(run.query.attachments()).toEqual([]);
 });
 
+test("the runtime's `attach` in a scenario with no step or hook running (as its World is made): cucumber's error, the World's failure", async () => {
+  const feature = gherkinOf(`Feature: A
+  Scenario: one
+    Given a step
+`);
+  let steps = 0;
+  const runner: Runtime = runnerOf([
+    lotun("world", () => {
+      runner.attach({
+        body: "early",
+        mediaType: "text/plain",
+        contentEncoding: AttachmentContentEncoding.IDENTITY,
+      });
+    }),
+    call("Given", "a step", () => {
+      steps += 1;
+    }),
+  ]);
+  const run = await runner.runScenario(...scenario(feature));
+  expect(run.success).toBe(false);
+  expect(failuresOf(run.query.testRunFinished())).toEqual([
+    expect.objectContaining({
+      message:
+        "Cannot attach when a step/hook is not running. Ensure your step/hook waits for the attach to finish.",
+    }),
+  ]);
+  expect(steps).toBe(0);
+  expect(run.query.attachments()).toEqual([]);
+});
+
 describe("user code", () => {
   const feature = gherkinOf(`Feature: A
   Scenario: one
@@ -491,6 +521,41 @@ describe("user code", () => {
       (await resultWith([call("Given", "a step", { timeout: 1000 }, slow)]))
         ?.status,
     ).toBe("PASSED");
+  });
+
+  test("a timeout of 0: none for a `\"@lotun/vitest-cucumber\"` definition (Vitest's), at once for cucumber's; -1 none for both", async () => {
+    const slow = () => new Promise((resolve) => setTimeout(resolve, 20));
+    // A default timeout the code outlasts: only "none" passes.
+    const fast = { defaultTimeouts: { test: 5, hook: 5 } };
+    const resultWith = async (calls: SupportCall[]) =>
+      (
+        await runnerOf(calls, {}, fast).runScenario(...scenario(feature))
+      ).query.results()[0]?.result;
+    expect(
+      (await resultWith([lotun("Given", "a step", { timeout: 0 }, slow)]))
+        ?.status,
+    ).toBe("PASSED");
+    // A hook's too: the Before hook's result, then the step's with its BeforeStep hook.
+    const step = lotun("Given", "a step", () => undefined);
+    expect(
+      (await resultWith([lotun("Before", { timeout: 0 }, slow), step]))?.status,
+    ).toBe("PASSED");
+    expect(
+      (await resultWith([lotun("BeforeStep", { timeout: 0 }, slow), step]))
+        ?.status,
+    ).toBe("PASSED");
+    expect(
+      (await resultWith([call("Given", "a step", { timeout: 0 }, slow)]))
+        ?.message,
+    ).toContain(
+      "function timed out, ensure the promise resolves within 0 milliseconds",
+    );
+    for (const made of [lotun, call]) {
+      expect(
+        (await resultWith([made("Given", "a step", { timeout: -1 }, slow)]))
+          ?.status,
+      ).toBe("PASSED");
+    }
   });
 
   test("its own timeout, and cucumber's wrong arity error", async () => {
@@ -1196,6 +1261,37 @@ describe("an abort (`runScenario`'s `signal`)", () => {
     });
     expect(statusesOf(stepRun.query)[0]).toBe("a step: FAILED");
     expect(transforms).toEqual([]);
+  });
+
+  test("aborted as a step's arguments are made (in a parameter type's transformer): the step fails with the reason, its code not called", async () => {
+    const order: string[] = [];
+    const reason = new Error("aborted");
+    const controller = new AbortController();
+    const runner = runnerOf([
+      call("defineParameterType", {
+        name: "thing",
+        regexp: /a/,
+        transformer: (match: string) => {
+          order.push("transformer");
+          controller.abort(reason);
+          return match;
+        },
+      }),
+      call(
+        "Given",
+        "{thing} step",
+        (thing: string) => void order.push(`never: step ${thing}`),
+      ),
+    ]);
+    const run = await runner.runScenario(...scenario(feature), {
+      signal: controller.signal,
+    });
+    expect(order).toEqual(["transformer"]);
+    expect(statusesOf(run.query)[0]).toBe("a step: FAILED");
+    const failed = run.query
+      .results()
+      .find(({ result }) => result.status === "FAILED");
+    expect(failuresOf(failed?.result)).toEqual([reason]);
   });
 
   test("a call's uncaught error listener, its timeout and its abort listener removed as it's stopped (a timeout, an abort), its code still running", async () => {

@@ -88,8 +88,8 @@ interface ParsedFrame extends Position {
 /**
  * `error`, whose message is `message`, at `position` alone: its one frame twice, parsed (`stacks`:
  * what Vitest reads, never mapped again, a page's own source maps left out; a frame's text at a
- * source position, the page maps again, `tmp/error-frames-spike/`) and as text (`stack`, a V8
- * frame: for whatever else reads it, a report, a console).
+ * source position, the page maps again) and as text (`stack`, a V8 frame: for whatever else reads
+ * it, a report, a console).
  */
 const atPosition = <E extends Error>(
   error: E,

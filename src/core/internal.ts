@@ -8,11 +8,7 @@
 // And what the two must agree on, written once: what a feature file is (`isFeatureFile`, its
 // pattern), JSON in a module's code (`stringify`), a value kept by its file's text (`fileCache`,
 // for the plans' cache). Main only.
-export {
-  builtInParameterType,
-  createParameterTypeRegistry,
-  type HostParameterType,
-} from "@lotun/cucumber-runtime";
+export { createParameterTypeRegistry } from "@lotun/cucumber-runtime";
 export type {
   Feature,
   FeatureGherkin,

@@ -155,8 +155,8 @@ export default defineConfig(
   },
   {
     // Runs in the browser (browser mode): no Node.js, nothing of main's or node mode's, and
-    // cucumber's types only (the page's `@cucumber/cucumber` is the plugin's stand-in,
-    // `worker/cucumber/page.ts`).
+    // cucumber's types only (a page has no `@cucumber/cucumber`: an optional peer, node mode's
+    // alone, `worker/node/`).
     files: ["src/worker/**/*.ts", "src/utils/**/*.ts", "src/types/**/*.ts"],
     ignores: ["src/worker/node/**", "src/**/__tests__/**"],
     rules: {
@@ -168,7 +168,7 @@ export default defineConfig(
               name: "@cucumber/cucumber",
               allowTypeImports: true,
               message:
-                "Types only: in the page, `@cucumber/cucumber` is the plugin's stand-in.",
+                "Types only: a page has no `@cucumber/cucumber` (an optional peer, node mode's alone).",
             },
           ],
           patterns: browserPatterns,
@@ -197,7 +197,7 @@ export default defineConfig(
               name: "@cucumber/cucumber",
               allowTypeImports: true,
               message:
-                "Types only: in the page, `@cucumber/cucumber` is the plugin's stand-in.",
+                "Types only: a page has no `@cucumber/cucumber` (an optional peer, node mode's alone).",
             },
           ],
           patterns: [

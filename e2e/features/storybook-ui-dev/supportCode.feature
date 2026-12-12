@@ -97,6 +97,99 @@ Feature: Support code
       | STORY                  | STATUS | STEPS | ERROR                                                            |
       | empty-feature-any--one | failed |       | [@lotun/vitest-cucumber] defineSupport is called twice, keep one |
 
+  Scenario: a `context` function that throws is its feature file's error, as a failing BeforeAll hook: no hook of the run runs, its scenarios skipped
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, BeforeAll, AfterAll } = defineSupport({
+        context: (): { db: string } => {
+          throw new Error("no database");
+        },
+        world: (context) => ({ db: context.db }),
+      });
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { AfterAll, BeforeAll, Given } from "../support/api.ts";
+      
+      BeforeAll(() => {
+        throw new Error("BeforeAll ran");
+      });
+      AfterAll(() => {
+        throw new Error("AfterAll ran");
+      });
+      Given("a step", () => {
+        throw new Error("the step ran");
+      });
+      """
+    And the file "features/run.feature":
+      """gherkin
+      Feature: Run
+      
+        Scenario: One
+          Given a step
+      
+        Scenario: Two
+          Given a step
+      """
+    When I start its Storybook dev server
+    Then its stories show:
+      | STORY                  | STATUS | STEPS       | ERROR       |
+      | empty-feature-run--one | failed | ✗ BeforeAll | no database |
+      | empty-feature-run--two | failed | ✗ BeforeAll | no database |
+
+  Scenario: a `world` function that throws fails its scenario with its error
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeAll } = defineSupport({
+        world: (): { cart: string[] } => {
+          throw new Error("no World");
+        },
+      });
+      """
+    And the file "features/support/log.ts":
+      """ts
+      // Kept in the page: the e2e harness saves them as `log.txt`, at the project's root, once it
+      // read the stories.
+      const lines: string[] = ((globalThis as { __e2eLog?: string[] }).__e2eLog ??= []);
+      
+      export const log = (line: string) => {
+        lines.push(line);
+      };
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { After, Before, BeforeAll, Given } from "../support/api.ts";
+      import { log } from "../support/log.ts";
+      
+      BeforeAll(() => log("BeforeAll"));
+      Before(() => log("Before"));
+      After(() => log("After"));
+      Given("a step", () => log("step"));
+      """
+    And the file "features/world.feature":
+      """gherkin
+      Feature: World
+      
+        Scenario: One
+          Given a step
+      
+        Scenario: Two
+          Given a step
+      """
+    When I start its Storybook dev server
+    Then its stories show:
+      | STORY                    | STATUS | STEPS | ERROR    |
+      | empty-feature-world--one | failed |       | no World |
+      | empty-feature-world--two | failed |       | no World |
+    And the file "log.txt" is:
+      """
+      BeforeAll
+      """
+
   Scenario: without defineSupport's world and context, a scenario's World and the run's context are undefined
     Given the file "features/support/api.ts":
       """ts
@@ -165,7 +258,50 @@ Feature: Support code
       | STORY                                  | STATUS | STEPS                           | ERROR                                                                                                       |
       | empty-feature-late--defining-in-a-step | failed | ✗ Given a step defining another | [@lotun/vitest-cucumber] Given can only be called while the support code loads (a support file's top level) |
 
-  Scenario: a parameter type's transformer gets the World first
+  Scenario: a step's or hook's own `timeout` is its limit (cucumber's error), `0` none
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before } = defineSupport();
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { Before, Given } from "../support/api.ts";
+      
+      const after = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+      
+      Given("a step that never ends", { timeout: 100 }, () => new Promise(() => {}));
+      Given("a slow step in its limit", { timeout: 2000 }, () => after(150));
+      Given("a slow step without a limit", { timeout: 0 }, () => after(150));
+      Before({ tags: "@hook", timeout: 100 }, () => new Promise(() => {}));
+      """
+    And the file "features/timeout.feature":
+      """gherkin
+      Feature: Timeout
+      
+        Scenario: A step's
+          Given a step that never ends
+      
+        Scenario: In its limit
+          Given a slow step in its limit
+      
+        Scenario: No limit
+          Given a slow step without a limit
+      
+        @hook
+        Scenario: A hook's
+          Given a slow step in its limit
+      """
+    When I start its Storybook dev server
+    Then its stories show:
+      | STORY                               | STATUS | STEPS                               | ERROR                                                                   |
+      | empty-feature-timeout--a-step-s     | failed | ✗ Given a step that never ends      | function timed out, ensure the promise resolves within 100 milliseconds |
+      | empty-feature-timeout--in-its-limit | passed | ✓ Given a slow step in its limit    |                                                                         |
+      | empty-feature-timeout--no-limit     | passed | ✓ Given a slow step without a limit |                                                                         |
+      | empty-feature-timeout--a-hook-s     | failed |                                     | function timed out, ensure the promise resolves within 100 milliseconds |
+
+  Scenario: parameter types: a transformer gets the World first; without one, the match itself; several regular expressions; the one a regular expression's group prefers
     Given the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
@@ -176,6 +312,23 @@ Feature: Support code
           color: {
             regexp: /red|green/,
             transformer: (world, name) => `${world.shop}:${name}`,
+          },
+          // No transformer: the match itself.
+          size: { regexp: /small|large/ },
+          // Several regular expressions: any of them matches.
+          fruit: {
+            regexp: [/apples?/, /pears?/],
+            transformer: (_world, name) => name.replace(/s$/, ""),
+          },
+          // Two types of one regular expression: a regular expression step's group is the preferred one's.
+          currency: {
+            regexp: /[A-Z]{3}/,
+            transformer: (_world, code) => ({ currency: code }),
+            preferForRegexpMatch: true,
+          },
+          airport: {
+            regexp: /[A-Z]{3}/,
+            transformer: (_world, code) => ({ airport: code }),
           },
         },
       });
@@ -194,6 +347,15 @@ Feature: Support code
       Given("a {color} apple", (_world, color) => {
         expect(color).toBe("fruit:red");
       });
+      Given("{int} {size} {fruit}", (_world, count, size, fruit) => {
+        expect([count, size, fruit]).toEqual([2, "large", "pear"]);
+      });
+      Given(/^I pay in ([A-Z]{3})$/, (_world, paid) => {
+        expect(paid).toEqual({ currency: "EUR" });
+      });
+      Given("I fly to {airport}", (_world, airport) => {
+        expect(airport).toEqual({ airport: "VIE" });
+      });
       """
     And the file "features/types.feature":
       """gherkin
@@ -201,11 +363,21 @@ Feature: Support code
       
         Scenario: A color
           Given a red apple
+      
+        Scenario: A size and a fruit
+          Given 2 large pears
+      
+        Scenario: Preferred
+          Given I pay in EUR
+          And I fly to VIE
       """
     When I start its Storybook dev server
     Then its stories show:
-      | STORY                        | STATUS | STEPS               |
-      | empty-feature-types--a-color | passed | ✓ Given a red apple |
+      | STORY                                   | STATUS | STEPS                 |
+      | empty-feature-types--a-color            | passed | ✓ Given a red apple   |
+      | empty-feature-types--a-size-and-a-fruit | passed | ✓ Given 2 large pears |
+      | empty-feature-types--preferred          | passed | ✓ Given I pay in EUR  |
+      |                                         |        | ✓ And I fly to VIE    |
 
   Scenario Outline: a support code call the runtime refuses is its feature file's error, its frames the call's: <call>
     Given the file "features/support/api.ts":
@@ -367,6 +539,115 @@ Feature: Support code
       | empty-feature-data--a-table      | passed | ✓ Given 2 items:     |
       | empty-feature-data--a-doc-string | passed | ✓ Given a note:      |
       | empty-feature-data--neither      | passed | ✓ Given nothing more |
+
+  Scenario: a step package: its parameter types spread into the project's, its steps defined by the project's functions, each usable in the other's steps
+    Given the file "packages/cart-steps/index.ts":
+      """ts
+      import type { ParameterTypes, Support } from "@lotun/vitest-cucumber";
+      
+      export interface Cart {
+        currency: string;
+        items: { sku: string; price: number }[];
+      }
+      
+      export const cartParameterTypes = {
+        money: {
+          regexp: /\$\d+/,
+          transformer: (world, text) => ({
+            amount: Number(text.slice(1)),
+            currency: world.cart.currency,
+          }),
+        },
+        sku: { regexp: /[A-Z]{3}-\d+/ },
+      } satisfies ParameterTypes<{ cart: Cart }>;
+      
+      export const cartSteps = ({
+        Given,
+        Then,
+      }: Support<{
+        world: { cart: Cart };
+        parameterTypes: typeof cartParameterTypes;
+      }>) => {
+        Given("the item {sku} costing {money}", (world, sku, price) => {
+          world.cart.items.push({ sku, price: price.amount });
+        });
+        Then("the cart's total is {money}", (world, total) => {
+          const sum = world.cart.items.reduce((all, item) => all + item.price, 0);
+          if (sum !== total.amount) {
+            throw new Error(
+              "the cart's total is $" + String(sum) + ", not $" + String(total.amount),
+            );
+          }
+        });
+      };
+      """
+    And the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      import { type Cart, cartParameterTypes, cartSteps } from "../../packages/cart-steps/index.ts";
+      
+      const support = defineSupport({
+        world: () => ({ cart: { currency: "USD", items: [] } as Cart, coupon: 0 }),
+        parameterTypes: {
+          ...cartParameterTypes,
+          percent: {
+            regexp: /\d+%/,
+            transformer: (_world, text) => Number(text.slice(0, -1)),
+          },
+        },
+      });
+      cartSteps(support);
+      
+      export const { Given, Then } = support;
+      """
+    And the file "features/support/expect.ts":
+      """ts
+      import { expect } from "storybook/test";
+      
+      export { expect };
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { expect } from "../support/expect.ts";
+      import { Given, Then } from "../support/api.ts";
+      
+      Given("a {percent} coupon", (world, percent) => {
+        world.coupon = percent;
+      });
+      // The package's parameter type in the project's own step.
+      Then("I pay {money}", (world, price) => {
+        const total = world.cart.items.reduce((all, item) => all + item.price, 0);
+        expect(price).toEqual({
+          amount: total * (1 - world.coupon / 100),
+          currency: "USD",
+        });
+      });
+      """
+    And the file "features/cart.feature":
+      """gherkin
+      Feature: Cart
+      
+        Scenario: The package and the project
+          Given the item ABC-1 costing $10
+          And the item XYZ-22 costing $30
+          And a 50% coupon
+          Then the cart's total is $40
+          And I pay $20
+      
+        Scenario: Failing in the package
+          Given the item ABC-1 costing $10
+          Then the cart's total is $99
+      """
+    When I start its Storybook dev server
+    Then its stories show:
+      | STORY                                           | STATUS | STEPS                              | ERROR                            |
+      | empty-feature-cart--the-package-and-the-project | passed | ✓ Given the item ABC-1 costing $10 |                                  |
+      |                                                 |        | ✓ And the item XYZ-22 costing $30  |                                  |
+      |                                                 |        | ✓ And a 50% coupon                 |                                  |
+      |                                                 |        | ✓ Then the cart's total is $40     |                                  |
+      |                                                 |        | ✓ And I pay $20                    |                                  |
+      | empty-feature-cart--failing-in-the-package      | failed | ✓ Given the item ABC-1 costing $10 | the cart's total is $10, not $99 |
+      |                                                 |        | ✗ Then the cart's total is $99     |                                  |
 
   Scenario: a support file throwing as it loads is every feature file's error
     Given the file "features/support/api.ts":

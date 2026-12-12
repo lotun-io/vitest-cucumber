@@ -200,7 +200,17 @@ export type Arguments<P> = {
   [Name in keyof P]: unknown extends P[Name] ? string : P[Name];
 };
 
-/** The argument types of a definitions object (a package's, `defineParameterTypes`'). */
+/**
+ * A step package's parameter types, for the World its transformers need: the object is written
+ * `{ … } satisfies ParameterTypes<{ cart: Cart }>` (its shape kept, each transformer's World
+ * typed), and a project spreads it into `defineSupport`'s `parameterTypes`.
+ */
+export type ParameterTypes<W = unknown> = Record<
+  string,
+  ParameterTypeDefinition<W, unknown>
+>;
+
+/** The argument types of a definitions object (a step package's `ParameterTypes`). */
 export type ParameterTypesOf<D> = {
   [Name in keyof D]: D[Name] extends {
     transformer: (world: never, ...match: string[]) => infer R;
@@ -241,20 +251,6 @@ export interface SupportOptions<Parameters, C, W, P> {
   /** The parameter types, each a transformer's result (the World from `world`). */
   parameterTypes?: ParameterTypeDefinitions<NoInfer<Awaited<W>>, P>;
 }
-
-/** A package's parameter types as a project takes them: an unannotated World is `unknown`. */
-export type DefinedParameterTypes<D> = {
-  [Name in keyof D]: D[Name] extends {
-    transformer: (world: infer W, ...match: string[]) => infer R;
-  }
-    ? Omit<D[Name], "transformer"> & {
-        transformer: (
-          world: [W] extends [never] ? unknown : W,
-          ...match: string[]
-        ) => R;
-      }
-    : D[Name];
-};
 
 /**
  * What a project registers, once (`declare module "@lotun/vitest-cucumber"`): `support`, the type of

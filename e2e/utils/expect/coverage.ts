@@ -3,13 +3,9 @@
 // (its statements' most). `Then the coverage of "…" is:`, a table.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import {
-  checkFailed,
-  type E2ESupport,
-  runOf,
-} from "../../features/support/world.ts";
 import type { Check } from "../cases.ts";
 import { quoted, row } from "../gherkin.ts";
+import { checkFailed, type E2ESupport, runOf } from "../world.ts";
 
 /** The coverage of `file` (from the project's root): each statement's line, its hits. */
 export const coverage = (

@@ -1,8 +1,9 @@
 // Prettier's formatting of `.feature` files: Cucumber's own, `@cucumber/gherkin-utils`' `pretty`,
 // the one the Cucumber VS Code extension formats with (its language server's), so the editor and
 // `pnpm lint:prettier` write the same file. Its style is Cucumber's: no blank line inside a
-// scenario, a doc string's empty lines indented as its others, a cell `parseFloat` reads as a
-// number right-aligned. A file Gherkin can't parse is Prettier's error, as with any parser.
+// scenario, a doc string's empty lines indented as its others, a cell that is a number
+// (`Number` reads it whole: `12`, not `12/40`) right-aligned. A file Gherkin can't parse is
+// Prettier's error, as with any parser.
 // Markdown feature files (`.feature.md`) aren't formatted (`.prettierignore`).
 import {
   AstBuilder,

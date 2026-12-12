@@ -9,9 +9,9 @@
 // Vitest's: a case's story tests are its `expect.tests`.
 import type { DataTable } from "@lotun/vitest-cucumber";
 import type { StoryResult } from "../../features/support/storybookPreview.ts";
-import { type E2ESupport, previewOf } from "../../features/support/world.ts";
 import type { Check, Placeholder } from "../cases.ts";
 import { errorCells, hasError, row } from "../gherkin.ts";
+import { type E2ESupport, previewOf } from "../world.ts";
 
 /** What a case expects of a story. */
 export interface StoryExpected {
