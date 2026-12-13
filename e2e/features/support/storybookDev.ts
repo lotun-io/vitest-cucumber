@@ -3,15 +3,16 @@
 // read (`./storybookPreview.ts`' `readStories`). One server kept per worker (the user's call
 // 2026-12-10: a kept server switches to the next case in ~0.65 s, a new one starts in ~2.5 s), in
 // this worker's folder (`tmp/e2e/<worker>/storybook-ui-dev/server/`): a case's files written in, the
-// previous case's removed, each file only if it's another, then Storybook's index waited for until
-// it's the case's (`settled`), as a user's saves are followed (each file written whole,
+// previous case's removed, each file only if it's another, then its index read once the server has
+// seen the saves (`caughtUp`: it tells by a preset of the harness', `../../utils/storybookDevSeen.ts`,
+// last in its `main.ts`'s addons), as a user's saves are followed (each file written whole,
 // `./writeAtomically.ts`, as an editor saves it): every switch a check of the addon's
 // watching (`packages/storybook-cucumber/src/core/preset/devWatch.ts`), a server that doesn't
 // follow a feature, its stories file or its support code failing the case's checks. A case may
 // have one of its stories kept open across its saves (`./storybookOpenStory.ts`: what an open page
 // shows, where the stories are each read in a new one). A server is
 // started again (`restartReason`) only when the case's `.storybook/` is another (`config`: Storybook
-// reads it as it starts) or it's gone or its last case didn't settle (`unhealthy`: one failure
+// reads it as it starts) or it's gone or its last case failed (`unhealthy`: one failure
 // doesn't spread).
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -22,6 +23,7 @@ import { stripVTControlCharacters } from "node:util";
 import { isFeatureFile } from "../../../src/core/utils/featureFile.ts";
 import { slash } from "../../../src/utils/slash.ts";
 import type { Config } from "../../utils/cases.ts";
+import { seenRoute } from "../../utils/storybookDevSeen.ts";
 import { emptyFolder, filesOf, projectFilesOf, workerDir } from "./harness.ts";
 import { docsPagesOf, openDocsPages } from "./storybookDocs.ts";
 import { openStoryPage } from "./storybookOpenStory.ts";
@@ -40,16 +42,10 @@ const windows = process.platform === "win32";
 /** How long a server may take to answer its first index. */
 const startTimeout = 90_000;
 
-/** How long a switch may take until the index is the case's. */
-const settleTimeout = 45_000;
+/** How long a switch may take until the server has seen the case's saves (`caughtUp`). */
+const switchTimeout = 45_000;
 
-/** How long after the last write the index is first read: Storybook's watcher's time to tell. */
-const watcherDelay = 600;
-
-/** How long an index that lists some of the case's features holds still before it's taken. */
-const quietTime = 3_000;
-
-/** How often the index is read while it settles. */
+/** How often a starting server's index is asked for. */
 const pollInterval = 150;
 
 /** How long a stopped server may take to exit before it's killed. */
@@ -71,7 +67,7 @@ interface DevServer {
   output: string;
   /** The project's files it was last given, by path from its root, and their texts. */
   files: Map<string, string>;
-  /** Whether its last case settled (else the next one starts a new server). */
+  /** Whether its last case passed (else the next one starts a new server). */
   healthy: boolean;
 }
 
@@ -239,16 +235,21 @@ const restartReason = (
   return configText(current.files) === configText(files) ? undefined : "config";
 };
 
-/** Writes `files` into the server's folder, only those that are others; removes the others. */
+/**
+ * Writes `files` into the server's folder, only those that are others; removes the others. Returns
+ * the files written or removed, by path from its root.
+ */
 const writeFiles = async (
   current: DevServer,
   files: ReadonlyMap<string, string>,
 ) => {
+  const changed: string[] = [];
   // Whatever the last case wrote, and what it left (its log, …), but the folder's own.
   for (const file of await filesOf(current.dir)) {
     const name = slash(path.relative(current.dir, file));
     if (name !== "package.json" && !files.has(name)) {
       await rm(file, { force: true });
+      changed.push(name);
     }
   }
   for (const [name, text] of files) {
@@ -256,81 +257,66 @@ const writeFiles = async (
     const old = await readFile(file, "utf8").catch(() => undefined);
     if (old !== text) {
       await writeAtomically(file, text);
+      changed.push(name);
     }
   }
   current.files = new Map(files);
+  return changed;
 };
 
-/** The feature files' paths an index lists (`./features/…`), from the project's root. */
-const indexedFeatures = (index: StoryIndex) =>
-  new Set(
-    featureStoriesOf(index).map(
-      ({ id }) => index.entries[id]?.importPath.replace(/^\.\//, "") ?? "",
-    ),
-  );
+/** What the harness' preset answers of a switch's saves: what it still waits for, what it saw. */
+interface SeenAnswer {
+  missing: string[];
+  seen: string[];
+}
 
 /**
- * The places a failed index's errors name (`features/steps/broken.ts:4:1`, a line of its own, from
- * the project's root) that aren't among `files`: a removed file the watcher hasn't told of yet.
+ * Waits until the server has seen the saves `changed` (written or removed since `since`,
+ * `Date.now()`), as it tells by the harness' preset (`../../utils/storybookDevSeen.ts`: both its
+ * watchers, then the addon's work), at most `switchTimeout` (the request's signal; the preset then
+ * asked what it still waits for). Nothing changed: no wait. Throws, naming what it didn't see.
  */
-const strangePlaces = (text: string, files: ReadonlyMap<string, string>) =>
-  [...text.matchAll(/^\s+([^\s()]+):\d+:\d+$/gm)]
-    .map(([, file]) => file ?? "")
-    .filter((file) => !files.has(file));
-
-/**
- * The server's index once it's the case's: read again until two reads give the same text, the
- * first `delay` after the writes, and, if it answers, it lists the case's feature files among its
- * stories (`features`), none other; or, a feature listing none (no scenario), once the same text
- * held `quietTime`. A failed one names only the case's files (macOS' watcher can tell of a removed
- * file seconds late). Throws, naming what it last answered, if it doesn't settle in
- * `settleTimeout`.
- */
-const settled = async (
+const caughtUp = async (
   current: DevServer,
-  features: ReadonlySet<string>,
-  delay: number,
-): Promise<IndexAnswer> => {
-  const from = performance.now();
-  await sleep(delay);
-  let last: IndexAnswer | undefined;
-  let sameSince = performance.now();
-  for (;;) {
-    const answer = await indexAnswer(current.url);
-    const same =
-      answer !== undefined &&
-      last !== undefined &&
-      answer.status === last.status &&
-      answer.text === last.text;
-    if (!same) {
-      sameSince = performance.now();
-    }
-    if (answer && same) {
-      if (answer.status !== 200) {
-        if (
-          performance.now() - sameSince > quietTime &&
-          strangePlaces(answer.text, current.files).length === 0
-        ) {
-          return answer;
-        }
-      } else {
-        const listed = indexedFeatures(JSON.parse(answer.text) as StoryIndex);
-        if (
-          [...listed].every((file) => features.has(file)) &&
-          (listed.size === features.size ||
-            performance.now() - sameSince > quietTime)
-        ) {
-          return answer;
-        }
+  since: number,
+  changed: readonly string[],
+) => {
+  if (changed.length === 0) {
+    return;
+  }
+  const url = `${current.url}${seenRoute}?${new URLSearchParams({
+    since: String(since),
+    files: JSON.stringify(changed),
+  })}`;
+  const seen = await fetch(url, {
+    signal: AbortSignal.timeout(switchTimeout),
+  }).then(
+    async (response) => {
+      const text = await response.text();
+      if (response.status !== 200) {
+        throw new Error(
+          `storybook dev failed as it was asked of the case's saves (${String(response.status)}):\n${text}\n\nwhat it printed:\n${current.output}`,
+        );
       }
-    }
-    if (current.exited || performance.now() - from > settleTimeout) {
+      return true;
+    },
+    (error: unknown) => {
+      if (error instanceof DOMException && error.name === "TimeoutError") {
+        return false;
+      }
       throw new Error(
-        `storybook dev's index isn't the case's after ${settleTimeout} ms${current.exited ? " (it exited)" : ""}; its features: ${[...features].join(", ") || "none"}; its last answer: ${answer ? `${answer.status} ${answer.text}` : "none"}\n\nwhat it printed:\n${current.output}`,
+        `storybook dev ${current.exited ? "exited" : "didn't answer"} as it was asked of the case's saves:\n${current.output}`,
+        { cause: error },
       );
-    }
-    last = answer;
-    await sleep(pollInterval);
+    },
+  );
+  if (!seen) {
+    const answer = await fetch(`${url}&report`)
+      .then((response) => response.json() as Promise<SeenAnswer>)
+      .catch(() => ({ missing: ["(no answer)"], seen: [] }));
+    throw new Error(
+      `storybook dev didn't see the case's saves in ${String(switchTimeout)} ms: ${answer.missing.join(", ")}\n\nwhat it saw:\n${answer.seen.join("\n")}\n\nwhat it printed:\n${current.output}`,
+    );
   }
 };
 
@@ -364,7 +350,14 @@ export const serveStorybook = async ({
   const dir = path.join(workerDir, "storybook-ui-dev", "server");
   const all = new Map(
     Object.entries(
-      projectFilesOf("storybook-ui-dev", dir, config, files, defaultLinks),
+      projectFilesOf(
+        "storybook-ui-dev",
+        dir,
+        config,
+        files,
+        defaultLinks,
+        true,
+      ),
     ),
   );
   await closeKeptPages();
@@ -390,26 +383,34 @@ export const serveStorybook = async ({
     current = server as DevServer;
     outputFrom = current.output.length;
   }
-  await writeFiles(current, all);
+  const since = Date.now();
+  const changed = await writeFiles(current, all);
   // Set after a restart: closing the server closes the kept pages.
   openStory = keptOpen === undefined ? undefined : { id: keptOpen };
-  return read(current, outputFrom);
+  return read(current, outputFrom, since, changed);
 };
 
 /**
- * The kept server's stories once its index is its files' (`settled`), what it printed from
- * `outputFrom`. Throws `IndexFailed` if its index fails.
+ * The kept server's stories once it has seen the saves `changed` since `since` (`caughtUp`),
+ * what it printed from `outputFrom`. Throws `IndexFailed` if its index fails.
  */
 const read = async (
   current: DevServer,
   outputFrom: number,
+  since: number,
+  changed: readonly string[],
 ): Promise<PreviewRun> => {
-  const features = new Set([...current.files.keys()].filter(isFeatureFile));
   let stories;
   let docs;
   let open;
   try {
-    const index = await settled(current, features, watcherDelay);
+    await caughtUp(current, since, changed);
+    const index = await indexAnswer(current.url);
+    if (!index) {
+      throw new Error(
+        `storybook dev doesn't answer its index:\n${current.output}`,
+      );
+    }
     if (index.status !== 200) {
       throw new IndexFailed(index, current.output.slice(outputFrom));
     }
@@ -464,6 +465,7 @@ export const changeServed = async (
   } else {
     files.set(file, text);
   }
-  await writeFiles(current, files);
-  return read(current, outputFrom);
+  const since = Date.now();
+  const changed = await writeFiles(current, files);
+  return read(current, outputFrom, since, changed);
 };

@@ -69,6 +69,14 @@ const linksTransformModule = path.join(
   "packages/storybook-cucumber/src/core/stories/linksTransform.ts",
 );
 
+/**
+ * The preset a kept `storybook dev` server tells the harness with of a switch's saves
+ * (`../../utils/storybookDevSeen.ts`; `storybookFiles`).
+ */
+const devSeenPreset = slash(
+  path.join(repository, "e2e/utils/storybookDevSeen.ts"),
+);
+
 /** This worker's folders (`tmp/e2e/<worker>/`): no other worker's file writes there meanwhile. */
 export const workerDir = path.join(
   repository,
@@ -228,8 +236,14 @@ const pluginsOf = (
  * repository's links transform module, from `.storybook/`, which its `main.ts` then sets to the
  * default links (a build's: Storybook's own process, where the e2e process's setting never is; as
  * `storybook/suite/.storybook/main.ts` sets them; story tests set them in this process, per run).
+ * `devSeen`: the harness' preset last in its addons (a kept `storybook dev` server's,
+ * `devSeenPreset`).
  */
-const storybookFiles = (config: Config | undefined, linksModule?: string) => {
+const storybookFiles = (
+  config: Config | undefined,
+  linksModule?: string,
+  devSeen = false,
+) => {
   const include =
     config?.vitest?.include ??
     base.vitest.include.filter((glob) => !glob.endsWith(".feature.md"));
@@ -263,7 +277,7 @@ export default {
     config?.addons ?? []
   )
     .map((addon) => `, ${JSON.stringify(addon)}`)
-    .join("")}],
+    .join("")}${devSeen ? `, ${JSON.stringify(devSeenPreset)}` : ""}],
   framework: "@storybook/react-vite",
 };
 `,
@@ -348,6 +362,8 @@ export const projectFilesOf = (
   files: Record<string, string>,
   /** Whether its `main.ts` sets the default links (Storybook's own process: `storybookFiles`). */
   defaultLinks = false,
+  /** Whether its addons end with the harness' preset (a kept `storybook dev`: `storybookFiles`). */
+  devSeen = false,
 ): Record<string, string> => ({
   ...(isStorybookProject(mode)
     ? storybookFiles(
@@ -357,6 +373,7 @@ export const projectFilesOf = (
               path.relative(path.join(dir, ".storybook"), linksTransformModule),
             )
           : undefined,
+        devSeen,
       )
     : {}),
   ...Object.fromEntries(
