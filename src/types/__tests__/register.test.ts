@@ -7,7 +7,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { afterAll, describe, expect, test } from "vitest";
+import { afterAll, describe, expect, test, vi } from "vitest";
+
+// Each case compiles the plugin's whole `src/` (seconds on a busy CI runner, the first one cold).
+vi.setConfig({ testTimeout: 30_000 });
 
 const entry = fileURLToPath(new URL("../../index.ts", import.meta.url));
 const folders: string[] = [];
