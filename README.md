@@ -16,7 +16,7 @@ npm install -D @lotun/vitest-cucumber@beta vitest
 
 ## Modes
 
-- [Node mode](https://lotun-io.github.io/vitest-cucumber/modes/node): steps run in Vitest's workers. For logic, APIs, or driving a browser with Playwright.
+- [Node mode](https://lotun-io.github.io/vitest-cucumber/modes/node): steps run in Vitest's workers. For logic, APIs, services, components in jsdom, driving a browser with Playwright, or steps written for `@cucumber/cucumber`.
 - [Browser mode](https://lotun-io.github.io/vitest-cucumber/modes/browser): the same steps run in a real page, with Vitest's browser mode.
 - [Storybook](https://lotun-io.github.io/vitest-cucumber/modes/storybook): each scenario is a story on the stories file its feature names (`Given the stories of "src/components/Cart.stories.tsx"`).
 

@@ -16,11 +16,11 @@ catalogs:
       specifier: ^11.14.0
       version: 11.14.0
     '@lotun/storybook-cucumber':
-      specifier: file:../tmp/packs/lotun-storybook-cucumber-1.0.0-beta.12.tgz
-      version: file:../tmp/packs/lotun-storybook-cucumber-1.0.0-beta.12.tgz
+      specifier: 1.0.0-beta.13
+      version: 1.0.0-beta.13
     '@lotun/vitest-cucumber':
-      specifier: file:../tmp/packs/lotun-vitest-cucumber-1.0.0-beta.12.tgz
-      version: file:../tmp/packs/lotun-vitest-cucumber-1.0.0-beta.12.tgz
+      specifier: 1.0.0-beta.13
+      version: 1.0.0-beta.13
     '@playwright/test':
       specifier: ^1.66.0
       version: 1.66.0
@@ -65,7 +65,7 @@ catalogs:
       version: 5.1.2
 
 overrides:
-  '@lotun/cucumber-runtime': file:../tmp/packs/lotun-cucumber-runtime-0.1.0-beta.0.tgz
+  '@lotun/cucumber-runtime': 0.1.0-beta.0
 
 importers:
 
@@ -88,7 +88,7 @@ importers:
     devDependencies:
       '@lotun/vitest-cucumber':
         specifier: 'catalog:'
-        version: file:../tmp/packs/lotun-vitest-cucumber-1.0.0-beta.12.tgz(@cucumber/cucumber@13.3.0)(vitest@5.1.2)
+        version: 1.0.0-beta.13(@cucumber/cucumber@13.3.0)(vitest@5.1.2)
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.3
@@ -118,7 +118,7 @@ importers:
     devDependencies:
       '@lotun/vitest-cucumber':
         specifier: 'catalog:'
-        version: file:../tmp/packs/lotun-vitest-cucumber-1.0.0-beta.12.tgz(@cucumber/cucumber@13.3.0)(vitest@5.1.2)
+        version: 1.0.0-beta.13(@cucumber/cucumber@13.3.0)(vitest@5.1.2)
       '@tsconfig/node26':
         specifier: 'catalog:'
         version: 26.0.2
@@ -139,7 +139,7 @@ importers:
         version: 13.3.0
       '@lotun/vitest-cucumber':
         specifier: 'catalog:'
-        version: file:../tmp/packs/lotun-vitest-cucumber-1.0.0-beta.12.tgz(@cucumber/cucumber@13.3.0)(vitest@5.1.2)
+        version: 1.0.0-beta.13(@cucumber/cucumber@13.3.0)(vitest@5.1.2)
       '@tsconfig/node26':
         specifier: 'catalog:'
         version: 26.0.2
@@ -170,7 +170,7 @@ importers:
     devDependencies:
       '@lotun/vitest-cucumber':
         specifier: 'catalog:'
-        version: file:../tmp/packs/lotun-vitest-cucumber-1.0.0-beta.12.tgz(@cucumber/cucumber@13.3.0)(vitest@5.1.2)
+        version: 1.0.0-beta.13(@cucumber/cucumber@13.3.0)(vitest@5.1.2)
       '@testing-library/dom':
         specifier: ^10.4.2
         version: 10.4.2
@@ -213,7 +213,7 @@ importers:
     devDependencies:
       '@lotun/vitest-cucumber':
         specifier: 'catalog:'
-        version: file:../tmp/packs/lotun-vitest-cucumber-1.0.0-beta.12.tgz(@cucumber/cucumber@13.3.0)(vitest@5.1.2)
+        version: 1.0.0-beta.13(@cucumber/cucumber@13.3.0)(vitest@5.1.2)
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.66.0
@@ -256,10 +256,10 @@ importers:
     devDependencies:
       '@lotun/storybook-cucumber':
         specifier: 'catalog:'
-        version: file:../tmp/packs/lotun-storybook-cucumber-1.0.0-beta.12.tgz(@lotun/vitest-cucumber@file:../tmp/packs/lotun-vitest-cucumber-1.0.0-beta.12.tgz(@cucumber/cucumber@13.3.0)(vitest@5.1.2))(@storybook/addon-docs@11.0.5(@types/react@19.3.3)(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1)))(@storybook/addon-vitest@11.0.5(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(react@19.3.1)(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1))(vitest@5.1.2))(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1))(vitest@5.1.2)
+        version: 1.0.0-beta.13(@lotun/vitest-cucumber@1.0.0-beta.13(@cucumber/cucumber@13.3.0)(vitest@5.1.2))(@storybook/addon-docs@11.0.5(@types/react@19.3.3)(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1)))(@storybook/addon-vitest@11.0.5(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(react@19.3.1)(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1))(vitest@5.1.2))(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1))(vitest@5.1.2)
       '@lotun/vitest-cucumber':
         specifier: 'catalog:'
-        version: file:../tmp/packs/lotun-vitest-cucumber-1.0.0-beta.12.tgz(@cucumber/cucumber@13.3.0)(vitest@5.1.2)
+        version: 1.0.0-beta.13(@cucumber/cucumber@13.3.0)(vitest@5.1.2)
       '@storybook/addon-docs':
         specifier: ^11.0.5
         version: 11.0.5(@types/react@19.3.3)(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1))
@@ -711,17 +711,15 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@lotun/cucumber-runtime@file:../tmp/packs/lotun-cucumber-runtime-0.1.0-beta.0.tgz':
-    resolution: {integrity: sha512-o4w8ye7eYaynZkp+oC/XNCQoeE9SUaAzbbAU9tQ18TSa9BO6dH1kPA2k017FNORy6PaMATgNyXNMELZ7PsitoA==, tarball: file:../tmp/packs/lotun-cucumber-runtime-0.1.0-beta.0.tgz}
-    version: 0.1.0-beta.0
+  '@lotun/cucumber-runtime@0.1.0-beta.0':
+    resolution: {integrity: sha512-o4w8ye7eYaynZkp+oC/XNCQoeE9SUaAzbbAU9tQ18TSa9BO6dH1kPA2k017FNORy6PaMATgNyXNMELZ7PsitoA==}
     engines: {node: ^24.0.0 || >=26.0.0}
 
-  '@lotun/storybook-cucumber@file:../tmp/packs/lotun-storybook-cucumber-1.0.0-beta.12.tgz':
-    resolution: {integrity: sha512-eKUzRbLvYP/NGWWXz5oxm8kPwaywV1f6CLq2I/yeLUuilWW7i+86nNB8Kwu/JTTDFFwmwjKxURb7BB3VB5zhVw==, tarball: file:../tmp/packs/lotun-storybook-cucumber-1.0.0-beta.12.tgz}
-    version: 1.0.0-beta.12
+  '@lotun/storybook-cucumber@1.0.0-beta.13':
+    resolution: {integrity: sha512-5gxwsulAdxu4xn9yiKaIyZoLTAWKTHAFYj02/rY3Gfri/lx/N+njnis8vEYbap7VnsrKzYovRbTN1xECDS42uw==}
     engines: {node: ^24.0.0 || >=26.0.0}
     peerDependencies:
-      '@lotun/vitest-cucumber': 1.0.0-beta.12
+      '@lotun/vitest-cucumber': 1.0.0-beta.13
       '@storybook/addon-docs': ^11.0.5
       '@storybook/addon-vitest': ^11.0.5
       storybook: ^11.0.5
@@ -730,9 +728,8 @@ packages:
       '@storybook/addon-docs':
         optional: true
 
-  '@lotun/vitest-cucumber@file:../tmp/packs/lotun-vitest-cucumber-1.0.0-beta.12.tgz':
-    resolution: {integrity: sha512-CRshm/up/g90TAR5nvzT0umDRn9NUmp/zYd9hnPO8VObNtPtQDIclms1E0jLfQLszamddzQENjHimcUd8Dnv9Q==, tarball: file:../tmp/packs/lotun-vitest-cucumber-1.0.0-beta.12.tgz}
-    version: 1.0.0-beta.12
+  '@lotun/vitest-cucumber@1.0.0-beta.13':
+    resolution: {integrity: sha512-wpzW3RHfRM3d5goRcU30c6ksj9ej6C6J2bGzv/p1aEnKfykkJHixpsUi6i7M9ig/1HrDTcNt8cA2lSqP5ELllw==}
     engines: {node: ^24.0.0 || >=26.0.0}
     peerDependencies:
       '@cucumber/cucumber': ^13.3.0
@@ -3310,7 +3307,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@lotun/cucumber-runtime@file:../tmp/packs/lotun-cucumber-runtime-0.1.0-beta.0.tgz':
+  '@lotun/cucumber-runtime@0.1.0-beta.0':
     dependencies:
       '@cucumber/core': 0.10.0(@cucumber/cucumber-expressions@20.2.0)(@cucumber/messages@35.0.0)(@cucumber/query@16.4.0(@cucumber/messages@35.0.0))(@cucumber/tag-expressions@11.2.0)
       '@cucumber/cucumber-expressions': 20.2.0
@@ -3319,11 +3316,11 @@ snapshots:
       '@cucumber/tag-expressions': 11.2.0
       '@vitest/utils': 5.1.2
 
-  '@lotun/storybook-cucumber@file:../tmp/packs/lotun-storybook-cucumber-1.0.0-beta.12.tgz(@lotun/vitest-cucumber@file:../tmp/packs/lotun-vitest-cucumber-1.0.0-beta.12.tgz(@cucumber/cucumber@13.3.0)(vitest@5.1.2))(@storybook/addon-docs@11.0.5(@types/react@19.3.3)(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1)))(@storybook/addon-vitest@11.0.5(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(react@19.3.1)(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1))(vitest@5.1.2))(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1))(vitest@5.1.2)':
+  '@lotun/storybook-cucumber@1.0.0-beta.13(@lotun/vitest-cucumber@1.0.0-beta.13(@cucumber/cucumber@13.3.0)(vitest@5.1.2))(@storybook/addon-docs@11.0.5(@types/react@19.3.3)(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1)))(@storybook/addon-vitest@11.0.5(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(react@19.3.1)(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1))(vitest@5.1.2))(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1))(vitest@5.1.2)':
     dependencies:
       '@cucumber/cucumber-expressions': 20.2.0
       '@cucumber/messages': 35.0.0
-      '@lotun/vitest-cucumber': file:../tmp/packs/lotun-vitest-cucumber-1.0.0-beta.12.tgz(@cucumber/cucumber@13.3.0)(vitest@5.1.2)
+      '@lotun/vitest-cucumber': 1.0.0-beta.13(@cucumber/cucumber@13.3.0)(vitest@5.1.2)
       '@storybook/addon-vitest': 11.0.5(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(react@19.3.1)(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1))(vitest@5.1.2)
       magic-string: 1.4.5
       oxc-parser: 0.162.0
@@ -3334,12 +3331,12 @@ snapshots:
     optionalDependencies:
       '@storybook/addon-docs': 11.0.5(@types/react@19.3.3)(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1))
 
-  '@lotun/vitest-cucumber@file:../tmp/packs/lotun-vitest-cucumber-1.0.0-beta.12.tgz(@cucumber/cucumber@13.3.0)(vitest@5.1.2)':
+  '@lotun/vitest-cucumber@1.0.0-beta.13(@cucumber/cucumber@13.3.0)(vitest@5.1.2)':
     dependencies:
       '@cucumber/cucumber-expressions': 20.2.0
       '@cucumber/gherkin': 43.1.0
       '@cucumber/messages': 35.0.0
-      '@lotun/cucumber-runtime': file:../tmp/packs/lotun-cucumber-runtime-0.1.0-beta.0.tgz
+      '@lotun/cucumber-runtime': 0.1.0-beta.0
       '@vitest/utils': 5.1.2
       magic-string: 1.4.5
       tinyglobby: 0.2.17

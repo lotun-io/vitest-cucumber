@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "test": "pnpm -r --sequential test",
+    "test": "pnpm -r --workspace-concurrency=1 test",
     "lint": "pnpm -r lint"
   }
 }
