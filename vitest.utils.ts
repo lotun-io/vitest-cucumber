@@ -146,21 +146,22 @@ export const nodeSourceCoverage = (patterns: readonly RegExp[]): Plugin => {
 // more than its own process (a nested Vitest's pages in the run's Chromium, Storybook's builds and
 // dev servers, Rolldown's threads): too many overload a machine (workers fail to start, imports
 // fail, steps time out), and Vitest's default (a CPU thread each, but one) runs out of memory
-// first. So the default is the smaller of half the machine's CPU threads (a worker keeps about two
+// first. So the default is the smaller of half the machine's CPU threads, rounded up (a worker keeps about two
 // busy: itself, and its nested Vitest's worker or page, Chromium's renderer, Rolldown's threads;
 // whatever the CPU's layout, which Node doesn't tell) and what its free memory holds as the run
 // starts (`os.freemem()`: Linux's `MemAvailable`, what's left with the system's and other programs'
 // share taken, the page cache counted free): a worker's processes ~2 GB at most, past ~2 GB for the
 // run's own (Vitest's main process, Chromium; measured 2026-11-24: one worker's whole run 3.3 GB at
-// most). `E2E_WORKERS` (a number) sets them, e.g. `E2E_WORKERS=2 pnpm test`. CI runs them in its
-// whole-suite run (`.github/workflows/ci.yml`).
+// most). `E2E_WORKERS` (a number) sets them, e.g. `E2E_WORKERS=2 pnpm test`; empty, the default.
+// CI runs them in its whole-suite run (`.github/workflows/ci.yml`; macOS sets 2: its `os.freemem()`
+// leaves the system's cache out, so it reads low).
 const gigabyte = 2 ** 30;
 export const e2eMaxWorkers = process.env.E2E_WORKERS
   ? Number(process.env.E2E_WORKERS)
   : Math.max(
       1,
       Math.min(
-        Math.floor(os.availableParallelism() / 2),
+        Math.ceil(os.availableParallelism() / 2),
         Math.floor((os.freemem() - 2 * gigabyte) / (2 * gigabyte)),
       ),
     );

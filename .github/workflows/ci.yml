@@ -23,9 +23,13 @@ jobs:
   test:
     name: "test ${{ matrix.os }} node${{ matrix.node-version }}"
     runs-on: ${{ matrix.os }}
-    # A whole run takes 9–12 minutes; a stalled one stops here.
+    # A whole run takes 12–22 minutes (macOS the longest); a stalled one stops here.
     timeout-minutes: 30
     env:
+      # macOS' runner (3 CPU threads, 7 GB) gives e2e 2 workers: its `os.freemem()` leaves the
+      # system's cache out, so the default (`vitest.utils.ts`' `e2eMaxWorkers`) reads 1 there.
+      # Empty elsewhere: the default.
+      E2E_WORKERS: ${{ matrix.os == 'macos-latest' && '2' || '' }}
       # Playwright's browsers in one folder on every OS, cached by its version (below).
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.cache/ms-playwright
     strategy:
@@ -37,6 +41,11 @@ jobs:
         # lost its importer's frames, which one e2e case reads (`compatibility/stepPackageRefused`).
         # Back to 26 once Node restores them, or the case stops reading them.
         node-version: [24, "26.13"]
+        # macOS on one Node version: Node's differences show on Linux and Windows, and its run is
+        # the longest.
+        exclude:
+          - os: macos-latest
+            node-version: 24
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
