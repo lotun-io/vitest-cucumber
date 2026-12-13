@@ -211,6 +211,15 @@ const start = async (dir: string, attempts = 3): Promise<DevServer> => {
     }
     await sleep(pollInterval);
   }
+  // Vite's watcher done scanning the project: a case's file written before is never told of.
+  await fetch(seenUrl(current, { ready: "" }), {
+    signal: AbortSignal.timeout(startTimeout),
+  }).catch((error: unknown) => {
+    throw new Error(
+      `storybook dev's watcher didn't get ready:\n${current.output}`,
+      { cause: error },
+    );
+  });
   return current;
 };
 
@@ -249,7 +258,10 @@ const writeFiles = async (
     const name = slash(path.relative(current.dir, file));
     if (name !== "package.json" && !files.has(name)) {
       await rm(file, { force: true });
-      changed.push(name);
+      // A case's file; not what a read left (its log), which the server needn't follow.
+      if (current.files.has(name)) {
+        changed.push(name);
+      }
     }
   }
   for (const [name, text] of files) {
@@ -270,24 +282,37 @@ interface SeenAnswer {
   seen: string[];
 }
 
+/** The preset's route on server `current` (`../../utils/storybookDevSeen.ts`), with `query`. */
+const seenUrl = (current: DevServer, query: Record<string, string>) =>
+  `${current.url}${seenRoute}?${new URLSearchParams(query)}`;
+
+/** The preset's mark before a switch's saves (what it has seen so far). */
+const begin = async (current: DevServer) =>
+  (
+    (await (await fetch(seenUrl(current, { begin: "" }))).json()) as {
+      mark: number;
+    }
+  ).mark;
+
 /**
- * Waits until the server has seen the saves `changed` (written or removed since `since`,
- * `Date.now()`), as it tells by the harness' preset (`../../utils/storybookDevSeen.ts`: both its
- * watchers, then the addon's work), at most `switchTimeout` (the request's signal; the preset then
- * asked what it still waits for). Nothing changed: no wait. Throws, naming what it didn't see.
+ * Waits until the server has handled the saves `changed` (written or removed since `mark`), as it
+ * tells by the harness' preset (`../../utils/storybookDevSeen.ts`: each file as it is now, by
+ * Vite's watcher, Storybook's index, Vite's hot update, then the addon's work), at most
+ * `switchTimeout` (the request's signal; the preset then asked what it still waits for). Nothing
+ * changed: no wait. Throws, naming what it didn't see.
  */
 const caughtUp = async (
   current: DevServer,
-  since: number,
+  mark: number,
   changed: readonly string[],
 ) => {
   if (changed.length === 0) {
     return;
   }
-  const url = `${current.url}${seenRoute}?${new URLSearchParams({
-    since: String(since),
+  const url = seenUrl(current, {
+    after: String(mark),
     files: JSON.stringify(changed),
-  })}`;
+  });
   const seen = await fetch(url, {
     signal: AbortSignal.timeout(switchTimeout),
   }).then(
@@ -383,28 +408,28 @@ export const serveStorybook = async ({
     current = server as DevServer;
     outputFrom = current.output.length;
   }
-  const since = Date.now();
+  const mark = await begin(current);
   const changed = await writeFiles(current, all);
   // Set after a restart: closing the server closes the kept pages.
   openStory = keptOpen === undefined ? undefined : { id: keptOpen };
-  return read(current, outputFrom, since, changed);
+  return read(current, outputFrom, mark, changed);
 };
 
 /**
- * The kept server's stories once it has seen the saves `changed` since `since` (`caughtUp`),
+ * The kept server's stories once it has handled the saves `changed` since `mark` (`caughtUp`),
  * what it printed from `outputFrom`. Throws `IndexFailed` if its index fails.
  */
 const read = async (
   current: DevServer,
   outputFrom: number,
-  since: number,
+  mark: number,
   changed: readonly string[],
 ): Promise<PreviewRun> => {
   let stories;
   let docs;
   let open;
   try {
-    await caughtUp(current, since, changed);
+    await caughtUp(current, mark, changed);
     const index = await indexAnswer(current.url);
     if (!index) {
       throw new Error(
@@ -465,7 +490,7 @@ export const changeServed = async (
   } else {
     files.set(file, text);
   }
-  const since = Date.now();
+  const mark = await begin(current);
   const changed = await writeFiles(current, files);
-  return read(current, outputFrom, since, changed);
+  return read(current, outputFrom, mark, changed);
 };
