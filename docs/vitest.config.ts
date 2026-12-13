@@ -29,7 +29,9 @@ const browser = () => ({
  * The project of `example` (its folder in `./snippets/`) in `mode`: its own `vitest.config.ts` where
  * it has one (a page quotes it), else node and browser mode's with the plugin, its support code
  * `features/**\/*.ts`; story tests' by the Vitest addon (the plugin from the addon,
- * `.storybook/main.ts`). `plugins`: the caller's own, as the root's coverage.
+ * `.storybook/main.ts`). `plugins`: the caller's own, as the root's coverage, for a project with
+ * its own config file alone: one without extends the caller's config (Vitest's default for an
+ * inline project), its plugins too.
  */
 const snippetProject = (
   example: string,
@@ -52,15 +54,12 @@ const snippetProject = (
   }
   if (mode === "storybook") {
     return {
-      plugins: [
-        storybookTest({ configDir: path.join(root, ".storybook") }),
-        ...plugins,
-      ],
+      plugins: [storybookTest({ configDir: path.join(root, ".storybook") })],
       test: { name, browser: browser() },
     };
   }
   return {
-    plugins: [cucumber({ import: ["features/**/*.ts"] }), ...plugins],
+    plugins: [cucumber({ import: ["features/**/*.ts"] })],
     test: {
       name,
       root,
