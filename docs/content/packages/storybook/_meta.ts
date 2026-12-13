@@ -6,4 +6,5 @@ export default {
   tags: "Storybook tags",
   docs: "Features in docs pages",
   api: "API",
+  changelog: "Changelog",
 };

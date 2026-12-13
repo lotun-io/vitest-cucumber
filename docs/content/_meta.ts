@@ -8,5 +8,6 @@ export default {
   reference: { display: "hidden" },
   examples: "Examples",
   community: "Community",
-  changelog: "Changelog",
+  // An old address: each package's changelog is under `/packages/<package>/changelog`. Not listed.
+  changelog: { display: "hidden" },
 };

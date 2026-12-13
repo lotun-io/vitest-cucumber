@@ -13,6 +13,7 @@
 // links transform, set before each run).
 import { cucumber } from "@lotun/vitest-cucumber/config";
 import { playwright } from "@vitest/browser-playwright";
+import { Console } from "node:console";
 import { appendFileSync, existsSync } from "node:fs";
 import {
   mkdir,
@@ -27,7 +28,7 @@ import path from "node:path";
 import { Writable } from "node:stream";
 import { pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
-import type { PluginOption } from "vite";
+import { createLogger, type PluginOption } from "vite";
 import { inject } from "vitest";
 import {
   type BrowserCommand,
@@ -430,7 +431,16 @@ export const startedVitest = async (
   try {
     vitest = await createVitest(
       vitestOptions(mode, dir, config, options),
-      { plugins: pluginsOf(mode, dir, config) },
+      {
+        plugins: pluginsOf(mode, dir, config),
+        // What Vite logs before Vitest's own logger is set, as the config loads (one that fails
+        // to load: "failed to load config from …"), goes to the run's output, as the CLI prints
+        // it, not to this worker's. Vitest replaces it once the config has loaded.
+        customLogger: createLogger("info", {
+          console: new Console(output.stream),
+          allowClearScreen: false,
+        }),
+      },
       { stdout: output.stream, stderr: output.stream },
     );
     await begin(vitest);

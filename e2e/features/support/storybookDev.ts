@@ -270,10 +270,21 @@ const indexedFeatures = (index: StoryIndex) =>
   );
 
 /**
+ * The places a failed index's errors name (`features/steps/broken.ts:4:1`, a line of its own, from
+ * the project's root) that aren't among `files`: a removed file the watcher hasn't told of yet.
+ */
+const strangePlaces = (text: string, files: ReadonlyMap<string, string>) =>
+  [...text.matchAll(/^\s+([^\s()]+):\d+:\d+$/gm)]
+    .map(([, file]) => file ?? "")
+    .filter((file) => !files.has(file));
+
+/**
  * The server's index once it's the case's: read again until two reads give the same text, the
  * first `delay` after the writes, and, if it answers, it lists the case's feature files among its
  * stories (`features`), none other; or, a feature listing none (no scenario), once the same text
- * held `quietTime`. Throws, naming what it last answered, if it doesn't settle in `settleTimeout`.
+ * held `quietTime`. A failed one names only the case's files (macOS' watcher can tell of a removed
+ * file seconds late). Throws, naming what it last answered, if it doesn't settle in
+ * `settleTimeout`.
  */
 const settled = async (
   current: DevServer,
@@ -296,7 +307,10 @@ const settled = async (
     }
     if (answer && same) {
       if (answer.status !== 200) {
-        if (performance.now() - sameSince > quietTime) {
+        if (
+          performance.now() - sameSince > quietTime &&
+          strangePlaces(answer.text, current.files).length === 0
+        ) {
           return answer;
         }
       } else {
