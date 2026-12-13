@@ -1,0 +1,84 @@
+import { Callout } from "nextra/components";
+
+# @lotun/storybook-cucumber
+
+Storybook's addon for Cucumber, built on [`@lotun/vitest-cucumber`](/packages/vitest): a feature
+file is a stories file of its own, each scenario a story that plays its steps, in Storybook's UI,
+in static builds, and as a story test in Vitest. To set it up: [Storybook mode](/modes/storybook).
+
+## Entries
+
+| Import from | What it gives | Where you use it |
+| --- | --- | --- |
+| `@lotun/storybook-cucumber/config` | `cucumber()`, the addon with the plugin's options | `.storybook/main.ts` |
+| `@lotun/storybook-cucumber` | `getCurrentStory()`, the running story's context | Your support code, in the page |
+| `@lotun/storybook-cucumber/blocks` | `<Features />`, a stories file's features on its docs page | Your docs page template |
+
+Your steps and hooks are written with the plugin's functions (`Given`, `defineSupport`, … from
+`@lotun/vitest-cucumber`), as in every mode. Every function of the addon's:
+[API](/packages/storybook/api).
+
+## Requirements
+
+- Node.js 24, or 26 and later.
+- Storybook 11, with its Vitest addon (`@storybook/addon-vitest`), on a
+  [framework that addon supports](#frameworks).
+- `@lotun/vitest-cucumber` of the same version, and Vitest 5.1.2 or later: peer dependencies.
+- `@storybook/addon-docs`, an optional peer: only `/blocks` needs it.
+
+What the addon doesn't do: [Limitations](/guides/limitations#storybook).
+
+### Frameworks
+
+Storybook's Vitest addon runs story tests with Storybook's Vite builder only, and its setup accepts
+these frameworks. The addon supports the same list.
+
+| Framework | Package |
+| --- | --- |
+| React | `@storybook/react-vite` |
+| Next.js | `@storybook/nextjs-vite` |
+| React Native Web | `@storybook/react-native-web-vite` |
+| TanStack React | `@storybook/tanstack-react` |
+| Preact | `@storybook/preact-vite` |
+| Vue 3 | `@storybook/vue3-vite` |
+| Svelte | `@storybook/svelte-vite` |
+| SvelteKit | `@storybook/sveltekit` |
+| Angular | `@storybook/angular-vite` |
+| Web Components | `@storybook/web-components-vite` |
+| HTML | `@storybook/html-vite` |
+| SolidJS | `storybook-solidjs-vite` (community) |
+
+<Callout type="info">
+  **SolidJS**: `vite-plugin-solid` sets Vitest's `environment` to `jsdom` unless you set one, and
+  Vitest stops with "Cannot find dependency 'jsdom'" if it isn't installed, even though story tests
+  run in the browser. Install `jsdom`, or set `test.environment` in the Storybook test project.
+</Callout>
+
+Not supported:
+
+- **Webpack frameworks** (`@storybook/nextjs`, `@storybook/angular`, `@storybook/react-webpack5`,
+  `@storybook/vue3-webpack5`, …): the plugin is a Vite plugin, and the Vitest addon needs Vite too.
+  Next.js and Angular have Vite frameworks: `@storybook/nextjs-vite`, `@storybook/angular-vite`.
+- **Vite frameworks the Vitest addon doesn't accept**, such as the community frameworks for Analog,
+  Astro and Nuxt: scenarios run as the Vitest addon's story tests, so a framework it doesn't support
+  isn't supported here either.
+- **React Native on a device** (`@storybook/react-native`): no Vite, no Vitest addon.
+
+## Versions
+
+- **1.0 is in beta**: install `@lotun/storybook-cucumber@beta`.
+- **One version with the plugin.** The two packages are released together under the same version,
+  and the addon asks for the plugin of its own version: update the two together.
+
+## In this section
+
+- [Configuration](/packages/storybook/configuration): the addon entry, the story tests' project,
+  the preview.
+- [Stories and steps](/packages/storybook/stories-and-steps): how a feature file becomes stories,
+  the Storybook steps and their placeholders, mounting.
+- [Story tests and Storybook's UI](/packages/storybook/story-tests): the two hosts a scenario runs
+  in, filters, what differs between them.
+- [Storybook tags](/packages/storybook/tags): a scenario's Gherkin tags as its story's tags and its
+  test's.
+- [Features in docs pages](/packages/storybook/docs): `<Features />`.
+- [API](/packages/storybook/api).

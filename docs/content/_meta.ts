@@ -3,7 +3,9 @@ export default {
   "getting-started": "Getting started",
   modes: "Modes",
   guides: "Guides",
-  reference: "Reference",
+  packages: "Packages",
+  // The old addresses of the pages now under `/packages/vitest`: kept for links to them, not listed.
+  reference: { display: "hidden" },
   examples: "Examples",
   community: "Community",
   changelog: "Changelog",

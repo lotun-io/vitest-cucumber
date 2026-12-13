@@ -1,3 +1,4 @@
+@cart
 Feature: Pricing
 
   Background:
@@ -11,7 +12,6 @@ Feature: Pricing
 
   Rule: A line costs its price times its quantity
 
-    @smoke
     Scenario: The subtotal
       Then the subtotal is $79.97
 

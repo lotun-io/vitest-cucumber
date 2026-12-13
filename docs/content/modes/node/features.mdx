@@ -2,18 +2,18 @@ import { FileTree } from "nextra/components";
 
 # Writing features
 
-A feature file, and the support code its steps need: a World, hooks, step definitions. All of it is
-`@cucumber/cucumber`'s API: [Support code](/guides/support-code).
+A feature file, and the support code its steps need: a World, hooks, step definitions, written
+with the plugin's functions: [Support code](/guides/support-code).
 
 <FileTree>
   <FileTree.Folder name="features" defaultOpen>
     <FileTree.Folder name="cart" defaultOpen>
       <FileTree.File name="pricing.feature" />
     </FileTree.Folder>
-    <FileTree.Folder name="steps" defaultOpen>
-      <FileTree.File name="cart.ts" />
-    </FileTree.Folder>
     <FileTree.Folder name="support" defaultOpen>
+      <FileTree.Folder name="steps" defaultOpen>
+        <FileTree.File name="cart.ts" />
+      </FileTree.Folder>
       <FileTree.File name="hooks.ts" />
       <FileTree.File name="world.ts" />
     </FileTree.Folder>
@@ -24,10 +24,11 @@ A feature file, and the support code its steps need: a World, hooks, step defini
   <FileTree.File name="vitest.config.ts" />
 </FileTree>
 
-The feature tests a shopping cart, `src/cart.ts`: the code under test, a class with its lines, their
-subtotal, shipping and total ([`example/node`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node) has it all).
+The feature tests a shopping cart, `src/cart.ts`'s `createCart`: the code under test, a cart with
+its lines, their subtotal, shipping and total ([`example/node`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node) has it all).
 
 ```gherkin filename="features/cart/pricing.feature"
+@cart
 Feature: Pricing
 
   Background:
@@ -41,7 +42,6 @@ Feature: Pricing
 
   Rule: A line costs its price times its quantity
 
-    @smoke
     Scenario: The subtotal
       Then the subtotal is $79.97
 
@@ -62,15 +62,32 @@ Feature: Pricing
         |        3 | Free     | $159.95 |
 ```
 
-Each scenario gets a new World, the first argument of its steps and hooks:
+Each scenario gets a new World, the first argument of its steps and hooks. Here it holds the cart,
+and [Vitest's `annotate`](/guides/support-code#vitests-test-context) for the scenario's test:
 
 ```ts filename="features/support/world.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { Cart } from "../../src/cart.ts";
+import { type RunnerTestCase, type TestContext, TestRunner } from "vitest";
+import { createCart } from "../../src/cart.ts";
 
-/** Each scenario's World: its cart. */
+/** The running scenario's Vitest test. */
+const currentTest = (): RunnerTestCase => {
+  const test = TestRunner.getCurrentTest();
+  if (!test) {
+    throw new Error("No Vitest test is running");
+  }
+  return test;
+};
+
+/** Each scenario's World: its cart, and Vitest's `annotate` for its test. */
 export const support = defineSupport({
-  world: () => ({ cart: new Cart() }),
+  world: () => ({
+    cart: createCart(),
+    /** An annotation on the scenario's test: Vitest's `annotate`. */
+    get annotate(): TestContext["annotate"] {
+      return currentTest().context.annotate;
+    },
+  }),
 });
 
 // The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
@@ -83,24 +100,24 @@ declare module "@lotun/vitest-cucumber" {
 
 ```ts filename="features/support/hooks.ts"
 import { After } from "@lotun/vitest-cucumber";
-import { TestRunner } from "vitest";
 
-// After each scenario, its cart as it ended, on its test (a Vitest annotation).
-After(async (world) => {
-  await TestRunner.getCurrentTest()?.context.annotate("the cart as it ended", "cart", {
+// After each cart scenario (`@cart`), its cart as it ended, on its test (a Vitest annotation).
+After({ tags: "@cart" }, async (world) => {
+  await world.annotate("the cart as it ended", "cart", {
     contentType: "application/json",
     body: JSON.stringify(world.cart.lines),
+    bodyEncoding: "utf-8",
   });
 });
 ```
 
-```ts filename="features/steps/cart.ts"
+```ts filename="features/support/steps/cart.ts"
 import { Given, Then, When } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
-import { Cart, formatPrice } from "../../src/cart.ts";
+import { createCart, formatPrice } from "../../../src/cart.ts";
 
 Given("a cart with:", (world, { docString }) => {
-  world.cart = new Cart(JSON.parse(docString ?? "[]"));
+  world.cart = createCart(JSON.parse(docString?.content ?? "[]"));
 });
 
 When("I change the quantity of {string} to {int}", (world, product, quantity) => {
@@ -122,58 +139,23 @@ Then("the total is {}", (world, price) => {
 
 ## Cucumber's own support code
 
-Code written for `@cucumber/cucumber` (its `Given`, hooks and parameter types, a package of steps
-too) runs in node mode with a second plugin next to `cucumber()`:
+Code written for `@cucumber/cucumber` (your steps from before, a package of steps) runs here too,
+next to the plugin's, with `cucumberCompatibility()` in your config: how to set it up and how it
+runs, [Cucumber's own code](/packages/vitest/compatibility). The whole project, Cucumber's steps
+next to the plugin's: [`example/node-cucumber-js`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-cucumber-js).
 
-```ts filename="vitest.config.ts"
-import { cucumber, cucumberCompatibility } from "@lotun/vitest-cucumber/config";
-import { defineConfig } from "vitest/config";
+## Components in jsdom
 
-export default defineConfig({
-  plugins: [
-    cucumber({ import: ["features/support/**/*.ts", "features/steps/**/*.ts"] }),
-    cucumberCompatibility("@cucumber/cucumber"),
-  ],
-});
-```
-
-Cucumber's World and the run's context come from your support code, as the plugin's own do:
-
-```ts filename="features/support/world.ts"
-import { World } from "@cucumber/cucumber";
-import { defineSupport } from "@lotun/vitest-cucumber";
-
-// Cucumber's World takes your own attach, log and link: these do nothing.
-const attachments = { attach: () => undefined, log: () => undefined, link: () => undefined };
-
-export const support = defineSupport({
-  context: ({ parameters }) => ({ parameters }),
-  world: ({ parameters }) => new World({ parameters: structuredClone(parameters), ...attachments }),
-});
-```
-
-- **Every way to `@cucumber/cucumber` gets the plugin's functions**: an `import` in your support
-  code, a `require`, a package of steps in `node_modules`. Cucumber's other exports (`World`,
-  `DataTable`, `Status`, …) and its subpaths (`@cucumber/cucumber/api`) stay Cucumber's own.
-- **Cucumber's functions get the World as `this`**, what `world` returns, and the plugin's own get
-  it as their first argument: one World for both, its definitions run in the order they're written.
-  `BeforeAll` and `AfterAll` get what `context` returns (given `{ parameters }`, the
-  [`worldParameters`](/reference/options#worldparameters) option's); `world` gets it in turn. Without `world`,
-  `this` is `undefined`; Cucumber's `world` and `context` exports are the same values.
-- **A wrong call** (a step without its function, an unknown option) fails with the plugin's message,
-  at the call.
-- **`setWorldConstructor` isn't supported**: make the World with `world`, as above. Cucumber's
-  `World` keeps the `attach`, `log` and `link` you give it: send them to Vitest's annotations, or
-  give it ones that do nothing.
-- **A cucumber step's data table** is Cucumber's own `DataTable`.
-- **Without the plugin**, support code calling `@cucumber/cucumber`'s functions fails with
-  Cucumber's own error ("You're calling functions … on an instance of Cucumber that isn't running").
-- **Node mode only**: Cucumber's own code needs Node.js, so a browser project (Storybook's too) with
-  `cucumberCompatibility()` doesn't start.
+Node mode can also render your components without a browser: set Vitest's `environment` to `jsdom`
+(or `happy-dom`, faster though missing some APIs), render with Testing Library and type and click
+with its `user-event`, unmounting after each scenario in an `After` hook. The whole project, its
+React components and its steps:
+[`example/node-jsdom`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-jsdom).
+To render them in a real page instead, use [browser mode](/modes/browser).
 
 ## Driving a browser with Playwright
 
 Node mode can also drive a page of your app in a browser you launch yourself, with Playwright, from
-the same feature files. The whole project, its page and its steps:
+the same feature files. The whole project, its app served by Vite for the run and its steps:
 [`example/node-playwright`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-playwright).
 To render components in a real page instead, use [browser mode](/modes/browser).

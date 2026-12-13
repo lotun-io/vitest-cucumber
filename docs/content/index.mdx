@@ -2,11 +2,11 @@
 
 Run [Cucumber](https://cucumber.io/) feature files as [Vitest](https://vitest.dev/) tests.
 
-You write Gherkin and step definitions with
-[`@cucumber/cucumber`](https://github.com/cucumber/cucumber-js)'s API, as you would for Cucumber's
-CLI. The plugin turns each feature file into a Vitest test file: every scenario, and every
-row of a Scenario Outline, is a Vitest test. Vitest finds, filters, retries, runs and reports them;
-your steps run with Cucumber's own semantics (step matching, hooks, World, timeouts, statuses).
+You write Gherkin as you would for Cucumber, and your step definitions and hooks with the plugin's
+`Given`, `When`, `Then`, `Before`, … The plugin turns each feature file into a Vitest test file:
+every scenario, and every row of a Scenario Outline, is a Vitest test. Vitest finds, filters,
+retries, runs and reports them; your steps run with Cucumber's own semantics (step matching,
+hooks, statuses), on Cucumber's own packages.
 
 ```gherkin filename="features/cart.feature"
 Feature: Cart
@@ -31,13 +31,13 @@ Feature: Cart
 
 ## Three ways to run
 
-| Mode                                  | Your steps run in            | Use it for                                                     |
-| ------------------------------------- | ---------------------------- | -------------------------------------------------------------- |
-| [Node mode](/modes/node)              | a Vitest worker (Node.js)    | logic, APIs, services, or driving a browser with Playwright    |
-| [Browser mode](/modes/browser)        | a real browser page, with [Vitest's browser mode](https://vitest.dev/guide/browser/) | the same steps in a real page: rendering and clicking in the DOM |
-| [Storybook](/modes/storybook)         | a story's `play` function    | scenarios as Storybook stories, in Vitest and Storybook's UI   |
+| Mode | Your steps run in | Use it for | Example |
+| ---- | ----------------- | ---------- | ------- |
+| [Node mode](/modes/node) | a Vitest worker (Node.js) | logic, APIs, services, components in jsdom, driving a browser with Playwright, or steps written for `@cucumber/cucumber` | [`node`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node), [`node-jsdom`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-jsdom), [`node-playwright`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-playwright), [`node-cucumber-js`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-cucumber-js) |
+| [Browser mode](/modes/browser) | a real browser page, with [Vitest's browser mode](https://vitest.dev/guide/browser/) | the same steps in a real page: rendering and clicking in the DOM | [`browser`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/browser) |
+| [Storybook](/modes/storybook) | a story's `play` function | scenarios as Storybook stories, in Vitest and Storybook's UI | [`storybook`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/storybook) |
 
-All three use the same plugin, the same `@cucumber/cucumber` imports and the same Gherkin.
+All three use the same plugin, the same support code and the same Gherkin.
 
 ## What you get from Vitest
 
@@ -61,15 +61,18 @@ All three use the same plugin, the same `@cucumber/cucumber` imports and the sam
 
 ## What the plugin adds
 
-**[The World in an arrow function](/guides/support-code#world-in-an-arrow-function)**: an arrow
-function whose first parameter is named `world` gets the World as that argument, in steps and
-hooks, typed. Cucumber's `this` works as before.
+**[The World as the first argument](/guides/support-code#the-convention)** of every step and
+hook, typed by what your `defineSupport` registers, instead of Cucumber's `this`.
 
-```ts filename="features/steps/cart.ts"
-When("I remove {string}", (world: Cart, product: string) => {
+```ts filename="features/support/steps/cart.ts"
+// `world` is your World's type, `product` a string: both inferred
+When("I remove {string}", (world, product) => {
   world.lines = world.lines.filter((line) => line.product !== product);
 });
 ```
+
+**[Cucumber's own code](/packages/vitest/compatibility)**: steps written for
+`@cucumber/cucumber`, yours or a package's, run in node mode next to the plugin's.
 
 **[Plain tag names](/guides/running#plain-tag-names)**: a Gherkin tag written `@tag(<name>)` is
 the tag `<name>`.

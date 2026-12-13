@@ -1,0 +1,19 @@
+{
+  // The snippets' projects, as a reader's project would check them (Vite's TypeScript templates:
+  // `moduleDetection`, Vite's client types for `import.meta.env`), and the docs' suite that runs
+  // them (`../vitest.config.ts`, `../utils/`), which the site's own `../tsconfig.json` leaves out.
+  "compilerOptions": {
+    "target": "es2024",
+    "lib": ["es2024", "ESNext.Array", "dom", "dom.iterable"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "types": ["vite/client", "node"]
+  },
+  "include": ["**/*", "**/.storybook/*", "../vitest.config.ts"]
+}

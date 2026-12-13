@@ -1,10 +1,11 @@
 # Troubleshooting
 
-Most errors say what's wrong and what to do: the plugin's own start with `[@lotun/vitest-cucumber]`,
-and an error in your own code points at its line. This page covers the rest: messages from Vitest or
-Storybook that the plugin causes, and problems that print no error. Not here? Ask on
-[Discord](https://discord.gg/dfJUkmEtAP) or in
-[GitHub Discussions](https://github.com/lotun-io/vitest-cucumber/discussions): [Community](/community).
+Most errors say what's wrong and what to do: the plugin's own start with
+`[@lotun/vitest-cucumber]`, and an error in your own code points at its line. This page covers the
+rest: messages from Vitest or Storybook that the plugin causes, and problems that print no error.
+Not here? Ask on [Discord](https://discord.gg/dfJUkmEtAP) or in
+[GitHub Discussions](https://github.com/lotun-io/vitest-cucumber/discussions):
+[Community](/community).
 
 ## Nothing runs
 
@@ -36,36 +37,37 @@ test: { include: ["features/**/*.feature"] },
 
 You can implement missing steps with the snippets below:
 
-Given('an empty cart', () => {
+Given("an empty cart", (world) => {
   // Write code here that turns the phrase above into concrete actions
-  return 'pending';
+  return "pending";
 });
 
-When('I add {string}', (string) => {
+When("I add {string}", (world, string) => {
   // Write code here that turns the phrase above into concrete actions
-  return 'pending';
+  return "pending";
 });
 
-Then('the cart has {int} item', (int) => {
+Then("the cart has {int} item", (world, int) => {
   // Write code here that turns the phrase above into concrete actions
-  return 'pending';
+  return "pending";
 });
 
-Then('the cart has {float} item', (float) => {
+Then("the cart has {float} item", (world, float) => {
   // Write code here that turns the phrase above into concrete actions
-  return 'pending';
+  return "pending";
 });[0m
 ```
 
-No support code was loaded: the [`import`](/reference/options#import) globs match no file (a typo, or
-the step definitions are in another folder), so no step has a definition. Point `import` at your step
-definitions:
+No support code was loaded: the [`import`](/packages/vitest/options#import) globs match no file (a
+typo, or the step definitions are in another folder), so no step has a definition. Point `import`
+at your step definitions:
 
 ```ts filename="vitest.config.ts"
 plugins: [cucumber({ import: ["features/**/*.ts"] })],
 ```
 
-In a Storybook project, `import` is the addon entry's, written from `.storybook` as `stories` is. There a glob that matches no file shows first as the features' link errors
+In a Storybook project, `import` is the addon entry's, written from `.storybook` as `stories` is.
+There a glob that matches no file shows first as the features' link errors
 (`the feature names no stories file`): the Storybook steps are in your support code too.
 
 ```ts filename=".storybook/main.ts"
@@ -103,9 +105,10 @@ test: { passWithNoTests: true },
 A package your steps import was found only while the run was going, so Vite optimized it then and
 reloaded the page. Vite looks for the packages to optimize in the test files before the run, and a
 feature file isn't JavaScript, so it can't see what your support code imports. CommonJS packages
-(React, for one) are the ones it has to optimize. Tests may then fail, be flaky or run twice. Add the
-package to [`optimizeDeps.include`](https://vite.dev/config/dep-optimization-options#optimizedeps-include),
-so it's optimized before the run:
+(React, for one) are the ones it has to optimize. Tests may then fail, be flaky or run twice. Add
+the package to
+[`optimizeDeps.include`](https://vite.dev/config/dep-optimization-options#optimizedeps-include), so
+it's optimized before the run:
 
 ```ts filename="vitest.config.ts"
 optimizeDeps: { include: ["react"] },
@@ -119,7 +122,7 @@ NoStoryMountedError: No component is mounted in your story.
 
 Storybook's error, in its Interactions panel: a scenario plays an unmounted story
 (`{storybook:storyUnmounted}`) and none of its steps mounts it. Call `mount()` in a step:
-[Mounting](/guides/storybook/stories-and-steps#mounting).
+[Mounting](/packages/storybook/stories-and-steps#mounting).
 
 ## A bug in the plugin
 

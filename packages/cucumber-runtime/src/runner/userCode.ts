@@ -49,11 +49,16 @@ const isThenable = (value: unknown): value is PromiseLike<unknown> =>
  * the real failure (the test's error is built from it). Told apart by `failure`.
  */
 export type UserCodeOutcome =
-  | { result: unknown; failure?: undefined }
-  | { error: Error | string; failure: { value: unknown } };
+  { result: unknown; failure?: undefined } | FailedOutcome;
+
+/** A failed `UserCodeOutcome`. */
+export interface FailedOutcome {
+  error: Error | string;
+  failure: { value: unknown };
+}
 
 /** A failure's outcome: `thrown` as its error (`null` and `undefined` cucumber's own text). */
-const failed = (thrown: unknown): UserCodeOutcome => ({
+export const failed = (thrown: unknown): FailedOutcome => ({
   error:
     thrown === undefined || thrown === null
       ? new Error("Promise rejected without a reason")

@@ -147,6 +147,30 @@ BeforeAll((context) => {
     ).toEqual(["steps.ts(6): TS18046", "steps.ts(9): TS18046"]);
   });
 
+  test("`context`'s argument typed by `ContextOptions`: its parameters, the context and World inferred", () => {
+    expect(
+      typeErrors({
+        "package.json": `{ "type": "module" }`,
+        "world.ts": `
+import { type ContextOptions, defineSupport } from "@lotun/vitest-cucumber";
+
+const { BeforeAll, Given } = defineSupport({
+  context: ({ parameters }: ContextOptions<{ baseUrl: string }>) => ({ url: parameters.baseUrl }),
+  world: (context) => ({ url: context.url }),
+});
+
+Given("an apple", (world) => {
+  world.url.startsWith("http");
+  world.port;
+});
+BeforeAll((context) => {
+  context.url.startsWith("http");
+});
+`,
+      }),
+    ).toEqual(["world.ts(11): TS2339"]);
+  });
+
   test("without `context` and `world`: both `undefined`", () => {
     expect(
       typeErrors({

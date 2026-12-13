@@ -5,17 +5,17 @@
 // cucumber-expressions' `CucumberExpressionGenerator`), named by the step's keyword type, in
 // cucumber's default interface (synchronous: the plugin has no snippet options). Its function an
 // arrow function, as the docs write a step, where cucumber's is a `function` (the compatibility
-// kit compares cucumber's as one). In `@lotun/vitest-cucumber`'s syntax (a host's choice), a step
-// as its API calls it: double quotes, the World first, then the expression's arguments, then
-// the step's data table or doc string as `{ dataTable }`, `{ docString }`. Anywhere.
+// kit compares cucumber's as one). A snippet's code is a convention's (`Settings["makeSnippet"]`,
+// the host's choice of one: `RuntimeEnvironment["snippets"]`): cucumber's here, `cucumberSnippet`.
+// Anywhere.
 import type {
   CucumberExpressionGenerator,
   GeneratedExpression,
 } from "@cucumber/cucumber-expressions";
 import type { PickleStep, Suggestion } from "@cucumber/messages";
-import type { Convention } from "../types/supportCode.ts";
+import type { MakeSnippet } from "../types/convention.ts";
 
-const comment =
+export const snippetComment =
   "Write code here that turns the phrase above into concrete actions";
 
 /** The step's function name, by its keyword's type (cucumber's `KeywordType`). */
@@ -23,14 +23,14 @@ const functionNameOf = ({ type }: PickleStep) =>
   type === "Action" ? "When" : type === "Outcome" ? "Then" : "Given";
 
 /** Doubles backslashes and escapes `quote`: the expression in a JavaScript string. */
-const escaped = ({ source }: GeneratedExpression, quote: string) =>
+export const escapedSource = ({ source }: GeneratedExpression, quote: string) =>
   source.replace(/\\/g, "\\\\").replaceAll(quote, `\\${quote}`);
 
 /**
- * A snippet's code (cucumber's `JavaScriptSnippetSyntax.build`, synchronous), its function an arrow
- * function.
+ * Cucumber's snippet's code (its `JavaScriptSnippetSyntax.build`, synchronous), its function an
+ * arrow function.
  */
-const snippetOf = (
+export const cucumberSnippet = (
   functionName: string,
   generatedExpression: GeneratedExpression,
   pickleStep: PickleStep,
@@ -41,34 +41,8 @@ const snippetOf = (
     ...(pickleStep.argument?.docString ? ["docString"] : []),
   ];
   return (
-    `${functionName}('${escaped(generatedExpression, "'")}', (${parameterNames.join(", ")}) => {\n` +
-    `  // ${comment}\n  return 'pending';\n});`
-  );
-};
-
-/**
- * A snippet's code in `@lotun/vitest-cucumber`'s syntax: the World first (an argument named `world`
- * named `world1`), its data table or doc string destructured last.
- */
-const lotunSnippetOf = (
-  functionName: string,
-  generatedExpression: GeneratedExpression,
-  pickleStep: PickleStep,
-) => {
-  const stepData = [
-    ...(pickleStep.argument?.dataTable ? ["dataTable"] : []),
-    ...(pickleStep.argument?.docString ? ["docString"] : []),
-  ];
-  const parameterNames = [
-    "world",
-    ...generatedExpression.parameterNames.map((name) =>
-      name === "world" ? "world1" : name,
-    ),
-    ...(stepData.length > 0 ? [`{ ${stepData.join(", ")} }`] : []),
-  ];
-  return (
-    `${functionName}("${escaped(generatedExpression, '"')}", (${parameterNames.join(", ")}) => {\n` +
-    `  // ${comment}\n  return "pending";\n});`
+    `${functionName}('${escapedSource(generatedExpression, "'")}', (${parameterNames.join(", ")}) => {\n` +
+    `  // ${snippetComment}\n  return 'pending';\n});`
   );
 };
 
@@ -76,24 +50,22 @@ export const makeSuggestion = ({
   newId,
   generator,
   pickleStep,
-  syntax = "@cucumber/cucumber",
+  makeSnippet,
 }: {
   newId: () => string;
   generator: CucumberExpressionGenerator;
   pickleStep: PickleStep;
-  /** The snippets' syntax: cucumber's, or `@lotun/vitest-cucumber`'s. */
-  syntax?: Convention;
+  /** A snippet's code, in a convention's syntax. */
+  makeSnippet: MakeSnippet;
 }): Suggestion => {
   const functionName = functionNameOf(pickleStep);
-  const build =
-    syntax === "@lotun/vitest-cucumber" ? lotunSnippetOf : snippetOf;
   return {
     id: newId(),
     pickleStepId: pickleStep.id,
     snippets: generator
       .generateExpressions(pickleStep.text)
       .map((generated) => ({
-        code: build(functionName, generated, pickleStep),
+        code: makeSnippet(functionName, generated, pickleStep),
         language: "javascript",
       })),
   };

@@ -75,8 +75,8 @@ export const defineTestError = ({ Then }: E2ESupport) => {
       }
     },
   );
-  Then("the test {string} fails with:", (world, name, { docString: text }) => {
-    const expected = `${text ?? ""}`;
+  Then("the test {string} fails with:", (world, name, { docString }) => {
+    const expected = `${docString?.content ?? ""}`;
     check(
       world,
       name,
@@ -86,8 +86,8 @@ export const defineTestError = ({ Then }: E2ESupport) => {
   });
   Then(
     "the test {string} fails with an error matching:",
-    (world, name, { docString: text }) => {
-      const regex = regexOf(text ?? "");
+    (world, name, { docString }) => {
+      const regex = regexOf(docString?.content ?? "");
       check(world, name, `matching ${String(regex)}`, (message) =>
         regex.test(message),
       );

@@ -1,0 +1,93 @@
+# Configuration
+
+Where the addon goes, its options, and the Vitest project its story tests run in. A first setup,
+step by step: [Storybook mode](/modes/storybook).
+
+## The addon entry
+
+`cucumber(options)` from `@lotun/storybook-cucumber/config`, in `.storybook/main.ts`'s `addons`,
+next to Storybook's Vitest addon. Feature files are listed in `stories`, as stories files are:
+
+```ts filename=".storybook/main.ts"
+import { cucumber } from "@lotun/storybook-cucumber/config";
+import type { StorybookConfig } from "@storybook/react-vite";
+
+const config: StorybookConfig = {
+  stories: [
+    "../src/**/*.stories.@(ts|tsx)",
+    "../features/**/*.feature",
+  ],
+  addons: [
+    "@storybook/addon-vitest",
+    cucumber({
+      import: ["../features/**/*.ts"],
+    }),
+  ],
+  framework: "@storybook/react-vite",
+};
+
+export default config;
+```
+
+- **The options are the plugin's** ([Options](/packages/vitest/options)), for Storybook's preview
+  and its story tests alike: the addon has none of its own.
+- **`import` is written from Storybook's config folder**, as `stories` is (`../features/**/*.ts`:
+  `features/` next to `.storybook`), wherever Storybook or Vitest starts.
+- **Inline, or from a file of yours**: the plugin reads no options file, so a module that exports
+  them, imported in `main.ts`, shares them with other projects.
+- **Feature files in `stories`**: a pattern of their own (`"../features/**/*.feature"`), or one
+  next to the stories files (`"../src/**/*.feature"`); `.feature.md` for Markdown ones. A
+  `titlePrefix` goes on both entries:
+  [Feature files become stories](/packages/storybook/stories-and-steps#feature-files-become-stories).
+
+## The story tests' project
+
+Story tests run in the Vitest project of Storybook's Vitest addon (`storybookTest()`), which the
+addon writes as it's installed:
+
+```ts filename="vite.config.ts"
+/// <reference types="vitest/config" />
+import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
+import react from "@vitejs/plugin-react";
+import { playwright } from "@vitest/browser-playwright";
+import path from "node:path";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [react()],
+  test: {
+    projects: [
+      {
+        extends: true,
+        plugins: [
+          storybookTest({ configDir: path.join(import.meta.dirname, ".storybook") }),
+        ],
+        test: {
+          name: "storybook",
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright(),
+            instances: [{ browser: "chromium" }],
+          },
+        },
+      },
+    ],
+  },
+});
+```
+
+- **The Vitest addon's own options** (`storybookTest({ tags })`, …) apply to the scenarios' story
+  tests as to any story's: [Filters](/packages/storybook/story-tests#filters).
+
+Node and browser projects next to it: [Projects and monorepos](/guides/projects).
+
+## The preview
+
+`.storybook/preview.ts(x)` stays yours: a scenario's story gets its decorators, parameters, loaders
+and tags as any story does. A classic preview (a `Preview` object) and CSF factories
+(`definePreview`) both work, and a stories file can be either:
+[Stories files a feature can use](/packages/storybook/stories-and-steps#stories-files-a-feature-can-use).
+
+A scenario's story plays only its steps: the story's own `play`, and the meta's, are left out
+([Feature files become stories](/packages/storybook/stories-and-steps#feature-files-become-stories)).

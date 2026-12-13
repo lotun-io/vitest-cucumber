@@ -4,7 +4,8 @@
 // plugin's feature runtime with the story host (`../story.ts`). The file's `beforeAll` sets up the
 // plugin's worker fixture (the support code, BeforeAll and AfterAll), whose runtime runs each
 // scenario (`runScenario`) in the test whose run its play was made for: that test's abort and skip,
-// and nothing once the test is over (its abort, as Vitest times it out). Browser-safe.
+// each step's code a step of the play's story (`../story.ts`), and nothing once the test is over
+// (its abort, as Vitest times it out). Browser-safe.
 import {
   featureRuntime,
   type Feature,
@@ -46,11 +47,17 @@ export const storyTestsModule = ({
    * calls as it loads: before any of its tests runs.
    */
   let runScenario!: ReturnType<typeof runtimeOf>["runScenario"];
-  // A run's play: its scenario in that run's test, its abort and skip the test's.
+  // A run's play: its scenario in that run's test, its abort and skip the test's, each step's code
+  // a step of the play's story.
   const tests = cucumberTests(vitestModule.test, testStory, (scenario, test) =>
     scenarioPlay(
       scenario,
-      (line) => runScenario(line, { signal: test.signal, skip: test.skip }),
+      (line, _context, aroundStep) =>
+        runScenario(line, {
+          signal: test.signal,
+          skip: test.skip,
+          aroundStep,
+        }),
       test.signal,
     ),
   );

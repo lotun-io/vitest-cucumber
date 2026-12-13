@@ -8,4 +8,6 @@ import { runScenario } from "./runtime.ts";
 
 /** `feature`'s stories' helpers in the preview. */
 export const previewFeature = (feature: Feature) =>
-  createFeature((line, context) => runScenario(feature, line, context));
+  createFeature((line, context, aroundStep) =>
+    runScenario(feature, line, context, aroundStep),
+  );

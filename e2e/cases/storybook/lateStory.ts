@@ -41,7 +41,7 @@ export const Slow = {
 export const Quick = { args: { label: "Quick" } };
 `,
       "features/steps/look.ts": `
-import { story } from "@lotun/storybook-cucumber";
+import { getCurrentStory } from "@lotun/storybook-cucumber";
 import { When } from "../support/api.ts";
 import { log } from "../support/log.ts";
 
@@ -50,7 +50,7 @@ interface Context {
 }
 
 When("I look at it", () => {
-  log(\`looked at \${story<Context>().args.label}\`);
+  log(\`looked at \${getCurrentStory<Context>()!.args.label}\`);
 });
 When("I wait {int} ms", async (_world, time) => {
   log("waiting");

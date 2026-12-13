@@ -1,0 +1,125 @@
+# Options
+
+```ts
+import { cucumber, type CucumberOptions } from "@lotun/vitest-cucumber/config";
+
+cucumber(options: CucumberOptions)
+```
+
+`CucumberOptions` is a subset of Cucumber's
+[configuration](https://github.com/cucumber/cucumber-js/blob/main/docs/configuration.md), with the
+same meaning:
+
+| Option            | Type       | Default | |
+| ----------------- | ---------- | ------- | - |
+| `import`          | `string[]` | required | Support code: globs or folders, relative to the project's root (Storybook: to `.storybook`) |
+| `strict`          | `boolean`  | `true`  | `false`: a pending step skips its scenario instead of failing it |
+| `dryRun`          | `boolean`  | `false` | Match steps without running anything |
+| `backtrace`       | `boolean`  | `false` | Keep Cucumber's and the plugin's frames in errors |
+| `language`        | `string`   | `"en"`  | The default Gherkin language (`# language:` in a file wins) |
+| `worldParameters` | `object`   | `{}`    | The run's `parameters`, which `defineSupport`'s `context` gets; taken through JSON |
+
+## Where the options go
+
+- **Node and browser mode**: `cucumber(options)` from `@lotun/vitest-cucumber/config`, in the
+  project's `plugins`.
+- **Storybook**: `cucumber(options)` from `@lotun/storybook-cucumber/config`, in the `addons` of
+  `.storybook/main.ts`, for Storybook and its story tests alike:
+  [Configuration](/packages/storybook/configuration).
+
+The plugin reads no options file. To keep the options in a file of their own, or share them between
+projects, export them from a module and import it:
+
+```ts filename="cucumber.options.ts"
+import type { CucumberOptions } from "@lotun/vitest-cucumber/config";
+
+export const options = {
+  import: ["features/**/*.ts"],
+} satisfies CucumberOptions;
+```
+
+```ts filename="vitest.config.ts"
+import { options } from "./cucumber.options.ts";
+
+plugins: [cucumber(options)],
+```
+
+A missing or wrong option (no `import`, or one that isn't an array of strings, or a `language`
+Gherkin doesn't have) stops Vitest as it starts, as `cucumber()` is called. In Storybook it stops
+Storybook and its story tests as they start, when they read the addon's options. The options are
+read once: changing them takes a restart.
+
+## import
+
+Your step definitions, hooks, World and parameter types. A folder means every `.ts`, `.mts`, `.cts`,
+`.tsx`, `.js`, `.mjs`, `.cjs` and `.jsx` file in it. Files load once each, in order: each glob's
+matches sorted, globs in your order. To load your World's file first, list it first (a file loads
+once): `["features/support/world.ts", "features/**/*.ts"]`.
+
+It's required: there's no default. With `[]`, or globs matching no file, nothing loads and every
+step is undefined, with snippets.
+
+In `vitest.config.ts` the globs are relative to the project's root. In Storybook's addon entry
+(`.storybook/main.ts`) they're relative to Storybook's config folder, as `stories` is:
+`["../features/**/*.ts"]` for `features/` next to `.storybook`.
+
+## strict
+
+With `strict: false`, a scenario with a pending step is a skipped test, its note
+`pending step: When …`, and doesn't fail the run.
+
+## dryRun
+
+Every scenario is a skipped test and no step or hook runs, and nothing fails the run. An undefined
+or ambiguous step is its test's note (`undefined step: …`, `ambiguous step: …`): a quick way to
+check every step is defined.
+
+## backtrace
+
+Errors hide frames from Cucumber and the plugin. `backtrace: true` keeps every frame.
+
+## worldParameters
+
+The run's parameters: `defineSupport`'s `context` gets them as `{ parameters }`, and makes the
+run's context of them, which each scenario's `world` gets in turn. They're taken through JSON, as
+Cucumber takes them: a value JSON can't hold doesn't reach your code as it was written.
+[World parameters](/guides/support-code#world-parameters).
+
+## Cucumber's options
+
+Every option of Cucumber's configuration, and what to use here:
+
+| Cucumber option | | Use |
+| --- | :-: | --- |
+| `import` | ✅ | |
+| `strict` | ✅ | |
+| `dryRun` | ✅ | |
+| `backtrace` | ✅ | |
+| `language` | ✅ | |
+| `worldParameters` | ✅ | |
+| `paths` | 🔀 | `test.include`, and files on the command line |
+| `tags` | 🔀 | `--tagsFilter` |
+| `name` | 🔀 | `-t` / `--testNamePattern` |
+| `retry`, `retryTagFilter` | 🔀 | `test.retry`, and `retry` in `test.tags` |
+| `parallel` | 🔀 | `test.maxWorkers` |
+| `failFast` | 🔀 | `--bail` |
+| `order` | 🔀 | `test.sequence.shuffle` (`--sequence.shuffle`) |
+| `shard` | 🔀 | `--shard`, which splits by feature file |
+| `format`, `formatOptions` | 🔀 | `test.reporters` |
+| `require` | 🔀 | the plugin's [`import`](#import) |
+| `requireModule`, `loader` | 🔀 | not needed: Vite transforms TypeScript |
+| `forceExit` | 🔀 | not needed: Vitest ends the run itself |
+| `workerOptions` | 🔀 | `test.execArgv`: Node's flags for each worker, such as `--max-old-space-size=2048` (with the default `forks` pool) |
+| `plugin`, `pluginOptions` | ❌ | |
+| `publish` | ❌ | |
+
+- ✅ **Supported**, with Cucumber's meaning.
+- 🔀 **Not supported, use Vitest's alternative.**
+- ❌ **Not supported.**
+
+An option that isn't supported is ignored, and so are Cucumber's configuration files (`cucumber.js`,
+`cucumber.mjs`, …) and profiles: configure per environment in your Vitest config instead.
+
+## Exports
+
+The package's exports: [API](/packages/vitest/api).

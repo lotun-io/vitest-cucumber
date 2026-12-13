@@ -2,9 +2,11 @@
 // host adds its own to the top error, `@lotun/vitest-cucumber`'s `src/worker/errors/shownError.ts`),
 // marked as the runtime's (`runtimeErrorKind`: a host tells them from the user's own errors, which
 // pass the same way). Two kinds:
-// - the user's mistake (`userError`): its sentence (what's wrong, then what to do), its frames the
-//   user's call's (its recorded stack, `callError`: a host shows the call's code), none without
-//   one; a reason someone else wrote (cucumber's, a parser's) its `cause`;
+// - the user's mistake (`runtimeUserError`): its sentence (what's wrong, then what to do), its
+//   frames the user's call's (its recorded stack, `callError`: a host shows the call's code), none
+//   without one; a reason someone else wrote (cucumber's, a parser's) its `cause`. A convention's
+//   reader throws it for a wrong call, a host's too (exported): the builder gives it the call's
+//   frames (`../runner/supportCode.ts`);
 // - a bug of the runtime's (`RuntimeError`): its sentence, its own stack (where it broke).
 // Only the top error is marked. Anywhere.
 
@@ -63,7 +65,7 @@ const callError = (message: string, stack = "", cause?: unknown) => {
  * The user's mistake: `message`, its frames the call's recorded `stack` (`callError`), none
  * without one; `cause` a reason someone else wrote.
  */
-export const userError = (
+export const runtimeUserError = (
   message: string,
   { stack, cause }: { stack?: string; cause?: unknown } = {},
 ) => marked(callError(message, stack, cause), "user");

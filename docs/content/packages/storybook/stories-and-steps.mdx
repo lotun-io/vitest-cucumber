@@ -1,0 +1,145 @@
+# Stories and steps
+
+How a feature file becomes stories. A first feature, step by step:
+[Writing features](/modes/storybook/features).
+
+## Feature files become stories
+
+List your feature files in Storybook's
+[`stories`](/packages/storybook/configuration#the-addon-entry), as you list stories files:
+`"../features/**/*.feature"` (`.feature.md` for Markdown ones). Each feature names the stories file
+it runs on, and each scenario its story:
+
+```gherkin filename="features/cart/pricing.feature"
+Feature: Pricing
+
+  Background:
+    Given the stories of "src/components/Cart.stories.tsx"
+
+  Scenario: The subtotal
+    Given the "WithItems" story
+    Then the subtotal is $79.97
+```
+
+## Storybook steps
+
+The steps that link a feature to its stories are your own, worded as you like, with one of the
+plugin's placeholders. Their code does nothing: the plugin reads them before anything runs.
+
+```ts filename="features/support/steps/stories.ts"
+import { Given } from "@lotun/vitest-cucumber";
+
+Given("the stories of {storybook:storiesFile}", () => {});
+Given("the {storybook:story} story", () => {});
+Given("the unmounted {storybook:storyUnmounted} story", () => {});
+```
+
+| Placeholder | Its value | Links |
+| --- | --- | --- |
+| `{storybook:storiesFile}` | a path, from the project's root or `./` from the feature | the feature to that stories file |
+| `{storybook:story}` | an export name, or `"default"` for the meta | the scenario to that story, rendered before its steps |
+| `{storybook:storyUnmounted}` | an export name, or `"default"` for the meta | the scenario to that story, for a step to mount ([Mounting](#mounting)) |
+
+- **Quote the value** in the feature (`Given the "WithItems" story`), as cucumber's `{string}`.
+- **The stories file step goes in the Background**, once; **one story step per scenario**, in the
+  scenario or in the Background for all of them.
+- **Write the expression as a plain string**, as the first argument of `Given`, `When` or `Then`, in
+  a file the `import` option lists, one placeholder in it: the plugin finds it without running your
+  code.
+
+A link the plugin can't make (no stories file step, a story the file doesn't have, …) fails the
+feature, its error saying what to fix.
+
+**Node and browser projects running the same features** don't know the placeholders. Give them the
+same wording with `{string}`, in a file only their `import` globs load:
+
+```ts filename="features/steps-vitest/stories.ts"
+import { Given } from "@lotun/vitest-cucumber";
+
+Given("the stories of {string}", () => {});
+Given("the {string} story", () => {});
+```
+
+## A scenario's story
+
+- **It renders the story it names**, with its `args`, `render`, `decorators`, `parameters` and the
+  meta's, the scenario as its `play`. `"default"` is the meta itself, not a story named `Default`.
+- **It's listed under the stories file's title, then the feature**: `Shop/Cart/Feature: Pricing`,
+  then the scenario's name. Give each scenario of a feature its own name (an Outline's rows a
+  `<placeholder>` in its name).
+- **Its tags** are the story's and the scenario's Gherkin tags:
+  [Storybook tags](/packages/storybook/tags). Scenarios stay out of autodocs pages.
+
+With a `titlePrefix` on your stories files' entry, give the feature files' entry the same one, so
+each feature is listed under its stories file:
+
+```ts filename=".storybook/main.ts"
+stories: [
+  { directory: "../src", files: "**/*.stories.@(ts|tsx)", titlePrefix: "App" },
+  { directory: "../features", files: "**/*.feature", titlePrefix: "App" },
+],
+```
+
+## Mounting
+
+A scenario's story is rendered before its steps, as Storybook renders a story before its `play`. On
+an unmounted story, a step of yours mounts it, after any setup:
+
+```gherkin
+Scenario: An error from the API
+  Given the unmounted "ThePage" story
+  And the API answers with an error
+  When I mount the story
+  Then I see the error message
+```
+
+```ts filename="features/support/steps/stories.ts"
+import { When } from "@lotun/vitest-cucumber";
+
+When("I mount the story", async (world) => {
+  await world.story.mount();
+});
+```
+
+The plugin never mounts it for you: a story still unmounted at the end fails in Storybook's UI
+(`NoStoryMountedError`).
+
+### With args of the scenario's own
+
+A mounting step can take args as JSON, spread over the story's own (a `fn()` spy stays the
+story's: JSON can't write one):
+
+```gherkin
+Scenario: A cart with lines of its own
+  Given the unmounted "Empty" story
+  When I mount the story with the args:
+    """json
+    { "lines": [{ "product": "Linen shirt", "price": 49, "quantity": 2 }] }
+    """
+  Then the cart has 2 items
+```
+
+```ts filename="features/support/steps/stories.ts"
+import { When } from "@lotun/vitest-cucumber";
+import { createElement } from "react";
+
+When("I mount the story with the args:", async (world, { docString }) => {
+  const { mount, component, args } = world.story;
+  if (!component) {
+    throw new Error("The story has no component to mount");
+  }
+  await mount(createElement(component, { ...args, ...JSON.parse(docString?.content ?? "{}") }));
+});
+```
+
+## Steps for stories
+
+Steps reach the running story's context through a getter on your World, reading
+`getCurrentStory()` ([Writing features](/modes/storybook/features#steps-for-stories) has the code).
+Import `expect`, `fn` and `userEvent` from `storybook/test`, not from Vitest: the same steps run in
+Storybook's UI, where there is no Vitest.
+
+## Stories files a feature can use
+
+CSF 3 or CSF factories, in JavaScript or TypeScript. Svelte, Vue and MDX stories files aren't:
+[Limitations](/guides/limitations#storybook).

@@ -305,4 +305,24 @@ export default defineConfig(
       ],
     },
   },
+  {
+    // `@lotun/cucumber-runtime`: any JavaScript environment (a Vitest worker, a page, Storybook's
+    // preview), so no Node.js. Its tests and the compatibility kit (`cck/`) run in Node.
+    files: ["packages/cucumber-runtime/src/**/*.ts"],
+    ignores: ["packages/cucumber-runtime/src/**/__tests__/**"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["node:*"],
+              allowTypeImports: true,
+              message: "Runs in any JavaScript environment: no Node.js.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

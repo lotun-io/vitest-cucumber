@@ -43,8 +43,8 @@ export const defineFileError = ({ Then }: E2ESupport) => {
       );
     }
   };
-  Then("the file {string} fails with:", (world, file, { docString: text }) => {
-    const expected = `${text ?? ""}`;
+  Then("the file {string} fails with:", (world, file, { docString }) => {
+    const expected = `${docString?.content ?? ""}`;
     check(
       world,
       file,
@@ -54,8 +54,8 @@ export const defineFileError = ({ Then }: E2ESupport) => {
   });
   Then(
     "the file {string} fails with an error matching:",
-    (world, file, { docString: text }) => {
-      const regex = regexOf(text ?? "");
+    (world, file, { docString }) => {
+      const regex = regexOf(docString?.content ?? "");
       check(world, file, `matching ${String(regex)}`, (message) =>
         regex.test(message),
       );

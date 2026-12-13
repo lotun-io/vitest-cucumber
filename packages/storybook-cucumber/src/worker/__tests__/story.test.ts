@@ -1,6 +1,9 @@
+import type {
+  Around,
+  StepInfo,
+} from "@lotun/vitest-cucumber/internal/platform";
 import { expect, test, vi } from "vitest";
 import {
-  aroundStep as around,
   currentStory,
   failedStep,
   runStory,
@@ -8,14 +11,17 @@ import {
   storyNote,
 } from "../story.ts";
 
-/** What `body` gives, run by the page's runner as a story with `context` plays. */
+/**
+ * What `body` gives, run by the page's runner as a story with `context` plays, given the play's
+ * `aroundStep` (`around`).
+ */
 const inStory = async <T>(
   context: StoryContextLike,
-  body: () => Promise<T>,
+  body: (around: Around<StepInfo>) => Promise<T>,
 ): Promise<T> => {
   let result: { value: T } | undefined;
-  await runStory(context, async () => {
-    result = { value: await body() };
+  await runStory(context, async (around) => {
+    result = { value: await body(around) };
   });
   if (!result) {
     throw new Error("the scenario didn't run");
@@ -23,40 +29,36 @@ const inStory = async <T>(
   return result.value;
 };
 
+/** What the runtime tells `aroundStep` of a step: its text (all `aroundStep` reads). */
+const info = (text: string) => ({ text }) as StepInfo;
+
+/** The runtime's `run` of a step's code that passed. */
+const passing = () => vi.fn(() => Promise.resolve());
+/** The runtime's `run` of a step's code that failed with `value` (rejected with it as it is). */
+const failingWith = (value: unknown) => vi.fn(() => Promise.reject(value));
+
 const failure = new Error("boom");
-const failed = { error: failure, failure: { value: failure } };
-const passed = { result: "done", failure: undefined };
 
-test("no story running: a step's code runs as it is, its outcome given back, a failed one too", async () => {
-  expect(await around("Given a step", () => Promise.resolve(passed))).toBe(
-    passed,
-  );
-  expect(await around("Given a step", () => Promise.resolve(failed))).toBe(
-    failed,
-  );
+test("a story whose context has no `step`: a step's code runs as it is, its failure rejected", async () => {
+  await expect(
+    inStory({}, (around) => around(info("Given a step"), passing())),
+  ).resolves.toBeUndefined();
+  await expect(
+    inStory({}, (around) => around(info("Given a step"), failingWith(failure))),
+  ).rejects.toBe(failure);
 });
 
-test("a story whose context has no `step`: the same", async () => {
-  expect(
-    await inStory({}, () =>
-      around("Given a step", () => Promise.resolve(failed)),
-    ),
-  ).toBe(failed);
-});
-
-test("a step of the running story: Storybook's `step` gets the Gherkin step's label and runs the code inside it; the outcome is kept outside it (Storybook's gives nothing back)", async () => {
+test("a step of the running story: Storybook's `step` gets the Gherkin step's text and runs the code inside it", async () => {
   const step = vi.fn(async (_label: string, play: () => Promise<void>) => {
     await play();
   });
-  expect(
-    await inStory({ step }, () =>
-      around("Given a step", () => Promise.resolve(passed)),
-    ),
-  ).toBe(passed);
+  const run = passing();
+  await inStory({ step }, (around) => around(info("Given a step"), run));
   expect(step).toHaveBeenCalledExactlyOnceWith(
     "Given a step",
     expect.any(Function),
   );
+  expect(run).toHaveBeenCalledTimes(1);
 });
 
 /** What `code` throws (a real chai `AssertionError`, from Vitest's `expect`). */
@@ -123,19 +125,18 @@ const ownOf = (each: object) => ({
   keys: Reflect.ownKeys(each),
 });
 
-test("its code failed with an AssertionError: the story's step gets a copy, which Storybook reads as the error (its name, message, stack, values and a nested call's `callId`, non-enumerable), no cause; the outcome is still the runtime's, not thrown", async () => {
+test("its code failed with an AssertionError: the story's step gets a copy, which Storybook reads as the error (its name, message, stack, values and a nested call's `callId`, non-enumerable), no cause; the around resolves (the runtime keeps the code's failure)", async () => {
   const seen: Seen[] = [];
   const assertion = thrownBy(() => {
     expect(new Set([1])).toEqual(new Set([2]));
   });
   Object.defineProperty(assertion, "callId", { value: "story--1-toEqual" });
   assertion.cause = new Error("why");
-  const failedAssertion = { failure: { value: assertion } };
-  expect(
-    await inStory({ step: instrumentedStep(seen) }, () =>
-      around("Then the sets are equal", () => Promise.resolve(failedAssertion)),
+  await expect(
+    inStory({ step: instrumentedStep(seen) }, (around) =>
+      around(info("Then the sets are equal"), failingWith(assertion)),
     ),
-  ).toBe(failedAssertion);
+  ).resolves.toBeUndefined();
   expect(seen).toHaveLength(1);
   const [copy] = seen;
   expect(copy?.error).not.toBe(assertion);
@@ -167,10 +168,8 @@ test("whatever Storybook's step writes is on the copy: the error and its causes 
     diff: "- 3\n+ 2",
   });
   const [errorBefore, causeBefore] = [ownOf(assertion), ownOf(cause)];
-  await inStory({ step: instrumentedStep(seen) }, () =>
-    around("Then it adds up", () =>
-      Promise.resolve({ failure: { value: assertion } }),
-    ),
+  await inStory({ step: instrumentedStep(seen) }, (around) =>
+    around(info("Then it adds up"), failingWith(assertion)),
   );
   expect(seen).toHaveLength(1);
   expect(ownOf(assertion)).toEqual(errorBefore);
@@ -182,16 +181,14 @@ test("whatever Storybook's step writes is on the copy: the error and its causes 
 test("its code failed with another error: the story's step gets the error itself (Storybook only reads it; a copy could break it, a `DOMException`'s getters work only on the error)", async () => {
   const seen: Seen[] = [];
   const aborted = new DOMException("the fetch was aborted", "AbortError");
-  await inStory({ step: instrumentedStep(seen) }, () =>
-    around("When it loads", () =>
-      Promise.resolve({ failure: { value: aborted } }),
-    ),
+  await inStory({ step: instrumentedStep(seen) }, (around) =>
+    around(info("When it loads"), failingWith(aborted)),
   );
   expect(seen).toHaveLength(1);
   expect(seen[0]?.error).toBe(aborted);
 });
 
-test("its code threw what isn't an error: the story's step gets the error the plugin shows (the step's text, the value its cause), the outcome still the value", async () => {
+test("its code threw what isn't an error: the story's step gets the error the plugin shows (the step's text, the value its cause)", async () => {
   const thrown: unknown[] = [];
   const step = async (_label: string, play: () => Promise<void>) => {
     try {
@@ -201,12 +198,9 @@ test("its code threw what isn't an error: the story's step gets the error the pl
       throw error;
     }
   };
-  const failedWith = { error: "boom", failure: { value: "boom" } };
-  expect(
-    await inStory({ step }, () =>
-      around("When it throws a string", () => Promise.resolve(failedWith)),
-    ),
-  ).toBe(failedWith);
+  await inStory({ step }, (around) =>
+    around(info("When it throws a string"), failingWith("boom")),
+  );
   expect(thrown).toHaveLength(1);
   expect(thrown[0]).toBeInstanceOf(Error);
   expect(thrown[0]).toMatchObject({
@@ -215,22 +209,26 @@ test("its code threw what isn't an error: the story's step gets the error the pl
   });
 });
 
-test("Storybook's `step` failing before the code ran: its own error thrown, there's no outcome to give", async () => {
-  const code = vi.fn(() => Promise.resolve(passed));
+test("Storybook's `step` failing before the code ran: its own error thrown (the step's failure), the code never run", async () => {
+  const code = passing();
   const step = () => Promise.reject(new Error("no step for you"));
   await expect(
-    inStory({ step }, () => around("Given a step", code)),
+    inStory({ step }, (around) => around(info("Given a step"), code)),
   ).rejects.toThrow("no step for you");
   expect(code).not.toHaveBeenCalled();
 });
 
-test("once the story ended, nothing is a step of it", async () => {
+test("once the story ended, nothing is a step of it: its play's around runs the code as it is", async () => {
   const step = vi.fn(async (_label: string, play: () => Promise<void>) => {
     await play();
   });
-  await inStory({ step }, () => Promise.resolve());
-  await around("Given a step", () => Promise.resolve(passed));
+  const around = await inStory({ step }, (playAround) =>
+    Promise.resolve(playAround),
+  );
+  const run = passing();
+  await around(info("Given a step"), run);
   expect(step).not.toHaveBeenCalled();
+  expect(run).toHaveBeenCalledTimes(1);
 });
 
 test("a failed step of the running story: Storybook's `step` gets its label and its error (a failure outside the scenario's steps: BeforeAll's), an AssertionError as a copy, the error untouched; no story running: nothing", async () => {
@@ -330,12 +328,12 @@ test("a play superseded as it waits in the step debugger (an HMR update re-rende
       await play();
     },
   };
-  const run = async () => {
+  const run = async (around: Around<StepInfo>) => {
     const story = currentStory() === first ? "first" : "second";
     for (const label of ["Given a step", "Then another"]) {
-      await around(label, () => {
+      await around(info(label), () => {
         runs.push(`${story}: ${label}`);
-        return Promise.resolve(passed);
+        return Promise.resolve();
       });
     }
     await storyNote("a note");
@@ -357,14 +355,12 @@ test("a play superseded as it waits in the step debugger (an HMR update re-rende
   expect(steps).toEqual(["Given a step", "Then another", "a note"]);
 });
 
-test("a play superseded as its step's code runs: the code's own run awaited, not run again", async () => {
+test("a play superseded as its step's code runs: the code not run again (the runtime waits for it)", async () => {
   let end: () => void = () => undefined;
   const code = vi.fn(
     () =>
-      new Promise<typeof passed>((resolve) => {
-        end = () => {
-          resolve(passed);
-        };
+      new Promise<void>((resolve) => {
+        end = resolve;
       }),
   );
   const first: StoryContextLike = {
@@ -372,9 +368,9 @@ test("a play superseded as its step's code runs: the code's own run awaited, not
       await play();
     },
   };
-  const run = async () => {
+  const run = async (around: Around<StepInfo>) => {
     if (currentStory() === first) {
-      expect(await around("Given a step", code)).toBe(passed);
+      await around(info("Given a step"), code);
     }
   };
   const playingFirst = runStory(first, run);

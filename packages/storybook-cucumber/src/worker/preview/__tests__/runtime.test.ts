@@ -124,8 +124,8 @@ const previewOf = (define?: (support: Support) => void) => {
       ...more,
     };
     let thrown: unknown;
-    await runStory(context, () =>
-      runtime.runScenario(feature, line, context),
+    await runStory(context, (aroundStep) =>
+      runtime.runScenario(feature, line, context, aroundStep),
     ).catch((error: unknown) => {
       thrown = error;
     });

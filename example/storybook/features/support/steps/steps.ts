@@ -16,5 +16,5 @@ When("I mount the story with the args:", async (world, { docString }) => {
   if (!component) {
     throw new Error("The story has no component to mount");
   }
-  await mount(createElement(component, { ...args, ...JSON.parse(docString ?? "{}") }));
+  await mount(createElement(component, { ...args, ...JSON.parse(docString?.content ?? "{}") }));
 });

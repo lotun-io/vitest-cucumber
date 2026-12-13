@@ -63,7 +63,10 @@
   "scripts": {
     "build": "tsdown",
     "prepack": "pnpm build",
-    "lint": "tsc -p ."
+    "lint": "pnpm lint:tsc && pnpm lint:prettier",
+    "lint:tsc": "tsc --noEmit",
+    "lint:prettier": "prettier --check . --ignore-path ../../.gitignore --ignore-path ../../.prettierignore",
+    "format": "prettier --write . --ignore-path ../../.gitignore --ignore-path ../../.prettierignore"
   },
   "peerDependencies": {
     "@lotun/vitest-cucumber": "workspace:*",

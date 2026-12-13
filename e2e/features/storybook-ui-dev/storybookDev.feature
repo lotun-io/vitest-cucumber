@@ -8,7 +8,7 @@ Feature: Storybook dev
   Background:
     Given the file "features/steps/steps.ts":
       """ts
-      import { story } from "@lotun/storybook-cucumber";
+      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
       import { Then } from "../support/api.ts";
       
@@ -18,7 +18,7 @@ Feature: Storybook dev
       }
       
       Then("the button says {string}", async (_world, label) => {
-        await expect(story<Context>().canvasElement.textContent).toBe(label);
+        await expect(getCurrentStory<Context>()!.canvasElement.textContent).toBe(label);
       });
       """
     And the file "src/Button.ts":
@@ -138,14 +138,14 @@ Feature: Storybook dev
       """
     And the file "features/steps/expected.ts":
       """ts
-      import { story } from "@lotun/storybook-cucumber";
+      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
       import { expectedLabel } from "../expected.ts";
       import { Then } from "../support/api.ts";
       
       Then("the button says what's expected", async () => {
         await expect(
-          story<{ canvasElement: HTMLElement }>().canvasElement.textContent,
+          getCurrentStory<{ canvasElement: HTMLElement }>()!.canvasElement.textContent,
         ).toBe(expectedLabel);
       });
       """
@@ -341,14 +341,14 @@ Feature: Storybook dev
       """
     And the file "features/steps/expected.ts":
       """ts
-      import { story } from "@lotun/storybook-cucumber";
+      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
       import { expectedLabel } from "../expected.ts";
       import { Then } from "../support/api.ts";
       
       Then("the button says what's expected", async () => {
         await expect(
-          story<{ canvasElement: HTMLElement }>().canvasElement.textContent,
+          getCurrentStory<{ canvasElement: HTMLElement }>()!.canvasElement.textContent,
         ).toBe(expectedLabel);
       });
       """
@@ -375,14 +375,14 @@ Feature: Storybook dev
       """
     When I save the file "features/steps/expected.ts":
       """ts
-      import { story } from "@lotun/storybook-cucumber";
+      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
       import { expectedLabel } from "../expected.ts";
       import { Then } from "../support/api.ts";
       
       Then("the button says what's expected", async () => {
         await expect(
-          story<{ canvasElement: HTMLElement }>().canvasElement.textContent,
+          getCurrentStory<{ canvasElement: HTMLElement }>()!.canvasElement.textContent,
         ).toBe(expectedLabel);
       });
       

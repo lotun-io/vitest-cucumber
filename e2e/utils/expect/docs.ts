@@ -70,14 +70,14 @@ export const defineDocs = ({ Then }: E2ESupport) => {
   };
   Then(
     "its docs page {string} shows, under {string}:",
-    (world, id, heading, { docString: text }) => {
-      check(world, id, (text ?? "").split(between), heading);
+    (world, id, heading, { docString }) => {
+      check(world, id, (docString?.content ?? "").split(between), heading);
     },
   );
   Then(
     "its docs page {string} shows, without a heading:",
-    (world, id, { docString: text }) => {
-      check(world, id, (text ?? "").split(between));
+    (world, id, { docString }) => {
+      check(world, id, (docString?.content ?? "").split(between));
     },
   );
   Then("its docs page {string} shows no features", (world, id) => {

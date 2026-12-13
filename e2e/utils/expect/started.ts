@@ -13,8 +13,8 @@ export const startError = (error: string): Check<"vitest"> => ({
 export const defineStarted = ({ Then }: E2ESupport) => {
   Then(
     "Vitest fails to start with:",
-    ({ startError: actual }, { docString: text }) => {
-      const expected = text ?? "";
+    ({ startError: actual }, { docString }) => {
+      const expected = docString?.content ?? "";
       if (actual === undefined) {
         throw new Error(
           `Vitest started; expected it to fail with:\n${expected}`,

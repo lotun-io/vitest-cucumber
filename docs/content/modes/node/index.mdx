@@ -15,17 +15,17 @@ with Testing Library. For a real browser, with its layout and CSS, use
 <Tabs items={["pnpm", "npm", "yarn"]}>
   <Tabs.Tab>
     ```bash
-    pnpm add -D @lotun/vitest-cucumber@beta @cucumber/cucumber vitest
+    pnpm add -D @lotun/vitest-cucumber@beta vitest
     ```
   </Tabs.Tab>
   <Tabs.Tab>
     ```bash
-    npm install -D @lotun/vitest-cucumber@beta @cucumber/cucumber vitest
+    npm install -D @lotun/vitest-cucumber@beta vitest
     ```
   </Tabs.Tab>
   <Tabs.Tab>
     ```bash
-    yarn add -D @lotun/vitest-cucumber@beta @cucumber/cucumber vitest
+    yarn add -D @lotun/vitest-cucumber@beta vitest
     ```
   </Tabs.Tab>
 </Tabs>
@@ -33,7 +33,7 @@ with Testing Library. For a real browser, with its layout and CSS, use
 ## Configure
 
 ```ts filename="vitest.config.ts"
-import { cucumber } from "@lotun/vitest-cucumber";
+import { cucumber } from "@lotun/vitest-cucumber/config";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
@@ -44,13 +44,14 @@ export default defineConfig({
 });
 ```
 
-Both are required: `test.include` lists your feature files, [`import`](/reference/options#import)
-your support code. Support files load in order: each glob's matches sorted, globs in your order, so
-put your World and hooks first if your steps depend on them.
+Both are required: `test.include` lists your feature files,
+[`import`](/packages/vitest/options#import) your support code. Support files load in order: each
+glob's matches sorted, globs in your order, so put your World and hooks first if your steps depend
+on them.
 
 ### TypeScript
 
-Your support code imports its own TypeScript files by their `.ts` path, as the steps on these pages
+Your support code imports its own TypeScript files by their `.ts` path, as the files on these pages
 do (`../../src/cart.ts`): Vitest loads them either way, but TypeScript refuses it without
 `allowImportingTsExtensions` (with `noEmit`):
 
@@ -68,6 +69,7 @@ do (`../../src/cart.ts`): Vitest loads them either way, but TypeScript refuses i
 - [Writing features](/modes/node/features): a feature, its World, hooks and steps.
 - [Running](/modes/node/running): the run, filters, and what's specific to node mode.
 
-Full example: [`example/node`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node),
-and with Playwright:
-[`example/node-playwright`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-playwright).
+Full examples: [`example/node`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node), components in jsdom
+([`example/node-jsdom`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-jsdom)), a browser driven with Playwright
+([`example/node-playwright`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-playwright)) and Cucumber's own code
+([`example/node-cucumber-js`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-cucumber-js)): [Examples](/examples).

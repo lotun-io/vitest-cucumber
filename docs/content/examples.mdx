@@ -6,18 +6,26 @@ import { storybookUrl } from "../components/storybook-url";
 Each example is a project of its own in the repository's
 [`example/`](https://github.com/lotun-io/vitest-cucumber/tree/main/example) folder.
 
-Every example tests the same small shopping cart: lines of a product, a price and a quantity, a
-quantity changed or a line removed, a subtotal, shipping ($5.00, free from $100) and a total. Its
-feature files are in `features/` at the project's root, the same Gherkin where the modes allow:
-node's, browser's and node-playwright's `features/cart/` are the same files, Storybook's have its
-Storybook steps too.
+Every example tests the same small shop: a cart (lines of a product, a price and a quantity, a
+quantity changed or a line removed, a subtotal, shipping ($5.00, free from $100) and a total) and
+its payment (by card, the card checked as it's typed, or with PayPal). Their feature files are the
+same in each, in `features/cart/` and `features/payment/`; Storybook's add its Storybook steps, and
+a checkout. `node` and `node-cucumber-js` call the shop's rules as modules (`src/cart.ts`,
+`src/payment.ts`); the others render the same [Chakra UI](https://chakra-ui.com) components
+(`src/components/`).
 
-| Example | Its cart | Shows |
-| ------- | -------- | ----- |
-| [`example/node`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node) | a module (`src/cart.ts`), and a card payment's rules (`src/payment.ts`) | Node mode: a custom World holding the cart, steps and a hook taking it as `world`, a Background, Rules, Outlines, data tables, a JSON attachment |
-| [`example/browser`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/browser) | DOM code rendered into the page (`src/cart.ts`) | Browser mode: steps on Vitest's `page` and `expect.element`, taking only their arguments |
-| [`example/node-playwright`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-playwright) | a static page (`app/cart.html`), its lines from the address | Node mode driving a browser with Playwright: the run's `context` launches it (`AfterAll` closes it), each scenario's `world` opens a page in it, `After` attaches a failed scenario's screenshot |
-| [`example/storybook`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/storybook) | a cart and a card payment on [Chakra UI](https://chakra-ui.com) | Storybook: scenarios as stories, `fn()` spies, an unmounted story mounted with args of a scenario's own, the features on each stories file's docs page |
+| Mode | Your steps run in | Use it for | Example |
+| ---- | ----------------- | ---------- | ------- |
+| [Node mode](/modes/node) | a Vitest worker (Node.js) | logic, APIs, services | [`node`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node) |
+| [Node mode](/modes/node) | a Vitest worker, in [jsdom](https://github.com/jsdom/jsdom)'s document | components, without a browser | [`node-jsdom`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-jsdom) |
+| [Node mode](/modes/node) | a Vitest worker, driving a browser with [Playwright](https://playwright.dev) | end-to-end tests of a served app | [`node-playwright`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-playwright) |
+| [Node mode](/modes/node) | a Vitest worker (Node.js) | [steps written for `@cucumber/cucumber`](/packages/vitest/compatibility) | [`node-cucumber-js`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-cucumber-js) |
+| [Browser mode](/modes/browser) | a real browser page, with [Vitest's browser mode](https://vitest.dev/guide/browser/) | the same steps in a real page: rendering and clicking in the DOM | [`browser`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/browser) |
+| [Storybook](/modes/storybook) | a story's `play` function | scenarios as Storybook stories, in Vitest and Storybook's UI | [`storybook`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/storybook) |
+
+`node-jsdom`'s environment is one of [Vitest's](https://vitest.dev/guide/environment): `happy-dom`
+works the same way (a faster browser-like environment, though missing some APIs), and so does
+`edge-runtime`.
 
 The Storybook example is published with these docs, built with this version of the plugin:
 <Link href={storybookUrl}>open its Storybook</Link>.

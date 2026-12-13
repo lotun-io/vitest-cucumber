@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { RuntimeError, runtimeErrorKind, userError } from "../errors.ts";
+import { RuntimeError, runtimeErrorKind, runtimeUserError } from "../errors.ts";
 
 const recorded =
   "Error\n    at features/steps.ts:7:1\n    at features/index.ts:2:1";
@@ -16,7 +16,7 @@ test("a bug: its sentence alone, its own stack, marked internal", () => {
 
 test("the user's mistake at a call: its frames the call's recorded stack under its own first line, its cause, marked user", () => {
   const cause = new Error("why");
-  const error = userError("Given can't be defined", {
+  const error = runtimeUserError("Given can't be defined", {
     stack: recorded,
     cause,
   });
@@ -30,17 +30,17 @@ test("the user's mistake at a call: its frames the call's recorded stack under i
 
 test("a call's stack in Firefox or Safari (no header): its frames as they are", () => {
   const stack = "@http://localhost:63315/features/steps.ts:7:1";
-  expect(userError("refused", { stack }).stack).toBe(stack);
+  expect(runtimeUserError("refused", { stack }).stack).toBe(stack);
 });
 
 test("without a call's stack: no frames, no cause", () => {
-  const error = userError("the support code can't be built");
+  const error = runtimeUserError("the support code can't be built");
   expect(error.stack).toBe("");
   expect("cause" in error).toBe(false);
 });
 
 test("the mark: not enumerable, nothing of anyone else's", () => {
-  const error = userError("refused");
+  const error = runtimeUserError("refused");
   expect(Object.keys(error)).toEqual([]);
   expect(runtimeErrorKind(new Error("the user's"))).toBeUndefined();
   expect(runtimeErrorKind("a value")).toBeUndefined();

@@ -5,11 +5,13 @@
 // story's (a story's play runs them again: their run kept); the AfterAll hooks once after them (at
 // the `beforeAll`'s cleanup: a later story runs BeforeAll again). Each scenario's run aborted by
 // its story's `abortSignal` (the story torn down, remounted, or hot updated while it plays): the
-// running step fails at once, the After hooks still run. Its failures thrown as they are (several in
+// running step fails at once, the After hooks still run; each step's code a step of the story
+// (its play's `aroundStep`, `../story.ts`: the Interactions panel). Its failures thrown as they are (several in
 // one AggregateError), Storybook's log of them in the scenario's console group, what no engine's
 // console shows logged with it (`./consoleGroups.ts`); a skipped scenario passes, its skip a note
 // (a story can't be skipped). The preview only.
 import {
+  type Around,
   type Failure,
   type Feature,
   type LoadedRuntime,
@@ -17,6 +19,7 @@ import {
   type Locate,
   outcomeOf,
   pluginError,
+  type StepInfo,
 } from "@lotun/vitest-cucumber/internal/platform";
 import { packageName } from "../../utils/packageName.ts";
 import { failedStep, type StoryContextLike, storyNote } from "../story.ts";
@@ -108,11 +111,15 @@ export const previewRuntime = ({ support, locate }: PreviewSource) => {
     }
   };
 
-  /** Runs `feature`'s scenario, or example, at Gherkin `line` in its story (`context`). */
+  /**
+   * Runs `feature`'s scenario, or example, at Gherkin `line` in its story (`context`), each step's
+   * code inside its play's `aroundStep`.
+   */
   const runScenario = async (
     feature: Feature,
     line: number,
     context: StoryContextLike,
+    aroundStep: Around<StepInfo>,
   ) => {
     const { cwd, uri, gherkin } = feature;
     const pickle = gherkin.pickles.find(
@@ -139,8 +146,10 @@ export const previewRuntime = ({ support, locate }: PreviewSource) => {
       await failedStep("BeforeAll", error);
       throw groupedFailure(error, label, context);
     });
+    // Each step's code a step of the story (the Interactions panel).
     const run = await runtime.runScenario(gherkin.document, pickle, {
       ...(context.abortSignal && { signal: context.abortSignal }),
+      aroundStep,
     });
     const outcome = outcomeOf(run, {
       root: cwd.replace(/\/$/, ""),

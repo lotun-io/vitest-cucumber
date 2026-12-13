@@ -33,24 +33,21 @@ const failedIndexOf = ({ indexError: answer, preview }: World) => {
 };
 
 export const defineIndexFailed = ({ Then }: E2ESupport) => {
-  Then("storybook dev's index fails with:", (world, { docString: text }) => {
+  Then("storybook dev's index fails with:", (world, { docString }) => {
     const { answer, flatAnswer } = failedIndexOf(world);
-    if (!flatAnswer.includes(flat(text ?? ""))) {
+    if (!flatAnswer.includes(flat(docString?.content ?? ""))) {
       throw new Error(
-        `storybook dev's index doesn't have:\n${text ?? ""}\n\nits answer:\n${answer}`,
+        `storybook dev's index doesn't have:\n${docString?.content ?? ""}\n\nits answer:\n${answer}`,
       );
     }
   });
-  Then(
-    "storybook dev's index fails matching:",
-    (world, { docString: text }) => {
-      const { answer, flatAnswer } = failedIndexOf(world);
-      const regex = regexOf(text ?? "");
-      if (!regex.test(flatAnswer)) {
-        throw new Error(
-          `storybook dev's index doesn't match ${String(regex)}\n\nits answer:\n${answer}`,
-        );
-      }
-    },
-  );
+  Then("storybook dev's index fails matching:", (world, { docString }) => {
+    const { answer, flatAnswer } = failedIndexOf(world);
+    const regex = regexOf(docString?.content ?? "");
+    if (!regex.test(flatAnswer)) {
+      throw new Error(
+        `storybook dev's index doesn't match ${String(regex)}\n\nits answer:\n${answer}`,
+      );
+    }
+  });
 };

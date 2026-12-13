@@ -4,6 +4,7 @@
 import { TestStepResultStatus } from "@cucumber/messages";
 
 export { DataTable } from "@lotun/cucumber-runtime";
+export type { DocString } from "@lotun/cucumber-runtime";
 export {
   After,
   AfterAll,
@@ -21,6 +22,7 @@ export {
 export const Status = TestStepResultStatus;
 
 export type {
+  ContextOptions,
   Outcome,
   ParameterTypeDefinition,
   ParameterTypes,

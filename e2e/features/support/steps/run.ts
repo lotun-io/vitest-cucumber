@@ -56,13 +56,13 @@ Before(async (world, { gherkinDocument, pickle }) => {
 });
 
 Given("the file {string}:", (world, file, { docString }) => {
-  world.files[file] = fileTextOf(docString);
+  world.files[file] = fileTextOf(docString?.content);
 });
 
 Given(
   "the file {string}, added once Vitest is running:",
   (world, file, { docString }) => {
-    world.added[file] = fileTextOf(docString);
+    world.added[file] = fileTextOf(docString?.content);
   },
 );
 
@@ -137,21 +137,21 @@ const change = async (world: World, file: string, text: string | undefined) => {
 };
 
 When("I save the file {string}:", (world, file, { docString }) =>
-  change(world, file, fileTextOf(docString)),
+  change(world, file, fileTextOf(docString?.content)),
 );
 
 // An edit during a run: the first save's run running a test, the second save; the run after it.
 When(
   "I save the file {string}, its run not waited for:",
   async (_world, file, { docString }) => {
-    await startChangeWatched(file, fileTextOf(docString));
+    await startChangeWatched(file, fileTextOf(docString?.content));
   },
 );
 
 When(
   "I save the file {string} while that run runs:",
   async (world, file, { docString }) => {
-    world.run = await changeWhileRunning(file, fileTextOf(docString));
+    world.run = await changeWhileRunning(file, fileTextOf(docString?.content));
   },
 );
 

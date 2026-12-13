@@ -30,7 +30,7 @@ Feature: The timeoutRetried config
       """
     And the file "features/steps/steps.ts":
       """ts
-      import { story } from "@lotun/storybook-cucumber";
+      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
       import { Then } from "../support/api.ts";
       
@@ -40,7 +40,7 @@ Feature: The timeoutRetried config
       }
       
       Then("the button says {string}", async (_world, label) => {
-        await expect(story<Context>().canvasElement.textContent).toBe(label);
+        await expect(getCurrentStory<Context>()!.canvasElement.textContent).toBe(label);
       });
       """
     And the file "src/Button.ts":
@@ -93,7 +93,7 @@ Feature: The timeoutRetried config
       """
     And the file "features/steps/look.ts":
       """ts
-      import { story } from "@lotun/storybook-cucumber";
+      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { When } from "../support/api.ts";
       import { log } from "../support/log.ts";
       
@@ -102,7 +102,7 @@ Feature: The timeoutRetried config
       }
       
       When("I look at it", () => {
-        log(`looked at ${story<Context>().args.label}`);
+        log(`looked at ${getCurrentStory<Context>()!.args.label}`);
       });
       When("I wait {int} ms", async (_world, time) => {
         log("waiting");

@@ -109,13 +109,13 @@ export const defineOpenStory = ({ Then }: E2ESupport) => {
       );
     }
   };
-  Then("the open story {string} shows:", (world, id, { docString: text }) => {
-    check(world, id, false, text);
+  Then("the open story {string} shows:", (world, id, { docString }) => {
+    check(world, id, false, docString?.content);
   });
   Then(
     "the open story {string}, loaded again, shows:",
-    (world, id, { docString: text }) => {
-      check(world, id, true, text);
+    (world, id, { docString }) => {
+      check(world, id, true, docString?.content);
     },
   );
 };

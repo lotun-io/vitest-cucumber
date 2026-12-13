@@ -9,10 +9,10 @@ Run [Cucumber](https://cucumber.io/) feature files as [Vitest](https://vitest.de
 ## Install
 
 ```bash
-npm install -D @lotun/vitest-cucumber@beta @cucumber/cucumber vitest
+npm install -D @lotun/vitest-cucumber@beta vitest
 ```
 
-> Requires Node.js 24, or 26 and later, Vitest 5 and [`@cucumber/cucumber`](https://github.com/cucumber/cucumber-js) 13.
+> Requires Node.js 24, or 26 and later, and Vitest 5.1.2 or later.
 
 ## Modes
 
@@ -22,26 +22,34 @@ npm install -D @lotun/vitest-cucumber@beta @cucumber/cucumber vitest
 
 ## Features
 
-- [Uses the official `@cucumber/cucumber` package](https://lotun-io.github.io/vitest-cucumber/guides/support-code#what-works): your steps, hooks and World import from it, with Cucumber's API unchanged
-- [The World as an arrow function's first argument](https://lotun-io.github.io/vitest-cucumber/guides/support-code#world-in-an-arrow-function): name it `world`, in steps and hooks, typed (`When("I remove {string}", (world: Cart, product: string) => …)`)
+- [Typed support code](https://lotun-io.github.io/vitest-cucumber/guides/support-code): `Given`, `When`, `Then`, hooks and `defineSupport` from `@lotun/vitest-cucumber`, the World every step's and hook's first argument, typed from what your project registers (`When("I remove {string}", (world, product) => …)`)
+- [Code written for `@cucumber/cucumber` runs too](https://lotun-io.github.io/vitest-cucumber/packages/vitest/compatibility), in node mode, with `cucumberCompatibility("@cucumber/cucumber")`
 - [Plain tag names](https://lotun-io.github.io/vitest-cucumber/guides/running#plain-tag-names): `@tag(slow)` is Vitest's and Storybook's tag `slow`, and in Storybook `@tag(!dev)` keeps a scenario out of the sidebar
 - [Every scenario, and every row of a Scenario Outline, is a Vitest test](https://lotun-io.github.io/vitest-cucumber/guides/running#how-scenarios-become-tests)
-- [Scenarios as Storybook stories](https://lotun-io.github.io/vitest-cucumber/modes/storybook): played in Vitest, in Storybook's UI and in static builds, with [a stories file's features on its docs page](https://lotun-io.github.io/vitest-cucumber/guides/storybook/docs)
+- [Scenarios as Storybook stories](https://lotun-io.github.io/vitest-cucumber/modes/storybook): played in Vitest, in Storybook's UI and in static builds, with [a stories file's features on its docs page](https://lotun-io.github.io/vitest-cucumber/packages/storybook/docs)
 - [Cucumber runs inside the browser page](https://lotun-io.github.io/vitest-cucumber/modes/browser): your steps, hooks and World in Chromium, Firefox or WebKit, with Vitest's browser mode
 - [Run one scenario by its Gherkin line, by tag or by name](https://lotun-io.github.io/vitest-cucumber/guides/running#filtering)
-- [Failures at the step's line in the feature file](https://lotun-io.github.io/vitest-cucumber/guides/results#a-failing-step), and [Cucumber's snippets for undefined steps](https://lotun-io.github.io/vitest-cucumber/guides/results#undefined-pending-and-ambiguous-steps)
+- [Failures at the step's line in the feature file](https://lotun-io.github.io/vitest-cucumber/guides/results#a-failing-step), and [snippets for undefined steps](https://lotun-io.github.io/vitest-cucumber/guides/results#undefined-pending-and-ambiguous-steps)
 - Vitest's [watch mode](https://lotun-io.github.io/vitest-cucumber/guides/running#watch-mode), [parallel runs](https://lotun-io.github.io/vitest-cucumber/guides/running#parallel-runs), [retries](https://lotun-io.github.io/vitest-cucumber/guides/running#retries), [coverage](https://lotun-io.github.io/vitest-cucumber/guides/running#coverage) and reporters
 
 ## Example
 
 ```ts
 // vitest.config.ts
-import { cucumber } from "@lotun/vitest-cucumber";
+import { cucumber } from "@lotun/vitest-cucumber/config";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  plugins: [cucumber({ import: ["features/**/*.ts"] })],
-  test: { include: ["features/**/*.feature"] },
+  plugins: [
+    cucumber({
+      // Your step definitions, hooks and World
+      import: ["features/**/*.ts"],
+    }),
+  ],
+  test: {
+    // Your feature files
+    include: ["features/**/*.feature"],
+  },
 });
 ```
 
@@ -62,31 +70,38 @@ Feature: Cart
 ```
 
 ```ts
-// features/support/steps/cart.ts
-import {
-  Given,
-  setWorldConstructor,
-  Then,
-  When,
-  World,
-} from "@cucumber/cucumber";
-import { expect } from "vitest";
+// features/support/world.ts
+import { defineSupport } from "@lotun/vitest-cucumber";
 
-class Cart extends World {
-  lines: { product: string; price: number; quantity: number }[] = [];
-}
+type Line = { product: string; price: number; quantity: number };
 
-setWorldConstructor(Cart);
-
-Given("a cart with:", (world: Cart, lines: string) => {
-  world.lines = JSON.parse(lines);
+/** Each scenario's World: its cart's lines. */
+export const support = defineSupport({
+  world: () => ({ lines: [] as Line[] }),
 });
 
-When("I remove {string}", (world: Cart, product: string) => {
+// The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
+declare module "@lotun/vitest-cucumber" {
+  interface Register {
+    support: typeof support;
+  }
+}
+```
+
+```ts
+// features/support/steps/cart.ts
+import { Given, Then, When } from "@lotun/vitest-cucumber";
+import { expect } from "vitest";
+
+Given("a cart with:", (world, { docString }) => {
+  world.lines = JSON.parse(docString?.content ?? "[]");
+});
+
+When("I remove {string}", (world, product) => {
   world.lines = world.lines.filter((line) => line.product !== product);
 });
 
-Then("the cart has {int} item(s)", (world: Cart, count: number) => {
+Then("the cart has {int} item(s)", (world, count) => {
   const items = world.lines.reduce((sum, line) => sum + line.quantity, 0);
   expect(items).toBe(count);
 });

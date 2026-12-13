@@ -434,9 +434,9 @@ Feature: Support code
       """
 
     Examples:
-      | call                                        | error                                                                                             |
-      | Given("a step", 42);                        | Given's second argument should be its options (an object) or its code (a function)                |
-      | BeforeAll({ on: "COORDINATOR" }, () => {}); | BeforeAll({ on: "COORDINATOR" }) isn't supported, use Vitest's globalSetup for once-per-run setup |
+      | call                                        | error                                                                              |
+      | Given("a step", 42);                        | Given's second argument should be its options (an object) or its code (a function) |
+      | BeforeAll({ on: "COORDINATOR" }, () => {}); | BeforeAll({ on: "COORDINATOR" }) isn't supported                                   |
 
   Scenario: an expression cucumber refuses is its definition's error, its feature file's, at the call, cucumber's error its cause without cucumber's frames
     Given the file "features/support/api.ts":
@@ -530,7 +530,7 @@ Feature: Support code
       | TEST       | STATE  |
       | Root > One | passed |
 
-  Scenario: a step's last argument is its { dataTable, docString }, each undefined when it has none
+  Scenario: a step's last argument is its { dataTable, docString }, each undefined when it has none; a doc string's text and media type
     Given the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
@@ -555,7 +555,12 @@ Feature: Support code
       });
       Given("a note:", (_world, { dataTable, docString }) => {
         expect(dataTable).toBeUndefined();
-        expect(docString).toBe("Deliver\nby noon");
+        expect(docString?.content).toBe("Deliver\nby noon");
+        expect(docString?.mediaType).toBeUndefined();
+      });
+      Given("the lines:", (_world, { docString }) => {
+        expect(docString?.mediaType).toBe("json");
+        expect(JSON.parse(docString?.content ?? "")).toEqual([{ name: "apple" }]);
       });
       Given("nothing more", (_world, data) => {
         expect(data).toEqual({ dataTable: undefined, docString: undefined });
@@ -578,6 +583,12 @@ Feature: Support code
             by noon
             """
       
+        Scenario: A media type
+          Given the lines:
+            """json
+            [{ "name": "apple" }]
+            """
+      
         Scenario: Neither
           Given nothing more
       ```
@@ -586,6 +597,7 @@ Feature: Support code
       | TEST                | STATE  |
       | Data > A table      | passed |
       | Data > A doc string | passed |
+      | Data > A media type | passed |
       | Data > Neither      | passed |
 
   Scenario: a step package: its parameter types spread into the project's, its steps defined by the project's functions, each usable in the other's steps

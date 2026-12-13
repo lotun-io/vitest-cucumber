@@ -1,0 +1,71 @@
+# Limitations
+
+What the plugin and the Storybook addon don't do, or do differently from Cucumber's own runner. An
+unsupported call fails where it's made, with the plugin's error saying what to use instead; an
+unsupported option is ignored.
+
+## Every mode
+
+### Not supported
+
+| What | What happens | Use instead |
+| --- | --- | --- |
+| Hooks once per whole run (Cucumber's `BeforeAll`/`AfterAll` with `on: "COORDINATOR"`) | The plugin's `BeforeAll`/`AfterAll` run once per worker; Cucumber's with `on: "COORDINATOR"` fails where it's defined: `BeforeAll({ on: "COORDINATOR" }) isn't supported` | Vitest's [`globalSetup`](https://vitest.dev/config/globalsetup) |
+| Cucumber's `setDefaultTimeout`, `setWorldConstructor` and `setParallelCanAssign` | Calling one fails, its error naming what to use | Vitest's `testTimeout` and `hookTimeout`, `defineSupport`'s `world`; Vitest decides which worker runs which feature file. The plugin's own API has none of them: they reach a run only through [Cucumber's own code](/packages/vitest/compatibility) |
+| Cucumber's formatters, plugins and publishing | The options are ignored | Vitest's [reporters](https://vitest.dev/guide/reporters) |
+| Cucumber's configuration files and profiles | They aren't read | Your Vitest config: [Options](/packages/vitest/options#cucumbers-options) |
+| Concurrent scenarios | A worker runs its scenarios one at a time, whatever `concurrent` says | Feature files run in parallel across workers |
+
+### Different from Cucumber's CLI
+
+- **`test.include` and `import` have no defaults**: set both.
+- **`BeforeAll`/`AfterAll` run per worker**, so per feature file unless `isolate: false`:
+  [BeforeAll and AfterAll](/guides/support-code#beforeall-and-afterall).
+- **Timeouts** are Vitest's: `testTimeout` for a scenario as a whole, `hookTimeout` for `BeforeAll`
+  and `AfterAll`. A step or hook has a limit of its own only with its `timeout` option, where `0`
+  is no limit: [Timeouts](/guides/support-code#timeouts).
+- **Retries** are Vitest's: a scenario retried runs again from its start, as another attempt of
+  its test: [Retries](/guides/running#retries).
+- **A feature file with no scenarios** fails (`No test found in suite`), as a test file without
+  tests does.
+- **A hook's `result` is a copy**: writing to it doesn't change a scenario's outcome, which
+  Cucumber doesn't support either
+  ([cucumber-js#1724](https://github.com/cucumber/cucumber-js/issues/1724)).
+
+## Node mode
+
+With `isolate: false`, a failing `AfterAll` hook's error is lost and doesn't fail the run: Vitest
+5.1 drops an error thrown while a worker shuts down
+([vitest-dev/vitest#11763](https://github.com/vitest-dev/vitest/issues/11763)). With Vitest's
+default `isolate: true`, it's reported as usual.
+
+## Browser mode
+
+A page has no `@cucumber/cucumber`: write the support code with the plugin's API.
+[Cucumber's own code](/packages/vitest/compatibility)
+(`cucumberCompatibility()`) runs in node mode only, and a browser project fails with an error
+saying so. The same holds for Storybook's story tests, which run in a browser.
+
+## Storybook
+
+- **Storybook 11, on a framework its Vitest addon supports**:
+  [Requirements](/packages/storybook#requirements).
+- **A feature names one stories file**, in its Background, and **each scenario its story**:
+  [Storybook steps](/packages/storybook/stories-and-steps#storybook-steps).
+- **A stories file is CSF 3 or CSF factories, in JavaScript or TypeScript**, read without running
+  it: a story's `tags` and the meta's `title` and `tags` are written as literals.
+- **Not `.stories.svelte`, `.stories.vue` or MDX**: Svelte and Vue stories files are JavaScript only
+  once their addon compiles them, MDX files have no stories. Write the feature's stories file as
+  `X.stories.ts` with your Svelte or Vue component as `component`.
+- **With CSF factories, a scenario runs on a story**: a factory story's own tests (`Story.test(…)`)
+  are left out, and a scenario on the meta (its `"default"` story) needs a story in the file, the
+  meta reached through one.
+- **A stories file that no pattern of Storybook's `stories` matches** needs a `title` written in its
+  meta: its features are listed under its title.
+- **No `vitest` in Storybook's preview**: a support file that imports it fails to load in
+  `storybook dev` and static builds. Import it only while Vitest runs:
+  [In a Storybook project](/guides/support-code#in-a-storybook-project).
+
+## File names
+
+A feature file's name can't contain `?`: Vite reads it as a query.

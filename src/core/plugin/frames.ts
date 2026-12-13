@@ -1,9 +1,9 @@
 // A test's error printed without the frames below the user's code, as cucumber's
 // `filterStacktraces` does (unless `backtrace`). Internal frames are the plugin's (`src/`, `dist/`),
-// its runtime's (`@lotun/cucumber-runtime`: from the workspace while developed; once published,
-// bundled into `dist/`, its source maps naming `packages/cucumber-runtime/src/` in the plugin's
-// folder) and the cucumber packages the runtime runs on, which call the user's code
-// (`@cucumber/core`; `@cucumber/cucumber-expressions`: a parameter type's transformer). An error
+// its runtime's (`@lotun/cucumber-runtime`, the plugin's dependency: its workspace folder while
+// developed) and the cucumber packages the runtime runs on, which call the user's code
+// (`@cucumber/core`; `@cucumber/cucumber-expressions`: a parameter type's transformer), each as
+// the runtime resolves it (the plugin has no `@cucumber/core` of its own). An error
 // whose first frame is internal (the runtime's timeout, a bug of the plugin's) is kept whole. A
 // feature file's frame below the first is the feature module's own code (its support files'
 // import: a feature file has no code of the user's, its one frame a step's line, put first:
@@ -16,16 +16,24 @@ import { slash } from "../../utils/slash.ts";
 import { isFeatureFile } from "../utils/featureFile.ts";
 import { ownRoot } from "../utils/ownModule.ts";
 
-const require = createRequire(import.meta.url);
-
-/** The folder of the package `name`, if it's installed. */
-const packageFolder = (name: string) => {
+/** The folder of the package `name` as the module `from` resolves it, if it's installed. */
+const packageFolder = (name: string, from: string = import.meta.url) => {
   try {
-    return path.dirname(require.resolve(`${name}/package.json`));
+    return path.dirname(createRequire(from).resolve(`${name}/package.json`));
   } catch {
     return undefined;
   }
 };
+
+const runtimeFolder = packageFolder("@lotun/cucumber-runtime");
+
+/** The cucumber packages the runtime runs on, each as the runtime resolves it. */
+const runtimePackages =
+  runtimeFolder === undefined
+    ? []
+    : ["@cucumber/core", "@cucumber/cucumber-expressions"].map((name) =>
+        packageFolder(name, path.join(runtimeFolder, "package.json")),
+      );
 
 /** A folder as `pluginFolders` has it: with `/`, ending with one. */
 const folderPrefix = (folder: string) => `${slash(folder).replace(/\/$/, "")}/`;
@@ -34,13 +42,8 @@ const folderPrefix = (folder: string) => `${slash(folder).replace(/\/$/, "")}/`;
 const pluginFolders = [
   path.join(ownRoot, "src"),
   path.join(ownRoot, "dist"),
-  // The bundled runtime's sources, as its source maps name them.
-  path.join(ownRoot, "packages/cucumber-runtime"),
-  ...[
-    "@lotun/cucumber-runtime",
-    "@cucumber/core",
-    "@cucumber/cucumber-expressions",
-  ].map(packageFolder),
+  runtimeFolder,
+  ...runtimePackages,
 ]
   .filter((folder) => folder !== undefined)
   .map((folder) => folderPrefix(folder));

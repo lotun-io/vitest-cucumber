@@ -372,11 +372,11 @@ Feature: The compatible config
       """
 
     Examples:
-      | call                                              | error                                                                                             |
-      | setDefaultTimeout(1000);                          | setDefaultTimeout isn't supported, set Vitest's testTimeout and hookTimeout instead               |
-      | setParallelCanAssign(() => true);                 | setParallelCanAssign isn't supported, Vitest decides which worker runs each feature file          |
-      | BeforeAll({ on: "COORDINATOR" }, function () {}); | BeforeAll({ on: "COORDINATOR" }) isn't supported, use Vitest's globalSetup for once-per-run setup |
-      | setWorldConstructor(class Cart {});               | setWorldConstructor isn't supported, make the World with defineSupport's world function instead   |
+      | call                                              | error                                                                                           |
+      | setDefaultTimeout(1000);                          | setDefaultTimeout isn't supported, set Vitest's testTimeout and hookTimeout instead             |
+      | setParallelCanAssign(() => true);                 | setParallelCanAssign isn't supported, Vitest decides which worker runs each feature file        |
+      | BeforeAll({ on: "COORDINATOR" }, function () {}); | BeforeAll({ on: "COORDINATOR" }) isn't supported                                                |
+      | setWorldConstructor(class Cart {});               | setWorldConstructor isn't supported, make the World with defineSupport's world function instead |
 
   Scenario: compatibility: cucumber's BeforeAll and AfterAll: defineSupport's context as `this`, the plugin's hooks' too, its parameters the world parameters, which a BeforeAll's update reaches the scenarios' World with
     Given the file "features/support/log.ts":

@@ -1,12 +1,14 @@
 // Cucumber's validation of a definition's arguments (13.3.0's
 // `lib/support_code_library_builder/validate_arguments.ts`): its checks, in its order, for each kind
-// of definition; the messages are the runtime's (what's wrong, then what to do: its caller throws
-// it as the call's error, `./supportCode.ts`). Its options check refuses `null` too: cucumber's
-// `typeof options === "object"` lets it by and its next check reads `options.timeout`, a bare
-// TypeError (`Given("x", null, fn)`, `Before(null, fn)`); cucumber's types take an object or a
-// function. One check is the plugin's own: a BeforeAll or AfterAll hook's
-// `on` is `"WORKER"` (Vitest's workers run them; a `"COORDINATOR"` hook, once per run, has no
-// coordinator to run it). Anywhere.
+// of definition; the messages are the runtime's (what's wrong, then what to do), each thrown as the
+// user's error (`runtimeUserError`: `./supportCode.ts` gives it the call's frames). Its options
+// check refuses `null` too: cucumber's `typeof options === "object"` lets it by and its next check
+// reads `options.timeout`, a bare TypeError (`Given("x", null, fn)`, `Before(null, fn)`);
+// cucumber's types take an object or a function. One check is the runtime's own: a BeforeAll or
+// AfterAll hook's `on` is `"WORKER"` or `"COORDINATOR"`, cucumber's targets (cucumber reads any
+// other value as neither). Whether a run takes a `"COORDINATOR"` one is the run's setting
+// (`Settings["coordinator"]`, `./supportCode.ts`). Anywhere.
+import { runtimeUserError } from "../utils/errors.ts";
 
 type Args = {
   code?: unknown;
@@ -47,20 +49,21 @@ const tagsValidation: Validation = {
     `${method}'s tags option should be a tag expression (a string)`,
 };
 
-/** The plugin's: a test run hook runs in each worker (cucumber's default, `on` left out, too). */
-const onWorkerValidation: Validation = {
-  predicate: ({ options }) => options?.on == null || options.on === "WORKER",
-  message: (method, { options }) =>
-    options?.on === "COORDINATOR"
-      ? `${method}({ on: "COORDINATOR" }) isn't supported, use Vitest's globalSetup for once-per-run setup`
-      : `${method}'s on option can only be "WORKER"`,
+/** The runtime's: a test run hook's target is one of cucumber's (`on` left out, `"WORKER"`). */
+const onValidation: Validation = {
+  predicate: ({ options }) =>
+    options?.on == null ||
+    options.on === "WORKER" ||
+    options.on === "COORDINATOR",
+  message: (method) =>
+    `${method}'s on option should be "WORKER" or "COORDINATOR"`,
 };
 
 const validations = {
   defineTestRunHook: [
     optionsValidation("first"),
     optionsTimeoutValidation,
-    onWorkerValidation,
+    onValidation,
     fnValidation("second"),
   ],
   defineTestCaseHook: [
@@ -89,10 +92,10 @@ const validations = {
 } satisfies Record<string, Validation[]>;
 
 /**
- * What's wrong with the first invalid argument of a call to `method` (a definition of kind
- * `fnName`), or `undefined` if they're all valid.
+ * Checks the arguments of a call to `method` (a definition of kind `fnName`): what's wrong with the
+ * first invalid one is the user's error (`runtimeUserError`).
  */
-export const invalidArgument = ({
+export const checkArguments = ({
   args,
   fnName,
   method,
@@ -100,7 +103,11 @@ export const invalidArgument = ({
   args: Args;
   fnName: keyof typeof validations;
   method: string;
-}) =>
-  validations[fnName]
+}) => {
+  const problem = validations[fnName]
     .find(({ predicate }) => !predicate(args))
     ?.message(method, args);
+  if (problem !== undefined) {
+    throw runtimeUserError(problem);
+  }
+};

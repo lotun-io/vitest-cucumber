@@ -1,4 +1,7 @@
 {
+  // The root package's own files: the plugin (`src/`), the e2e suite, the root features and the
+  // config files. Each other workspace has its own (`packages/*`, `storybook/`, `docs/`); the
+  // packages extend this one's options.
   "extends": "@tsconfig/node26/tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
@@ -17,10 +20,7 @@
     ],
     "moduleResolution": "nodenext",
     "allowImportingTsExtensions": true,
-    "erasableSyntaxOnly": true,
-    // The Storybook addon's docs blocks (`packages/storybook-cucumber/src/worker/blocks/*.tsx`).
-    "jsx": "react-jsx"
+    "erasableSyntaxOnly": true
   },
-  "include": ["**/*.ts"],
-  "exclude": ["example", "tmp", "storybook", "docs"]
+  "include": ["src", "e2e", "features", "*.ts"]
 }

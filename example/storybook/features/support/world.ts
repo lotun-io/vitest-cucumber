@@ -1,12 +1,21 @@
-import { story } from "@lotun/storybook-cucumber";
+import { getCurrentStory } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
+
+/** The running story's context. */
+const currentStory = (): StoryContext => {
+  const story = getCurrentStory<StoryContext>();
+  if (!story) {
+    throw new Error("No story is running");
+  }
+  return story;
+};
 
 /** Each scenario's World: its `story` is the running story's context. */
 export const support = defineSupport({
   world: () => ({
-    get story() {
-      return story<StoryContext>();
+    get story(): StoryContext {
+      return currentStory();
     },
   }),
 });

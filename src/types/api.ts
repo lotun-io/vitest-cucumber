@@ -8,7 +8,7 @@ import type {
   PickleStep,
   TestStepResult,
 } from "@cucumber/messages";
-import type { DataTable } from "@lotun/cucumber-runtime";
+import type { DataTable, DocString } from "@lotun/cucumber-runtime";
 
 /** Cucumber expressions' built-in parameter types (`@cucumber/cucumber-expressions` 20.2.0). */
 export interface BuiltinParameterTypes {
@@ -25,16 +25,16 @@ export interface BuiltinParameterTypes {
   "": string;
 }
 
-/** Each `{name}` of a literal expression: `P[name]`, `unknown` if not one of them; `\{` skipped. */
+/** Each `{name}` of a literal expression: `PT[name]`, `unknown` if not one of them; `\{` skipped. */
 type ExpressionArguments<
   S extends string,
-  P,
+  PT,
 > = S extends `${infer Before}{${infer Name}}${infer Rest}`
   ? Before extends `${string}\\`
-    ? ExpressionArguments<Rest, P>
+    ? ExpressionArguments<Rest, PT>
     : [
-        Name extends keyof P ? P[Name] : unknown,
-        ...ExpressionArguments<Rest, P>,
+        Name extends keyof PT ? PT[Name] : unknown,
+        ...ExpressionArguments<Rest, PT>,
       ]
   : [];
 
@@ -44,11 +44,11 @@ export type StepPattern = string | RegExp;
 /** A literal cucumber expression's arguments; a RegExp's or a non-literal string's `unknown[]`. */
 export type StepArguments<
   Pattern extends StepPattern,
-  P,
+  PT,
 > = Pattern extends string
   ? string extends Pattern
     ? unknown[]
-    : ExpressionArguments<Pattern, P & BuiltinParameterTypes>
+    : ExpressionArguments<Pattern, PT & BuiltinParameterTypes>
   : unknown[];
 
 /** A step's or hook's outcome: nothing, or cucumber's `"pending"` or `"skipped"`. */
@@ -59,16 +59,20 @@ export type Outcome = void | "pending" | "skipped";
 /** A step's data table and doc string, each `undefined` when the step has none (it may have both). */
 export interface StepData {
   dataTable: DataTable | undefined;
-  docString: string | undefined;
+  docString: DocString | undefined;
 }
 
 /** A step's code: the World, the expression's arguments, then the step's `{ dataTable, docString }`. */
-export type StepCode<W, Pattern extends StepPattern, P> = Pattern extends string
+export type StepCode<
+  W,
+  Pattern extends StepPattern,
+  PT,
+> = Pattern extends string
   ? string extends Pattern
     ? (world: W, ...args: unknown[]) => Outcome | Promise<Outcome>
     : (
         world: W,
-        ...args: [...StepArguments<Pattern, P>, data: StepData]
+        ...args: [...StepArguments<Pattern, PT>, data: StepData]
       ) => Outcome | Promise<Outcome>
   : (world: W, ...args: unknown[]) => Outcome | Promise<Outcome>;
 
@@ -77,15 +81,15 @@ export interface StepOptions {
   timeout?: number;
 }
 
-export interface DefineStep<W, P> {
+export interface DefineStep<W, PT> {
   <Pattern extends StepPattern>(
     pattern: Pattern,
-    code: StepCode<W, Pattern, P>,
+    code: StepCode<W, Pattern, PT>,
   ): void;
   <Pattern extends StepPattern>(
     pattern: Pattern,
     options: StepOptions,
-    code: StepCode<W, Pattern, P>,
+    code: StepCode<W, Pattern, PT>,
   ): void;
 }
 
@@ -165,15 +169,15 @@ declare const worldType: unique symbol;
 declare const parameterTypesType: unique symbol;
 
 /**
- * A project's support code methods (`defineSupport`'s): its World `W`, its parameter types `P`
+ * A project's support code methods (`defineSupport`'s): its World `W`, its parameter types `PT`
  * (name → argument type), its run's context `C`.
  */
-export interface SupportOf<W, P = Record<never, never>, C = unknown> {
+export interface SupportOf<W, PT = Record<never, never>, C = unknown> {
   readonly [worldType]?: W;
-  readonly [parameterTypesType]?: P;
-  Given: DefineStep<W, P>;
-  When: DefineStep<W, P>;
-  Then: DefineStep<W, P>;
+  readonly [parameterTypesType]?: PT;
+  Given: DefineStep<W, PT>;
+  When: DefineStep<W, PT>;
+  Then: DefineStep<W, PT>;
   Before: DefineScenarioHook<W>;
   After: DefineScenarioHook<W>;
   BeforeStep: DefineStepHook<W>;
@@ -190,14 +194,14 @@ export interface ParameterTypeDefinition<W, T> {
   preferForRegexpMatch?: boolean;
 }
 
-/** Definitions, each typed by its argument type (TypeScript infers `P` back from them). */
-export type ParameterTypeDefinitions<W, P> = {
-  [Name in keyof P]: ParameterTypeDefinition<W, P[Name]>;
+/** Definitions, each typed by its argument type (TypeScript infers `PT` back from them). */
+export type ParameterTypeDefinitions<W, PT> = {
+  [Name in keyof PT]: ParameterTypeDefinition<W, PT[Name]>;
 };
 
 /** A definition without a transformer gives the match itself (inferred `unknown`: a string). */
-export type Arguments<P> = {
-  [Name in keyof P]: unknown extends P[Name] ? string : P[Name];
+export type Arguments<PT> = {
+  [Name in keyof PT]: unknown extends PT[Name] ? string : PT[Name];
 };
 
 /**
@@ -239,17 +243,26 @@ export type Support<T extends SupportTypes> = SupportOf<
   T extends { context: infer C } ? C : unknown
 >;
 
-export interface SupportOptions<Parameters, C, W, P> {
+/**
+ * What `defineSupport`'s `context` is given: the run's world parameters (the `worldParameters`
+ * option's), typed `WP` where `context`'s argument is annotated (`ContextOptions<{ baseUrl: string }>`):
+ * nothing checks them against the option.
+ */
+export interface ContextOptions<WP = unknown> {
+  parameters: WP;
+}
+
+export interface SupportOptions<WP, C, W, PT> {
   /**
    * Makes the run's context, once per run (a worker's, a page's), given the run's world
    * parameters: what every `BeforeAll` and `AfterAll` hook and `world` get, one object for the run.
    * Without it, the context is `undefined`.
    */
-  context?: (options: { parameters: Parameters }) => C | Promise<C>;
+  context?: (options: ContextOptions<WP>) => C | Promise<C>;
   /** Makes each scenario's World, given the run's context. Without it, the World is `undefined`. */
   world?: (context: NoInfer<Awaited<C>>) => W | Promise<W>;
   /** The parameter types, each a transformer's result (the World from `world`). */
-  parameterTypes?: ParameterTypeDefinitions<NoInfer<Awaited<W>>, P>;
+  parameterTypes?: ParameterTypeDefinitions<NoInfer<Awaited<W>>, PT>;
 }
 
 /**

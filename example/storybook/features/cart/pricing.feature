@@ -1,3 +1,4 @@
+@tag(cart)
 Feature: Pricing
 
   Background:
@@ -5,7 +6,6 @@ Feature: Pricing
 
   Rule: A line costs its price times its quantity
 
-    @tag(smoke)
     Scenario: The subtotal
       Given the "WithItems" story
       Then the subtotal is $79.97

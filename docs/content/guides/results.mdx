@@ -12,7 +12,7 @@ summary of what went wrong and its snippets are in the test's result, in any Vit
 | failed             | failed, with the step's error                                          |
 | undefined          | failed, with Cucumber's summary and snippets                           |
 | ambiguous          | failed, with the matching definitions                                  |
-| pending            | failed; with [`strict: false`](/reference/options#strict): skipped     |
+| pending            | failed; with [`strict: false`](/packages/vitest/options#strict): skipped     |
 | skipped            | skipped (a step or hook returned `"skipped"`)                          |
 
 The run fails as Vitest's does: a failed test, a feature file that can't load, or a failing
@@ -20,8 +20,8 @@ The run fails as Vitest's does: a failed test, a feature file that can't load, o
 
 ## A failing step
 
-The error is your error, as Vitest prints it (`expect`'s diff, the error's name and `cause`), and the
-code frame points at the step's line in the feature file before your own frames:
+The error is your error, as Vitest prints it (`expect`'s diff, the error's name and `cause`), and
+the code frame points at the step's line in the feature file before your own frames:
 
 ```ansi
 [41m[1m FAIL [22m[49m features/cart.feature[2m:2[22m[2m > [22mCart[2m > [22mAdding an item
@@ -40,15 +40,16 @@ code frame points at the step's line in the feature file before your own frames:
     [90m   |[39m     [31m^[39m
     [90m  6|[39m
     [90m  7|[39m   Scenario: Adding pears
-[90m [2m❯[22m World.<anonymous> features/steps/cart.ts:[2m11:29[22m[39m[0m
+[90m [2m❯[22m features/support/steps/cart.ts:[2m11:29[22m[39m[0m
 ```
 
 - The test's header is the scenario's line (an example's: its row's line).
 - An `And` step, a step with a data table or doc string, a Background step: each at its own line.
-- Cucumber's and the plugin's own frames are hidden; [`backtrace: true`](/reference/options#backtrace)
-  shows them.
+- Cucumber's and the plugin's own frames are hidden;
+  [`backtrace: true`](/packages/vitest/options#backtrace) shows them.
 - A thrown value that isn't an `Error` (a string, an object, `null`) becomes an error named by the
-  step's text, with the value as its `cause`. In a hook: `Before hook failed`, `After hook failed`.
+  step's text, with the value as its `cause`. In a hook: by the hook's kind and name
+  (`After (close the shop)`), at the hook's definition.
 - An `AggregateError` shows each of its errors.
 - An error thrown by a timer while an async step runs fails that step.
 
@@ -68,9 +69,9 @@ formatter prints it.
 
 You can implement missing steps with the snippets below:
 
-When('I pay with {string}', (string) => {
+When("I pay with {string}", (world, string) => {
   // Write code here that turns the phrase above into concrete actions
-  return 'pending';
+  return "pending";
 });[0m
 ```
 
@@ -81,7 +82,7 @@ When('I pay with {string}', (string) => {
 [31m[1mError[22m: When I apply the coupon "SAVE10"
 
 [36mPending steps:[31m
-  [36m[1mWhen [22mI apply the coupon [1m"SAVE10"[22m[31m [90m# features/steps/checkout.ts:5[31m[39m[0m
+  [36m[1mWhen [22mI apply the coupon [1m"SAVE10"[22m[31m [90m# features/support/steps/checkout.ts:5[31m[39m[0m
 ```
 
 **An ambiguous step**: more than one definition matches.
@@ -93,8 +94,8 @@ When('I pay with {string}', (string) => {
 [35mAmbiguous steps:[31m
   [35m[1mThen [22mthe total is 5[31m
       Multiple matching step definitions found:
-        • the total is {int} [90m# features/steps/checkout.ts:9[31m
-        • ^the total is (\d+)$ [90m# features/steps/checkout.ts:11[31m[39m[0m
+        • the total is {int} [90m# features/support/steps/checkout.ts:9[31m
+        • ^the total is (\d+)$ [90m# features/support/steps/checkout.ts:11[31m[39m[0m
 ```
 
 **An undefined parameter type**: a definition uses `{currency}`, which nothing defines.
@@ -111,54 +112,28 @@ When('I pay with {string}', (string) => {
 
 You can implement missing steps with the snippets below:
 
-When('I pay in euro', () => {
+When("I pay in euro", (world) => {
   // Write code here that turns the phrase above into concrete actions
-  return 'pending';
+  return "pending";
 });[0m
 ```
 
 A scenario with several of these has one summary, in Cucumber's order: `Pending steps:`,
-`Undefined steps:`, `Ambiguous steps:`, the parameter types used but not defined, then the
+`Ambiguous steps:`, `Undefined steps:`, the parameter types used but not defined, then the
 snippets. It's in color when Vitest's output is.
 
 ## Attachments
 
-The World's `log(text)`, `link(url)` and `attach(data, mediaType)` become the test's
-[annotations](https://vitest.dev/guide/test-annotations), in the order they ran, hooks included:
+What a step or hook attaches to its scenario is its test's
+[annotation](https://vitest.dev/guide/test-annotations), made with Vitest's test context:
+[Attachments](/guides/support-code#attachments).
 
-```ts filename="features/steps/checkout.ts"
-import { When, type IWorld } from "@cucumber/cucumber";
-
-When("I pay with {string}", (world: IWorld, method: string) => {
-  world.log(`Paying with ${method}`);
-  world.link("https://example.com/orders/42");
-  world.attach(JSON.stringify({ total: 5 }), "application/json");
-});
-```
-
-Vitest prints them when a test fails. To see them for every test, passing ones too, use its
-verbose reporter:
+Vitest prints a test's annotations when it fails. To see them for every test, passing ones too,
+use its verbose reporter:
 
 ```bash
 npx vitest run --reporter=verbose
 ```
-
-```ansi
- [32m✓[39m features/checkout.feature[2m:2[22m[2m > [22mCheckout[2m > [22mPaying by card[32m 11[2mms[22m[39m
-
-   [34m❯[39m [1mlog[22m
-     [34m↳[39m Paying with card
-   [34m❯[39m [1mlink[22m
-     [34m↳[39m https://example.com/orders/42
-   [34m❯[39m [1mattachment[22m
-     [34m↳[39m application/json[0m
-```
-
-| Call                          | Annotation                                             |
-| ----------------------------- | ------------------------------------------------------ |
-| `world.log("text")`           | type `log`, the text                                   |
-| `world.link("https://…")`     | type `link`, the URL                                   |
-| `world.attach(data, type)`    | type `attachment`, the file name or media type, data attached |
 
 The JUnit and HTML reporters and Vitest's UI include them too. A retried scenario keeps every
 attempt's.

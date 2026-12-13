@@ -5,8 +5,7 @@ import { Callout, FileTree, Steps, Tabs } from "nextra/components";
 ## Requirements
 
 - Node.js 24, or 26 and later
-- Vitest 5
-- [`@cucumber/cucumber`](https://github.com/cucumber/cucumber-js) 13
+- Vitest 5.1.2 or later
 
 The package is ESM only. Load your Vitest config as an ES module (`"type": "module"` in the nearest
 `package.json`, or a `vitest.config.mts`): a `vitest.config.ts` in a CommonJS package still runs,
@@ -16,8 +15,11 @@ The steps below create these files:
 
 <FileTree>
   <FileTree.Folder name="features" defaultOpen>
-    <FileTree.Folder name="steps" defaultOpen>
-      <FileTree.File name="cart.ts" />
+    <FileTree.Folder name="support" defaultOpen>
+      <FileTree.Folder name="steps" defaultOpen>
+        <FileTree.File name="cart.ts" />
+      </FileTree.Folder>
+      <FileTree.File name="world.ts" />
     </FileTree.Folder>
     <FileTree.File name="cart.feature" />
   </FileTree.Folder>
@@ -33,17 +35,17 @@ The steps below create these files:
 <Tabs items={["pnpm", "npm", "yarn"]}>
   <Tabs.Tab>
     ```bash
-    pnpm add -D @lotun/vitest-cucumber@beta @cucumber/cucumber vitest
+    pnpm add -D @lotun/vitest-cucumber@beta vitest
     ```
   </Tabs.Tab>
   <Tabs.Tab>
     ```bash
-    npm install -D @lotun/vitest-cucumber@beta @cucumber/cucumber vitest
+    npm install -D @lotun/vitest-cucumber@beta vitest
     ```
   </Tabs.Tab>
   <Tabs.Tab>
     ```bash
-    yarn add -D @lotun/vitest-cucumber@beta @cucumber/cucumber vitest
+    yarn add -D @lotun/vitest-cucumber@beta vitest
     ```
   </Tabs.Tab>
 </Tabs>
@@ -51,7 +53,7 @@ The steps below create these files:
 ### Configure Vitest
 
 ```ts filename="vitest.config.ts"
-import { cucumber } from "@lotun/vitest-cucumber";
+import { cucumber } from "@lotun/vitest-cucumber/config";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
@@ -75,7 +77,7 @@ export default defineConfig({
 </Callout>
 
 To keep the options in a file of their own, import them from it:
-[Where the options go](/reference/options#where-the-options-go).
+[Where the options go](/packages/vitest/options#where-the-options-go).
 
 ### Write a feature
 
@@ -114,12 +116,12 @@ declare module "@lotun/vitest-cucumber" {
 }
 ```
 
-```ts filename="features/steps/cart.ts"
+```ts filename="features/support/steps/cart.ts"
 import { Given, Then, When } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
 
 Given("a cart with:", (world, { docString }) => {
-  world.lines = JSON.parse(docString ?? "[]");
+  world.lines = JSON.parse(docString?.content ?? "[]");
 });
 
 When("I remove {string}", (world, product) => {
@@ -132,13 +134,13 @@ Then("the cart has {int} item(s)", (world, count) => {
 });
 ```
 
-Each scenario gets a new [World](/guides/support-code#world), what `defineSupport`'s `world`
+Each scenario gets a new [World](/guides/support-code#definesupport), what `defineSupport`'s `world`
 returns: the place to keep state between steps. Every step and hook gets it as its first argument,
 then the step's own arguments, typed by `Register`. Code written for `@cucumber/cucumber` runs too,
-in node mode: [Cucumber's own support code](/modes/node/features#cucumbers-own-support-code).
+in node mode: [Cucumber's own code](/packages/vitest/compatibility).
 
-- A step's doc string, the text between its `"""`, is its last argument's `docString`: here the
-  cart's lines as JSON, which `JSON.parse` reads with their numbers as numbers.
+- A step's doc string is its last argument's `docString`. Its `content` is the text between its
+  `"""`: here the cart's lines as JSON, which `JSON.parse` reads with their numbers as numbers.
 - `item(s)` is Cucumber's optional text: the step matches "1 item" and "2 items".
 - Any assertion library works. Vitest's `expect` gives you its diffs.
 
@@ -162,6 +164,6 @@ npx vitest run    # once
 - Pick your mode: [Node](/modes/node), [Browser](/modes/browser) or [Storybook](/modes/storybook).
 - [Examples](/examples): this cart as a project in every mode, its own app code under test.
 - [Running and filtering](/guides/running): run one scenario, a tag, watch mode, retries.
-- [Options](/reference/options): what `cucumber()` takes, and Vitest's equivalent of each Cucumber
-  CLI option.
+- [Options](/packages/vitest/options): what `cucumber()` takes, and Vitest's equivalent of each
+  Cucumber CLI option.
 - [Troubleshooting](/guides/troubleshooting): a message you don't expect, and what to do about it.

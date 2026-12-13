@@ -10,7 +10,7 @@ import {
   getWorstTestStepResult,
   TestStepResultStatus,
 } from "@cucumber/messages";
-import { failuresOf, type Query, type Run } from "@lotun/cucumber-runtime";
+import type { Query, Run } from "@lotun/cucumber-runtime";
 import { internalMessage, pluginMessage } from "../../utils/errors.ts";
 import { isError } from "../../utils/errorTree.ts";
 import type { Failure } from "../errors/serializedErrors.ts";
@@ -135,12 +135,15 @@ export const outcomeOf = (
     ...query
       .results()
       .filter(({ result }) => result.status === TestStepResultStatus.FAILED)
-      .flatMap(({ result, testStepId }) => {
+      .flatMap(({ testStepId, failures: errors }) => {
         const step = stepAt(query, testStepId, scenario);
-        return failuresOf(result).map((value) => failureOf(value, step));
+        return errors.map((value) => failureOf(value, step));
       }),
-    ...failuresOf(query.testRunFinished()).map((value) =>
-      failureOf(value, { text: pluginMessage("the run failed"), hook: false }),
+    ...query.testRunFailures().map((value) =>
+      failureOf(value, {
+        text: pluginMessage("the run failed"),
+        hook: false,
+      }),
     ),
   ];
   if (failures.length > 0) {

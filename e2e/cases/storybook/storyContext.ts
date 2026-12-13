@@ -3,10 +3,10 @@ import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
-  name: "story() gives a step or a hook the running story's context, its args the story's",
+  name: "getCurrentStory() gives a step or a hook the running story's context, its args the story's",
   files: project({
     "features/steps/args.ts": `
-import { story } from "@lotun/storybook-cucumber";
+import { getCurrentStory } from "@lotun/storybook-cucumber";
 import { expect } from "storybook/test";
 import { Before, Then } from "../support/api.ts";
 
@@ -16,10 +16,10 @@ interface Context {
 
 let before = "";
 Before(() => {
-  before = story<Context>().args.label;
+  before = getCurrentStory<Context>()!.args.label;
 });
 Then("its label arg is {string}", async (_world, label) => {
-  await expect([before, story<Context>().args.label]).toEqual([label, label]);
+  await expect([before, getCurrentStory<Context>()!.args.label]).toEqual([label, label]);
 });
 `,
     "features/button.feature": `

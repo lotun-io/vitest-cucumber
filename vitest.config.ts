@@ -2,6 +2,7 @@ import { cucumber } from "@lotun/vitest-cucumber/config";
 import { playwright } from "@vitest/browser-playwright";
 import path from "node:path";
 import { defineConfig } from "vitest/config";
+import { docsProjects } from "./docs/vitest.config.ts";
 import {
   allocatorEnv,
   e2eMaxWorkers,
@@ -153,6 +154,20 @@ export default defineConfig({
           },
         },
       },
+      // The docs' examples, each a project written by following its page, in the modes the page
+      // names (`docs/vitest.config.ts`), with the Storybook project's group. The
+      // plugin's modules external as in every project here: a project extending a snippet's own
+      // config file doesn't inherit this config's.
+      ...docsProjects([
+        nodeSourceCoverage([sourcePattern, packagesPattern]),
+      ]).map((project) => ({
+        ...project,
+        test: {
+          ...project.test,
+          sequence: { groupOrder: 4 },
+          server: { deps: { external: [sourcePattern, packagesPattern] } },
+        },
+      })),
       {
         // The e2e cases (`e2e/cases/`), run by their generated feature files (`e2e/features/<mode>/`,
         // `pnpm e2e:generate`), in Vitest's own order (a failed file first, then the longest), in parallel

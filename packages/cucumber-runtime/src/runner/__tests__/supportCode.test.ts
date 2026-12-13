@@ -1,8 +1,13 @@
 import { IdGenerator } from "@cucumber/messages";
 import { describe, expect, test } from "vitest";
+import { conventionRules } from "../../conventions/conventions.ts";
 import type { HostParameterType } from "../../types/runtimeEnvironment.ts";
 import type { Code, SupportCall } from "../../types/supportCode.ts";
-import { runtimeErrorKind } from "../../utils/errors.ts";
+import {
+  RuntimeError,
+  runtimeErrorKind,
+  runtimeUserError,
+} from "../../utils/errors.ts";
 import { builtInParameterType } from "../parameterTypes.ts";
 import { buildSupportCode } from "../supportCode.ts";
 
@@ -24,11 +29,15 @@ const refused = (message: string, line: number, cause?: unknown) =>
       cause: expect.objectContaining({ message: cause, stack: "" }),
     }),
   });
+/** A call as a test writes it: its convention may be left out (the helper it's given to has one). */
+type Written = Omit<SupportCall, "convention"> &
+  Partial<Pick<SupportCall, "convention">>;
+
 /**
  * The support code of `calls`, each with its recorded stack at its location's line, a call of no
  * convention cucumber's.
  */
-const build = (calls: SupportCall[]) =>
+const build = (calls: Written[]) =>
   buildSupportCode(
     calls.map((call) => ({
       convention: "@cucumber/cucumber" as const,
@@ -189,7 +198,7 @@ test("a hook's tags that aren't a tag expression: the runtime's error at the cal
 });
 
 test("a parameter type's name taken (the project's twice, or cucumber's own): the runtime's error at the call that takes it, cucumber's reason", () => {
-  const type = (name: string, line: number): SupportCall => ({
+  const type = (name: string, line: number): Written => ({
     method: "defineParameterType",
     args: [{ name, regexp: /red|blue/ }],
     location: at(line),
@@ -216,7 +225,7 @@ test("a parameter type's name taken (the project's twice, or cucumber's own): th
 });
 
 test("a parameter type cucumber refuses as it builds: the runtime's error at its call, cucumber's reason", () => {
-  const type = (options: object, line: number): SupportCall => ({
+  const type = (options: object, line: number): Written => ({
     method: "defineParameterType",
     args: [options],
     location: at(line),
@@ -267,10 +276,13 @@ describe("a host's own parameter types, as built-in as cucumber's", () => {
     method: "Given",
     args: ["the {story} story", () => undefined],
     location: at(1),
-  } satisfies SupportCall;
-  /** `calls` built with the host's `parameterTypes` (default: `{story}`, an alias of `{string}`). */
+  } satisfies Written;
+  /**
+   * `calls` built with the host's `parameterTypes` (default: `{story}`, an alias of `{string}`), a
+   * call of no convention the plugin's.
+   */
   const withAliases = (
-    calls: SupportCall[],
+    calls: Written[],
     parameterTypes: HostParameterType[] = [
       {
         ...builtInParameterType("string"),
@@ -279,10 +291,13 @@ describe("a host's own parameter types, as built-in as cucumber's", () => {
       },
     ],
   ) =>
-    buildSupportCode(calls, {
-      newId: IdGenerator.incrementing(),
-      parameterTypes,
-    });
+    buildSupportCode(
+      calls.map((call) => ({
+        convention: "@lotun/vitest-cucumber" as const,
+        ...call,
+      })),
+      { newId: IdGenerator.incrementing(), parameterTypes },
+    );
 
   test("a built-in type renamed: its match and value, the step's expression as written, no parameter type message", () => {
     const { library } = withAliases([story]);
@@ -653,44 +668,66 @@ test("a step's data table class: its call's (a `\"@cucumber/cucumber\"` step's c
   expect(definitionAt("without")).not.toHaveProperty("DataTable");
 });
 
-test("the World's and the run context's functions (the host's `world` and `context` calls)", () => {
+test("the settings calls: each the last one's, whatever its convention", () => {
   const makeWorld = () => ({});
   const makeContext = () => ({});
+  const parallelCanAssign = () => true;
+  const lotun = "@lotun/vitest-cucumber" as const;
   const support = build([
-    {
-      method: "world",
-      args: [makeWorld],
-      convention: "@lotun/vitest-cucumber",
-    },
-    {
-      method: "context",
-      args: [makeContext],
-      convention: "@lotun/vitest-cucumber",
-    },
+    { method: "makeWorld", args: [() => undefined], convention: lotun },
+    { method: "makeWorld", args: [makeWorld], convention: lotun },
+    { method: "makeContext", args: [makeContext], convention: lotun },
+    { method: "setDefaultTimeout", args: [1000] },
+    { method: "setDefaultTimeout", args: [-1] },
+    { method: "setParallelCanAssign", args: [parallelCanAssign] },
   ]);
-  expect(support.makeWorld).toBe(makeWorld);
-  expect(support.makeContext).toBe(makeContext);
-  expect(build([]).makeContext).toBeUndefined();
+  expect(support.settings).toEqual({
+    makeWorld,
+    makeContext,
+    defaultTimeouts: { test: -1, hook: -1 },
+    parallelCanAssign,
+  });
+  expect(build([]).settings).toEqual({});
 });
 
-test("a BeforeAll or AfterAll hook on the coordinator: refused, with what to use instead, at the call's location", () => {
-  for (const method of ["BeforeAll", "AfterAll"]) {
-    expect(() =>
-      build([
-        {
-          method,
-          args: [{ on: "COORDINATOR" }, () => undefined],
-          location: at(4),
-        },
-      ]),
-    ).toThrow(
-      refused(
-        `${method}({ on: "COORDINATOR" }) isn't supported, use Vitest's globalSetup for once-per-run setup`,
-        4,
-      ),
-    );
+test("a BeforeAll or AfterAll hook's target: kept on its definition, cucumber's default the worker", () => {
+  const support = build([
+    { method: "BeforeAll", args: [{ on: "COORDINATOR" }, () => undefined] },
+    { method: "BeforeAll", args: [{ on: "WORKER" }, () => undefined] },
+    { method: "AfterAll", args: [() => undefined] },
+  ]);
+  const targets = [
+    ...support.library.getAllBeforeAllHooks(),
+    ...support.library.getAllAfterAllHooks(),
+  ].map(({ fn }) => support.definitionOf(fn).on);
+  expect(targets).toEqual(["COORDINATOR", "WORKER", "WORKER"]);
+});
+
+test("a hook on the coordinator where the run has none: refused at the call's location", () => {
+  for (const convention of [
+    "@cucumber/cucumber",
+    "@lotun/vitest-cucumber",
+  ] as const) {
+    for (const method of ["BeforeAll", "AfterAll"]) {
+      expect(() =>
+        buildSupportCode(
+          [
+            {
+              method,
+              args: [{ on: "COORDINATOR" }, () => undefined],
+              location: at(4),
+              stack: recordedAt(4),
+              convention,
+            },
+          ],
+          { newId: IdGenerator.incrementing(), coordinator: false },
+        ),
+      ).toThrow(refused(`${method}({ on: "COORDINATOR" }) isn't supported`, 4));
+    }
   }
-  // Another value: what it should be.
+});
+
+test("a hook's on option that's neither target: what it should be", () => {
   expect(() =>
     build([
       {
@@ -699,48 +736,43 @@ test("a BeforeAll or AfterAll hook on the coordinator: refused, with what to use
         location: at(5),
       },
     ]),
-  ).toThrow(refused('BeforeAll\'s on option can only be "WORKER"', 5));
-  // A worker's hook, `on` given or left out (cucumber's default).
-  expect(() =>
-    build([
-      { method: "BeforeAll", args: [{ on: "WORKER" }, () => undefined] },
-      { method: "AfterAll", args: [() => undefined] },
-    ]),
-  ).not.toThrow();
+  ).toThrow(
+    refused('BeforeAll\'s on option should be "WORKER" or "COORDINATOR"', 5),
+  );
 });
 
-test("the methods the plugin doesn't support: refused, with what to use instead, at the call's location", () => {
-  expect(() =>
-    build([{ method: "setDefaultTimeout", args: [1000], location: at(3) }]),
-  ).toThrow(
-    refused(
-      "setDefaultTimeout isn't supported, set Vitest's testTimeout and hookTimeout instead",
-      3,
-    ),
-  );
-  expect(() =>
-    build([{ method: "setWorldConstructor", args: [Date], location: at(4) }]),
-  ).toThrow(
-    refused(
-      "setWorldConstructor isn't supported, make the World with defineSupport's world function instead",
-      4,
-    ),
-  );
-  expect(() =>
-    build([
-      {
-        method: "setParallelCanAssign",
-        args: [() => true],
-        location: at(6),
-      },
-    ]),
-  ).toThrow(
-    refused(
-      "setParallelCanAssign isn't supported, Vitest decides which worker runs each feature file",
-      6,
-    ),
-  );
-});
+/** A settings call's function argument. */
+const settingFunction = () => undefined;
+
+test.for([
+  ["@cucumber/cucumber", "makeWorld", settingFunction],
+  ["@cucumber/cucumber", "makeContext", settingFunction],
+  ["@lotun/vitest-cucumber", "setWorldConstructor", Date],
+  ["@lotun/vitest-cucumber", "setDefaultTimeout", 1000],
+  ["@lotun/vitest-cucumber", "setParallelCanAssign", settingFunction],
+] as const)(
+  "a settings call its convention doesn't take (%s's %s): refused at the call's location (what to use instead is the host's to say)",
+  ([convention, method, argument]) => {
+    expect(() =>
+      build([{ method, args: [argument], location: at(3), convention }]),
+    ).toThrow(refused(`${method} isn't supported`, 3));
+  },
+);
+
+test.for([
+  ["@lotun/vitest-cucumber", "makeWorld", "a function"],
+  ["@lotun/vitest-cucumber", "makeContext", "a function"],
+  ["@cucumber/cucumber", "setWorldConstructor", "a function"],
+  ["@cucumber/cucumber", "setDefaultTimeout", "a number of milliseconds"],
+  ["@cucumber/cucumber", "setParallelCanAssign", "a function"],
+] as const)(
+  "a settings call with a wrong argument (%s's %s): the user's error at the call",
+  ([convention, method, what]) => {
+    expect(() =>
+      build([{ method, args: ["wrong"], location: at(5), convention }]),
+    ).toThrow(refused(`${method}'s first argument should be ${what}`, 5));
+  },
+);
 
 test("a function the support code didn't define: the runtime's internal error, not a quiet fallback", () => {
   const support = build([]);
@@ -762,7 +794,14 @@ test("a refused call's error: the user's, its frames the call's recorded stack (
     "Error\n    at features/steps.ts:7:1\n    at features/index.ts:2:1";
   let thrown: unknown;
   try {
-    buildSupportCode([{ method: "Given", args: ["a step", 42], stack }]);
+    buildSupportCode([
+      {
+        method: "Given",
+        args: ["a step", 42],
+        convention: "@lotun/vitest-cucumber",
+        stack,
+      },
+    ]);
   } catch (error) {
     thrown = error;
   }
@@ -771,19 +810,34 @@ test("a refused call's error: the user's, its frames the call's recorded stack (
     "Error: Given's second argument should be its options (an object) or its code (a function)\n    at features/steps.ts:7:1\n    at features/index.ts:2:1",
   );
   expect(() =>
-    buildSupportCode([{ method: "Given", args: ["a step", 42] }]),
+    buildSupportCode([
+      {
+        method: "Given",
+        args: ["a step", 42],
+        convention: "@lotun/vitest-cucumber",
+      },
+    ]),
   ).toThrow(expect.objectContaining({ stack: "" }));
 });
 
-test("anything else thrown at a call (not the runtime's): the error itself, its frames the call's recorded stack, a V8 one under its own first line, a Firefox or Safari one as it is", () => {
-  /** What a `defineParameterType` call without its options throws, its recorded stack `stack`. */
+test("anything else thrown at a call (not the runtime's: the user's wrapper's, as it wraps): the error itself, its frames the call's recorded stack, a V8 one under its own first line, a Firefox or Safari one as it is", () => {
+  /** What a step whose definition function wrapper throws throws, its recorded stack `stack`. */
   const thrownWith = (stack: string) => {
     try {
       buildSupportCode(
         [
           {
-            method: "defineParameterType",
-            args: [undefined],
+            method: "setDefinitionFunctionWrapper",
+            args: [
+              () => {
+                throw new TypeError("the wrapper's own");
+              },
+            ],
+            convention: "@cucumber/cucumber",
+          },
+          {
+            method: "Given",
+            args: ["a step", () => undefined],
             convention: "@cucumber/cucumber",
             location: at(3),
             stack,
@@ -802,9 +856,83 @@ test("anything else thrown at a call (not the runtime's): the error itself, its 
   expect(v8).toBeInstanceOf(TypeError);
   expect(runtimeErrorKind(v8)).toBeUndefined();
   expect(v8.stack).toBe(
-    `TypeError: ${v8.message}\n    at features/steps.ts:3:1\n    at features/index.ts:9:1`,
+    `TypeError: the wrapper's own\n    at features/steps.ts:3:1\n    at features/index.ts:9:1`,
   );
   const firefox =
     "@http://localhost:63315/features/steps.ts:3:1\n@http://localhost:63315/features/index.ts:9:1";
   expect(thrownWith(firefox).stack).toBe(firefox);
+});
+
+test("a parameter type without its options: the user's error at the call", () => {
+  expect(() =>
+    build([
+      { method: "defineParameterType", args: [undefined], location: at(5) },
+    ]),
+  ).toThrow(
+    refused(
+      "defineParameterType's first argument should be its options (an object)",
+      5,
+    ),
+  );
+});
+
+describe("what a convention's reader throws", () => {
+  /** What building a `BeforeAll` call (at line 4) throws, its convention's `runHook` `runHook`. */
+  const thrownBy = (runHook: () => never) => {
+    try {
+      buildSupportCode(
+        [
+          {
+            method: "BeforeAll",
+            args: [() => undefined],
+            convention: "@lotun/vitest-cucumber",
+            location: at(4),
+            stack: recordedAt(4),
+          },
+        ],
+        {
+          newId: IdGenerator.incrementing(),
+          rulesOf: conventionRules({
+            "@lotun/vitest-cucumber": { parseArguments: { runHook } },
+          }),
+        },
+      );
+    } catch (error) {
+      return error;
+    }
+    throw new Error("nothing thrown");
+  };
+
+  test("the user's error (`runtimeUserError`): at the call, its frames the call's, its cause kept", () => {
+    const cause = new Error("the host's reason");
+    const thrown = thrownBy(() => {
+      throw runtimeUserError("no run hooks in this host", { cause });
+    });
+    expect(thrown).toEqual(refused("no run hooks in this host", 4));
+    expect((thrown as Error).cause).toBe(cause);
+    expect(runtimeErrorKind(thrown)).toBe("user");
+  });
+
+  test("anything else: the reader broke, the runtime's internal error naming it, its cause what was thrown", () => {
+    const broken = new TypeError("options is undefined");
+    const thrown = thrownBy(() => {
+      throw broken;
+    });
+    expect(thrown).toMatchObject({
+      name: "RuntimeError",
+      message:
+        'convention "@lotun/vitest-cucumber"\'s parseArguments.runHook broke reading a BeforeAll call',
+      cause: broken,
+    });
+    expect(runtimeErrorKind(thrown)).toBe("internal");
+  });
+
+  test("the runtime's own bug: as it is", () => {
+    const bug = new RuntimeError("a bug");
+    expect(
+      thrownBy(() => {
+        throw bug;
+      }),
+    ).toBe(bug);
+  });
 });

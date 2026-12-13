@@ -4,25 +4,21 @@ import { describe, expect, test } from "vitest";
 import { slash } from "../../../utils/slash.ts";
 import { frameFilterOf, isPluginFile } from "../frames.ts";
 
-/** The folder of the package `name`, with `/`. */
-const packageRoot = (name: string) =>
-  slash(
-    path.dirname(
-      createRequire(import.meta.url).resolve(`${name}/package.json`),
-    ),
-  );
-const expressionsRoot = packageRoot("@cucumber/cucumber-expressions");
+/** The folder of the package `name` as the module `from` resolves it, with `/`. */
+const packageRoot = (name: string, from: string = import.meta.url) =>
+  slash(path.dirname(createRequire(from).resolve(`${name}/package.json`)));
+const runtimeRoot = packageRoot("@lotun/cucumber-runtime");
+/** A package of the runtime's own (the plugin has no `@cucumber/core`). */
+const runtimePackageRoot = (name: string) =>
+  packageRoot(name, `${runtimeRoot}/package.json`);
+const coreRoot = runtimePackageRoot("@cucumber/core");
+const expressionsRoot = runtimePackageRoot("@cucumber/cucumber-expressions");
 
 describe("isPluginFile", () => {
   test("the runtime's and the cucumber packages it runs on", () => {
-    expect(
-      isPluginFile(
-        `${packageRoot("@lotun/cucumber-runtime")}/src/runner/userCode.ts`,
-      ),
-    ).toBe(true);
-    expect(isPluginFile(`${packageRoot("@cucumber/core")}/dist/index.js`)).toBe(
-      true,
-    );
+    expect(isPluginFile(`${runtimeRoot}/src/runner/userCode.ts`)).toBe(true);
+    expect(isPluginFile(`${runtimeRoot}/dist/runner/userCode.mjs`)).toBe(true);
+    expect(isPluginFile(`${coreRoot}/dist/index.js`)).toBe(true);
     expect(isPluginFile(`${expressionsRoot}/src/ParameterType.ts`)).toBe(true);
   });
 
@@ -32,14 +28,11 @@ describe("isPluginFile", () => {
     ).toBe(false);
   });
 
-  test("the plugin's own, and the runtime bundled into it (its sources as its source maps name them)", () => {
+  test("the plugin's own (`src/`, `dist/`), not another folder of its package", () => {
     expect(isPluginFile(slash(import.meta.filename))).toBe(true);
     const ownRoot = slash(path.resolve(import.meta.dirname, "../../../.."));
-    expect(
-      isPluginFile(
-        `${ownRoot}/packages/cucumber-runtime/src/runner/userCode.ts`,
-      ),
-    ).toBe(true);
+    expect(isPluginFile(`${ownRoot}/dist/index.mjs`)).toBe(true);
+    expect(isPluginFile(`${ownRoot}/features/support/steps.ts`)).toBe(false);
   });
 
   test("not a package beside one of them (its name a prefix), nor the user's", () => {
@@ -50,9 +43,7 @@ describe("isPluginFile", () => {
 
 describe("frameFilterOf (each error's frames, in order, as Vitest asks)", () => {
   const user = (file: string) => ({ file, line: 1, column: 1, method: "" });
-  const internal = user(
-    slash(createRequire(import.meta.url).resolve("@cucumber/core")),
-  );
+  const internal = user(`${coreRoot}/dist/index.js`);
 
   /** The frames `filter` keeps of one error's `frames`. */
   const kept = (

@@ -1,7 +1,8 @@
 // A cucumber run's messages, read once as they arrive, then looked up (`Query`, made by
-// `../runner/query.ts`'s `createQuery`): its results, a step's text and Gherkin location, its
-// attachments, its parameter types, and what the summary reads. Named after `@cucumber/query`, but
-// only what the plugin needs. Anywhere.
+// `../runner/runQuery.ts`'s `createRunQuery`): its results and their real errors, a step's text and
+// Gherkin location, its attachments, its parameter types, and what the summary reads; and the
+// support code's own (`SupportQuery`, `../runner/supportQuery.ts`), which every run's looks its
+// definitions up in. Named after `@cucumber/query`, but only what the plugin needs. Anywhere.
 import type {
   Attachment,
   Envelope,
@@ -19,13 +20,30 @@ import type {
   UndefinedParameterType,
 } from "@cucumber/messages";
 
-/**
- * A finished test step's (or test run hook's) result (its real errors on it:
- * `../runner/failures.ts`). `testStepId` is set only for test steps.
- */
+/** A finished test step's (or test run hook's) result. `testStepId` is set only for test steps. */
 export interface Finished {
   result: TestStepResult;
   testStepId?: string;
+  /**
+   * The real errors behind a failed result, in order: what the user's code threw, rejected with or
+   * passed its callback, or cucumber's own error (a timeout, a wrong arity). Cucumber's message has
+   * their text alone; none for a result that didn't fail.
+   */
+  failures: readonly unknown[];
+}
+
+/** The support code's messages, read once, looked up by every run's query. */
+export interface SupportQuery {
+  /** Its messages, in order (`Runtime["supportMessages"]`). */
+  envelopes(): readonly Envelope[];
+  /** The parameter types its support code defines. */
+  parameterTypes(): readonly ParameterType[];
+  /** The parameter types its support code's expressions name but nobody defined. */
+  undefinedParameterTypes(): readonly UndefinedParameterType[];
+  /** A step definition, by id. */
+  stepDefinition(id: string): StepDefinition | undefined;
+  /** A hook, by id. */
+  hook(id: string): Hook | undefined;
 }
 
 /** A run's query. The lists it gives are kept up to date: read, never written. */
@@ -56,8 +74,8 @@ export interface Query {
   firstUnexplained(): Finished | undefined;
   /** The run's `testRunFinished`, once it's read. */
   testRunFinished(): TestRunFinished | undefined;
-  /** Reads one more of the run's messages, and keeps it. */
-  update(envelope: Envelope): void;
+  /** The real errors behind `testRunFinished`'s `exception` (a run that crashed), else none. */
+  testRunFailures(): readonly unknown[];
   /** The pickle step test step `testStepId` runs, if it's a step (not a hook). */
   pickleStepOf(testStepId: string | undefined): PickleStep | undefined;
   /**

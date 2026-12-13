@@ -7,7 +7,6 @@
 // runtime's own. Anywhere.
 
 // The runtime.
-export { failuresOf } from "./runner/failures.ts";
 export {
   builtInParameterType,
   createParameterTypeRegistry,
@@ -20,6 +19,7 @@ export {
 export {
   RuntimeError,
   runtimeErrorKind,
+  runtimeUserError,
   type RuntimeErrorKind,
 } from "./utils/errors.ts";
 export { defaultRunOptions } from "./utils/runOptions.ts";
@@ -32,11 +32,38 @@ export { detectedUncaught } from "./environment/uncaught.ts";
 // What the support code uses while it runs.
 export { DataTable } from "./cucumber/dataTable.ts";
 
-export type { AttachmentBody, RecordAttachment } from "./types/attachments.ts";
-export type { Finished, Query } from "./types/query.ts";
-export type { Run, RunOptions, ScenarioRun } from "./types/run.ts";
 export type {
   Around,
+  CaseHookInfo,
+  StepHookInfo,
+  StepInfo,
+} from "./types/around.ts";
+export type { AttachmentBody, RecordAttachment } from "./types/attachments.ts";
+export type {
+  CodeCall,
+  ConventionOverrides,
+  ConventionRules,
+  Conventions,
+  Invocation,
+  MakeSnippet,
+  ParameterTypeArguments,
+  RunHookArguments,
+  RunHookTarget,
+  ScenarioHookArguments,
+  Settings,
+  StepArguments,
+  StepHookArguments,
+} from "./types/convention.ts";
+export type { DocString } from "./types/docString.ts";
+export type { Finished, Query } from "./types/query.ts";
+export type {
+  Run,
+  RunHooks,
+  RunHooksOptions,
+  RunOptions,
+  ScenarioRun,
+} from "./types/run.ts";
+export type {
   HostParameterType,
   RuntimeEnvironment,
   Scope,
@@ -47,12 +74,14 @@ export type {
   Code,
   ContextFactory,
   Convention,
-  Definition,
+  ConventionName,
+  DefaultTimeouts,
   DefinitionLocation,
-  StepHook,
+  ParallelCanAssign,
+  RunHook,
   SupportCall,
-  SupportCode,
   TableClass,
   TagCompiler,
   WorldFactory,
+  WorldRun,
 } from "./types/supportCode.ts";

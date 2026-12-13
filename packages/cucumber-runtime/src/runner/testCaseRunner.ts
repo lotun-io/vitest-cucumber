@@ -11,12 +11,12 @@
 //   don't support (cucumber-js#1724: "rewrite history doesn't seem workable"). Here a hook reads
 //   it, and shares what it needs through the World.
 // - A definition's arguments: cucumber's parameters (a step: its arguments' values, then its data
-//   table or doc string; a hook: its hook parameter), the World its `this`, and its arity check; a
-//   `"@lotun/vitest-cucumber"` call's, the World first and no `this`, a step's
-//   `{ dataTable, docString }` always, no arity check (its call's convention). A data table is its call's class (a
-//   `"@cucumber/cucumber"` step's: cucumber's `DataTable`, `SupportCall["DataTable"]`), else the
-//   runtime's `DataTable`.
-// - The World: a `world` call's function's, given the run's context (awaited, not in a dry run:
+//   table and doc string; a hook: its hook parameter), given to its code as its call's convention
+//   has it (`ConventionRules`: its arguments, its `this`, whether its arity is checked, a step's
+//   data, the callback form). A data table is its call's class (`SupportCall["DataTable"]`), else
+//   the runtime's `DataTable`.
+// - The World: the run's settings' (`./runner.ts`: a `makeWorld` or `setWorldConstructor` call's,
+//   else the settings it starts with), given the run's context (awaited, not in a dry run:
 //   `undefined` there), else none, `undefined`. Its attachments: the test case's `record`, which
 //   emits an attachment while a step or hook runs, is the runtime's `attach` while the test case
 //   runs (`TestCaseRun["attaching"]`: whoever makes the World gives it to its `attach`).
@@ -27,23 +27,29 @@
 //   the next one, as its timeout would (`./userCode.ts`), so cucumber's flow goes on as after any
 //   failure: later steps and Before hooks skipped, After and AfterStep hooks run (never aborted:
 //   what cleans up still runs, as after cucumber's timeout).
+// - The host's arounds (`runScenario`'s `aroundStep`, `aroundCaseHook`, `aroundStepHook`): each
+//   definition's code of its kind runs inside it, told what it runs (`../types/around.ts`), the
+//   code's outcome the result whatever the around does (`./around.ts`).
 // Anywhere.
 import type { AssembledTestCase, AssembledTestStep } from "@cucumber/core";
 import {
   getWorstTestStepResult,
   TestStepResultStatus,
   TimeConversion,
-  type Envelope,
   type GherkinDocument,
   type Pickle,
-  type PickleDocString,
   type PickleStep,
-  type PickleTable,
-  type Step,
   type TestStepResult,
 } from "@cucumber/messages";
 import { DataTable } from "../cucumber/dataTable.ts";
+import type {
+  Around,
+  CaseHookInfo,
+  StepHookInfo,
+  StepInfo,
+} from "../types/around.ts";
 import type { RecordAttachment } from "../types/attachments.ts";
+import type { Invocation, MakeSnippet } from "../types/convention.ts";
 import type {
   ResolvedEnvironment,
   Timers,
@@ -55,13 +61,15 @@ import type {
   SupportCode,
 } from "../types/supportCode.ts";
 import { RuntimeError } from "../utils/errors.ts";
+import { runAround, type AroundOf } from "./around.ts";
 import { createClock, noDuration, type Clock } from "./clock.ts";
-import { withFailures } from "./failures.ts";
 import { formatSimpleError } from "./formatError.ts";
+import type { RunQuery } from "./runQuery.ts";
 import { makeSuggestion } from "./suggestion.ts";
 import {
   abortedOutcome,
   errorOf,
+  failed,
   runUserCode,
   type UserCodeOutcome,
 } from "./userCode.ts";
@@ -83,25 +91,27 @@ interface TestCaseRun {
   moreAttemptsRemaining: boolean;
   /** The host's abort, if it has one (`runScenario`'s `signal`). */
   signal: AbortSignal | undefined;
-  emit(envelope: Envelope): void;
-  /** A pickle step's Gherkin step (the run's query's: its keyword labels the step in `aroundTestStep`). */
-  stepOf(pickleStep: PickleStep): Step | undefined;
+  /**
+   * The run's query, which its messages go to (each result's failures with it); its lookups, what
+   * an around is told (a pickle step's Gherkin step, its keyword; a step definition; a hook).
+   */
+  query: RunQuery;
+  /** The host's arounds of this run (`runScenario`'s), if any. */
+  aroundStep: Around<StepInfo> | undefined;
+  aroundCaseHook: Around<CaseHookInfo> | undefined;
+  aroundStepHook: Around<StepHookInfo> | undefined;
   /** The host's settings, with the defaults (`../types/runtimeEnvironment.ts`). */
   environment: ResolvedEnvironment;
+  /** An undefined step's snippet (the run's settings': `RuntimeEnvironment["settingsFrom"]`). */
+  makeSnippet: MakeSnippet;
+  /** A step's or case hook's timeout without its own (the run's settings', negative none). */
+  defaultTimeout: number;
+  /** Makes the World of the run's context (the run's settings', `./runner.ts`), if there's one. */
+  makeWorld: ((context: unknown) => unknown) | undefined;
   /** The run's context, which the World's factory gets (`./runner.ts`). */
   runContext: unknown;
   /** Makes `record` the runtime's `attach` while this test case runs (`./runner.ts`). */
   attaching(record: RecordAttachment): void;
-}
-
-/**
- * What a definition gets, and how many of them its code may take if it's synchronous or returns a
- * promise (`lengths`; one more than the last: with cucumber's callback), as cucumber's
- * `getInvocationParameters` has them.
- */
-interface Invocation {
-  parameters: unknown[];
-  lengths: number[];
 }
 
 /** A hook's invocation: its hook parameter; 0 or 1 arguments, or 2 with a callback. */
@@ -109,55 +119,6 @@ const hookInvocation = (hookParameter: object): Invocation => ({
   parameters: [hookParameter],
   lengths: [0, 1],
 });
-
-/**
- * The arguments `definition`'s code is called with for `invocation`, and whether it may: cucumber's,
- * with its arity check (`lengths`, or one more with its callback); a `"@lotun/vitest-cucumber"`
- * call's with the World first, always (no arity check, no callback).
- */
-const callOf = (
-  { code, convention }: Definition,
-  { parameters, lengths }: Invocation,
-  world: unknown,
-) => {
-  if (convention === "@lotun/vitest-cucumber") {
-    return {
-      args: [world, ...parameters],
-      valid: true,
-      invalidCodeLengthMessage: () => "",
-    };
-  }
-  const callback = Math.max(...lengths) + 1;
-  return {
-    args: parameters,
-    valid: [...lengths, callback].includes(code.length),
-    /** Cucumber's `buildInvalidCodeLengthMessage`. */
-    invalidCodeLengthMessage: () =>
-      `function has ${String(code.length)} arguments, should have ${lengths.join(" or ")} (if synchronous or returning a promise) or ${String(callback)} (if accepting a callback)`,
-  };
-};
-
-/**
- * A `"@lotun/vitest-cucumber"` step's last argument, always passed: its data table and its doc string, each
- * `undefined` if it has none (a step may have both). Its keys in the step's own order (Gherkin's), the
- * missing ones after.
- */
-const lotunStepData = (
-  stepArguments: readonly (PickleTable | PickleDocString)[],
-  Table: new (table: PickleTable) => unknown,
-) => {
-  const data: { dataTable?: unknown; docString?: string } = {};
-  for (const argument of stepArguments) {
-    if ("rows" in argument) {
-      data.dataTable = new Table(argument);
-    } else {
-      data.docString = argument.content;
-    }
-  }
-  data.dataTable ??= undefined;
-  data.docString ??= undefined;
-  return data;
-};
 
 const skipped = (): TestStepResult => ({
   status: TestStepResultStatus.SKIPPED,
@@ -200,28 +161,26 @@ const callDefinition = async ({
     // their text, as the step's own code throwing them: cucumber's check reads them as no error).
     return { error: errorOf(thrown), failure: { value: thrown } };
   }
-  const { args, valid, invalidCodeLengthMessage } = callOf(
-    definition,
+  // Its arguments and its `this`, its convention's.
+  const { rules } = definition;
+  const { args, thisArg, invalid } = rules.call(
+    definition.code,
     invocation,
     world,
   );
-  if (!valid) {
+  if (invalid !== undefined) {
     // Cucumber's message is text; the test's error, an Error of it.
-    const message = invalidCodeLengthMessage();
-    return { error: message, failure: { value: new Error(message) } };
+    return { error: invalid, failure: { value: new Error(invalid) } };
   }
   return runUserCode({
     args,
-    // The World as `this` for cucumber's code alone: a `"@lotun/vitest-cucumber"` definition has it
-    // as its first argument, and no `this`.
-    thisArg:
-      definition.convention === "@lotun/vitest-cucumber" ? undefined : world,
+    thisArg,
     fn: definition.code,
     timeout: definition.timeout ?? defaultTimeout,
     uncaught,
     timers,
     signal,
-    callback: definition.convention !== "@lotun/vitest-cucumber",
+    callback: rules.callback,
   });
 };
 
@@ -264,6 +223,26 @@ const runDefinition = async (
   };
 };
 
+/**
+ * A definition's failed outcome of a host's failure `value` (its around's, `./around.ts`): the
+ * code's duration, if it ran.
+ */
+const failedDefinition = (
+  value: unknown,
+  ran: DefinitionOutcome | undefined,
+): DefinitionOutcome => {
+  const { error } = failed(value);
+  return {
+    result: {
+      duration: ran?.result.duration ?? noDuration(),
+      status: TestStepResultStatus.FAILED,
+      ...formatSimpleError(error),
+    },
+    error,
+    failure: { value },
+  };
+};
+
 /** Runs `run`'s test case (one attempt): its worst result's status, and whether it's retried. */
 export const runTestCase = async (
   run: TestCaseRun,
@@ -275,13 +254,13 @@ export const runTestCase = async (
     support,
     skip,
     newId,
-    emit,
-    stepOf,
+    query,
     environment,
     signal,
     runContext,
+    defaultTimeout,
+    makeWorld,
   } = run;
-  const defaultTimeout = environment.defaultTimeouts.test;
   const clock = createClock(environment.timers);
   const testCaseStartedId = newId();
   let currentTestStepId: string | undefined;
@@ -291,7 +270,7 @@ export const runTestCase = async (
     if (currentTestStepId === undefined) {
       throw new Error(notAttaching);
     }
-    emit({
+    query.update({
       attachment: {
         ...attachment,
         testCaseStartedId,
@@ -301,11 +280,8 @@ export const runTestCase = async (
     });
   };
   run.attaching(record);
-  // A `world` call's function's World (given the run's context, awaited), else none.
-  const world =
-    support.makeWorld && !skip
-      ? await support.makeWorld(runContext)
-      : undefined;
+  // The settings' World (given the run's context, awaited), else none.
+  const world = makeWorld && !skip ? await makeWorld(runContext) : undefined;
 
   const testStepResults: TestStepResult[] = [];
   const worstResult = (): TestStepResult =>
@@ -322,18 +298,18 @@ export const runTestCase = async (
   const isExplicitlySkipped = () =>
     !skip && worstResult().status === TestStepResultStatus.SKIPPED;
 
-  /** The running test step's failures (its definitions' real errors: `./failures.ts`). */
+  /** The running test step's failures (its definitions' real errors: the run query's, `Finished`). */
   let failures: unknown[] = [];
 
   /**
-   * Runs one of the test case's definitions, keeping its failure with the running test step's; a
-   * step's inside the host's `aroundTestStep`, with its `label` (`RuntimeEnvironment["aroundTestStep"]`);
-   * `abortable` (a Before hook's, a BeforeStep hook's, a step's) with the host's abort.
+   * Runs one of the test case's definitions, keeping its failure with the running test step's,
+   * inside the host's `around` of its kind (`./around.ts`); `abortable` (a Before hook's, a
+   * BeforeStep hook's, a step's) with the host's abort.
    */
-  const invoke = async (
+  const invoke = async <Info>(
     definition: Definition,
     invocationOf: DefinitionCall["invocationOf"],
-    { label, abortable }: { label?: string; abortable: boolean },
+    { around, abortable }: { around: AroundOf<Info>; abortable: boolean },
   ) => {
     // Cucumber's `world` is the test case's while its definitions run (their arguments' too).
     const call = () =>
@@ -349,9 +325,7 @@ export const runTestCase = async (
           signal: abortable ? signal : undefined,
         }),
       );
-    const outcome = await (label !== undefined && environment.aroundTestStep
-      ? environment.aroundTestStep(label, call)
-      : call());
+    const outcome = await runAround(around, call, failedDefinition);
     if (outcome.failure) {
       failures.push(outcome.failure.value);
     }
@@ -375,6 +349,7 @@ export const runTestCase = async (
    */
   const runStepHooks = async (
     testStepId: string,
+    kind: StepHookInfo["kind"],
     hooks: readonly StepHook[],
     pickleStep: PickleStep,
     {
@@ -403,11 +378,51 @@ export const runTestCase = async (
             ...hookParameter,
             result: resultForHook(hookParameter.result),
           }),
-        { abortable },
+        {
+          abortable,
+          around: {
+            around: run.aroundStepHook,
+            name: "aroundStepHook",
+            info: {
+              kind,
+              ...(hook.tagExpression !== undefined && {
+                tagExpression: hook.tagExpression,
+              }),
+              sourceReference: hook.sourceReference,
+              pickleStep,
+              pickle,
+              testStepId,
+              testCaseStartedId,
+            },
+          },
+        },
       );
       results.push(result);
     }
     return results;
+  };
+
+  /** What `aroundStep` is told of a step that runs (its definition matched: one). */
+  const stepInfo = (
+    testStep: AssembledTestStep,
+    pickleStep: PickleStep,
+  ): StepInfo => {
+    const [id] = testStep.toMessage().stepDefinitionIds ?? [];
+    const stepDefinition =
+      id === undefined ? undefined : query.stepDefinition(id);
+    if (!stepDefinition) {
+      throw new RuntimeError("a prepared step without its step definition");
+    }
+    const keyword = query.stepOf(pickleStep)?.keyword ?? "";
+    return {
+      text: `${keyword}${pickleStep.text}`,
+      keyword,
+      pickleStep,
+      pickle,
+      stepDefinition,
+      testStepId: testStep.id,
+      testCaseStartedId,
+    };
   };
 
   const runStep = async (
@@ -419,12 +434,12 @@ export const runTestCase = async (
     }
     const prepared = testStep.prepare();
     if (prepared.type === "undefined") {
-      emit({
+      query.update({
         suggestion: makeSuggestion({
           newId,
           generator: support.library.getExpressionGenerator(),
           pickleStep,
-          syntax: environment.snippets,
+          makeSnippet: run.makeSnippet,
         }),
       });
       return {
@@ -448,6 +463,7 @@ export const runTestCase = async (
     const definition = support.definitionOf(prepared.fn);
     let stepResults = await runStepHooks(
       testStep.id,
+      "BeforeStep",
       beforeStepHooks,
       pickleStep,
       { abortable: true },
@@ -462,25 +478,27 @@ export const runTestCase = async (
           const parameters = await Promise.all(
             prepared.args.map((arg) => arg.getValue(world)),
           );
-          const Table = definition.DataTable ?? DataTable;
           parameters.push(
-            ...(definition.convention === "@lotun/vitest-cucumber"
-              ? [lotunStepData(prepared.stepArguments, Table)]
-              : prepared.stepArguments.map((argument) =>
-                  "rows" in argument ? new Table(argument) : argument.content,
-                )),
+            ...definition.rules.stepData(
+              prepared.stepArguments,
+              definition.DataTable ?? DataTable,
+            ),
           );
           return { parameters, lengths: [parameters.length] };
         },
         {
-          label: `${stepOf(pickleStep)?.keyword ?? ""}${pickleStep.text}`,
           abortable: true,
+          around: {
+            around: run.aroundStep,
+            name: "aroundStep",
+            info: stepInfo(testStep, pickleStep),
+          },
         },
       );
       stepResults.push(stepResult.result);
     }
     stepResults = stepResults.concat(
-      await runStepHooks(testStep.id, afterStepHooks, pickleStep, {
+      await runStepHooks(testStep.id, "AfterStep", afterStepHooks, pickleStep, {
         abortable: false,
         stepResult,
       }),
@@ -501,7 +519,7 @@ export const runTestCase = async (
     worstResult().status === TestStepResultStatus.FAILED &&
     run.moreAttemptsRemaining;
 
-  emit({
+  query.update({
     testCaseStarted: {
       attempt: run.attempt,
       testCaseId: testCase.id,
@@ -515,7 +533,7 @@ export const runTestCase = async (
   try {
     for (const testStep of testCase.testSteps) {
       const message = testStep.toMessage();
-      emit({
+      query.update({
         testStepStarted: {
           testCaseStartedId,
           testStepId: testStep.id,
@@ -546,11 +564,28 @@ export const runTestCase = async (
             throw new RuntimeError(`a hook's step that is ${prepared.type}`);
           }
           const definition = support.definitionOf(prepared.fn);
+          const hook = query.hook(message.hookId);
+          if (!hook) {
+            throw new RuntimeError("a hook's step without its hook");
+          }
           // A Before hook with the host's abort; an After hook never.
           ({ result: testStepResult } = await invoke(
             definition,
             () => hookInvocation(hookParameter),
-            { abortable: isBeforeHook },
+            {
+              abortable: isBeforeHook,
+              around: {
+                around: run.aroundCaseHook,
+                name: "aroundCaseHook",
+                info: {
+                  kind: isBeforeHook ? "Before" : "After",
+                  hook,
+                  pickle,
+                  testStepId: testStep.id,
+                  testCaseStartedId,
+                },
+              },
+            },
           ));
         }
       } else {
@@ -572,21 +607,24 @@ export const runTestCase = async (
       }
       currentTestStepId = undefined;
       testStepResults.push(testStepResult);
-      emit({
-        testStepFinished: {
-          testCaseStartedId,
-          testStepId: testStep.id,
-          testStepResult: withFailures(testStepResult, failures),
-          timestamp: clock.timestamp(),
+      query.update(
+        {
+          testStepFinished: {
+            testCaseStartedId,
+            testStepId: testStep.id,
+            testStepResult,
+            timestamp: clock.timestamp(),
+          },
         },
-      });
+        failures,
+      );
     }
   } finally {
     currentTestStepId = undefined;
     environment.scope.endTestCase();
   }
   const retried = willBeRetried();
-  emit({
+  query.update({
     testCaseFinished: {
       testCaseStartedId,
       timestamp: clock.timestamp(),

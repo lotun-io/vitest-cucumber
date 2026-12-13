@@ -1,85 +1,61 @@
 // The support code, built from its calls (`Given`, `Before`, …, as a host's support code made
-// them: each one's method, its arguments and where it was made), read as cucumber 13.3.0's builder
-// reads them (`lib/support_code_library_builder/index.ts`), with its validation
-// (`./validateArguments.ts`).
+// them: each one's method, its arguments and where it was made), as cucumber 13.3.0's builder
+// builds it (`lib/support_code_library_builder/index.ts`). Each call's arguments are read and
+// checked by its convention's rules (`SupportCall["convention"]`, `../conventions/conventions.ts`:
+// cucumber's reading and validation, `../conventions/cucumberArguments.ts`, or built on it). What
+// a reader throws (`readBy`): the user's error (`runtimeUserError`) gets the call's frames; the
+// runtime's own bug (`RuntimeError`) passes; anything else is a bug of the reader's, a
+// `RuntimeError` naming it, its cause what was thrown.
 //
 // Steps, `Before`/`After`, `BeforeAll`/`AfterAll` and parameter types go to the plugin's port of
 // the builder of cucumber's composition library, `@cucumber/core` (`./supportCodeBuilder.ts`: a
 // definition cucumber refuses as it builds is that definition's error, made the runtime's at its
-// call here). A refused call is the user's error at the call (`userError`: its frames the call's
-// recorded stack; cucumber's own error, a definition it refuses, the cause, without its frames).
+// call here). A refused call is the user's error at the call (`runtimeUserError`: its frames the
+// call's recorded stack; cucumber's own error, a definition it refuses, the cause, without its
+// frames).
 //
 // What core doesn't have stays here, for the runtime (`./runner.ts`, `./testCaseRunner.ts`):
-// - `BeforeStep` and `AfterStep`;
-// - each definition's timeout (a `"@lotun/vitest-cucumber"` one's `0` is none, as Vitest's; a
-//   `"@cucumber/cucumber"` one's is cucumber's: `-1` none, `0` at once) and wrapper options;
+// - `BeforeStep` and `AfterStep` (with their tag expression as written and their place, which a
+//   host's `aroundStepHook` gets: they have no message);
+// - each definition's timeout (negative, none: as its convention reads its `timeout` option) and
+//   wrapper options;
 // - the definition function wrapper (`setDefinitionFunctionWrapper`'s, the last call's: applied to
-//   every `"@cucumber/cucumber"` definition, before or after it, as cucumber applies it as it
-//   finalizes; never to a `"@lotun/vitest-cucumber"` one);
-// - how its code is called (its call's `convention`: a `"@lotun/vitest-cucumber"` parameter type's
-//   transformer given the World first, without `this`, here);
-// - a `"@cucumber/cucumber"` step's data table class (its call's `DataTable`);
-// - the World, a `world` call's function, and the run's context, a `context` call's function (both
-//   the plugin's `defineSupport`'s; none, `undefined`).
+//   every definition of a convention that has it wrapped, before or after it, as cucumber applies
+//   it as it finalizes);
+// - how its code is called (its call's convention's rules, kept on its definition for the runner);
+// - a step's data table class (its call's `DataTable`);
+// - the settings calls' (`makeWorld`, `setWorldConstructor`, `makeContext`, `setDefaultTimeout`,
+//   `setParallelCanAssign`), each read by its convention's reader, which takes it or refuses it
+//   (`../conventions/settingsArguments.ts`): the last call's value, whatever its convention;
+// - a BeforeAll or AfterAll hook's target (`on`): a `"COORDINATOR"` one refused at its call where
+//   the run has no coordinator (`coordinator: false`, its settings' `Settings["coordinator"]`).
 //
-// The World is never a class: `setWorldConstructor` isn't supported, nor is `setDefaultTimeout`
-// (the default timeout is the host's) or `setParallelCanAssign`, each refused here. Each call's
-// location is the host's (`SupportCall["location"]`).
+// Each call's location is the host's (`SupportCall["location"]`).
 import { IdGenerator, type SourceReference } from "@cucumber/messages";
-import { parse } from "@cucumber/tag-expressions";
+import { conventionRules } from "../conventions/conventions.ts";
+import type { ConventionRules } from "../types/convention.ts";
 import type { HostParameterType } from "../types/runtimeEnvironment.ts";
 import type {
   Code,
-  ContextFactory,
-  Convention,
   Definition,
   StepHook,
   SupportCall,
   SupportCode,
   TagCompiler,
-  WorldFactory,
 } from "../types/supportCode.ts";
 import {
   RuntimeError,
   runtimeErrorKind,
+  runtimeUserError,
   stackAtCall,
-  userError,
 } from "../utils/errors.ts";
-import { createQuery } from "./query.ts";
 import {
   createSupportCodeBuilder,
   DefinitionError,
 } from "./supportCodeBuilder.ts";
-import { invalidArgument } from "./validateArguments.ts";
-
-type Options = Record<string, unknown>;
+import { createSupportQuery } from "./supportQuery.ts";
 
 const stepMethods = new Set(["Given", "When", "Then", "defineStep"]);
-
-/**
- * A definition's own timeout, of its call's `timeout` option: a `"@lotun/vitest-cucumber"` call's
- * `0` is none (Vitest's `testTimeout: 0`), written as cucumber's none; anything else as given.
- */
-const timeoutOf = (timeout: unknown, convention: Convention) =>
-  convention === "@lotun/vitest-cucumber" && timeout === 0
-    ? -1
-    : (timeout as number | undefined);
-
-/**
- * Cucumber's support code methods the plugin doesn't support, recorded as the others are (so the
- * error is at the call, in every mode), each with what to use instead.
- */
-const unsupportedMethods = new Map([
-  ["setDefaultTimeout", "set Vitest's testTimeout and hookTimeout instead"],
-  [
-    "setWorldConstructor",
-    "make the World with defineSupport's world function instead",
-  ],
-  [
-    "setParallelCanAssign",
-    "Vitest decides which worker runs each feature file",
-  ],
-]);
 
 /** A support code call: its method, what the user called (`SupportCall["label"]`), its recorded stack. */
 interface Call {
@@ -90,7 +66,44 @@ interface Call {
 
 /** The user's error at `call`: `message`, its frames the call's. */
 const errorAt = (call: Call, message: string, cause?: unknown) =>
-  userError(message, { stack: call.stack, cause });
+  runtimeUserError(message, { stack: call.stack, cause });
+
+/** A reader of a convention's (`ConventionRules["parseArguments"]`), by its name. */
+type Reader = keyof ConventionRules["parseArguments"];
+
+/**
+ * What `convention`'s reader `reader` reads of `call`'s arguments (`read`). What it throws: the
+ * user's error at the call, its frames the call's (`stackAtCall`: none without a recorded stack);
+ * the runtime's own bug as it is; anything else, the reader broke: a `RuntimeError` naming it, its
+ * cause what was thrown.
+ */
+const readBy = <T>(
+  convention: string,
+  reader: Reader,
+  call: Call,
+  read: () => T,
+): T => {
+  try {
+    return read();
+  } catch (error) {
+    const kind = runtimeErrorKind(error);
+    if (kind === "user") {
+      const thrown = error as Error;
+      thrown.stack = stackAtCall(
+        `${thrown.name}: ${thrown.message}`,
+        call.stack ?? "",
+      );
+      throw thrown;
+    }
+    if (kind === "internal") {
+      throw error;
+    }
+    throw new RuntimeError(
+      `convention "${convention}"'s parseArguments.${reader} broke reading a ${call.method} call`,
+      { cause: error },
+    );
+  }
+};
 
 /**
  * `error` without its frames (a copy: its prototype, its own properties, `stack` `""`), anything
@@ -125,27 +138,6 @@ const tagsOf = (tags: string, call: Call, compileTags: TagCompiler) => {
 };
 
 /**
- * A parameter type's transformer as cucumber calls it (`this` the World, then the match's groups):
- * a `"@lotun/vitest-cucumber"` call's function given the World first instead, no `this`; anything
- * else as it is.
- */
-const transformerOf = (
-  transformer: unknown,
-  convention: SupportCall["convention"],
-) => {
-  if (
-    convention === "@lotun/vitest-cucumber" &&
-    typeof transformer === "function"
-  ) {
-    const code = transformer as Code;
-    return function (this: unknown, ...match: string[]) {
-      return code.call(undefined, this, ...match);
-    };
-  }
-  return transformer as ((...match: string[]) => unknown) | undefined;
-};
-
-/**
  * Builds the support code from `calls`, in order. Throws the user's error for a call it refuses, at
  * the call (one cucumber refuses as it builds: `definitionError`); anything else cucumber throws as
  * it builds, `the support code can't be built` (its cause cucumber's error).
@@ -154,18 +146,24 @@ export const buildSupportCode = (
   calls: readonly SupportCall[],
   {
     newId = IdGenerator.uuid(),
-    compileTags = {},
     parameterTypes = [],
+    rulesOf = conventionRules(),
+    coordinator = true,
   }: {
     /** The messages' ids. Default: random UUIDs. */
     newId?: IdGenerator.NewId;
-    /** A hook's tags' compiler, by its call's convention. Default: cucumber's `parse`. */
-    compileTags?: Partial<Record<Convention, TagCompiler>>;
     /**
      * The host's own parameter types, as built-in as cucumber's (`./parameterTypes.ts`; Storybook's
      * hosts: `{storybook:story}`, an alias of `{string}`). Default: none.
      */
     parameterTypes?: readonly HostParameterType[];
+    /** A convention's rules, by its name (`../conventions/conventions.ts`). Default: the runtime's own. */
+    rulesOf?: ReturnType<typeof conventionRules>;
+    /**
+     * Whether the run takes a `"COORDINATOR"` BeforeAll or AfterAll hook (`Settings["coordinator"]`);
+     * without, one is refused at its call. Default: it does.
+     */
+    coordinator?: boolean;
   } = {},
 ): SupportCode => {
   const builder = createSupportCodeBuilder({ newId, parameterTypes });
@@ -174,21 +172,24 @@ export const buildSupportCode = (
   const definitions = new Map<unknown, Definition>();
   const beforeStepHooks: StepHook[] = [];
   const afterStepHooks: StepHook[] = [];
-  let makeWorld: WorldFactory | undefined;
-  let makeContext: ContextFactory | undefined;
+  /** The settings calls', each the last one's (`SupportCode["settings"]`). */
+  let settings: SupportCode["settings"] = {};
 
   // The last `setDefinitionFunctionWrapper`'s, as cucumber keeps one (unchecked, as cucumber takes it).
   const wrapper = calls.findLast(
     ({ method }) => method === "setDefinitionFunctionWrapper",
   )?.args[0] as ((code: Code, wrapperOptions: unknown) => Code) | undefined;
 
-  /** Cucumber's `wrapCode` (a `"@cucumber/cucumber"` definition's): the wrapper's code, with the original's length. */
+  /**
+   * Cucumber's `wrapCode`, where it `applies` (a definition's of a convention that has it
+   * `wrapped`): the wrapper's code, with the original's length.
+   */
   const wrap = (
     code: Code,
-    convention: Convention,
+    applies: boolean,
     wrapperOptions?: unknown,
   ): Code => {
-    if (!wrapper || convention !== "@cucumber/cucumber") {
+    if (!wrapper || !applies) {
       return code;
     }
     const wrapped = wrapper(code, wrapperOptions);
@@ -214,10 +215,10 @@ export const buildSupportCode = (
     location,
     stack,
     label,
-    convention = "@lotun/vitest-cucumber",
+    convention,
     DataTable,
   } of calls) {
-    const compile = compileTags[convention] ?? parse;
+    const rules = rulesOf(convention);
     try {
       // Its line only, as cucumber writes a definition's (`getDefinitionLineAndUri`).
       const uri = location?.uri ?? "unknown";
@@ -225,63 +226,37 @@ export const buildSupportCode = (
       const sourceReference: SourceReference = { uri, location: { line } };
       const call: Call = { method, label, stack };
       calledAt.set(sourceReference, call);
-      /** Throws the error at the call for its first invalid argument, if any. */
-      const validate = (
-        validated: Parameters<typeof invalidArgument>[0]["args"],
-        fnName: Parameters<typeof invalidArgument>[0]["fnName"],
-      ) => {
-        const problem = invalidArgument({ args: validated, fnName, method });
-        if (problem !== undefined) {
-          throw errorAt(call, problem);
-        }
-      };
-      const instead = unsupportedMethods.get(method);
-      if (instead !== undefined) {
-        throw errorAt(call, `${method} isn't supported, ${instead}`);
-      }
-      /** A hook's `(options, code)`, `(code)` or, with tags, `(tags, code)`, as cucumber reads them. */
-      const hookArgs = (withTags: boolean) => {
-        let [options, code] = args as [unknown, unknown];
-        if (withTags && typeof options === "string") {
-          options = { tags: options };
-        } else if (typeof options === "function") {
-          code = options;
-          options = {};
-        }
-        return { options: options as Options, code: code as Code };
-      };
-
+      const { parseArguments } = rules;
+      /** What the call's convention's reader `reader` reads (`parse`) of its arguments (`readBy`). */
+      const read = <T>(reader: Reader, parse: () => T) =>
+        readBy(convention, reader, call, parse);
       if (stepMethods.has(method)) {
-        const [pattern] = args;
-        let [, options, code] = args as [unknown, unknown, unknown];
-        if (typeof options === "function") {
-          code = options;
-          options = {};
-        }
-        validate({ code, pattern, options: options as Options }, "defineStep");
-        const { timeout, wrapperOptions } = options as Options;
+        const { pattern, code, timeout, wrapperOptions } = read("step", () =>
+          parseArguments.step(method, args),
+        );
         builder.step({
-          pattern: pattern as string | RegExp,
+          pattern,
           fn: handleOf({
-            code: wrap(code as Code, convention, wrapperOptions),
-            timeout: timeoutOf(timeout, convention),
-            convention,
+            code: wrap(code, rules.wrapped, wrapperOptions),
+            timeout,
+            rules,
             ...(DataTable && { DataTable }),
           }),
           sourceReference,
         });
       } else if (method === "Before" || method === "After") {
-        const { options, code } = hookArgs(true);
-        validate({ code, options }, "defineTestCaseHook");
+        const { code, timeout, name, tags } = read("scenarioHook", () =>
+          parseArguments.scenarioHook(method, args),
+        );
         const hook = {
           fn: handleOf({
-            code: wrap(code, convention),
-            timeout: timeoutOf(options.timeout, convention),
-            convention,
+            code: wrap(code, rules.wrapped),
+            timeout,
+            rules,
           }),
-          name: options.name as string | undefined,
-          tags: options.tags as string | undefined,
-          compileTags: compile,
+          name,
+          tags,
+          compileTags: rules.compileTags,
           sourceReference,
         };
         if (method === "Before") {
@@ -290,27 +265,39 @@ export const buildSupportCode = (
           builder.afterHook(hook);
         }
       } else if (method === "BeforeStep" || method === "AfterStep") {
-        const { options, code } = hookArgs(true);
-        validate({ code, options }, "defineTestStepHook");
+        const { code, timeout, tags } = read("stepHook", () =>
+          parseArguments.stepHook(method, args),
+        );
         // `null` and `""` no filter, as cucumber's (`PickleTagFilter`): the validation lets both by.
-        const tags: unknown = options.tags;
         (method === "BeforeStep" ? beforeStepHooks : afterStepHooks).push({
-          code: wrap(code, convention),
-          timeout: timeoutOf(options.timeout, convention),
-          convention,
+          code: wrap(code, rules.wrapped),
+          timeout,
+          rules,
+          sourceReference,
           ...(typeof tags === "string" &&
-            tags !== "" && { tags: tagsOf(tags, call, compile) }),
+            tags !== "" && {
+              tags: tagsOf(tags, call, rules.compileTags),
+              tagExpression: tags,
+            }),
         });
       } else if (method === "BeforeAll" || method === "AfterAll") {
-        const { options, code } = hookArgs(false);
-        validate({ code, options }, "defineTestRunHook");
+        const { code, timeout, name, on } = read("runHook", () =>
+          parseArguments.runHook(method, args),
+        );
+        if (on === "COORDINATOR" && !coordinator) {
+          throw errorAt(
+            call,
+            `${method}({ on: "COORDINATOR" }) isn't supported`,
+          );
+        }
         const hook = {
           fn: handleOf({
-            code: wrap(code, convention),
-            timeout: timeoutOf(options.timeout, convention),
-            convention,
+            code: wrap(code, rules.wrapped),
+            timeout,
+            rules,
+            on,
           }),
-          name: options.name as string | undefined,
+          name,
           sourceReference,
         };
         if (method === "BeforeAll") {
@@ -319,40 +306,47 @@ export const buildSupportCode = (
           builder.afterAllHook(hook);
         }
       } else if (method === "defineParameterType") {
-        const {
-          name,
-          regexp,
-          transformer,
-          useForSnippets,
-          preferForRegexpMatch,
-        } = args[0] as Options;
         builder.parameterType({
-          name: name as string,
-          regexp: regexp as RegExp | string | RegExp[] | string[],
-          transformer: transformerOf(transformer, convention),
-          // Cucumber's defaults (`build_parameter_type.ts`).
-          useForSnippets:
-            typeof useForSnippets === "boolean" ? useForSnippets : true,
-          preferForRegexpMatch:
-            typeof preferForRegexpMatch === "boolean"
-              ? preferForRegexpMatch
-              : false,
+          ...read("parameterType", () =>
+            parseArguments.parameterType(method, args),
+          ),
           sourceReference,
         });
       } else if (method === "setDefinitionFunctionWrapper") {
         // Read before the calls (`wrapper`): it wraps the definitions before it too.
-      } else if (method === "world") {
-        // The host's own (the plugin's `defineSupport`): checked there.
-        makeWorld = args[0] as WorldFactory;
-      } else if (method === "context") {
-        // The host's own (the plugin's `defineSupport`): checked there.
-        makeContext = args[0] as ContextFactory;
+      } else if (method === "makeWorld" || method === "setWorldConstructor") {
+        settings = {
+          ...settings,
+          ...read("makeWorld", () => parseArguments.makeWorld(method, args)),
+        };
+      } else if (method === "makeContext") {
+        settings = {
+          ...settings,
+          ...read("makeContext", () =>
+            parseArguments.makeContext(method, args),
+          ),
+        };
+      } else if (method === "setDefaultTimeout") {
+        settings = {
+          ...settings,
+          ...read("defaultTimeouts", () =>
+            parseArguments.defaultTimeouts(method, args),
+          ),
+        };
+      } else if (method === "setParallelCanAssign") {
+        settings = {
+          ...settings,
+          ...read("parallelCanAssign", () =>
+            parseArguments.parallelCanAssign(method, args),
+          ),
+        };
       } else {
         throw new RuntimeError(`no support code method "${method}"`);
       }
     } catch (error) {
-      // Anything else thrown at the call (not the runtime's own errors, which say where): the
-      // call's frames, as node mode has it (a V8 stack's first line, its own `Error`, replaced by
+      // Anything else thrown at the call (not the runtime's own errors, which say where; the user's
+      // definition function wrapper's, as it wraps the call's code): the call's frames, as node
+      // mode has it (a V8 stack's first line, its own `Error`, replaced by
       // the error's; a Firefox or Safari one has none: `stackAtCall`).
       if (
         runtimeErrorKind(error) === undefined &&
@@ -381,13 +375,15 @@ export const buildSupportCode = (
       if (error instanceof DefinitionError && call) {
         throw definitionError(call, error.cause);
       }
-      throw userError("the support code can't be built", { cause: error });
+      throw runtimeUserError("the support code can't be built", {
+        cause: error,
+      });
     }
   };
   const library = build();
   return {
     library,
-    query: createQuery(library.toEnvelopes()),
+    query: createSupportQuery(library.toEnvelopes()),
     definitionOf: (fn) => {
       const definition = definitions.get(fn);
       if (!definition) {
@@ -397,7 +393,6 @@ export const buildSupportCode = (
     },
     beforeStepHooks,
     afterStepHooks,
-    ...(makeWorld && { makeWorld }),
-    ...(makeContext && { makeContext }),
+    settings,
   };
 };

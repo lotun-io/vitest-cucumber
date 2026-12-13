@@ -1,7 +1,7 @@
-// The steps drive the cart page from Node with Playwright (`world.page`), as an end-to-end test does.
+// The cart's steps: the shop's cart (`app/`, Chakra UI's `src/components/Cart.tsx`) driven from
+// Node with Playwright (`world.page`), as an end-to-end test does.
 import { Given, Then, When } from "@lotun/vitest-cucumber";
 import { expect, type Page } from "@playwright/test";
-import { cartUrl } from "../cart.ts";
 
 /** The cart's line of `product`. */
 const line = (page: Page, product: string) => page.getByRole("listitem", { name: product });
@@ -10,7 +10,7 @@ const line = (page: Page, product: string) => page.getByRole("listitem", { name:
 const amount = (page: Page, label: string) => page.locator(`dt:text-is("${label}") + dd`);
 
 Given("a cart with:", async ({ page }, { docString }) => {
-  await page.goto(cartUrl(JSON.parse(docString ?? "[]")));
+  await page.goto(`/cart?${new URLSearchParams({ lines: docString?.content ?? "[]" }).toString()}`);
 });
 
 When("I change the quantity of {string} to {int}", async ({ page }, product, quantity) => {

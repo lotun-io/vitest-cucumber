@@ -3,7 +3,7 @@
 // `../environment/resolve.ts`). The runtime is the same in every JavaScript environment: what differs
 // between hosts is here. Anywhere.
 import type { NewParameterType } from "@cucumber/core";
-import type { Convention, TagCompiler } from "./supportCode.ts";
+import type { ConventionName } from "./supportCode.ts";
 
 /** The timers and clock the runtime uses (`../environment/timers.ts`). */
 export interface Timers {
@@ -67,45 +67,20 @@ export interface RuntimeEnvironment {
    */
   timers?: Timers;
   /**
-   * The default timeouts, a definition's own `timeout` aside, in milliseconds: `test` a scenario's
-   * steps' and hooks', `hook` BeforeAll's and AfterAll's (`-1`: none). Default: cucumber's, 5000 each.
-   */
-  defaultTimeouts?: { test: number; hook: number };
-  /**
-   * Runs a step's code inside it, if the host has it (e.g. a step of a host's own report): `label`
-   * the step's text as the feature file reads, keyword included. A case or step hook's code isn't.
-   */
-  aroundTestStep?: Around;
-  /** Runs a BeforeAll or AfterAll hook's code inside it, if the host has it: `label` `BeforeAll`, `AfterAll`. */
-  aroundTestRunHook?: Around;
-  /** A hook's tags' compiler, by its call's convention. Default: cucumber's `parse`. */
-  compileTags?: Partial<Record<Convention, TagCompiler>>;
-  /**
    * The host's own parameter types, as built-in as cucumber's (`../runner/parameterTypes.ts`;
    * Storybook's hosts: `{storybook:story}`, an alias of `{string}`). Default: none.
    */
   parameterTypes?: readonly HostParameterType[];
   /**
-   * An undefined step's snippets' syntax: `@lotun/vitest-cucumber`'s, or cucumber's (the
-   * compatibility kit compares cucumber's). Default: `"@lotun/vitest-cucumber"`'s.
+   * The convention whose settings a run starts with (`ConventionRules["settings"]`: the World,
+   * the context, the default timeouts, an undefined step's snippet; each but the snippet changed by
+   * a settings call, the last one's): `@lotun/vitest-cucumber`'s (no World, no context, no default
+   * timeout), cucumber's (its `World`, `{ parameters }`, 5000 ms), or one of the host's. A name
+   * that's no convention, or one without `settings.makeSnippet`, is the runtime's error as it's
+   * made. Default: `"@lotun/vitest-cucumber"`.
    */
-  snippets?: Convention;
+  settingsFrom?: ConventionName;
 }
 
-/**
- * Runs a definition's code (`run`, which gives its outcome, its `failure` the real error if it
- * failed: `../runner/userCode.ts`) inside the host's own (`label` names it), giving its outcome back.
- */
-export type Around = <T extends { failure?: { value: unknown } }>(
-  label: string,
-  run: () => Promise<T>,
-) => Promise<T>;
-
-/** The settings that stay unset where the host gives none. */
-type Optional = "aroundTestStep" | "aroundTestRunHook";
-
 /** What the runtime runs with: the host's settings, the defaults for the rest. */
-export interface ResolvedEnvironment
-  extends
-    Required<Omit<RuntimeEnvironment, Optional>>,
-    Pick<RuntimeEnvironment, Optional> {}
+export type ResolvedEnvironment = Required<RuntimeEnvironment>;

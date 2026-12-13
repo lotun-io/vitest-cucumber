@@ -4,7 +4,11 @@
   "type": "module",
   "scripts": {
     "storybook": "storybook dev -p 6006",
-    "test": "vitest run -c suite/vitest.config.ts"
+    "test": "vitest run -c suite/vitest.config.ts",
+    "lint": "pnpm lint:tsc && pnpm lint:prettier",
+    "lint:tsc": "tsc --noEmit",
+    "lint:prettier": "prettier --check . --ignore-path .gitignore --ignore-path ../.gitignore --ignore-path ../.prettierignore",
+    "format": "prettier --write . --ignore-path .gitignore --ignore-path ../.gitignore --ignore-path ../.prettierignore"
   },
   "devDependencies": {
     "@chromatic-com/storybook": "^5.6.1",
@@ -14,7 +18,7 @@
     "@storybook/addon-docs": "catalog:",
     "@storybook/addon-mcp": "^11.0.5",
     "@storybook/addon-vitest": "catalog:",
-    "@storybook/react-vite": "^11.0.5",
+    "@storybook/react-vite": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

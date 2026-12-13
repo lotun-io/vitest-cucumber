@@ -4,15 +4,13 @@
 // every scenario (each attempt, a retry its previous attempt's test case) and the AfterAll hooks.
 // Its stream is cucumber's messages, in the runtime's own order (`./compare.ts` allows for where it
 // isn't cucumber's): each feature file's source, document and pickles, the support code's messages,
-// `testRunStarted`, each run's messages as it ends, `testRunFinished`. Its samples get what
-// cucumber gives them, made as a project's `defineSupport` makes it (the runtime makes no World):
-// a `context` call's run context, cucumber's `{ parameters }`, and a `world` call's World,
-// cucumber's own `World` (its parameters a clone of the context's, as cucumber's), its `attach`,
-// `log` and `link` cucumber's attachment manager (`./attachmentManager.ts`) on the runtime's
-// `attach`; the `DataTable` their `@cucumber/fake-cucumber` gives (`./fakeCucumber.ts`: the
-// runtime's, so a sample's `new DataTable(…)` is a step's, whatever its convention); their
-// snippets cucumber's.
-import { World } from "@cucumber/cucumber";
+// `testRunStarted`, each run's messages as it ends, `testRunFinished`. Its run starts with
+// cucumber's settings (`settingsFrom`), in either convention, so its samples get what cucumber
+// gives them, the runtime's alone: the run's context `{ parameters }`, cucumber's World (the
+// runtime's port: its parameters a clone, its `attach`, `log` and `link` cucumber's attachment
+// manager), its snippets, its 5000 ms default timeout; the `DataTable` their
+// `@cucumber/fake-cucumber` gives (`./fakeCucumber.ts`: the runtime's, so a sample's
+// `new DataTable(…)` is a step's, whatever its convention).
 import { generateMessages, makeSourceEnvelope } from "@cucumber/gherkin";
 import {
   IdGenerator,
@@ -21,9 +19,8 @@ import {
   type GherkinDocument,
   type Pickle,
 } from "@cucumber/messages";
-import { createRuntime, type Runtime } from "../src/runner/runner.ts";
+import { createRuntime } from "../src/runner/runner.ts";
 import type { Convention } from "../src/types/supportCode.ts";
-import { managerOf } from "./attachmentManager.ts";
 import { recordSupport } from "./fakeCucumber.ts";
 import { filesOf, retryOf } from "./samples.ts";
 
@@ -77,29 +74,11 @@ export const runSample = async (
       );
     }
   }, convention);
-  const runtime: Runtime = createRuntime({
-    calls: [
-      // What a project's `defineSupport` records: cucumber's context, and its World (called only
-      // as a scenario starts: `runtime` made by then).
-      {
-        method: "context",
-        args: [({ parameters }: { parameters: unknown }) => ({ parameters })],
-      },
-      {
-        method: "world",
-        args: [
-          ({ parameters }: { parameters: unknown }) =>
-            new World({
-              parameters: structuredClone(parameters),
-              ...managerOf(runtime.attach),
-            }),
-        ],
-      },
-      ...calls,
-    ],
+  const runtime = createRuntime({
+    calls,
     newId,
     options: { strict: true },
-    environment: { snippets: "@cucumber/cucumber" },
+    environment: { settingsFrom: "@cucumber/cucumber" },
   });
 
   const messages: Envelope[] = [

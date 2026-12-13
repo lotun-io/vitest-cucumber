@@ -1,9 +1,6 @@
 import { Button, Card, Field, FormatNumber, HStack, Input, RadioCard, Stack } from "@chakra-ui/react";
 import { useState } from "react";
-import { type CardDetails, type CardErrors, cardErrors, lastFour } from "./payment";
-
-/** A payment, as it's made: by card (its last four digits), or with PayPal. */
-export type Paid = { method: "card"; last4: string } | { method: "paypal" };
+import { type CardDetails, cardErrors, type Paid, pay } from "./payment";
 
 export interface PaymentProps {
   /** The amount to pay, in dollars. */
@@ -19,21 +16,21 @@ const fields: { key: keyof CardDetails; label: string; placeholder: string }[] =
   { key: "cvc", label: "CVC", placeholder: "123" },
 ];
 
-/** A payment method, by card (checked before it's paid) or with PayPal. */
+/**
+ * A payment method, by card or with PayPal. The card is checked as it's typed: a field shows its
+ * error once it's changed, and paying by card waits for a card that can be used.
+ */
 export const Payment = ({ amount, onPay }: PaymentProps) => {
   const [method, setMethod] = useState<"card" | "paypal">("card");
   const [card, setCard] = useState<CardDetails>({ name: "", number: "", expiry: "", cvc: "" });
-  const [errors, setErrors] = useState<CardErrors>({});
+  const [changed, setChanged] = useState<Partial<Record<keyof CardDetails, true>>>({});
+  const errors = cardErrors(card);
+  const ready = method === "paypal" || Object.keys(errors).length === 0;
 
-  const pay = () => {
-    if (method === "paypal") {
-      onPay?.({ method });
-      return;
-    }
-    const found = cardErrors(card);
-    setErrors(found);
-    if (Object.keys(found).length === 0) {
-      onPay?.({ method, last4: lastFour(card.number) });
+  const submit = () => {
+    const { paid } = pay(method, card);
+    if (paid) {
+      onPay?.(paid);
     }
   };
 
@@ -66,12 +63,15 @@ export const Payment = ({ amount, onPay }: PaymentProps) => {
         {method === "card" && (
           <Stack gap="3">
             {fields.map(({ key, label, placeholder }) => (
-              <Field.Root key={key} invalid={errors[key] !== undefined}>
+              <Field.Root key={key} invalid={changed[key] && errors[key] !== undefined}>
                 <Field.Label>{label}</Field.Label>
                 <Input
                   value={card[key]}
                   placeholder={placeholder}
-                  onChange={(event) => setCard({ ...card, [key]: event.target.value })}
+                  onChange={(event) => {
+                    setCard({ ...card, [key]: event.target.value });
+                    setChanged({ ...changed, [key]: true });
+                  }}
                 />
                 <Field.ErrorText>{errors[key]}</Field.ErrorText>
               </Field.Root>
@@ -80,7 +80,7 @@ export const Payment = ({ amount, onPay }: PaymentProps) => {
         )}
       </Card.Body>
       <Card.Footer>
-        <Button w="full" onClick={pay}>
+        <Button w="full" disabled={!ready} onClick={submit}>
           {method === "paypal" ? (
             "Continue with PayPal"
           ) : (

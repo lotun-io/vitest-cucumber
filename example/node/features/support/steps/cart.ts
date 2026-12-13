@@ -1,10 +1,10 @@
 import { Given, Then, When } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
-import { Cart, formatPrice } from "../../../src/cart.ts";
+import { createCart, formatPrice } from "../../../src/cart.ts";
 
 // Arrow functions: the scenario's World first, then the step's arguments, its doc string or table last.
 Given("a cart with:", (world, { docString }) => {
-  world.cart = new Cart(JSON.parse(docString ?? "[]"));
+  world.cart = createCart(JSON.parse(docString?.content ?? "[]"));
 });
 
 When("I change the quantity of {string} to {int}", (world, product, quantity) => {

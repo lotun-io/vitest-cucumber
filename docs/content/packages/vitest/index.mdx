@@ -1,0 +1,41 @@
+# @lotun/vitest-cucumber
+
+The Vitest plugin: Cucumber feature files as Vitest tests, in [node mode](/modes/node) and
+[browser mode](/modes/browser), and the functions your steps and hooks are written with. New to it:
+[Getting started](/getting-started).
+
+## Entries
+
+| Import from | What it gives | Where you use it |
+| --- | --- | --- |
+| `@lotun/vitest-cucumber/config` | `cucumber()`, the plugin, and `cucumberCompatibility()` | Your Vitest config |
+| `@lotun/vitest-cucumber` | `Given`, `When`, `Then`, the hooks, `defineSupport`, `DataTable`, `Status` | Your support code |
+
+Every function and type of both: [API](/packages/vitest/api). What `cucumber()` takes:
+[Options](/packages/vitest/options). What it doesn't take from Cucumber:
+[Limitations](/guides/limitations).
+
+## Requirements
+
+- Node.js 24, or 26 and later.
+- Vitest 5.1.2 or later, a peer dependency.
+- `@cucumber/cucumber` 13.3 or later, an optional peer: only a project that runs code written for
+  it needs it ([`cucumberCompatibility()`](/packages/vitest/compatibility)).
+
+The package is ESM only.
+
+## Versions
+
+- **1.0 is in beta**: install `@lotun/vitest-cucumber@beta`.
+- **One version with the Storybook addon.** `@lotun/vitest-cucumber` and
+  [`@lotun/storybook-cucumber`](/packages/storybook) are released together under the same version,
+  and the addon asks for the plugin of its own version: update the two together.
+- **The runtime comes with it.** [`@lotun/cucumber-runtime`](/packages/runtime), which runs your
+  scenarios, is a dependency at an exact version: nothing to install or import yourself.
+
+## In this section
+
+- [Options](/packages/vitest/options): what `cucumber()` takes, and Cucumber's options' equivalents.
+- [Cucumber's own code](/packages/vitest/compatibility): support code written for
+  `@cucumber/cucumber`, in node mode, with `cucumberCompatibility()`.
+- [API](/packages/vitest/api).

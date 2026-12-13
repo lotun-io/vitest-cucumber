@@ -1,0 +1,68 @@
+import { Callout } from "nextra/components";
+
+# @lotun/cucumber-runtime
+
+Cucumber's runtime in any JavaScript environment: a port of
+[cucumber-js](https://github.com/cucumber/cucumber-js) 13.3's runtime onto
+[`@cucumber/core`](https://github.com/cucumber/core), with no Node.js module in it. It's what runs
+your scenarios under [`@lotun/vitest-cucumber`](/packages/vitest): in Vitest's workers, in browser
+pages and in Storybook's preview.
+
+<Callout>
+  **You don't need it to write features.** The plugin depends on it, at the exact version it's
+  tested with: install the plugin, not this. It's a package of its own for whoever builds another
+  host for Cucumber, a test runner or a tool that runs scenarios itself.
+</Callout>
+
+## What it does
+
+- **Builds the support code from data.** A host records what its users call (`Given`, `Before`,
+  a parameter type, the World's function) and gives the runtime the list
+  ([`SupportCall`](/packages/runtime/api#supportcall)). The runtime loads no file.
+- **Runs what the host asks**: the `BeforeAll` hooks, one attempt of one scenario at a time, the
+  `AfterAll` hooks. Which hooks and scenarios run, in which order and how often is the host's.
+- **Gives each run's outcome**: whether it passed as Cucumber counts it, and its Cucumber messages,
+  each failure's real error kept beside its result.
+- **Follows Cucumber**: expressions and matching, hooks and their tags, parameter types,
+  timeouts, `"pending"` and `"skipped"`, `strict`, dry runs, snippets for undefined steps. Checked
+  with Cucumber's compatibility kit: its samples run in both conventions, their messages compared
+  with cucumber-js's own.
+- **Calls a definition either way**: the plugin's (the World is the first argument, no `this`) or
+  Cucumber's (`this` is the World), per definition
+  ([Conventions](/packages/runtime/conventions)). A host can change either one, or add a
+  convention of its own.
+
+## What it leaves to the host
+
+- **Feature files**: parsing them (`@cucumber/gherkin`) and choosing their scenarios.
+- **Retries and reports**: a run says whether Cucumber would retry it; no formatter, no summary.
+- **The World's `attach`, `log` and `link`**: whoever makes the World gives it those, on the
+  runtime's `attach`. Cucumber's `World`, which the runtime makes where a run starts with
+  Cucumber's settings, has Cucumber's own.
+- **The environment**: timers, how an uncaught error is heard of, where the running World is kept.
+  Each has a default ([`RuntimeEnvironment`](/packages/runtime/api#runtimeenvironment)).
+
+A run starts with one convention's settings (`environment.settingsFrom`), and the support code's
+settings calls change them, each its convention's to take or refuse:
+[What a run starts with](/packages/runtime/conventions#what-a-run-starts-with).
+
+## Requirements
+
+Any environment with ES modules, `structuredClone` and promises: Node.js 24, or 26 and later, and
+current browsers. It imports `@cucumber/core`, `@cucumber/cucumber-expressions`,
+`@cucumber/messages`, `@cucumber/tag-expressions` and `@vitest/utils`; not `@cucumber/cucumber`.
+
+## Versions
+
+- **In development (0.x)**: its API can change in any release, without a major version.
+- **Its own version line**, apart from the plugin's and the addon's. The plugin names the exact
+  version it's built on.
+- **Written for the plugin.** One of its two conventions is the plugin's
+  (`"@lotun/vitest-cucumber"`: Vitest's tag expressions, snippets in the plugin's API), and a run
+  starts with its settings unless the host names Cucumber's.
+
+## In this section
+
+- [Conventions](/packages/runtime/conventions): the runtime's two, a host's overrides and its own,
+  what a run starts with.
+- [API](/packages/runtime/api): its functions and types.

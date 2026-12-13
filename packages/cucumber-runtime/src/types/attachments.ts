@@ -1,8 +1,8 @@
 // A test case's attachments, as cucumber's runtime emits them: what a step or hook attaches (the
 // runtime's `attach`, `../runner/runner.ts`), completed into an `attachment` message on the
-// running test step. The runtime makes no World of its own, so no `attach`, `log` or `link`: whoever
-// makes the World gives it those (the compatibility kit: cucumber's attachment manager on
-// `attach`). Anywhere.
+// running test step. A World's maker gets `attach` (`WorldRun`): cucumber's World made by the
+// runtime gives it its `attach`, `log` and `link` through cucumber's attachment manager
+// (`../cucumber/`); another World's maker does what it likes with it. Anywhere.
 import type { Attachment } from "@cucumber/messages";
 
 /** An attachment as its World's functions make it: the runtime completes its message. */

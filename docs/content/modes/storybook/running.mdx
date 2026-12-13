@@ -1,5 +1,3 @@
-import { StorybookSidebar } from "../../../components/storybook-sidebar";
-
 # Running
 
 ## In Vitest
@@ -20,9 +18,9 @@ npx vitest run features/cart/pricing.feature
          [32m✓[39m Shipping with 3 leather bags[32m 105[2mms[22m[39m
 ```
 
-A feature file's story tests are listed as in the other modes, under the feature file, each in its
-Feature, Rule and Outline. Failures show the same Cucumber summaries, at the Gherkin line. With
-other projects in your config, add `--project storybook` to run only these.
+Each scenario is a story test, listed as in the other modes. With other projects in your config,
+add `--project storybook` to run only these. Filters by file, line, tag and name work as in the
+other modes: [Filters](/packages/storybook/story-tests#filters).
 
 ## In Storybook's UI
 
@@ -30,126 +28,20 @@ other projects in your config, add `--project storybook` to run only these.
 npx storybook dev
 ```
 
-Open a scenario's story: its scenario plays, and the Interactions panel shows each Gherkin step with
-what it did (hooks aren't listed). A static build (`storybook build`) plays them the same way, with
-no server.
+Open a scenario's story: its scenario plays, each Gherkin step a step in the Interactions panel.
+Each feature is a group of its own in the sidebar, under its stories file. The testing widget at
+the bottom of the sidebar runs the scenarios' story tests ("Run tests"), and again as you save
+(the eye). A static build (`storybook build`) plays them too, with no server.
 
-In the sidebar, each feature is a group of its own under the stories file's component, after that
-file's docs page and stories, each Rule a group in it and each Outline a component. Here three
-features run on `Cart.stories.tsx`, each naming it with a
-[stories file step](/guides/storybook/stories-and-steps#storybook-steps):
+## Tags
 
-<StorybookSidebar
-  tree={[
-    {
-      kind: "root",
-      name: "Shop",
-      children: [
-        {
-          kind: "group",
-          name: "Cart",
-          children: [
-            { kind: "docs", name: "Docs" },
-            { kind: "story", name: "Empty" },
-            { kind: "story", name: "With Items" },
-            {
-              kind: "group",
-              name: "Feature: Checking out",
-              children: [
-                { kind: "story", name: "An empty cart can't be checked out" },
-                { kind: "story", name: "Checking out the cart's lines" },
-              ],
-            },
-            {
-              kind: "group",
-              name: "Feature: Lines",
-              children: [
-                { kind: "story", name: "Removing a line" },
-                { kind: "story", name: "Removing every line" },
-                { kind: "story", name: "A cart with lines of the scenario's own" },
-              ],
-            },
-            {
-              kind: "group",
-              name: "Feature: Pricing",
-              children: [
-                {
-                  kind: "group",
-                  name: "A line costs its price times its quantity",
-                  children: [
-                    { kind: "story", name: "The subtotal" },
-                    { kind: "story", name: "Changing a quantity" },
-                  ],
-                },
-                {
-                  kind: "group",
-                  name: "Shipping is free from $100",
-                  children: [
-                    {
-                      kind: "component",
-                      name: "Shipping with <quantity> leather bags",
-                      children: [
-                        { kind: "story", name: "Shipping with 1 leather bags" },
-                        { kind: "story", name: "Shipping with 3 leather bags" },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    },
-  ]}
-/>
+We recommend plain tags in a Storybook project, `@tag(smoke)` over `@smoke`: Storybook names tags
+without `@` (its sidebar's filter, the Vitest addon's `tags`). A scenario's tags are its story's
+and its test's: [Storybook tags](/packages/storybook/tags).
 
-**As tests**: the addon's testing widget, at the bottom of the sidebar. "Run tests" runs the
-scenarios' story tests in Vitest, the same tests as `vitest run` above. With its watch mode on (the
-eye), saving a feature file, its stories file, a support file or a module one imports runs the
-tests it concerns again.
+## In depth
 
-## Filters
-
-In Vitest, as in the [other modes](/guides/running#filtering):
-
-```bash
-npx vitest run features/cart/pricing.feature      # every scenario of the feature
-npx vitest run features/cart/pricing.feature:9    # the scenario at line 9
-npx vitest run --tagsFilter smoke                 # by tag (`@tag(smoke)`)
-npx vitest run -t "Changing a quantity"           # by name
-```
-
-`--tagsFilter` reads a scenario's test tags. Storybook's sidebar tag filter and the addon's `tags`
-option read its story's tags ([Storybook tags](/guides/storybook/tags)):
-
-```ts
-storybookTest({ configDir, tags: { include: ["smoke"] } }),
-```
-
-A scenario the addon's `tags` leave out is a skipped test in Vitest.
-
-## Storybook tags
-
-A scenario's Gherkin tags are its story's tags, and its test's but Storybook's own:
-`@tag(!dev)` keeps a scenario out of the sidebar, `@tag(!test)` out of story tests, and neither is
-a Vitest tag. Both sets, and how to write them: [Storybook tags](/guides/storybook/tags).
-
-We recommend plain tags in a Storybook project, `@tag(smoke)` over `@smoke`:
-
-- Storybook and Vitest both name tags without `@` (the sidebar's filter, `--tagsFilter smoke`).
-- Storybook's `!` rule can take them off (`@tag(!smoke)`), which it can't do for `@smoke`
-  ([Why](/guides/storybook/tags#why-smoke-cant-be-taken-off)).
-
-## Vitest and Storybook's UI
-
-The same scenarios run in both, with a few differences (`BeforeAll`, timeouts, attachments, a
-skipped scenario): [Vitest and Storybook's UI](/guides/storybook/stories-and-steps#vitest-and-storybooks-ui).
-Don't make scenarios depend on each other: a story plays alone in Storybook's UI.
-
-## A broken feature
-
-A feature file cucumber can't parse, or whose links the plugin can't make, is reported with every
-error it has. In Vitest only its own file fails. `storybook build` fails, and `storybook dev`
-shows the error in place of its index until the file is fixed, as for a broken stories file. Each
-message says what to do.
+- [Story tests and Storybook's UI](/packages/storybook/story-tests): the sidebar, filters, what
+  differs between the two (`BeforeAll`, timeouts, attachments, a skipped scenario), a broken
+  feature.
+- [Storybook tags](/packages/storybook/tags): a story's tags and its test's, Storybook's own.

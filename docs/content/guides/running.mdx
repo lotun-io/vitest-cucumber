@@ -3,7 +3,7 @@ import { Callout } from "nextra/components";
 # Running and filtering
 
 Everything runs through Vitest's CLI and config. Cucumber's CLI options have Vitest equivalents:
-see [Options](/reference/options#cucumbers-options).
+see [Options](/packages/vitest/options#cucumbers-options).
 
 ## How scenarios become tests
 
@@ -69,11 +69,13 @@ npx vitest run features/cart/pricing.feature
 
 Vitest lists every scenario when a run has one test file, and one line per file when it has more.
 Scenarios with the same name are separate tests, each running its own steps. A Feature with no name
-is named by its file's path.
+has no suite: its scenarios are the file's own tests. A Rule, Scenario or Outline with no name is
+named by its keyword (`Rule`, `Scenario`, `Scenario Outline`), an unnamed Outline's examples
+`Example`.
 
 All of Gherkin works, as Cucumber parses it: `Background`, `Rule`, a `Scenario Outline` with one or
 more `Examples` (and tags on them), data tables, doc strings, a `# language:` header (or the
-[`language`](/reference/options) option) and
+[`language`](/packages/vitest/options) option) and
 [Markdown feature files](/guides/projects#markdown-feature-files).
 
 <Callout type="warning">
@@ -152,7 +154,7 @@ test: { tags: [{ name: "slow", timeout: 30_000 }] },
 
 It's that tag for cucumber too: a hook's tag expression names it, `Before({ tags: "slow" }, …)`,
 and cucumber's messages show it. In Storybook, `@tag(<name>)` is also how you write
-[Storybook's own tags](/guides/storybook/tags) (`@tag(!dev)`).
+[Storybook's own tags](/packages/storybook/tags) (`@tag(!dev)`).
 
 `@tag(!<name>)` takes the tag `<name>` off a test, in every mode. A test's tags are its scenario's
 in order (the feature's, the rule's, its own, its `Examples` block's), as Storybook combines a
@@ -162,14 +164,10 @@ story's:
   others are;
 - a later `@tag(slow)` puts it back;
 - a tag with `!` is never a test's tag;
-- a plain `@slow` can't be taken off: `@tag(!slow)` takes off `slow`, not `@slow`.
+- a tag is taken off as it's named: `@tag(!slow)` takes off `slow`, `@tag(!@slow)` a plain `@slow`.
 
-Cucumber's hooks and messages keep the scenario's tags as written, `slow` and `!slow` both: only
-the test's tags are combined.
-
-The name can't have a space or an `@`: Gherkin refuses a tag with a space ("A tag may not contain
-whitespace", the feature file fails), and starts a new tag at every `@`, so `@tag(!@smoke)` is two
-tags, `@tag(!` and `@smoke)`.
+Cucumber sees the combined tags too, in a hook's `tags` and in its messages: the plugin combines
+them before cucumber reads the scenario.
 
 ## Retries
 
@@ -178,9 +176,9 @@ test: { retry: 1 }                          // every scenario
 test: { tags: [{ name: "@flaky", retry: 2 }] }  // tagged ones
 ```
 
-A retry reruns the whole scenario with a fresh World. As in Cucumber, only a failed scenario is run
-again: one with an undefined, pending or ambiguous step fails each attempt with the same result,
-without running.
+A retry reruns the whole scenario with a fresh World. Vitest retries any failed test, so a scenario
+with an undefined, pending or ambiguous step runs again too, its steps before that one included,
+and fails each attempt the same way.
 
 ## Bail
 

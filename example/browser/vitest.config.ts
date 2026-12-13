@@ -3,7 +3,7 @@ import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  plugins: [cucumber({ import: ["features/**/*.ts"] })],
+  plugins: [cucumber({ import: ["features/**/*.{ts,tsx}"] })],
   test: {
     include: ["features/**/*.feature"],
     browser: {

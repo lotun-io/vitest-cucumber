@@ -1,14 +1,19 @@
 packages:
   - "node"
+  - "node-jsdom"
   - "node-playwright"
+  - "node-cucumber-js"
   - "browser"
   - "storybook"
 
 # Dependencies more than one example has, one version each (`"catalog:"` in their `package.json`).
 catalog:
   "@cucumber/cucumber": ^13.3.0
-  "@lotun/storybook-cucumber": 1.0.0-beta.12
-  "@lotun/vitest-cucumber": 1.0.0-beta.10
+  # The plugin, its runtime and the addon as the repository packs them (`tmp/packs/`): CI's smoke
+  # job writes the versions it packed here, then installs.
+  "@lotun/cucumber-runtime": file:../tmp/packs/lotun-cucumber-runtime-0.1.0-beta.0.tgz
+  "@lotun/storybook-cucumber": file:../tmp/packs/lotun-storybook-cucumber-1.0.0-beta.12.tgz
+  "@lotun/vitest-cucumber": file:../tmp/packs/lotun-vitest-cucumber-1.0.0-beta.12.tgz
   "@tsconfig/node26": ^26.0.2
   "@types/node": ^26.6.12
   "@vitest/browser": ^5.1.2
@@ -20,6 +25,19 @@ catalog:
   # (`@playwright/test` depends on the `playwright` of its own version: keep the two the same).
   "@playwright/test": ^1.66.0
   playwright: ^1.66.0
+  # The shop's components (`src/components/`), in every example that renders them.
+  "@chakra-ui/react": 3.38.0
+  "@emotion/react": ^11.14.0
+  react: ^19.3.1
+  react-dom: ^19.3.1
+  "@types/react": ^19.3.3
+  "@types/react-dom": ^19.3.0
+  vite: ^8.4.2
+
+# No example depends on the runtime: the plugin's tarball asks for it by its exact version, which
+# is on npm only once released. The catalog's, whoever asks.
+overrides:
+  "@lotun/cucumber-runtime": "catalog:"
 
 allowBuilds:
   esbuild: true

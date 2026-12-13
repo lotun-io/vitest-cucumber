@@ -1,5 +1,5 @@
 // What the plugin provides its workers (Vitest's `provide`/`inject`). Anywhere. A module (its
-// `import`), so its `declare module "vitest"` augments Vitest's types: in a script it would
+// `export {}`), so its `declare module "vitest"` augments Vitest's types: in a script it would
 // declare a module "vitest" of its own, Vitest's exports gone (under `moduleResolution: "bundler"`,
 // where a file is a module only by its imports and exports).
 
@@ -18,3 +18,5 @@ declare module "vitest" {
     };
   }
 }
+
+export {};

@@ -9,3 +9,6 @@ CLAUDE.md
 # `pnpm pack`'s tarball (the examples install it, as CI does)
 *.tgz
 
+
+# Vitest's attachments (a failed browser test's screenshots), wherever a project runs
+.vitest/

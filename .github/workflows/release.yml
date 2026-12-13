@@ -28,8 +28,8 @@ jobs:
       # Whether a version was published. The stable path publishes only once its version PR is
       # merged, no changeset left (else it opens or updates that PR), its step failing if the
       # publish script does; not the action's own `published`, which it sets from what
-      # `changeset publish` writes (`CHANGESETS_OUTPUT`), and the script is `pnpm publish`. The
-      # beta path publishes or fails.
+      # `changeset publish` writes (`CHANGESETS_OUTPUT`), and the script is `pnpm -r publish`
+      # (`ci:publish`: the three packages, in dependency order). The beta path publishes or fails.
       published: ${{ (steps.changesets.outcome == 'success' && steps.changesets.outputs.has-changesets == 'false') || steps.beta.outcome == 'success' }}
     steps:
       - uses: actions/checkout@v7
@@ -60,8 +60,10 @@ jobs:
           # The version is made locally and committed (`pnpm changeset version`): nothing here
           # commits one. With no new changesets this step changes nothing.
           pnpm changeset version
-          pnpm build
-          pnpm publish --access public --tag beta --no-git-checks
+          # Every public package of the workspace (the plugin, its runtime, the addon; `storybook`
+          # and `docs` are private), in dependency order, each built by its own `prepack`; a
+          # version already on npm is skipped.
+          pnpm -r publish --access public --tag beta --no-git-checks
 
   # The docs site, for the version just published (none published: not deployed).
   docs:

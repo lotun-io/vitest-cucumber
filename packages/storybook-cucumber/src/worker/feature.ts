@@ -12,8 +12,12 @@
 // Storybook renders a story before its `play` unless the play uses `mount` (destructures it), which
 // it reads from the play's text: a scenario's play doesn't, so Storybook renders the story first; an
 // unmounted one's does (`Given the unmounted "Primary" story`), so its `Before` hooks and steps run
-// before the render, and the user's step mounts it (`story().mount(…)`): if none does, Storybook's
+// before the render, and the user's step mounts it (`getCurrentStory().mount(…)`): if none does, Storybook's
 // preview fails it (`NoStoryMountedError`). Browser-safe.
+import type {
+  Around,
+  StepInfo,
+} from "@lotun/vitest-cucumber/internal/platform";
 import { markScenario, type PlayedScenario } from "./scenarioPlay.ts";
 import { runStory, type StoryContextLike } from "./story.ts";
 
@@ -83,8 +87,15 @@ const metaOf = (stories: unknown): object => {
   return rest;
 };
 
-/** A host's run of the scenario at a Gherkin line, in the story playing it (its context). */
-export type RunAt = (line: number, context: StoryContextLike) => Promise<void>;
+/**
+ * A host's run of the scenario at a Gherkin line, in the story playing it (its context), each step's
+ * code inside `aroundStep` (a step of that story: `./story.ts`).
+ */
+export type RunAt = (
+  line: number,
+  context: StoryContextLike,
+  aroundStep: Around<StepInfo>,
+) => Promise<void>;
 
 /**
  * The play of `scenario` (a scenario, or Outline row, at its line, unmounted or not), marked with
@@ -99,7 +110,9 @@ export const scenarioPlay = (
 ) => {
   const playIn = async (context: StoryContextLike) => {
     if (runAt && !ended?.aborted) {
-      await runStory(context, () => runAt(scenario.line, context));
+      await runStory(context, (aroundStep) =>
+        runAt(scenario.line, context, aroundStep),
+      );
     }
   };
   const play: (context: StoryContextLike) => Promise<void> = scenario.unmounted

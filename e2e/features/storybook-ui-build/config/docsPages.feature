@@ -21,7 +21,7 @@ Feature: The docsPages config
       """
     And the file "features/steps/steps.ts":
       """ts
-      import { story } from "@lotun/storybook-cucumber";
+      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
       import { Then } from "../support/api.ts";
       
@@ -31,7 +31,7 @@ Feature: The docsPages config
       }
       
       Then("the button says {string}", async (_world, label) => {
-        await expect(story<Context>().canvasElement.textContent).toBe(label);
+        await expect(getCurrentStory<Context>()!.canvasElement.textContent).toBe(label);
       });
       """
     And the file "src/Button.ts":

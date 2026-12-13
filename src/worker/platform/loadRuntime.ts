@@ -9,7 +9,7 @@ import {
   startRecording,
   stopRecording,
 } from "../support/recording.ts";
-import { parseVitestTagExpression } from "../support/vitestTagExpression.ts";
+import { conventions } from "./conventions.ts";
 import type { FeatureRun, Host } from "./host.ts";
 import { callFramesOf, locateCalls } from "./locate.ts";
 
@@ -31,8 +31,9 @@ export interface LoadedRuntime {
 
 /**
  * The support code, recorded as its files are imported (cucumber's calls too, with node mode's
- * `cucumberCompatibility()`: its stand-in records them), each call located, and a runtime on it, the host's settings,
- * `"@lotun/vitest-cucumber"`'s hooks' tags Vitest's; each call's recorded frame by its place.
+ * `cucumberCompatibility()`: its stand-in records them), each call located, and a runtime on them,
+ * the host's settings, the plugin's conventions (cucumber's calls the plugin doesn't take refused:
+ * `./conventions.ts`); each call's recorded frame by its place.
  */
 export const loadRuntime = async ({
   feature,
@@ -52,15 +53,13 @@ export const loadRuntime = async ({
     const runtime = createRuntime({
       calls,
       options,
-      environment: {
-        ...host.environment,
-        // `@lotun/vitest-cucumber`'s hooks: Vitest's tag expressions.
-        compileTags: { "@lotun/vitest-cucumber": parseVitestTagExpression },
-      },
+      environment: host.environment,
+      conventions,
     });
     return { runtime, callFrames: callFramesOf(calls) };
   } catch (error) {
-    // `defineSupport` called twice, a call it refuses (the runtime's error, the plugin's).
+    // `defineSupport` called twice, a call the runtime refuses (the plugin's conventions' refusals,
+    // `./conventions.ts`, too): its error, made the plugin's.
     throw shownError(error);
   }
 };

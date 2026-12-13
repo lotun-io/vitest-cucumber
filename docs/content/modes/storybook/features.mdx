@@ -12,11 +12,11 @@ their stories files (then named relative to the feature: `Given the stories of "
     <FileTree.Folder name="cart" defaultOpen>
       <FileTree.File name="pricing.feature" />
     </FileTree.Folder>
-    <FileTree.Folder name="steps" defaultOpen>
-      <FileTree.File name="cart.ts" />
-      <FileTree.File name="stories.ts" />
-    </FileTree.Folder>
     <FileTree.Folder name="support" defaultOpen>
+      <FileTree.Folder name="steps" defaultOpen>
+        <FileTree.File name="cart.ts" />
+        <FileTree.File name="stories.ts" />
+      </FileTree.Folder>
       <FileTree.File name="world.ts" />
     </FileTree.Folder>
   </FileTree.Folder>
@@ -33,6 +33,7 @@ their stories files (then named relative to the feature: `Given the stories of "
 The same rules as [node mode's](/modes/node/features), on a cart component's stories:
 
 ```gherkin filename="features/cart/pricing.feature"
+@tag(cart)
 Feature: Pricing
 
   Background:
@@ -40,7 +41,6 @@ Feature: Pricing
 
   Rule: A line costs its price times its quantity
 
-    @tag(smoke)
     Scenario: The subtotal
       Given the "WithItems" story
       Then the subtotal is $79.97
@@ -100,7 +100,7 @@ export const WithItems: Story = {
 Two step definitions of yours, worded as you like, with the plugin's placeholders. Their code does
 nothing: the plugin reads them to link each scenario to its story.
 
-```ts filename="features/steps/stories.ts"
+```ts filename="features/support/steps/stories.ts"
 import { Given } from "@lotun/vitest-cucumber";
 
 Given("the stories of {storybook:storiesFile}", () => {});
@@ -113,23 +113,32 @@ Given("the {storybook:story} story", () => {});
 - **Every scenario names its story**, an export of the stories file. `"default"` is the meta.
 
 All the rules, unmounted stories and the errors:
-[Storybook steps](/guides/storybook/stories-and-steps#storybook-steps).
+[Storybook steps](/packages/storybook/stories-and-steps#storybook-steps).
 
 ## Steps for stories
 
 Storybook has rendered the story when its steps run, so the steps use it as a user does, through the
-running story's context, from `story()`. Give your World a getter for it:
+running story's context, from `getCurrentStory()`. Give your World a getter for it:
 
 ```ts filename="features/support/world.ts"
-import { story } from "@lotun/storybook-cucumber";
+import { getCurrentStory } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
+
+/** The running story's context. */
+const currentStory = (): StoryContext => {
+  const story = getCurrentStory<StoryContext>();
+  if (!story) {
+    throw new Error("No story is running");
+  }
+  return story;
+};
 
 /** Each scenario's World: its `story` is the running story's context. */
 export const support = defineSupport({
   world: () => ({
-    get story() {
-      return story<StoryContext>();
+    get story(): StoryContext {
+      return currentStory();
     },
   }),
 });
@@ -142,7 +151,7 @@ declare module "@lotun/vitest-cucumber" {
 }
 ```
 
-```ts filename="features/steps/cart.ts"
+```ts filename="features/support/steps/cart.ts"
 import { Then, When } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
@@ -182,7 +191,8 @@ Storybook's UI, where there is no Vitest. The whole project, its components and 
 
 ## In depth
 
-- [Stories and steps](/guides/storybook/stories-and-steps): a scenario's story, its name, id and
+- [Configuration](/packages/storybook/configuration): the addon entry and its options.
+- [Stories and steps](/packages/storybook/stories-and-steps): a scenario's story, its name, id and
   title; every Storybook step rule; unmounted stories; which stories files work.
-- [Storybook tags](/guides/storybook/tags): a story's tags and its test's.
-- [Features in docs pages](/guides/storybook/docs): a stories file's features on its docs page.
+- [Storybook tags](/packages/storybook/tags): a story's tags and its test's.
+- [Features in docs pages](/packages/storybook/docs): a stories file's features on its docs page.

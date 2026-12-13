@@ -36,7 +36,7 @@ When("I add {int} {string}", (world, count, name) => {
   world.items.push(...Array.from({ length: count }, () => name));
 });
 Then("its note reads:", (world, { docString }) => {
-  expect(docString).toBe(world.items.join("\\n"));
+  expect(docString?.content).toBe(world.items.join("\\n"));
 });
 `,
     "features/cart.feature": `

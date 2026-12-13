@@ -2,7 +2,7 @@
 Feature: Storybook
   Story tests and the built preview: a feature names its stories file in its Background and a story
   in each scenario (the Storybook steps, the project's own), and each scenario runs as its story's
-  test and plays as its story, on the story, its steps reaching it through `story()`.
+  test and plays as its story, on the story, its steps reaching it through `getCurrentStory()`.
 
   Background:
     Given the file "features/support/api.ts":
@@ -21,7 +21,7 @@ Feature: Storybook
       """
     And the file "features/steps/steps.ts":
       """ts
-      import { story } from "@lotun/storybook-cucumber";
+      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
       import { Then } from "../support/api.ts";
       
@@ -31,7 +31,7 @@ Feature: Storybook
       }
       
       Then("the button says {string}", async (_world, label) => {
-        await expect(story<Context>().canvasElement.textContent).toBe(label);
+        await expect(getCurrentStory<Context>()!.canvasElement.textContent).toBe(label);
       });
       """
     And the file "src/Button.ts":
@@ -254,10 +254,10 @@ Feature: Storybook
       | Labels > Primary   | passed |    6 |
       | Labels > Secondary | passed |   10 |
 
-  Scenario: story() gives a step or a hook the running story's context, its args the story's
+  Scenario: getCurrentStory() gives a step or a hook the running story's context, its args the story's
     Given the file "features/steps/args.ts":
       """ts
-      import { story } from "@lotun/storybook-cucumber";
+      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
       import { Before, Then } from "../support/api.ts";
       
@@ -267,10 +267,10 @@ Feature: Storybook
       
       let before = "";
       Before(() => {
-        before = story<Context>().args.label;
+        before = getCurrentStory<Context>()!.args.label;
       });
       Then("its label arg is {string}", async (_world, label) => {
-        await expect([before, story<Context>().args.label]).toEqual([label, label]);
+        await expect([before, getCurrentStory<Context>()!.args.label]).toEqual([label, label]);
       });
       """
     And the file "features/button.feature":
@@ -391,7 +391,7 @@ Feature: Storybook
   Scenario: an unmounted story's steps run before its render, a step mounting it
     Given the file "features/steps/mount.ts":
       """ts
-      import { story } from "@lotun/storybook-cucumber";
+      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
       import { Then, When } from "../support/api.ts";
       
@@ -401,10 +401,10 @@ Feature: Storybook
       }
       
       Then("nothing is rendered", async () => {
-        await expect(story<Context>().canvasElement.textContent).toBe("");
+        await expect(getCurrentStory<Context>()!.canvasElement.textContent).toBe("");
       });
       When("I mount it", async () => {
-        await story<Context>().mount();
+        await getCurrentStory<Context>()!.mount();
       });
       """
     And the file "features/button.feature":

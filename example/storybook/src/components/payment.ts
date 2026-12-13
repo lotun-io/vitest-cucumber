@@ -52,3 +52,24 @@ export const cardErrors = (card: CardDetails, today = new Date()): CardErrors =>
 
 /** A card number's last four digits: all a payment keeps of it. */
 export const lastFour = (number: string) => number.replaceAll(" ", "").slice(-4);
+
+/** A payment, as it's made: by card (its last four digits), or with PayPal. */
+export type Paid = { method: "card"; last4: string } | { method: "paypal" };
+
+/**
+ * A payment with `method`: with PayPal at once, by card once `card` can be used, as of `today`
+ * (else `errors` says why it can't, and nothing is `paid`).
+ */
+export const pay = (
+  method: Paid["method"],
+  card: CardDetails,
+  today = new Date(),
+): { paid?: Paid; errors: CardErrors } => {
+  if (method === "paypal") {
+    return { paid: { method }, errors: {} };
+  }
+  const errors = cardErrors(card, today);
+  return Object.keys(errors).length === 0
+    ? { paid: { method, last4: lastFour(card.number) }, errors }
+    : { errors };
+};

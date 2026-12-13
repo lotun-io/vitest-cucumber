@@ -4,7 +4,7 @@ import { expectModule } from "../expectModule.ts";
 import { api } from "./_meta.ts";
 
 export default testCase({
-  name: "a step's last argument is its { dataTable, docString }, each undefined when it has none",
+  name: "a step's last argument is its { dataTable, docString }, each undefined when it has none; a doc string's text and media type",
   files: {
     "features/support/api.ts": api(),
     "features/support/expect.ts": expectModule,
@@ -19,7 +19,12 @@ Given("{int} items:", (_world, count, { dataTable, docString }) => {
 });
 Given("a note:", (_world, { dataTable, docString }) => {
   expect(dataTable).toBeUndefined();
-  expect(docString).toBe("Deliver\\nby noon");
+  expect(docString?.content).toBe("Deliver\\nby noon");
+  expect(docString?.mediaType).toBeUndefined();
+});
+Given("the lines:", (_world, { docString }) => {
+  expect(docString?.mediaType).toBe("json");
+  expect(JSON.parse(docString?.content ?? "")).toEqual([{ name: "apple" }]);
 });
 Given("nothing more", (_world, data) => {
   expect(data).toEqual({ dataTable: undefined, docString: undefined });
@@ -41,6 +46,12 @@ Feature: Data
       by noon
       """
 
+  Scenario: A media type
+    Given the lines:
+      """json
+      [{ "name": "apple" }]
+      """
+
   Scenario: Neither
     Given nothing more
 `,
@@ -50,6 +61,7 @@ Feature: Data
       expect.tests({
         "Data > A table": "passed",
         "Data > A doc string": "passed",
+        "Data > A media type": "passed",
         "Data > Neither": "passed",
       }),
     ),
@@ -62,6 +74,10 @@ Feature: Data
         "empty-feature-data--a-doc-string": {
           status: "passed",
           steps: ["✓ Given a note:"],
+        },
+        "empty-feature-data--a-media-type": {
+          status: "passed",
+          steps: ["✓ Given the lines:"],
         },
         "empty-feature-data--neither": {
           status: "passed",

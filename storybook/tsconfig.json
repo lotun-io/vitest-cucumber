@@ -1,9 +1,10 @@
 {
   "compilerOptions": {
     "target": "es2024",
-    // ES2024 (`Promise.withResolvers`: the plugin's runtime, which `features/`' steps import) and
-    // `RegExp.escape` (`suite/vitest.config.ts`, the repo's `vitest.utils.ts`): Node 24 has both.
-    "lib": ["es2024", "ES2025.RegExp", "dom", "dom.iterable"],
+    // ES2024 (`Promise.withResolvers`: the plugin's runtime, which `features/`' steps import),
+    // `RegExp.escape` (`suite/vitest.config.ts`, the repo's `vitest.utils.ts`) and
+    // `Array.fromAsync` (the runtime's attachments): Node 24 has them all.
+    "lib": ["es2024", "ES2025.RegExp", "ESNext.Array", "dom", "dom.iterable"],
     "module": "esnext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",

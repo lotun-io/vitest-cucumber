@@ -6,12 +6,21 @@
     "test": "vitest run",
     "lint": "tsc"
   },
+  "dependencies": {
+    "@chakra-ui/react": "catalog:",
+    "@emotion/react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
   "devDependencies": {
-    "@lotun/vitest-cucumber": "file:../../tmp/packs/lotun-vitest-cucumber-1.0.0-beta.12.tgz",
+    "@lotun/vitest-cucumber": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "@vitest/browser": "catalog:",
     "@vitest/browser-playwright": "catalog:",
     "playwright": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "vitest-browser-react": "^2.3.0"
   }
 }

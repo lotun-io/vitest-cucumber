@@ -1,3 +1,4 @@
+@tag(cart)
 Feature: Checking out
   A cart is checked out with its lines; an empty one can't be.
 

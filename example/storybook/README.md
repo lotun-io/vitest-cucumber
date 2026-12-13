@@ -17,16 +17,16 @@ The same stories run in three places:
 
 ```sh
 pnpm install
-pnpm test          # every story as a Vitest test
-pnpm test:smoke    # only the stories tagged smoke (`@tag(smoke)`)
-pnpm storybook     # Storybook's UI on http://localhost:6006
+pnpm test                     # every story as a Vitest test
+pnpm test --tagsFilter cart   # only the cart's scenarios (`@tag(cart)`)
+pnpm storybook                # Storybook's UI on http://localhost:6006
 ```
 
 ## What's in it
 
 | Component                                          | Its stories                                                                 | Its features                             | What they show                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | -------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A shopping cart, our own on Chakra UI's components | [`Cart.stories.tsx`](src/components/Cart.stories.tsx): `Empty`, `WithItems` | [`features/cart/`](features/cart/)       | Pricing rules (a subtotal, shipping free from $100) as an Outline, changing a line's quantity and removing it as a user does (Chakra's `NumberInput`, `within` a line), a spy of the meta's `args` (`onCheckout: fn()`) checked with what it was called with, an unmounted story mounted by a step with args of its own, as JSON in a doc string (`I mount the story with the args:`, any story's), a plain tag, `@tag(smoke)`. |
+| A shopping cart, our own on Chakra UI's components | [`Cart.stories.tsx`](src/components/Cart.stories.tsx): `Empty`, `WithItems` | [`features/cart/`](features/cart/)       | Pricing rules (a subtotal, shipping free from $100) as an Outline, changing a line's quantity and removing it as a user does (Chakra's `NumberInput`, `within` a line), a spy of the meta's `args` (`onCheckout: fn()`) checked with what it was called with, an unmounted story mounted by a step with args of its own, as JSON in a doc string (`I mount the story with the args:`, any story's), a plain tag on each feature, `@tag(cart)`. |
 | A card payment, our own on Chakra UI's components  | [`Payment.stories.tsx`](src/components/Payment.stories.tsx): `Default`      | [`features/payment/`](features/payment/) | A form filled from a data table (`rowsHash`), each rule a row of an Outline (a card number's checksum, an expiry's format and date, a CVC), its error read as the field's accessible description, a radio card choosing PayPal, a spy checked with what it was paid with, or that nothing was. The rules are a module of their own ([`payment.ts`](src/components/payment.ts)), no UI.                                          |
 
 ## Setup
@@ -38,8 +38,7 @@ pnpm storybook     # Storybook's UI on http://localhost:6006
 - [`.storybook/preview.tsx`](.storybook/preview.tsx): Chakra's provider around every story, and
   autodocs for every stories file.
 - [`vite.config.ts`](vite.config.ts): the Vitest project of Storybook's addon, without `cucumber()`
-  (the addon gives it the plugin). `api.allowWrite` keeps the data of attachments. With `TAGS` set,
-  only stories with those tags run (`test:smoke`).
+  (the addon gives it the plugin). `api.allowWrite` keeps the data of attachments.
 
 ## The support code
 
@@ -54,14 +53,18 @@ unmounted story's, which a step mounts). They use the running story's context (`
 
 ```ts
 // features/support/world.ts
-import { story } from "@lotun/storybook-cucumber";
+import { getCurrentStory } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
 
 export const support = defineSupport({
   world: () => ({
-    get story() {
-      return story<StoryContext>();
+    get story(): StoryContext {
+      const story = getCurrentStory<StoryContext>();
+      if (!story) {
+        throw new Error("No story is running");
+      }
+      return story;
     },
   }),
 });

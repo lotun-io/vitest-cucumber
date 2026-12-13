@@ -6,7 +6,7 @@ One `cucumber()` at the root serves every [project](https://vitest.dev/guide/pro
 `extends` the root config, node and browser ones alike:
 
 ```ts filename="vitest.config.ts"
-import { cucumber } from "@lotun/vitest-cucumber";
+import { cucumber } from "@lotun/vitest-cucumber/config";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
@@ -45,10 +45,9 @@ npx vitest run --project browser
 Each project's root is its Cucumber working directory: `import` globs and feature file paths are
 relative to it. A project with its own `root` has its own support code.
 
-A Storybook test project gets the plugin from its addon in `.storybook/main.ts`
-([Storybook](/modes/storybook#configure)) and must not inherit this `cucumber()`. An inline project
-inherits the config that declares it unless it sets `extends: false`: set that on the Storybook
-project, or give the node and browser projects their own `cucumber()` in their `plugins`.
+A Storybook test project gets the plugin from its addon in `.storybook/main.ts`. A `cucumber()` it
+inherits from this config (`extends: true`) steps aside there, its options not applied:
+[The story tests' project](/packages/storybook/configuration#the-story-tests-project).
 
 ## Feature files and unit tests together
 
@@ -74,8 +73,7 @@ export default defineConfig({
 ```
 
 Each package runs with its own support code, from its own directory. This works with pnpm, npm and
-yarn workspaces, and with `npx vitest --root packages/a`. Load each package's config as ESM
-(`"type": "module"`).
+yarn workspaces, and with `npx vitest --root packages/a`.
 
 ## Markdown feature files
 

@@ -1,0 +1,112 @@
+import { Callout } from "nextra/components";
+
+# Storybook tags
+
+In a Storybook project a scenario's Gherkin tags (the feature's, the rule's, the scenario's own and
+its `Examples` block's, in that order) are its story's tags, after the ones its story already has.
+Its test gets the tags its story ends with:
+
+- **Its story's tags**, which Storybook reads: its sidebar's tag filter, the addon's `tags` option,
+  and Storybook's own tags, such as `dev` (listed in the sidebar) and `test` (run by the addon).
+- **Its test's tags**, which Vitest reads: `--tagsFilter`, and a tag's options in `test.tags`.
+
+## Writing them
+
+A plain Gherkin tag keeps its `@` (`@smoke`). Written `@tag(<name>)`
+([Plain tag names](/guides/running#plain-tag-names)), it's `<name>`, as Storybook names tags, and
+`@tag(!<name>)` takes a tag off, as in a stories file. So `@dev` is just a tag named `@dev`, while
+Storybook's `dev` is `@tag(dev)`. Every story has `dev` and `test`, so `@tag(!dev)` and
+`@tag(!test)` are the ones you'll write most.
+
+## The test's tags
+
+The test has the tags its story ends with, without Storybook's
+[built-in tags](https://storybook.js.org/docs/writing-stories/tags) (`dev`, `test`, `autodocs`, …).
+
+To take a tag off, use Storybook's `!` pattern: `@tag(!smoke)` takes `smoke` off the story and its
+test, wherever it came from (the feature, a rule, the stories file's meta or story, the preview):
+
+```gherkin filename="features/cart/checking-out.feature"
+@tag(smoke)
+Feature: Checking out
+
+  Background:
+    Given the stories of "src/components/Cart.stories.tsx"
+
+  Scenario: An empty cart can't be checked out
+    Given the "Empty" story
+    Then the "Check out" button is disabled
+
+  @tag(!smoke)
+  Scenario: Checking out the cart's lines
+    Given the "WithItems" story
+    When I click the "Check out" button
+```
+
+The first scenario is `smoke`, the second isn't, in Storybook and in Vitest alike. The closest tag
+wins, as in a stories file: a later `@tag(smoke)` puts it back. The same works in node and browser
+mode.
+
+`!` takes off a tag as it's named: `@tag(!smoke)` takes off `smoke` (written `@tag(smoke)`, or
+`smoke` in the stories file), `@tag(!@smoke)` takes off a plain `@smoke`.
+
+## Only in Storybook's UI
+
+`@tag(!test)`: the scenario is listed in Storybook (`storybook dev`, a static build), and opening it
+there plays it. In Vitest it's a skipped test.
+
+```gherkin filename="features/cart/lines.feature"
+Feature: Lines
+
+  Background:
+    Given the stories of "src/components/Cart.stories.tsx"
+
+  @tag(!test)
+  Scenario: A cart still being designed
+    Given the "WithItems" story
+    Then the cart has 3 items
+```
+
+## Only in Vitest
+
+`@tag(!dev)`: Vitest runs the scenario as a story test, and Storybook's sidebar doesn't list it.
+
+```gherkin filename="features/cart/lines.feature"
+Feature: Lines
+
+  Background:
+    Given the stories of "src/components/Cart.stories.tsx"
+
+  @tag(!dev)
+  Scenario: Removing every line
+    Given the "WithItems" story
+    When I remove "Leather bag"
+    And I remove "Bamboo case"
+    Then the cart is empty
+```
+
+## On a feature or a rule
+
+The tags work wherever Gherkin tags do (a feature, a rule, a scenario, an `Examples` block), and
+the closest one wins. Tag a feature `@tag(!dev)` to keep all of it out of the sidebar, then one of
+its scenarios `@tag(dev)` to list that one:
+
+```gherkin filename="features/cart/checking-out.feature"
+@tag(!dev)
+Feature: Checking out
+
+  Background:
+    Given the stories of "src/components/Cart.stories.tsx"
+
+  Scenario: An empty cart can't be checked out
+    Given the "Empty" story
+    Then the "Check out" button is disabled
+
+  @tag(dev)
+  Scenario: Checking out the cart's lines
+    Given the "WithItems" story
+    When I click the "Check out" button
+```
+
+A scenario's tag also wins over the tags of the story it runs on and of the stories file's meta:
+Storybook gets it after those.

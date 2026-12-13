@@ -10,4 +10,4 @@ export type { Feature } from "../types/feature.ts";
 export { pluginError } from "../utils/errors.ts";
 export { browserHost } from "./browser/host.ts";
 export type { Host } from "./platform/host.ts";
-export { featureRuntime, type ScenarioTestContext } from "./vitest/feature.ts";
+export { featureRuntime, type ScenarioRunOptions } from "./vitest/feature.ts";

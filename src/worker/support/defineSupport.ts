@@ -47,17 +47,21 @@ export const BeforeAll: Registered["BeforeAll"] = methods.BeforeAll;
 export const AfterAll: Registered["AfterAll"] = methods.AfterAll;
 
 export const defineSupport = <
-  Parameters = unknown,
+  WP = unknown,
   C = undefined,
   W = undefined,
-  P = Record<never, never>,
+  PT = Record<never, never>,
 >(
-  options: SupportOptions<Parameters, C, W, P> = {},
-): SupportOf<Awaited<W>, Arguments<P>, Awaited<C>> => {
+  options: SupportOptions<WP, C, W, PT> = {},
+): SupportOf<Awaited<W>, Arguments<PT>, Awaited<C>> => {
   supportDefined(defineSupport);
   // Without its function nothing is recorded: the runtime's `undefined` (cucumber's, with
   // `compatibility`), typed so.
-  for (const name of ["context", "world"] as const) {
+  // Each recorded as the runtime's settings call of its name (`makeContext`, `makeWorld`).
+  for (const [name, method] of [
+    ["context", "makeContext"],
+    ["world", "makeWorld"],
+  ] as const) {
     const make: unknown = options[name];
     if (make === undefined) {
       continue;
@@ -68,7 +72,7 @@ export const defineSupport = <
         defineSupport,
       );
     }
-    record(name, [make], defineSupport, {
+    record(method, [make], defineSupport, {
       label: `defineSupport's ${name}`,
     });
   }
@@ -80,5 +84,5 @@ export const defineSupport = <
   )) {
     record("defineParameterType", [{ ...definition, name }], defineSupport);
   }
-  return methods as unknown as SupportOf<Awaited<W>, Arguments<P>, Awaited<C>>;
+  return methods as unknown as SupportOf<Awaited<W>, Arguments<PT>, Awaited<C>>;
 };

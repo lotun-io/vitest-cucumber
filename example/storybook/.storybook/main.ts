@@ -15,6 +15,9 @@ const config: StorybookConfig = {
   ],
 
   framework: "@storybook/react-vite",
+  // Controls and the Docs args table read the components' types with TypeScript 6's compiler API,
+  // which TypeScript 7.0 (the project's `typescript`) doesn't have. Drop it with TypeScript 7.1.
+  typescript: { docgenSpecifier: "@typescript/typescript6" },
   // `@chakra-ui/react` names its own published Storybook (its `package.json`'s `storybook.url`), which
   // Storybook adds to this one's sidebar: kept, collapsed. This entry replaces Storybook's own for
   // it, so it names the URL and the title again.

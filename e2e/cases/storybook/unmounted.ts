@@ -6,7 +6,7 @@ export default testCase({
   name: "an unmounted story's steps run before its render, a step mounting it",
   files: project({
     "features/steps/mount.ts": `
-import { story } from "@lotun/storybook-cucumber";
+import { getCurrentStory } from "@lotun/storybook-cucumber";
 import { expect } from "storybook/test";
 import { Then, When } from "../support/api.ts";
 
@@ -16,10 +16,10 @@ interface Context {
 }
 
 Then("nothing is rendered", async () => {
-  await expect(story<Context>().canvasElement.textContent).toBe("");
+  await expect(getCurrentStory<Context>()!.canvasElement.textContent).toBe("");
 });
 When("I mount it", async () => {
-  await story<Context>().mount();
+  await getCurrentStory<Context>()!.mount();
 });
 `,
     "features/button.feature": `

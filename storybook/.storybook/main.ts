@@ -21,6 +21,8 @@ const config: StorybookConfig = {
     "@storybook/addon-a11y",
     "@chromatic-com/storybook",
     "@storybook/addon-mcp",
+    // `react/jsx-dev-runtime` pre-bundled: the repository's `<Features />` block is its source.
+    "./devJsx.ts",
     cucumber({
       import: ["../features/**/*.ts"],
     }),

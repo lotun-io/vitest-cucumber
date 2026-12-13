@@ -3,15 +3,18 @@
 // has no semver of its own and changes with the plugin): a host's runtime, made the same in every
 // host (`./loadRuntime.ts`), a scenario's outcome, a thrown value as the plugin shows it
 // (`shownFailure`), an error's parts as the plugin names them (`headerOf`, the preview's console
-// groups), the plugin's errors, and a built-in parameter type as a host defines it again (the
-// Storybook placeholders; safe in Node too: the addon's main shares them). Imported by name,
+// groups), the plugin's errors, a built-in parameter type as a host defines it again (the
+// Storybook placeholders; safe in Node too: the addon's main shares them), and the runtime's types
+// of what a host wraps a step's code in (`Around`, `StepInfo`: the addon's `aroundStep`). Imported by name,
 // it reaches the very modules the plugin's own feature modules import by path (one copy of each in
 // a page: the support code's recording). Vitest-free (ESLint's rule for `src/worker/`): a page with
 // Vitest uses `/internal/worker` too (`../internal.ts`).
 export {
   builtInParameterType,
+  type Around,
   type DefinitionLocation,
   type HostParameterType,
+  type StepInfo,
 } from "@lotun/cucumber-runtime";
 export type { Feature } from "../../types/feature.ts";
 export { pluginError } from "../../utils/errors.ts";

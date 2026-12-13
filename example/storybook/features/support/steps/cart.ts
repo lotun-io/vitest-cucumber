@@ -53,7 +53,7 @@ Then("the {string} button is disabled", async (world, name) => {
 });
 
 Then("the cart was checked out with:", async (world, { docString }) => {
-  const lines: object[] = JSON.parse(docString ?? "[]");
+  const lines: object[] = JSON.parse(docString?.content ?? "[]");
   await expect(world.story.args.onCheckout as Mock).toHaveBeenCalledWith(
     lines.map((line) => expect.objectContaining(line)),
   );

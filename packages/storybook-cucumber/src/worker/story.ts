@@ -1,9 +1,13 @@
 // The running story (a page runs one at a time: `runStory`) and how a step's code runs in it. A
-// story's `play` (`./feature.ts`) runs its scenario through `runStory`; the story host
-// (`./vitest/storyHost.ts`) runs a step's code as a step of the story (`aroundStep`: Storybook's
-// Interactions panel). One instance per page: every import resolves to this file. Browser-safe.
+// story's `play` (`./feature.ts`) runs its scenario through `runStory`, which gives it the play's
+// `aroundStep` for the runtime: a step's code as a step of that story (Storybook's Interactions
+// panel). One instance per page: every import resolves to this file. Browser-safe.
 
-import { shownFailure } from "@lotun/vitest-cucumber/internal/platform";
+import {
+  type Around,
+  shownFailure,
+  type StepInfo,
+} from "@lotun/vitest-cucumber/internal/platform";
 
 /** Storybook's `mount`: renders the story (the renderer's arguments, e.g. React's element, or none). */
 type StoryMount = (...args: unknown[]) => Promise<unknown>;
@@ -22,10 +26,14 @@ export interface StoryContextLike {
   parameters?: { throwPlayFunctionExceptions?: boolean };
 }
 
-/** A story's play: its context, and whether a newer play superseded it (`superseded`). */
+/**
+ * A story's play: its context, whether a newer play superseded it (`superseded`), whether its run
+ * ended (`ended`: nothing is a step of it after).
+ */
 interface Play {
   context: StoryContextLike;
   superseded: AbortSignal;
+  ended: boolean;
 }
 
 /** The play running, if any. */
@@ -44,7 +52,8 @@ const abortOf = (signal: AbortSignal) =>
   });
 
 /**
- * Runs `scenario` (a story's scenario's run) for `context`'s story, once the story playing ends: a
+ * Runs `scenario` (a story's scenario's run, given the play's `aroundStep`: `aroundStepOf`) for
+ * `context`'s story, once the story playing ends: a
  * page runs one story at a time (the running story, the page's World and its uncaught errors'
  * listeners are its own). Storybook's preview reloads the page as another story is chosen or the
  * story is remounted mid-play, but not as an HMR update re-renders it: Storybook starts its new
@@ -56,7 +65,7 @@ const abortOf = (signal: AbortSignal) =>
  */
 export const runStory = async (
   context: StoryContextLike,
-  scenario: () => Promise<void>,
+  scenario: (aroundStep: Around<StepInfo>) => Promise<void>,
 ) => {
   const before = playing;
   before?.supersede.abort();
@@ -70,10 +79,16 @@ export const runStory = async (
       if (before && supersede.signal.aborted) {
         return;
       }
-      current = { context, superseded: supersede.signal };
+      const play: Play = {
+        context,
+        superseded: supersede.signal,
+        ended: false,
+      };
+      current = play;
       try {
-        await scenario();
+        await scenario(aroundStepOf(play));
       } finally {
+        play.ended = true;
         current = undefined;
       }
     },
@@ -92,12 +107,12 @@ export const runStory = async (
 export const currentStory = () => current?.context;
 
 /**
- * The running play's Storybook `step`, if it has one and no newer play superseded it: one that
- * waits (its step debugger) settles as soon as the play is superseded.
+ * The play's Storybook `step`, if it has one, its run hasn't ended and no newer play superseded it:
+ * one that waits (its step debugger) settles as soon as the play is superseded.
  */
 const storyStepOf = (play: Play | undefined) => {
   const step = play?.context.step;
-  if (!play || !step || play.superseded.aborted) {
+  if (!play || !step || play.ended || play.superseded.aborted) {
     return undefined;
   }
   return async (label: string, code: () => Promise<void>) => {
@@ -135,49 +150,59 @@ const stepErrorOf = (error: object): object => {
 };
 
 /**
- * A step's code, as a step of the running story (the runtime's `aroundTestStep`): the Interactions
- * panel shows the Gherkin step, its own interactions nested in it, failed if its code failed (its
- * error as the plugin shows it, `shownFailure`, thrown in the story's step, which marks it; the
- * runtime has its outcome already), as `stepErrorOf` gives it: the error stays as its code threw it.
- * Storybook's instrumented `step` doesn't give back its function's result: it's kept here.
+ * `play`'s `aroundStep` (the runtime's): a step's code as a step of the play's story. The Interactions
+ * panel shows the Gherkin step (`text`), its own interactions nested in it, failed if its code
+ * failed (its error as the plugin shows it, `shownFailure`, thrown in the story's step, which
+ * marks it; the runtime keeps the code's own failure), as `stepErrorOf` gives it: the error stays
+ * as its code threw it. Storybook's `step` failing before it ran the code: that failure is the
+ * step's. A play superseded before Storybook ran the code (its step debugger paused): the code
+ * runs after, outside the story's steps.
  */
-export const aroundStep = async <T extends { failure?: { value: unknown } }>(
-  label: string,
-  run: () => Promise<T>,
-): Promise<T> => {
-  const step = storyStepOf(current);
-  if (!step) {
-    return run();
-  }
-  /** The code's run: once, in the story's step, or after it if the play was superseded first. */
-  let ran: Promise<T> | undefined;
-  const once = () => (ran ??= run());
-  try {
-    await step(label, async () => {
-      const outcome = await once();
-      if (outcome.failure) {
-        // The error the plugin shows: Storybook's instrumenter marks a step failed only for an
-        // Error (`throw "boom"` would leave it active).
-        throw stepErrorOf(shownFailure(outcome.failure.value, { text: label }));
-      }
-    });
-  } catch (error) {
-    if (!ran) {
-      throw error;
+const aroundStepOf =
+  (play: Play): Around<StepInfo> =>
+  async ({ text }, run) => {
+    const step = storyStepOf(play);
+    if (!step) {
+      return run();
     }
-  }
-  return once();
-};
+    let started = false;
+    try {
+      await step(text, async () => {
+        started = true;
+        await run().catch((error: unknown) => {
+          // The error the plugin shows: Storybook's instrumenter marks a step failed only for an
+          // Error (`throw "boom"` would leave it active).
+          throw stepErrorOf(shownFailure(error, { text }));
+        });
+      });
+    } catch (error) {
+      if (!started) {
+        throw error;
+      }
+    }
+    if (!started) {
+      await run();
+    }
+  };
 
 /**
  * Adds a step labelled `label` that failed with `error` to the running story (a failure outside
  * the scenario's steps: the preview's BeforeAll hooks', which no story's step ran), as a step's code
- * failing (`aroundStep`: Storybook's `step` gets the error, an `AssertionError` as a copy). The Interactions
- * panel then shows it on that step's row, an `AssertionError` too, whose play's error Storybook
- * hides.
+ * failing (`aroundStep`: Storybook's `step` gets the error, an `AssertionError` as a copy). The
+ * Interactions panel then shows it on that step's row, an `AssertionError` too, whose play's error
+ * Storybook hides. Storybook's `step` failing before it ran: its error thrown.
  */
 export const failedStep = async (label: string, error: unknown) => {
-  await aroundStep(label, () => Promise.resolve({ failure: { value: error } }));
+  const step = storyStepOf(current);
+  let started = false;
+  await step?.(label, () => {
+    started = true;
+    return Promise.reject(stepErrorOf(shownFailure(error, { text: label })));
+  }).catch((thrown: unknown) => {
+    if (!started) {
+      throw thrown;
+    }
+  });
 };
 
 /**

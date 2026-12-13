@@ -6,6 +6,7 @@
 // for cucumber, check the runtime's `"@lotun/vitest-cucumber"` convention too. One sample's support code loads at a
 // time (`recordSupport`).
 import { DataTable } from "../src/cucumber/dataTable.ts";
+import type { DocString } from "../src/types/docString.ts";
 import type {
   Code,
   Convention,
@@ -40,7 +41,8 @@ const transformerAsLotun = (options: unknown) => {
 
 /**
  * A sample's step code as a `"@lotun/vitest-cucumber"` step's: its last argument, `{ dataTable, docString }`,
- * given back as cucumber gives them, those the step has, in its order (the object's keys').
+ * given back as cucumber gives them, those the step has, in its order (the object's keys'), its
+ * doc string as its text.
  */
 const stepAsLotun = (code: Code): Code =>
   function (this: unknown, world: unknown, ...args: unknown[]) {
@@ -48,7 +50,11 @@ const stepAsLotun = (code: Code): Code =>
     return code.call(
       world,
       ...args,
-      ...Object.values(data).filter((value) => value !== undefined),
+      ...Object.entries(data)
+        .filter(([, value]) => value !== undefined)
+        .map(([key, value]) =>
+          key === "docString" ? (value as DocString).content : value,
+        ),
     );
   };
 

@@ -2,7 +2,7 @@ import { meta } from "../../utils/cases.ts";
 
 export default meta({
   description:
-    "Story tests and the built preview: a feature names its stories file in its Background and a story\nin each scenario (the Storybook steps, the project's own), and each scenario runs as its story's\ntest and plays as its story, on the story, its steps reaching it through `story()`.",
+    "Story tests and the built preview: a feature names its stories file in its Background and a story\nin each scenario (the Storybook steps, the project's own), and each scenario runs as its story's\ntest and plays as its story, on the story, its steps reaching it through `getCurrentStory()`.",
   modes: ["storybook", "storybook-ui-build", "storybook-ui-dev"],
 });
 
@@ -25,7 +25,7 @@ Given("the unmounted {storybook:storyUnmounted} story", () => {});
 `;
 
 export const steps = `
-import { story } from "@lotun/storybook-cucumber";
+import { getCurrentStory } from "@lotun/storybook-cucumber";
 import { expect } from "storybook/test";
 import { Then } from "../support/api.ts";
 
@@ -35,7 +35,7 @@ interface Context {
 }
 
 Then("the button says {string}", async (_world, label) => {
-  await expect(story<Context>().canvasElement.textContent).toBe(label);
+  await expect(getCurrentStory<Context>()!.canvasElement.textContent).toBe(label);
 });
 `;
 

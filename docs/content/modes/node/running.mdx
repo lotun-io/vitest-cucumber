@@ -24,7 +24,7 @@ what depends on it.
 ```bash
 npx vitest run features/cart/pricing.feature      # one feature file
 npx vitest run features/cart/pricing.feature:15   # the scenario at line 15
-npx vitest run --tagsFilter "@smoke"              # by Gherkin tag
+npx vitest run --tagsFilter "@cart"               # by Gherkin tag
 npx vitest run -t "Pricing > Shipping"            # by name
 ```
 
@@ -35,12 +35,9 @@ More, with retries, bail, watch mode and coverage: [Running and filtering](/guid
 - **`BeforeAll` and `AfterAll` run once per Vitest worker**: once per feature file with Vitest's
   default `isolate: true`, once for all a worker's files with `isolate: false`. See
   [BeforeAll and AfterAll](/guides/support-code#beforeall-and-afterall).
-- **[Worker variables](/guides/support-code#worker-variables)** are on `process.env`.
-- **[Attachments](/guides/support-code#attachments)** can be strings, `Buffer`s or readable streams
-  (with a media type).
 - **Cucumber's JavaScript API** (`@cucumber/cucumber/api`, e.g. `runCucumber`) works from a step, as
   plain Cucumber.
-- **Pools**: `forks` (Vitest's default) and `threads`.
+- **Pools**: every one of Vitest's, `forks` (its default), `threads`, `vmForks` and `vmThreads`.
 - **Test environments**: Vitest's [`environment`](https://vitest.dev/config/#environment) applies.
   With `jsdom` or `happy-dom` (installed yourself), your steps and hooks get its `document` and
   `window`: a simulated DOM in Node, without layout or rendering. One feature file can choose its

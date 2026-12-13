@@ -1,0 +1,309 @@
+# API
+
+What `@lotun/cucumber-runtime` exports. In development: any of it can change in a 0.x release.
+
+## A run, start to end
+
+A host records its users' support code as calls, parses its feature files, then asks for each run:
+
+```ts filename="example.ts"
+import { generateMessages } from "@cucumber/gherkin";
+import { IdGenerator, SourceMediaType } from "@cucumber/messages";
+import { createRuntime, type SupportCall } from "@lotun/cucumber-runtime";
+
+const feature = `Feature: Cart
+  Scenario: Adding
+    Given an empty cart
+    When I add 2 "apples"
+    Then the cart has 2 items
+
+  Scenario: Counting
+    Given an empty cart
+    Then the cart has 1 items
+`;
+
+interface Cart {
+  items: number;
+}
+
+// The support code as data: what a host's own `Given`, `defineSupport`, … record as the user's
+// files load, each call naming the convention it was made in.
+const convention = "@lotun/vitest-cucumber";
+const calls: SupportCall[] = [
+  { method: "makeWorld", convention, args: [(): Cart => ({ items: 0 })] },
+  { method: "Given", convention, args: ["an empty cart", () => undefined] },
+  {
+    method: "When",
+    convention,
+    args: [
+      "I add {int} {string}",
+      (world: Cart, count: number) => {
+        world.items += count;
+      },
+    ],
+  },
+  {
+    method: "Then",
+    convention,
+    args: [
+      "the cart has {int} items",
+      (world: Cart, count: number) => {
+        if (world.items !== count) throw new Error(`the cart has ${world.items} items`);
+      },
+    ],
+  },
+];
+
+const runtime = createRuntime({ calls });
+
+// The feature file as cucumber parses it: its document and a pickle per scenario.
+const envelopes = generateMessages(
+  feature,
+  "features/cart.feature",
+  SourceMediaType.TEXT_X_CUCUMBER_GHERKIN_PLAIN,
+  { includeSource: false, includeGherkinDocument: true, includePickles: true, newId: IdGenerator.uuid() },
+);
+const document = envelopes.find((envelope) => envelope.gherkinDocument)?.gherkinDocument;
+const pickles = envelopes.flatMap((envelope) => (envelope.pickle ? [envelope.pickle] : []));
+if (!document) throw new Error("no document");
+
+await runtime.beforeAll();
+for (const pickle of pickles) {
+  const run = await runtime.runScenario(document, pickle);
+  console.log(pickle.name, run.success ? "passed" : "failed");
+  for (const { failures } of run.query.testStepResults()) {
+    for (const error of failures) console.log(" ", String(error));
+  }
+}
+await runtime.afterAll();
+```
+
+```text
+Adding passed
+Counting failed
+  Error: the cart has 0 items
+```
+
+## `createRuntime()`
+
+```ts
+createRuntime(options: RuntimeOptions): Runtime
+
+interface RuntimeOptions {
+  calls: readonly SupportCall[];
+  options?: { strict?: boolean; dryRun?: boolean; worldParameters?: unknown };
+  environment?: RuntimeEnvironment;
+  conventions?: Conventions;
+  newId?: () => string;
+}
+```
+
+Builds the support code from `calls` and returns its runtime. A call Cucumber refuses (a step
+without its function, an option of the wrong type, an unsupported method) throws here, an error
+whose frames are the call's recorded `stack`.
+
+- **`options`**: Cucumber's `strict` (default `true`: a pending step fails its scenario), `dryRun`
+  (default `false`) and `worldParameters` (default `{}`), exported as `defaultRunOptions`.
+- **`environment`**: the host's settings, each with a default
+  ([`RuntimeEnvironment`](#runtimeenvironment)).
+- **`conventions`**: what the host changes of a convention, and conventions of its own
+  ([A host's conventions](/packages/runtime/conventions#a-hosts-conventions)).
+- **`newId`**: the messages' ids. Default: random UUIDs.
+
+A runtime has no state but its own: a host can make several.
+
+## `Runtime`
+
+| Method | Returns | |
+| --- | --- | --- |
+| `supportMessages()` | `Envelope[]` | The support code's messages: its step definitions, hooks, parameter types |
+| `beforeAll(predicate?, options?)`, `beforeAll(options)` | `Promise<Run>` | Runs the `BeforeAll` hooks `predicate` takes, every one without |
+| `runScenario(document, pickle, options?)` | `Promise<ScenarioRun>` | Runs one attempt of a scenario |
+| `afterAll(predicate?, options?)`, `afterAll(options)` | `Promise<Run>` | Runs the `AfterAll` hooks `predicate` takes, in reverse, every one without |
+| `attach(attachment)` | | Adds an attachment to the running step or hook; throws when none is running |
+| `parallelCanAssign(pickle, inProgress)` | `boolean` | Whether a scenario may start while others run: the support code's `setParallelCanAssign` function's answer, else `true`. For a host's scheduler: the runtime never asks it |
+
+A predicate is given each hook as `RunHook`, `{ kind, name, on, hook }`: `"BeforeAll"` or
+`"AfterAll"`, its `name` option, its `on`, `"WORKER"` (Cucumber's default) or `"COORDINATOR"`, and
+its `Hook` message (its id and where it was defined). A host with a coordinator runs the
+coordinator's hooks there and the worker's in each worker, as Cucumber's parallel runs do. The
+options' `aroundRunHook`, an [around](#arounds) told the same `RunHook`, runs each hook's code
+inside the host's own.
+
+### `runScenario()`
+
+```ts
+runScenario(
+  document: GherkinDocument,
+  pickle: Pickle,
+  options?: {
+    attempt?: number;
+    moreAttemptsRemaining?: boolean;
+    testCase?: AssembledTestCase;
+    signal?: AbortSignal;
+    aroundStep?: Around<StepInfo>;
+    aroundCaseHook?: Around<CaseHookInfo>;
+    aroundStepHook?: Around<StepHookInfo>;
+  },
+): Promise<ScenarioRun>
+```
+
+- **`attempt`, `moreAttemptsRemaining`**: for a host that retries. A failed run with attempts
+  remaining has `willBeRetried`; the next attempt is given the run's `testCase`.
+- **`signal`**: aborting it fails the hook or step running then with its reason, as a timeout does;
+  the scenario's `After` hooks still run.
+- **`aroundStep`, `aroundCaseHook`, `aroundStepHook`**: [arounds](#arounds) of a Gherkin step's
+  code, a `Before` or `After` hook's, a `BeforeStep` or `AfterStep` hook's.
+
+### Arounds
+
+An around runs a definition's code inside the host's own, for one run: a step of the host's report,
+a span. It's given what it runs and `run`:
+
+```ts
+type Around<Info> = (info: Info, run: () => Promise<void>) => Promise<void>;
+```
+
+| Around | `info` |
+| --- | --- |
+| `aroundStep` | `StepInfo`: `text` (the step as the feature file reads it, keyword first), `keyword`, `pickleStep`, `pickle`, `stepDefinition` (the one it matched), `testStepId`, `testCaseStartedId` |
+| `aroundCaseHook` | `CaseHookInfo`: `kind` (`"Before"`, `"After"`), `hook` (its message), `pickle`, `testStepId`, `testCaseStartedId` |
+| `aroundStepHook` | `StepHookInfo`: `kind` (`"BeforeStep"`, `"AfterStep"`), `tagExpression`, `sourceReference` (a step hook has no message), `pickleStep`, `pickle`, `testStepId`, `testCaseStartedId` |
+| `aroundRunHook` | `RunHook`: `kind` (`"BeforeAll"`, `"AfterAll"`), `name`, `on`, `hook` |
+
+`run` runs the code once (a second call gives the same promise), with everything the runtime puts
+around it: the World's or context's scope, the timeout, the abort, uncaught errors. It resolves if
+the code passed, or returned `"pending"` or `"skipped"`, and rejects with its failure as it is: what
+it threw or rejected with, the timeout's error, the abort's reason.
+
+The code's outcome is the result, whatever the around does:
+
+| The around | The result |
+| --- | --- |
+| awaits `run`, which rejects, and rethrows | Failed, with the code's error |
+| catches the rejection and resolves | Failed, with the code's error |
+| throws something else instead (a copy for its own report) | Failed, with the code's error |
+| fails while the code passed | Failed, with the around's error |
+| settles without calling `run` | Failed, with the around's error, or the runtime's naming it; the code never runs |
+| settles before `run` does | The code's, once it settles |
+
+The around itself isn't timed: the code's timeout bounds `run`. What the runtime doesn't run (a step
+skipped after a failure, an undefined or ambiguous step, a dry run's code) reaches no around.
+
+### `Run`, `ScenarioRun`
+
+```ts
+interface Run {
+  success: boolean;
+  query: Query;
+}
+
+interface ScenarioRun extends Run {
+  willBeRetried: boolean;
+  testCase: AssembledTestCase;
+}
+```
+
+`success` is Cucumber's: a dry run never fails, a pending step fails only with `strict`.
+
+## `SupportCall`
+
+```ts
+interface SupportCall {
+  method: string;
+  args: unknown[];
+  location?: { uri: string; line: number; column: number };
+  stack?: string;
+  label?: string;
+  convention: "@lotun/vitest-cucumber" | "@cucumber/cucumber" | (string & {});
+  DataTable?: new (table: PickleTable) => unknown;
+}
+```
+
+One call of the user's support code, as the host recorded it.
+
+- **`method`**, **`args`**: Cucumber's method and its arguments as the user gave them: `Given`,
+  `When`, `Then`, `defineStep`, `Before`, `After`, `BeforeStep`, `AfterStep`, `BeforeAll`,
+  `AfterAll`, `defineParameterType`, `setDefinitionFunctionWrapper`, and the settings calls
+  `setDefaultTimeout`, `setParallelCanAssign`, `setWorldConstructor`. Two more are the runtime's
+  own: `makeWorld`, a function making each scenario's World from the run's context, and
+  `makeContext`, a function making the run's context from `{ parameters }`. Without them each is
+  `undefined`. A settings call is taken or refused by its convention; the last one wins.
+- **`location`**, **`stack`**: where the call was made, for the messages and for a refused call's
+  error.
+- **`label`**: what the user called, where it isn't `method`.
+- **`convention`**: the convention the call was made in: how its arguments are read and its
+  code is called. One of the runtime's two, or one of the host's own. No default: a host names
+  it on every call. Each convention's rules: [Conventions](/packages/runtime/conventions).
+- **`DataTable`**: the class a step's data table is made with. Default: the runtime's `DataTable`.
+
+## `RuntimeEnvironment`
+
+Every setting is optional.
+
+| Setting | | Default |
+| --- | --- | --- |
+| `scope` | Where the running World and context are kept while code runs | `variableScope()`: plain variables. A host with `AsyncLocalStorage` passes `asyncScope(AsyncLocalStorage)` |
+| `uncaught` | How an uncaught error is heard of while an async definition runs | `detectedUncaught`: a window's or worker's `error` event, `process`' `uncaughtException` |
+| `timers` | `setTimeout`, `clearTimeout`, `now`, `performanceNow` | `currentTimers()`: the globals as the runtime is created |
+| `parameterTypes` | The host's own parameter types, as built-in as Cucumber's | None |
+| `settingsFrom` | The name of the convention whose `settings` a run starts with ([What a run starts with](/packages/runtime/conventions#what-a-run-starts-with)) | `"@lotun/vitest-cucumber"` |
+
+For a host building its own: `variableScope`, `asyncScope`, `currentTimers`, `detectedUncaught`,
+`builtInParameterType(name)` (one of Cucumber's built-in types, to define again under another
+name) and `createParameterTypeRegistry(parameterTypes?)`.
+
+## `Query`
+
+A run's messages, read as they arrive: `run.query`.
+
+| Method | |
+| --- | --- |
+| `envelopes()` | The run's messages, in order |
+| `results()` | Its finished test steps and `BeforeAll`/`AfterAll` hooks, each `{ result, testStepId?, failures }` |
+| `testStepResults()` | Its finished test steps |
+| `attachments()` | Its attachments |
+| `suggestions()` | Its undefined steps' snippets |
+| `undefinedStepTexts()` | Its undefined steps' texts |
+| `firstUnexplained()` | The first undefined, pending or ambiguous result |
+| `testStepOf(testStepId)` | A step's text as the feature file reads and its Gherkin location; a hook's title and where it was defined |
+| `testRunFinished()` | The run's `testRunFinished` message |
+| `testRunFailures()` | The real errors behind `testRunFinished`'s `exception`, when the run crashed |
+
+It also has `parameterTypes()`, `undefinedParameterTypes()`, `testStep()`, `stepOf()`,
+`stepDefinition()`, `hook()` and `pickleStepOf()`. It's read-only: only the runtime writes a
+run's messages into it.
+
+### Failures
+
+The real errors behind a failed result: what the user's code threw, rejected with or passed its
+callback, or Cucumber's own error (a timeout, a wrong arity). Cucumber's messages carry only their
+text; the query keeps the originals beside each result, in `failures` (empty for a result that
+didn't fail), and a crashed run's in `testRunFailures()`. The messages themselves stay Cucumber's.
+
+## Errors
+
+- **`runtimeUserError(message, { stack?, cause? })`**: the user's mistake, its frames the call's
+  recorded `stack` (none without one). A convention's reader throws it for a wrong call.
+- **`RuntimeError`**: a bug of the runtime's own.
+- **`runtimeErrorKind(value)`**: `"user"` for an error the runtime made of the user's mistake (a
+  refused call), `"internal"` for a `RuntimeError`, `undefined` for anything else.
+
+## `DataTable`
+
+Cucumber's data table (`raw()`, `rows()`, `hashes()`, `rowsHash()`, `transpose()`), which the
+plugin exports as its own: [`DataTable`](/packages/vitest/api#datatable).
+
+## Types
+
+`Runtime`, `RuntimeOptions`, `RuntimeEnvironment`, `Run`, `RunOptions`, `ScenarioRun`, `Query`,
+`Finished`, `SupportCall`, `Convention`, `ConventionName`, `DefinitionLocation`, `TableClass`,
+`DocString`, `Scope`, `Timers`, `Uncaught`, `HostParameterType`, `AttachmentBody`,
+`RecordAttachment`, `RuntimeErrorKind`; an around's: `Around`, `StepInfo`, `CaseHookInfo`,
+`StepHookInfo`, `RunHooks`, `RunHooksOptions`; a convention's: `Conventions`, `ConventionRules`,
+`ConventionOverrides`, `TagCompiler`, `StepArguments`, `ScenarioHookArguments`,
+`StepHookArguments`, `RunHookArguments`, `RunHookTarget`, `ParameterTypeArguments`, `Invocation`,
+`CodeCall`, `Code`, `WorldFactory`, `WorldRun`, `ContextFactory`, `DefaultTimeouts`,
+`ParallelCanAssign`; a run hook as `beforeAll`'s and `afterAll`'s predicate and around see it:
+`RunHook`;
+and what a run starts with: `Settings`, `MakeSnippet`.

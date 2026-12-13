@@ -4,24 +4,24 @@ import { Tabs } from "nextra/components";
 
 With Vitest's [browser mode](https://vitest.dev/guide/browser/), your steps, hooks and World run in a
 real browser page, where they can render, click and read the DOM. It's the same plugin and the same
-`@cucumber/cucumber` imports as in node mode.
+support code as in node mode.
 
 ## Install
 
 <Tabs items={["pnpm", "npm", "yarn"]}>
   <Tabs.Tab>
     ```bash
-    pnpm add -D @lotun/vitest-cucumber@beta @cucumber/cucumber vitest @vitest/browser-playwright playwright
+    pnpm add -D @lotun/vitest-cucumber@beta vitest @vitest/browser-playwright playwright
     ```
   </Tabs.Tab>
   <Tabs.Tab>
     ```bash
-    npm install -D @lotun/vitest-cucumber@beta @cucumber/cucumber vitest @vitest/browser-playwright playwright
+    npm install -D @lotun/vitest-cucumber@beta vitest @vitest/browser-playwright playwright
     ```
   </Tabs.Tab>
   <Tabs.Tab>
     ```bash
-    yarn add -D @lotun/vitest-cucumber@beta @cucumber/cucumber vitest @vitest/browser-playwright playwright
+    yarn add -D @lotun/vitest-cucumber@beta vitest @vitest/browser-playwright playwright
     ```
   </Tabs.Tab>
 </Tabs>
@@ -43,7 +43,7 @@ options (how the browser is launched, its context, timeouts).
 ## Configure
 
 ```ts filename="vitest.config.ts"
-import { cucumber } from "@lotun/vitest-cucumber";
+import { cucumber } from "@lotun/vitest-cucumber/config";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
@@ -66,7 +66,7 @@ Firefox and WebKit all work.
 
 ### TypeScript
 
-Your support code imports its own TypeScript files by their `.ts` path, as the steps on these pages
+Your support code imports its own TypeScript files by their `.ts` path, as the files on these pages
 do (`../../src/cart.ts`): Vitest loads them either way, but TypeScript refuses it without
 `allowImportingTsExtensions` (with `noEmit`):
 

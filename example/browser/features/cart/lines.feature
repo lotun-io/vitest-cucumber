@@ -1,3 +1,4 @@
+@cart
 Feature: Lines
   A line is removed from the cart; a cart without lines is empty.
 

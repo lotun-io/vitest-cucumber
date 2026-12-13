@@ -1,0 +1,257 @@
+# API
+
+What `@lotun/vitest-cucumber` exports, by entry.
+
+## `@lotun/vitest-cucumber/config`
+
+For your Vitest config.
+
+### `cucumber()`
+
+```ts
+cucumber(options: CucumberOptions): Plugin[]
+```
+
+The plugin, in a project's `plugins`: the project's feature files as Vitest tests. Browser mode in
+a project with `test.browser.enabled`, node mode in any other. Its options:
+[Options](/packages/vitest/options). A Storybook project doesn't use it: it gets the plugin from its
+addon ([its API](/packages/storybook/api)).
+
+### `cucumberCompatibility()`
+
+```ts
+cucumberCompatibility(library: "@cucumber/cucumber"): Plugin
+```
+
+Next to `cucumber()` in a node mode project's `plugins`: support code written for
+`@cucumber/cucumber` runs too, the World as its `this`
+([Cucumber's own code](/packages/vitest/compatibility)). A browser project, or one without
+`cucumber()`, doesn't start with it.
+
+### Types
+
+| Type | |
+| --- | --- |
+| `CucumberOptions` | `cucumber()`'s options |
+| `CompatibleLibrary` | What `cucumberCompatibility()` takes: `"@cucumber/cucumber"` |
+
+## `@lotun/vitest-cucumber`
+
+For your support code: it runs where your scenarios do, a Vitest worker or the page.
+
+### `Given`, `When`, `Then`
+
+```ts
+Given(pattern: string | RegExp, code: StepCode): void
+Given(pattern: string | RegExp, options: { timeout?: number }, code: StepCode): void
+
+type StepCode = (
+  world: World,
+  ...args: [
+    ...expressionArguments,
+    data: { dataTable: DataTable | undefined; docString: DocString | undefined },
+  ]
+) => void | "pending" | "skipped" | Promise<void | "pending" | "skipped">;
+```
+
+Defines a step. The three are one function under three names.
+
+- **`pattern`**: a [Cucumber expression](https://github.com/cucumber/cucumber-expressions#readme)
+  or a regular expression.
+- **`code`** gets the scenario's [World](/guides/support-code#definesupport) first, then the pattern's
+  arguments, then the step's data table and doc string in one object
+  ([`DataTable`](#datatable), [`DocString`](#docstring)), each `undefined` when the step has none.
+- **Types**: a Cucumber expression written as a literal types its arguments, the built-in
+  parameter types (`{int}`: `number`, `{string}`: `string`, …) and your own; a regular
+  expression's are `unknown`.
+- **Returning `"pending"` or `"skipped"`** gives the step that result.
+- **`timeout`**: the step's own limit, in milliseconds
+  ([Timeouts](/guides/support-code#timeouts)).
+
+```ts
+When("I add {int} {string}", (world, count, product, { dataTable }) => {
+  world.cart.add(product, count);
+});
+```
+
+### `Before`, `After`
+
+```ts
+Before(code: ScenarioHookCode): void
+Before(tags: string, code: ScenarioHookCode): void
+Before(options: { name?: string; tags?: string; timeout?: number }, code: ScenarioHookCode): void
+
+type ScenarioHookCode = (world: World, parameter: ScenarioHookParameter) => …;
+```
+
+Runs before, or after, each scenario ([Hooks](/guides/support-code#hooks)).
+
+- **`tags`**: only for the scenarios matching this Vitest
+  [tag expression](https://vitest.dev/guide/test-tags#syntax), a Gherkin tag written with its `@`:
+  `"@smoke && !@slow"`.
+- **`parameter`** (`ScenarioHookParameter`): `gherkinDocument`, `pickle`, `testCaseStartedId`; an
+  `After` hook's also has `result`, the scenario's worst result so far, and `error`, what its last
+  step threw.
+
+### `BeforeStep`, `AfterStep`
+
+```ts
+BeforeStep(code: StepHookCode): void
+BeforeStep(tags: string, code: StepHookCode): void
+BeforeStep(options: { tags?: string; timeout?: number }, code: StepHookCode): void
+
+type StepHookCode = (world: World, parameter: StepHookParameter) => …;
+```
+
+Runs before, or after, each step of a scenario. `parameter` (`StepHookParameter`):
+`gherkinDocument`, `pickle`, `pickleStep`, `result`, `error`, `testCaseStartedId`, `testStepId`.
+
+### `BeforeAll`, `AfterAll`
+
+```ts
+BeforeAll(code: (context: Context) => void | Promise<void>): void
+BeforeAll(options: { name?: string; timeout?: number }, code: …): void
+```
+
+Runs once per run, in each Vitest worker or page, before the first scenario or after the last
+([BeforeAll and AfterAll](/guides/support-code#beforeall-and-afterall)). No World: they're no
+scenario's. `context` is what `defineSupport`'s `context` returned.
+
+### `defineSupport()`
+
+```ts
+defineSupport(options?: {
+  context?: (options: ContextOptions) => Context | Promise<Context>;
+  world?: (context: Context) => World | Promise<World>;
+  parameterTypes?: { [name: string]: ParameterTypeDefinition };
+}): Support
+```
+
+What your steps and hooks share, defined at most once per project, in a support file.
+
+- **`context`** makes the run's context, once per run (a worker's, a page's), given the
+  [`worldParameters`](/packages/vitest/options#worldparameters) option's value as `parameters`
+  (`unknown`, or what you type it with: `({ parameters }: ContextOptions<{ baseUrl: string }>)`;
+  nothing checks it against the option). Without it, the context is `undefined`.
+- **`world`** makes each scenario's World, given the run's context. Without it, the World is
+  `undefined`.
+- **`parameterTypes`**: your own parameter types by name, each a `ParameterTypeDefinition`:
+  `regexp`, and optionally `transformer` (the World first, then the match's groups),
+  `useForSnippets`, `preferForRegexpMatch`.
+- **It returns** the same functions as the package's (`Given`, `When`, `Then` and the hooks), typed
+  by what you defined.
+
+To type the package's own `Given`, `When`, … everywhere, register what it returned:
+
+```ts filename="features/support/world.ts"
+import { defineSupport } from "@lotun/vitest-cucumber";
+
+export const support = defineSupport({
+  world: () => ({ items: [] as string[] }),
+  parameterTypes: {
+    money: { regexp: /\$\d+/, transformer: (world, text) => Number(text.slice(1)) },
+  },
+});
+
+declare module "@lotun/vitest-cucumber" {
+  interface Register {
+    support: typeof support;
+  }
+}
+```
+
+### `DataTable`
+
+A step's data table, the `dataTable` of its last argument.
+
+| Method | Returns | |
+| --- | --- | --- |
+| `raw()` | `string[][]` | Every row |
+| `rows()` | `string[][]` | Every row but the first |
+| `hashes()` | `Record<string, string>[]` | An object per row, its keys the first row's cells |
+| `rowsHash()` | `Record<string, string>` | One object: each row's first cell the key, its second the value |
+| `transpose()` | `DataTable` | The table with rows and columns swapped |
+
+### `DocString`
+
+A step's doc string, the `docString` of its last argument: a plain object. `DocString` is its
+type.
+
+```gherkin
+Given a cart with:
+  """json
+  [{ "product": "Linen shirt", "price": 49, "quantity": 2 }]
+  """
+```
+
+| Property | | |
+| --- | --- | --- |
+| `content` | `string` | The text between the delimiters |
+| `mediaType` | `string \| undefined` | The word after the opening delimiter (`json` above), if there is one |
+
+The text is the step's to read: `JSON.parse(docString.content)` for the lines above.
+
+### `Status`
+
+A step result's statuses, as an `After` hook's `result.status` has them: `Status.PASSED`,
+`Status.FAILED`, `Status.SKIPPED`, `Status.PENDING`, `Status.UNDEFINED`, `Status.AMBIGUOUS`,
+`Status.UNKNOWN`.
+
+### Types
+
+| Type | |
+| --- | --- |
+| `Register` | The interface a project extends with its `support` (above) |
+| `Support<{ world; parameterTypes?; context? }>` | The functions `defineSupport` returns, for a World, parameter types and a context: what a package of steps asks for |
+| `ParameterTypes<World>` | A package's parameter types, for the World their transformers need |
+| `SupportTypes` | What `Support` takes |
+| `SupportOptions` | `defineSupport`'s options |
+| `ContextOptions<WorldParameters>` | What `defineSupport`'s `context` gets: `{ parameters }` |
+| `ParameterTypeDefinition<World, T>` | One parameter type |
+| `StepPattern` | `string \| RegExp` |
+| `StepData` | A step's `{ dataTable, docString }` |
+| `DocString` | A step's doc string: `{ content, mediaType }` |
+| `Outcome` | What a step or hook returns: nothing, `"pending"` or `"skipped"` |
+| `ScenarioHookParameter` | What a `Before` or `After` hook gets after the World |
+| `StepHookParameter` | What a `BeforeStep` or `AfterStep` hook gets after the World |
+
+### A package of steps
+
+A package that shares steps imports types alone. Its parameter types are a plain object, its steps
+a function that takes the project's own functions:
+
+```ts filename="cart-steps/index.ts"
+import type { ParameterTypes, Support } from "@lotun/vitest-cucumber";
+
+export const cartParameterTypes = {
+  money: {
+    regexp: /\$\d+/,
+    transformer: (world, text) => ({ amount: Number(text.slice(1)), currency: world.currency }),
+  },
+} satisfies ParameterTypes<{ currency: string }>;
+
+export const cartSteps = ({
+  Then,
+}: Support<{
+  world: { currency: string; total: number };
+  parameterTypes: typeof cartParameterTypes;
+}>) => {
+  Then("the total is {money}", (world, total) => {
+    if (world.total !== total.amount) throw new Error(`the total is ${world.total}`);
+  });
+};
+```
+
+The project spreads the parameter types into its own and calls the function with what
+`defineSupport` returned:
+
+```ts filename="features/support/world.ts"
+import { defineSupport } from "@lotun/vitest-cucumber";
+import { cartParameterTypes, cartSteps } from "cart-steps";
+
+export const support = defineSupport({
+  world: () => ({ currency: "USD", total: 0 }),
+  parameterTypes: { ...cartParameterTypes },
+});
+cartSteps(support);
+```

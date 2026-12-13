@@ -24,12 +24,12 @@ const indented = (lines: readonly string[]) =>
 export const defineStoryConsole = ({ Then }: E2ESupport) => {
   Then(
     "the console of the story {string} shows:",
-    (world, id, { docString: text }) => {
+    (world, id, { docString }) => {
       const result = previewOf(world).stories.get(id);
       if (!result) {
         throw new Error(`"${id}": no such story`);
       }
-      const expected = (text ?? "").split("\n");
+      const expected = (docString?.content ?? "").split("\n");
       if (result.console.join("\n") !== expected.join("\n")) {
         throw new Error(
           `the console of "${id}" is\n${indented(result.console)}\nexpected\n${indented(expected)}`,

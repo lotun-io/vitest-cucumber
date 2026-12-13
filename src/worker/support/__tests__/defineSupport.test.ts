@@ -93,8 +93,12 @@ test("`defineSupport`: its context, its World and each parameter type recorded, 
   expect(
     calls.map(({ method, args, label }) => ({ method, args, label })),
   ).toEqual([
-    { method: "context", args: [context], label: "defineSupport's context" },
-    { method: "world", args: [world], label: "defineSupport's world" },
+    {
+      method: "makeContext",
+      args: [context],
+      label: "defineSupport's context",
+    },
+    { method: "makeWorld", args: [world], label: "defineSupport's world" },
     {
       method: "defineParameterType",
       args: [

@@ -38,17 +38,17 @@ const failedBuildOf = ({ buildError: output, preview }: World) => {
 };
 
 export const defineBuildFailed = ({ Then }: E2ESupport) => {
-  Then("storybook build fails with:", (world, { docString: text }) => {
+  Then("storybook build fails with:", (world, { docString }) => {
     const { output, flatOutput } = failedBuildOf(world);
-    if (!flatOutput.includes(flat(text ?? ""))) {
+    if (!flatOutput.includes(flat(docString?.content ?? ""))) {
       throw new Error(
-        `storybook build's output doesn't have:\n${text ?? ""}\n\nits output:\n${output}`,
+        `storybook build's output doesn't have:\n${docString?.content ?? ""}\n\nits output:\n${output}`,
       );
     }
   });
-  Then("storybook build fails matching:", (world, { docString: text }) => {
+  Then("storybook build fails matching:", (world, { docString }) => {
     const { output, flatOutput } = failedBuildOf(world);
-    const regex = regexOf(text ?? "");
+    const regex = regexOf(docString?.content ?? "");
     if (!regex.test(flatOutput)) {
       throw new Error(
         `storybook build's output doesn't match ${String(regex)}\n\nits output:\n${output}`,

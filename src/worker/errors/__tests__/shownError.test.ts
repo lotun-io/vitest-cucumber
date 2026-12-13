@@ -26,6 +26,7 @@ test("the user's mistake at a call: the prefix, the call's frames under the new 
     {
       method: "Given",
       args: ["the {string story", () => {}],
+      convention: "@lotun/vitest-cucumber",
       stack: recorded(7),
     },
   ]) as Error;
@@ -45,7 +46,13 @@ test("the user's mistake at a call: the prefix, the call's frames under the new 
 
 test("the user's mistake without a call's stack: no frames", () => {
   const shown = shownError(
-    thrown([{ method: "Given", args: ["a step", 42] }]),
+    thrown([
+      {
+        method: "Given",
+        args: ["a step", 42],
+        convention: "@lotun/vitest-cucumber",
+      },
+    ]),
   ) as Error;
   expect(shown.stack).toBe("");
 });

@@ -23,6 +23,7 @@ export const call = (
   method,
   args,
   location: { uri: supportFile, line, column: 1 },
+  convention: "@lotun/vitest-cucumber",
 });
 
 /** A runtime of `calls`, its ids counted from 0. */

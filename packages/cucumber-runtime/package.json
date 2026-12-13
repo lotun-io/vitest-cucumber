@@ -1,21 +1,50 @@
 {
   "name": "@lotun/cucumber-runtime",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-beta.0",
   "description": "Cucumber's runtime, in any JavaScript environment",
   "license": "MIT",
+  "homepage": "https://lotun-io.github.io/vitest-cucumber/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lotun-io/vitest-cucumber.git",
+    "directory": "packages/cucumber-runtime"
+  },
   "type": "module",
   "engines": {
     "node": "^24.0.0 || >=26.0.0"
   },
+  "keywords": [
+    "cucumber",
+    "gherkin",
+    "runtime",
+    "testing",
+    "bdd"
+  ],
   "exports": {
     ".": {
       "import": "./src/index.ts"
     },
     "./package.json": "./package.json"
   },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
-    "lint": "tsc -p ."
+    "build": "tsdown",
+    "prepack": "pnpm build",
+    "lint": "pnpm lint:tsc && pnpm lint:prettier",
+    "lint:tsc": "tsc --noEmit",
+    "lint:prettier": "prettier --check . --ignore-path ../../.gitignore --ignore-path ../../.prettierignore",
+    "format": "prettier --write . --ignore-path ../../.gitignore --ignore-path ../../.prettierignore"
   },
   "dependencies": {
     "@cucumber/core": "catalog:",
@@ -30,6 +59,7 @@
     "@cucumber/cucumber": "catalog:",
     "@cucumber/gherkin": "catalog:",
     "@types/node": "catalog:",
+    "tsdown": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

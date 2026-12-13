@@ -1,0 +1,112 @@
+# API
+
+What `@lotun/storybook-cucumber` exports, by entry, and the placeholders its Storybook steps are
+worded with.
+
+## `@lotun/storybook-cucumber/config`
+
+For `.storybook/main.ts`, which Storybook runs in Node ([Storybook](/modes/storybook)).
+
+### `cucumber()` (Storybook)
+
+```ts
+cucumber(options: CucumberOptions): { name: string; options: object }
+```
+
+The addon as an entry of `.storybook/main.ts`'s `addons`, with the plugin's
+[options](/packages/vitest/options) (`CucumberOptions`, a type of `@lotun/vitest-cucumber/config`):
+`cucumber({ import: ["../features/**/*.ts"] })`, its `import` written from `.storybook` as
+`stories` is. It gives Storybook and its story tests the plugin: a Storybook project has no
+`cucumber()` of the plugin's in its Vitest config.
+
+## `@lotun/storybook-cucumber`
+
+What support code uses, in the page:
+
+### `getCurrentStory()`
+
+```ts
+getCurrentStory<Context = unknown>(): Context | undefined
+```
+
+The running story's context, in a scenario's step or hook; `Context` is your framework's
+`StoryContext` (`canvas`, `userEvent`, `args`, `mount`, …). Outside one, `undefined` (as Vitest's
+`TestRunner.getCurrentTest()`). A World with a getter for it gives every step the story
+([Steps for stories](/modes/storybook/features#steps-for-stories)):
+
+```ts filename="features/support/world.ts"
+import { getCurrentStory } from "@lotun/storybook-cucumber";
+import { defineSupport } from "@lotun/vitest-cucumber";
+import type { StoryContext } from "@storybook/react-vite";
+
+/** The running story's context. */
+const currentStory = (): StoryContext => {
+  const story = getCurrentStory<StoryContext>();
+  if (!story) {
+    throw new Error("No story is running");
+  }
+  return story;
+};
+
+export const support = defineSupport({
+  world: () => ({
+    get story(): StoryContext {
+      return currentStory();
+    },
+  }),
+});
+```
+
+## The Storybook steps' placeholders
+
+Not exports: names in a step definition's expression, which the addon reads in your support files
+to link each feature to its stories file and each scenario to its story
+([Storybook steps](/packages/storybook/stories-and-steps#storybook-steps)).
+
+| Placeholder | Names | Links |
+| --- | --- | --- |
+| `{storybook:storiesFile}` | a path | the feature to that stories file |
+| `{storybook:story}` | an export name, or `"default"` for the meta | the scenario to that story, rendered before the steps |
+| `{storybook:storyUnmounted}` | an export name, or `"default"` for the meta | the scenario to that story, not rendered: a step mounts it |
+
+```ts filename="features/support/steps/stories.ts"
+import { Given } from "@lotun/vitest-cucumber";
+
+Given("the stories of {storybook:storiesFile}", () => {});
+Given("the {storybook:story} story", () => {});
+Given("the unmounted {storybook:storyUnmounted} story", () => {});
+```
+
+Each matches as Cucumber's `{string}`: the feature writes the value in quotes.
+
+## `@lotun/storybook-cucumber/blocks`
+
+Docs blocks, for your own docs page template ([Features in docs pages](/packages/storybook/docs)).
+They need Storybook's docs addon, `@storybook/addon-docs`.
+
+### `<Features />`
+
+```ts
+Features(props?: FeaturesProps): ReactElement | null
+
+interface FeaturesProps {
+  title?: ReactElement | string | false;
+}
+```
+
+The feature files whose scenarios run on the docs page's stories file (the ones naming it in their
+stories file step), in their paths' order: a heading, then each feature's Gherkin as written,
+highlighted. Nothing when none runs on it. A feature that can't be planned (a Gherkin error, a
+link error) isn't shown. In `storybook dev` it follows the feature files as you save them, without
+reloading the page.
+
+`title` is the heading, as Storybook's own `<Stories />` takes its own: a string becomes Storybook's
+`<Heading>`, an element is drawn as it is, a falsy one (`false`, `""`) draws no heading. Without
+it, `"Behavior"`.
+
+```tsx
+<Features />
+<Features title="Specification" />
+<Features title={<h3>Specification</h3>} />
+<Features title={false} />
+```

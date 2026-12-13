@@ -17,7 +17,7 @@ export default testCase({
     },
     {
       call: `BeforeAll({ on: "COORDINATOR" }, function () {});`,
-      error: `BeforeAll({ on: "COORDINATOR" }) isn't supported, use Vitest's globalSetup for once-per-run setup`,
+      error: `BeforeAll({ on: "COORDINATOR" }) isn't supported`,
     },
     {
       call: "setWorldConstructor(class Cart {});",

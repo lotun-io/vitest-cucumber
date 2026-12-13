@@ -5,7 +5,12 @@
   "scripts": {
     "dev": "next --turbopack",
     "build": "next build",
-    "postbuild": "pagefind --site .next/server/app --output-path out/_pagefind"
+    "postbuild": "pagefind --site .next/server/app --output-path out/_pagefind",
+    "test": "vitest run",
+    "lint": "pnpm lint:tsc && pnpm lint:prettier",
+    "lint:tsc": "tsc --noEmit && tsc --noEmit -p snippets",
+    "lint:prettier": "prettier --check snippets vitest.config.ts --ignore-path ../.gitignore --ignore-path ../.prettierignore",
+    "format": "prettier --write snippets vitest.config.ts --ignore-path ../.gitignore --ignore-path ../.prettierignore"
   },
   "dependencies": {
     "next": "^16.5.1",
@@ -15,9 +20,18 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@lotun/storybook-cucumber": "workspace:*",
+    "@lotun/vitest-cucumber": "workspace:*",
+    "@storybook/addon-vitest": "catalog:",
+    "@storybook/react-vite": "catalog:",
+    "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
     "pagefind": "^1.6.0",
-    "typescript": "catalog:"
+    "storybook": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   }
 }

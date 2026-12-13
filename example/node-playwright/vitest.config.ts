@@ -6,6 +6,8 @@ export default defineConfig({
   test: {
     include: ["features/**/*.feature"],
     environment: "node",
+    // The shop, served for the run (`app/`).
+    globalSetup: ["app/serve.ts"],
     isolate: false,
   },
 });

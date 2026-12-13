@@ -5,13 +5,15 @@ import {
 } from "@cucumber/cucumber-expressions";
 import { type PickleStep, PickleStepType } from "@cucumber/messages";
 import { expect, test } from "vitest";
+import { conventionRules } from "../../conventions/conventions.ts";
+import type { Convention } from "../../types/supportCode.ts";
 import { makeSuggestion } from "../suggestion.ts";
 
 /** The snippets for a step of `text`, with the parameter types `defined` (by name: a pattern). */
 const snippetsOf = (
   step: Partial<PickleStep> & { text: string },
   defined: Record<string, RegExp> = {},
-  syntax?: "@cucumber/cucumber" | "@lotun/vitest-cucumber",
+  syntax: Convention = "@cucumber/cucumber",
 ) => {
   const registry = new ParameterTypeRegistry();
   for (const [name, pattern] of Object.entries(defined)) {
@@ -19,11 +21,15 @@ const snippetsOf = (
       new ParameterType(name, pattern, null, (value: string) => value, true),
     );
   }
+  const { makeSnippet } = conventionRules()(syntax).settings;
+  if (!makeSnippet) {
+    throw new Error(`convention "${syntax}" has no snippet`);
+  }
   const { snippets } = makeSuggestion({
     newId: () => "id",
     generator: new CucumberExpressionGenerator(() => registry.parameterTypes),
     pickleStep: { id: "step", astNodeIds: [], ...step },
-    syntax,
+    makeSnippet,
   });
   return snippets.map(({ code }) => code);
 };

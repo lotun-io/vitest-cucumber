@@ -21,21 +21,24 @@ export const outputWithout = (text: string): Check<"vitest"> => ({
 });
 
 export const defineOutput = ({ Then }: E2ESupport) => {
-  Then("the output has:", (world, { docString: text }) => {
+  Then("the output has:", (world, { docString }) => {
     const run = runOf(world);
-    if (!run.output.includes(text ?? "")) {
-      throw checkFailed(`the output doesn't have:\n${text ?? ""}`, run);
+    if (!run.output.includes(docString?.content ?? "")) {
+      throw checkFailed(
+        `the output doesn't have:\n${docString?.content ?? ""}`,
+        run,
+      );
     }
   });
-  Then("the output doesn't have:", (world, { docString: text }) => {
+  Then("the output doesn't have:", (world, { docString }) => {
     const run = runOf(world);
-    if (run.output.includes(text ?? "")) {
-      throw checkFailed(`the output has:\n${text ?? ""}`, run);
+    if (run.output.includes(docString?.content ?? "")) {
+      throw checkFailed(`the output has:\n${docString?.content ?? ""}`, run);
     }
   });
-  Then("the output matches:", (world, { docString: text }) => {
+  Then("the output matches:", (world, { docString }) => {
     const run = runOf(world);
-    const regex = regexOf(text ?? "");
+    const regex = regexOf(docString?.content ?? "");
     if (!regex.test(run.output)) {
       throw checkFailed(`the output doesn't match ${String(regex)}`, run);
     }

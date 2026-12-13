@@ -3,7 +3,7 @@ import { Callout, FileTree } from "nextra/components";
 # Writing features
 
 A feature file and its steps, as in the other modes, with the page at hand: `document`, and Vitest's
-`page` and `userEvent` from `vitest/browser`. The rest is `@cucumber/cucumber`'s API:
+`page` and `userEvent` from `vitest/browser`. The rest is as in every mode:
 [Support code](/guides/support-code).
 
 <FileTree>
@@ -11,8 +11,10 @@ A feature file and its steps, as in the other modes, with the page at hand: `doc
     <FileTree.Folder name="cart" defaultOpen>
       <FileTree.File name="pricing.feature" />
     </FileTree.Folder>
-    <FileTree.Folder name="steps" defaultOpen>
-      <FileTree.File name="cart.ts" />
+    <FileTree.Folder name="support" defaultOpen>
+      <FileTree.Folder name="steps" defaultOpen>
+        <FileTree.File name="cart.ts" />
+      </FileTree.Folder>
     </FileTree.Folder>
   </FileTree.Folder>
   <FileTree.Folder name="src" defaultOpen>
@@ -25,10 +27,10 @@ A feature file and its steps, as in the other modes, with the page at hand: `doc
 
 The same feature file as [node mode's](/modes/node/features), its steps rendering the cart into the
 page and using it as a user does. The cart is `src/cart.ts`'s `renderCart`, the code under test: DOM
-code that renders its lines, their subtotal, shipping and total ([`example/browser`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/browser)
-has it all).
+code that renders its lines, their subtotal, shipping and total.
 
 ```gherkin filename="features/cart/pricing.feature"
+@cart
 Feature: Pricing
 
   Background:
@@ -42,7 +44,6 @@ Feature: Pricing
 
   Rule: A line costs its price times its quantity
 
-    @smoke
     Scenario: The subtotal
       Then the subtotal is $79.97
 
@@ -63,44 +64,47 @@ Feature: Pricing
         |        3 | Free     | $159.95 |
 ```
 
-The cart is the page's, so these steps keep nothing on the World and take only their arguments:
+The cart is the page's, so these steps keep nothing on the World (no `defineSupport`): its first
+argument, `_world`, goes unused.
 
-```ts filename="features/steps/cart.ts"
-import { Given, Then, When } from "@cucumber/cucumber";
+```ts filename="features/support/steps/cart.ts"
+import { Given, Then, When } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
 import { page } from "vitest/browser";
-import { renderCart } from "../../src/cart.ts";
+import { renderCart } from "../../../src/cart.ts";
 
 /** The amount the summary shows for `label` (Subtotal, Shipping, Total). */
 const amount = (label: string) =>
   page.getByText(label, { exact: true }).element().nextElementSibling?.textContent;
 
-Given("a cart with:", (lines: string) => {
-  renderCart(document.body, JSON.parse(lines));
+Given("a cart with:", (_world, { docString }) => {
+  renderCart(document.body, JSON.parse(docString?.content ?? "[]"));
 });
 
-When("I change the quantity of {string} to {int}", async (product: string, quantity: number) => {
+When("I change the quantity of {string} to {int}", async (_world, product, quantity) => {
   const line = page.getByRole("listitem", { name: product });
   await line.getByRole("spinbutton", { name: "Quantity" }).fill(String(quantity));
 });
 
-Then("the subtotal is {}", (price: string) => {
+Then("the subtotal is {}", (_world, price) => {
   expect(amount("Subtotal")).toBe(price);
 });
 
-Then("shipping is {}", (price: string) => {
+Then("shipping is {}", (_world, price) => {
   expect(amount("Shipping")).toBe(price);
 });
 
-Then("the total is {}", (price: string) => {
+Then("the total is {}", (_world, price) => {
   expect(amount("Total")).toBe(price);
 });
 ```
 
-Render your framework's components the same way, e.g. with `vitest-browser-react`'s `render` in a
-step, and keep what you rendered on the World.
+Render your framework's components the same way:
+[`example/browser`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/browser) renders React components with `vitest-browser-react`'s `render`
+in a step, and unmounts them in an `After` hook.
 
 <Callout type="info">
-  The page runs the plugin's own copy of Cucumber's runtime, with every export of
-  `@cucumber/cucumber` typed as Cucumber's: your support code is the same as in node mode.
+  The page runs the plugin's own runtime, [`@lotun/cucumber-runtime`](/packages/runtime): your
+  support code is the same as in node mode. Code written for `@cucumber/cucumber` doesn't run in a
+  page: [Limitations](/guides/limitations#browser-mode).
 </Callout>
