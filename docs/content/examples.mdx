@@ -16,11 +16,11 @@ a checkout. `node` and `node-cucumber-js` call the shop's rules as modules (`src
 
 | Mode | Your steps run in | Use it for | Example |
 | ---- | ----------------- | ---------- | ------- |
-| [Node mode](/modes/node) | a Vitest worker (Node.js) | logic, APIs, services | [`node`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node) |
-| [Node mode](/modes/node) | a Vitest worker, in [jsdom](https://github.com/jsdom/jsdom)'s document | components, without a browser | [`node-jsdom`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-jsdom) |
-| [Node mode](/modes/node) | a Vitest worker, driving a browser with [Playwright](https://playwright.dev) | end-to-end tests of a served app | [`node-playwright`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-playwright) |
-| [Node mode](/modes/node) | a Vitest worker (Node.js) | [steps written for `@cucumber/cucumber`](/packages/vitest/compatibility) | [`node-cucumber-js`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-cucumber-js) |
-| [Browser mode](/modes/browser) | a real browser page, with [Vitest's browser mode](https://vitest.dev/guide/browser/) | the same steps in a real page: rendering and clicking in the DOM | [`browser`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/browser) |
+| [Node](/modes/node) | a Vitest worker (Node.js) | logic, APIs, services | [`node`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node) |
+| [Node](/modes/node) | a Vitest worker, in [jsdom](https://github.com/jsdom/jsdom)'s document | components, without a browser | [`node-jsdom`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-jsdom) |
+| [Node](/modes/node) | a Vitest worker, driving a browser with [Playwright](https://playwright.dev) | end-to-end tests of a served app | [`node-playwright`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-playwright) |
+| [Node](/modes/node) | a Vitest worker (Node.js) | [steps written for `@cucumber/cucumber`](/packages/vitest/compatibility) | [`node-cucumber-js`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-cucumber-js) |
+| [Browser](/modes/browser) | a real browser page, with [Vitest's browser mode](https://vitest.dev/guide/browser/) | the same steps in a real page: rendering and clicking in the DOM | [`browser`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/browser) |
 | [Storybook](/modes/storybook) | a story's `play` function | scenarios as Storybook stories, in Vitest and Storybook's UI | [`storybook`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/storybook) |
 
 `node-jsdom`'s environment is one of [Vitest's](https://vitest.dev/guide/environment): `happy-dom`
