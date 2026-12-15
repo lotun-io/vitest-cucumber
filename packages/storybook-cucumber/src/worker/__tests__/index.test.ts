@@ -7,7 +7,11 @@ test("no story running: undefined", () => {
 });
 
 test("while a story plays: its context, and none again once it's done", async () => {
-  const context = { id: "cart--empty", args: { label: "Pay" } };
+  const context = {
+    abortSignal: new AbortController().signal,
+    id: "cart--empty",
+    args: { label: "Pay" },
+  };
   let seen: unknown;
   await runStory(context, () => {
     seen = getCurrentStory<typeof context>();

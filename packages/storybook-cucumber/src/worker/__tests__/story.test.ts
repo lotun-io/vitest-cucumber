@@ -11,16 +11,24 @@ import {
   storyNote,
 } from "../story.ts";
 
+/** A story's context: Storybook's never-aborted signal, and `more`. */
+const storyContext = (
+  more: Partial<StoryContextLike> = {},
+): StoryContextLike => ({
+  abortSignal: new AbortController().signal,
+  ...more,
+});
+
 /**
- * What `body` gives, run by the page's runner as a story with `context` plays, given the play's
- * `aroundStep` (`around`).
+ * What `body` gives, run by the page's runner as a story whose context has `more` plays, given the
+ * play's `aroundStep` (`around`).
  */
 const inStory = async <T>(
-  context: StoryContextLike,
+  more: Partial<StoryContextLike>,
   body: (around: Around<StepInfo>) => Promise<T>,
 ): Promise<T> => {
   let result: { value: T } | undefined;
-  await runStory(context, async (around) => {
+  await runStory(storyContext(more), async (around) => {
     result = { value: await body(around) };
   });
   if (!result) {
@@ -283,8 +291,8 @@ test("a note is an empty step of the running story, done once Storybook's `step`
 test("a story played while another plays (an HMR update re-renders it mid-play): it runs once the other ended, its own story the running one", async () => {
   const runs: string[] = [];
   let end: () => void = () => undefined;
-  const first: StoryContextLike = {};
-  const second: StoryContextLike = {};
+  const first = storyContext();
+  const second = storyContext();
   const run = async () => {
     const story = currentStory() === first ? "first" : "second";
     runs.push(`${story} starts`);
@@ -320,14 +328,14 @@ test("a play superseded as it waits in the step debugger (an HMR update re-rende
   const runs: string[] = [];
   // The first play's `step` never settles (paused, its resolver dropped).
   const paused = vi.fn(() => new Promise<void>(() => undefined));
-  const first: StoryContextLike = { step: paused };
+  const first = storyContext({ step: paused });
   const steps: string[] = [];
-  const second: StoryContextLike = {
+  const second = storyContext({
     step: async (label, play) => {
       steps.push(label);
       await play();
     },
-  };
+  });
   const run = async (around: Around<StepInfo>) => {
     const story = currentStory() === first ? "first" : "second";
     for (const label of ["Given a step", "Then another"]) {
@@ -363,11 +371,11 @@ test("a play superseded as its step's code runs: the code not run again (the run
         end = resolve;
       }),
   );
-  const first: StoryContextLike = {
+  const first = storyContext({
     step: async (_label, play) => {
       await play();
     },
-  };
+  });
   const run = async (around: Around<StepInfo>) => {
     if (currentStory() === first) {
       await around(info("Given a step"), code);
@@ -375,7 +383,7 @@ test("a play superseded as its step's code runs: the code not run again (the run
   };
   const playingFirst = runStory(first, run);
   await vi.waitFor(() => expect(code).toHaveBeenCalledTimes(1));
-  const playingSecond = runStory({}, run);
+  const playingSecond = runStory(storyContext(), run);
   end();
   await playingFirst;
   await playingSecond;
@@ -386,7 +394,7 @@ test("a play superseded as it waits for the one playing (a second update mid-pla
   const ran: string[] = [];
   let end: () => void = () => undefined;
   const playingFirst = runStory(
-    {},
+    storyContext(),
     () =>
       new Promise<void>((resolve) => {
         ran.push("first");
@@ -394,11 +402,11 @@ test("a play superseded as it waits for the one playing (a second update mid-pla
       }),
   );
   await vi.waitFor(() => expect(ran).toEqual(["first"]));
-  const waiting = runStory({}, () => {
+  const waiting = runStory(storyContext(), () => {
     ran.push("second");
     return Promise.resolve();
   });
-  const newest: StoryContextLike = {};
+  const newest = storyContext();
   const playingNewest = runStory(newest, () => {
     ran.push(currentStory() === newest ? "newest" : "another's");
     return Promise.resolve();

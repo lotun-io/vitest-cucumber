@@ -109,6 +109,7 @@ const previewOf = (define?: (support: Support) => void) => {
   const play = async (line: number, more: Partial<StoryContextLike> = {}) => {
     const steps: string[] = [];
     const context: StoryContextLike = {
+      abortSignal: new AbortController().signal,
       id: `cart--${String(line)}`,
       parameters: { throwPlayFunctionExceptions: false },
       // Storybook's `step`: its play's error thrown again.

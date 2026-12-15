@@ -18,8 +18,11 @@ export interface StoryContextLike {
   step?: (label: string, play: () => Promise<void>) => Promise<void> | void;
   /** Storybook's `mount`, in an unmounted scenario's play (`./feature.ts`). */
   mount?: StoryMount;
-  /** Storybook's abort of the play (the story torn down, remounted, or hot updated while it plays). */
-  abortSignal?: AbortSignal;
+  /**
+   * Storybook's abort of the play (the story torn down, remounted, or hot updated while it plays);
+   * in story tests, the test's abort too (`./feature.ts`). Storybook gives one in every host.
+   */
+  abortSignal: AbortSignal;
   /** The story's id. */
   id?: string;
   /** The story's parameters: whether Storybook logs its play's error (`throwPlayFunctionExceptions`). */

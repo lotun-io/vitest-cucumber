@@ -140,7 +140,7 @@ interface PhaseChange {
 export const groupedFailure = (
   thrown: unknown,
   label: string,
-  { id, parameters }: StoryContextLike,
+  { id, parameters }: Pick<StoryContextLike, "id" | "parameters">,
 ): unknown => {
   if (!logsPlayError(parameters)) {
     return thrown;

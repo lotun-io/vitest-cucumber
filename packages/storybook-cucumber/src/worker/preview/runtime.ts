@@ -148,7 +148,7 @@ export const previewRuntime = ({ support, locate }: PreviewSource) => {
     });
     // Each step's code a step of the story (the Interactions panel).
     const run = await runtime.runScenario(gherkin.document, pickle, {
-      ...(context.abortSignal && { signal: context.abortSignal }),
+      signal: context.abortSignal,
       aroundStep,
     });
     const outcome = outcomeOf(run, {

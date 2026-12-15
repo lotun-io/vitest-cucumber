@@ -6,7 +6,8 @@
 // story (`./story.ts`) by the host's `runAt` (the preview: its own runtime's,
 // `./preview/feature.ts`; story tests: the plugin's `runScenario`, in the test whose run the play
 // was made for, `./vitest/tests.ts`, where the stories module's own plays have none: they say
-// which scenario a story plays, and play nothing).
+// which scenario a story plays, and play nothing). In story tests a play makes its story's
+// `abortSignal` abort with that test too (`notes/issues.md` 46).
 //
 // A scenario plays only its steps: the story's own `play` (and the meta's) is the story's own test.
 // Storybook renders a story before its `play` unless the play uses `mount` (destructures it), which
@@ -99,30 +100,44 @@ export type RunAt = (
 
 /**
  * The play of `scenario` (a scenario, or Outline row, at its line, unmounted or not), marked with
- * it, its scenario run by `runAt`. Without one, or once `ended` is aborted (story tests: the test
- * it was made for is over, `./vitest/tests.ts`), it plays nothing, and leaves the story playing
- * alone.
+ * it, its scenario run by `runAt`. `testSignal`: in story tests, the signal of the test the play
+ * was made for (`./vitest/tests.ts`; Storybook's preview has none). Without `runAt`, or once
+ * `testSignal` is aborted (that test is over), it plays nothing, and leaves the story playing alone.
  */
 export const scenarioPlay = (
   scenario: PlayedScenario,
   runAt: RunAt | undefined,
-  ended?: AbortSignal,
+  testSignal?: AbortSignal,
 ) => {
+  /**
+   * The story's `abortSignal`, in story tests one that aborts with `testSignal` too: Storybook's
+   * own never does there (`notes/issues.md` 46).
+   */
+  const getAbortSignal = ({ abortSignal }: StoryContextLike) =>
+    testSignal ? AbortSignal.any([abortSignal, testSignal]) : abortSignal;
+
   const playIn = async (context: StoryContextLike) => {
-    if (runAt && !ended?.aborted) {
+    if (runAt && !testSignal?.aborted) {
       await runStory(context, (aroundStep) =>
         runAt(scenario.line, context, aroundStep),
       );
     }
   };
-  const play: (context: StoryContextLike) => Promise<void> = scenario.unmounted
-    ? // Destructures `mount`: Storybook doesn't render the story before it.
-      async ({ mount, ...rest }) => {
-        await playIn({ ...rest, mount });
-      }
-    : async (context) => {
-        await playIn(context);
-      };
+  // Each play gives its scenario a copy of the context Storybook gave it, with `getAbortSignal`'s
+  // signal: Storybook's own context is never written on.
+  const mountedPlay = async (context: StoryContextLike) => {
+    const abortSignal = getAbortSignal(context);
+    await playIn({ ...context, abortSignal });
+  };
+  // Destructures `mount` in its parameter: Storybook reads the play's text (`getUsedProps`), and
+  // doesn't render the story before it. The only form a minified build keeps (`storybook build`:
+  // `async ({ mount, ...rest })` stays; a body's `const { mount } = context` loses its parameter's
+  // parentheses, `async n=>`, and Storybook finds none).
+  const unmountedPlay = async ({ mount, ...rest }: StoryContextLike) => {
+    const abortSignal = getAbortSignal(rest);
+    await playIn({ ...rest, mount, abortSignal });
+  };
+  const play = scenario.unmounted ? unmountedPlay : mountedPlay;
   return markScenario(play, scenario);
 };
 

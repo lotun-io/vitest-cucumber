@@ -3,6 +3,9 @@ import { createFeature, scenarioPlay } from "../feature.ts";
 import { scenarioOf } from "../scenarioPlay.ts";
 import { currentStory } from "../story.ts";
 
+/** A story's context: Storybook's signal, never aborted (all a play's context needs). */
+const storyContext = () => ({ abortSignal: new AbortController().signal });
+
 /** A host's run of a scenario at a line, recording each line it runs and the story running then. */
 const recorded = () => {
   const runs: { line: number; story: unknown }[] = [];
@@ -18,7 +21,7 @@ const none = () => Promise.resolve();
 describe("a feature's play of a scenario, or Outline row, at its line", () => {
   test("a scenario's: the host runs the scenario at that line, the story running as it runs", async () => {
     const { runs, runAt } = recorded();
-    const context = {};
+    const context = storyContext();
     await createFeature(runAt).playAt({
       line: 3,
       unmounted: false,
@@ -32,6 +35,7 @@ describe("a feature's play of a scenario, or Outline row, at its line", () => {
     expect(
       feature.playAt({ line: 3, unmounted: false }).toString(),
     ).not.toContain("mount");
+    // In its parameter: the form Storybook reads (`getUsedProps`) that a minifier keeps.
     expect(feature.playAt({ line: 3, unmounted: true }).toString()).toMatch(
       /^async \(\{\s*mount,/,
     );
@@ -46,11 +50,13 @@ describe("a feature's play of a scenario, or Outline row, at its line", () => {
       await currentStory()?.mount?.("<Button big />");
     });
     await mounting.playAt({ line: 3, unmounted: true })({
+      ...storyContext(),
       mount,
     });
     expect(mounts).toEqual([["<Button big />"]]);
     mounts.length = 0;
     await createFeature(none).playAt({ line: 3, unmounted: true })({
+      ...storyContext(),
       mount,
     });
     expect(mounts).toEqual([]);
@@ -71,21 +77,21 @@ describe("a feature's play of a scenario, or Outline row, at its line", () => {
   test("a feature without a host's run: its plays are marked, and play nothing", async () => {
     const play = createFeature().playAt({ line: 3, unmounted: false });
     expect(scenarioOf(play)).toEqual({ line: 3, unmounted: false });
-    await play({});
+    await play(storyContext());
     expect(currentStory()).toBeUndefined();
   });
 
-  test("a play whose `ended` is aborted plays nothing, and doesn't wait for the story playing", async () => {
+  test("a play whose `testSignal` is aborted plays nothing, and doesn't wait for the story playing", async () => {
     const { runs, runAt } = recorded();
-    const ended = new AbortController();
+    const testController = new AbortController();
     const play = scenarioPlay(
       { line: 3, unmounted: false },
       runAt,
-      ended.signal,
+      testController.signal,
     );
-    await play({});
+    await play(storyContext());
     expect(runs.map(({ line }) => line)).toEqual([3]);
-    ended.abort();
+    testController.abort();
     // A story playing, until released: a play that ran would wait for it.
     let release = () => {};
     const playing = createFeature(
@@ -93,12 +99,51 @@ describe("a feature's play of a scenario, or Outline row, at its line", () => {
         new Promise<void>((resolve) => {
           release = resolve;
         }),
-    ).playAt({ line: 7, unmounted: false })({});
-    await play({});
-    await scenarioPlay({ line: 3, unmounted: true }, runAt, ended.signal)({});
+    ).playAt({ line: 7, unmounted: false })(storyContext());
+    await play(storyContext());
+    await scenarioPlay(
+      { line: 3, unmounted: true },
+      runAt,
+      testController.signal,
+    )(storyContext());
     expect(runs.map(({ line }) => line)).toEqual([3]);
     release();
     await playing;
+  });
+});
+
+describe("a story test's play: the story's `abortSignal` aborts with its test's (`testSignal`)", () => {
+  test.for([false, true])(
+    "unmounted: %s: the signal Storybook gave and `testSignal`, either aborting it, on a copy of Storybook's context",
+    async (unmounted) => {
+      for (const which of ["story", "test"] as const) {
+        const story = new AbortController();
+        const testController = new AbortController();
+        const seen: (AbortSignal | undefined)[] = [];
+        const context = { abortSignal: story.signal, mount: none };
+        await scenarioPlay(
+          { line: 3, unmounted },
+          async () => {
+            seen.push(currentStory()?.abortSignal);
+          },
+          testController.signal,
+        )(context);
+        const [signal] = seen;
+        expect(context.abortSignal).toBe(story.signal);
+        expect(signal?.aborted).toBe(false);
+        (which === "story" ? story : testController).abort();
+        expect(signal?.aborted).toBe(true);
+      }
+    },
+  );
+
+  test("without `testSignal` (Storybook's preview), the story's own, untouched", async () => {
+    const story = new AbortController();
+    const context = { abortSignal: story.signal };
+    const { runs, runAt } = recorded();
+    await createFeature(runAt).playAt({ line: 3, unmounted: false })(context);
+    expect(context.abortSignal).toBe(story.signal);
+    expect(runs).toEqual([{ line: 3, story: context }]);
   });
 });
 
