@@ -164,7 +164,7 @@ Feature: Storybook errors
     Then storybook dev's index fails with:
       """
       [@lotun/storybook-cucumber] feature file can't be linked to stories
-        - the scenario "No story" names no story, add a story step (a story of the stories file, or "default" for its meta)
+        - the scenario "No story" names no story, add a story step (a story of the stories file)
           features/broken.feature:6:3
       """
 

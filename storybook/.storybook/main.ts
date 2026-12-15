@@ -9,9 +9,9 @@ import {
 // next to it (docs, accessibility, Chromatic, MCP: the example's `example/storybook` has only the
 // ones it uses). Its stories in `src/`, their features in `features/` (the support code in
 // `features/support/`). A feature without Storybook steps is linked to the suite's empty stories,
-// `../suite/Empty.stories.ts` (a meta only), by the repository's own links transform (not a
+// `../suite/Empty.stories.ts` (its story `Basic`), by the repository's own links transform (not a
 // user's: imported by path); a feature with them keeps its own links.
-setLinksTransform(defaultLinks("suite/Empty.stories.ts"));
+setLinksTransform(defaultLinks("suite/Empty.stories.ts", "Basic"));
 
 const config: StorybookConfig = {
   stories: ["../src/**/*.stories.@(ts|tsx)", "../features/**/*.feature"],

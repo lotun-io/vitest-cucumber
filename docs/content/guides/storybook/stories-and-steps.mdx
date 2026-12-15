@@ -59,12 +59,14 @@ Given("the {string} story", () => {});
 
 - **It renders the story it names**, with its `args`, `render`, `decorators`, `parameters` and the
   meta's, the scenario as its `play`: the story's own `play` and the meta's are left out.
-  `"default"` is the meta itself, not a story named `Default`.
 - **It's listed under the stories file's title, then the feature**: `Shop/Cart/Feature: Pricing`,
   then the scenario's name. Give each scenario of a feature its own name (an Outline's rows a
   `<placeholder>` in its name).
 - **Its tags** are the story's and the scenario's Gherkin tags:
   [Storybook tags](/guides/storybook/tags). Scenarios stay out of autodocs pages.
+- **It's always a story**, never the meta alone: for the meta's defaults, name a story that adds
+  nothing (`export const Basic = meta.story();` with CSF factories, `export const Basic: Story =
+  {};` in CSF 3). Storybook lists, documents and tests no stories file without a story either.
 
 With a `titlePrefix` on your stories files' entry, give the feature files' entry the same one, so
 each feature is listed under its stories file:

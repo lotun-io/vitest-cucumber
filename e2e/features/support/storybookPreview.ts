@@ -2,17 +2,16 @@
 // no Vitest) and reads each feature's story in the built preview, as a user's browser plays it.
 // Read without Storybook's UI (no manager, no selector, no sleep): the preview's page alone
 // (`iframe.html`, `instrument=true`: Storybook's instrumenter is off outside the manager otherwise),
-// every channel event recorded from the channel's creation (a script run before the page's traps the
-// global Storybook assigns it to and wraps its `handleEvent`, which its own `emit` and its transports
-// both call), each next story chosen by the preview's own `setCurrentStory` event, a story's end its
-// `storyFinished`, or its `storyMissing` (its module failed to load: the ids are the build's index's).
+// its channel's events recorded (`./storybookPage.ts`), each next story chosen by the preview's own
+// `setCurrentStory` event, a story's end its `storyFinished`, or its `storyMissing` (its module
+// failed to load: the ids are the build's index's).
 // A story's result: failed if the preview reported an error (`storyFinished`'s own status counts
 // only reports and unhandled errors, not a play that threw), missing if it didn't load, its top-level
 // steps (the instrumenter's `call` events, each call's last state: each Gherkin step, as the
 // Interactions panel lists them), its errors' messages (a missing or timed-out story's: the page's
 // `console.error`s, where Storybook writes a module's error as it fails to load), and its console:
-// its groups and errors, each error read in the page (`linesOf`: its header and its causes'), as
-// the addon logs a failure (`packages/storybook-cucumber/src/worker/preview/consoleGroups.ts`).
+// its groups and errors (`./storybookPage.ts`), as the addon logs a failure
+// (`packages/storybook-cucumber/src/worker/preview/consoleGroups.ts`).
 // Measured before choosing it (`notes/packages.md`, "reading
 // without the UI"): 400 story reads, 8 pages at once beside 8 busy processes, every one the same.
 // One page per case, on the e2e run's Chromium (`../../utils/browsers.ts`); the case's folder this
@@ -24,7 +23,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
-import { type Browser, chromium, type ConsoleMessage } from "playwright";
+import { type Browser, chromium } from "playwright";
 import { preview } from "vite";
 import { inject } from "vitest";
 import { isFeatureFile } from "../../../src/core/utils/featureFile.ts";
@@ -37,6 +36,14 @@ import {
   openDocsPages,
 } from "./storybookDocs.ts";
 import type { OpenStoryResult } from "./storybookOpenStory.ts";
+import {
+  type End,
+  openPreviewPage,
+  type PreviewPage,
+  type RecordedEvent,
+  storyEnded,
+  takeRead,
+} from "./storybookPage.ts";
 
 const repository = path.resolve(import.meta.dirname, "../../..");
 
@@ -194,60 +201,6 @@ const build = (dir: string) =>
     );
   });
 
-/** A recorded channel event: its type and its arguments as plain data. */
-export interface RecordedEvent {
-  type: string;
-  args: unknown[];
-}
-
-/**
- * Runs in the page before its own scripts: every event of Storybook's channel kept, in order
- * (`window.__events`), as plain data (an error its name and message, a function a mark).
- */
-export const recorder = () => {
-  const events: unknown[] = [];
-  (globalThis as unknown as { __events: unknown[] }).__events = events;
-  const plain = (value: unknown, depth: number): unknown => {
-    if (value instanceof Error) {
-      return { name: value.name, message: String(value.message) };
-    }
-    if (typeof value === "function") {
-      return "[function]";
-    }
-    if (depth > 5) {
-      return "[…]";
-    }
-    if (Array.isArray(value)) {
-      return value.map((each) => plain(each, depth + 1));
-    }
-    if (value && typeof value === "object") {
-      return Object.fromEntries(
-        Object.entries(value).map(([key, each]) => [
-          key,
-          plain(each, depth + 1),
-        ]),
-      );
-    }
-    return value;
-  };
-  type Channel = {
-    handleEvent: (event: { type: string; args: unknown[] }) => unknown;
-  };
-  let channel: Channel | undefined;
-  Object.defineProperty(globalThis, "__STORYBOOK_ADDONS_CHANNEL__", {
-    configurable: true,
-    get: () => channel,
-    set: (next: Channel) => {
-      channel = next;
-      const handle = next.handleEvent.bind(next);
-      next.handleEvent = (event) => {
-        events.push({ type: event.type, args: plain(event.args, 0) });
-        return handle(event);
-      };
-    },
-  });
-};
-
 /** The events the preview reports an error with (each carries the error, not the story's id). */
 const errorEvents = new Set([
   "playFunctionThrewException",
@@ -266,89 +219,6 @@ const messagesOf = ({ args: [first] }: RecordedEvent): string[] =>
           : JSON.stringify(first),
       ];
 
-/**
- * In the page: a value the console got, as the console check writes it: an error its header, then
- * each cause's (`Caused by: `, a chain cut where it repeats); anything else as text.
- */
-const linesOf = (value: unknown): string[] => {
-  const headerOf = (error: Error) => {
-    const message = String(error.message).split("\n", 1)[0] ?? "";
-    return message === "" ? error.name : `${error.name}: ${message}`;
-  };
-  if (!(value instanceof Error)) {
-    return [String(value)];
-  }
-  const lines = [headerOf(value)];
-  const seen = new Set<unknown>([value]);
-  for (
-    let cause: unknown = value.cause;
-    cause !== undefined && !seen.has(cause);
-    cause = cause instanceof Error ? cause.cause : undefined
-  ) {
-    seen.add(cause);
-    lines.push(
-      `Caused by: ${cause instanceof Error ? headerOf(cause) : String(cause)}`,
-    );
-  }
-  return lines;
-};
-
-/** A console message as the console check reads it: a group's start, its end, an error. */
-export type ConsoleEntry =
-  { kind: "group" | "error"; lines: string[] } | { kind: "end" };
-
-/** `message` as the console check reads it (its value read in the page), if it's one it reads. */
-export const consoleEntryOf = (
-  message: ConsoleMessage,
-): Promise<ConsoleEntry | undefined> => {
-  const type = message.type();
-  if (type === "endGroup") {
-    return Promise.resolve({ kind: "end" });
-  }
-  const kind =
-    type === "error"
-      ? "error"
-      : type === "startGroup" || type === "startGroupCollapsed"
-        ? "group"
-        : undefined;
-  if (!kind) {
-    return Promise.resolve(undefined);
-  }
-  const [value] = message.args();
-  return (
-    value
-      ? value.evaluate(linesOf).catch(() => [message.text()])
-      : Promise.resolve([message.text()])
-  ).then((lines) => ({ kind, lines }));
-};
-
-/** Console entries as `StoryResult`'s `console` writes them. */
-export const consoleLines = (
-  entries: readonly (ConsoleEntry | undefined)[],
-) => {
-  const lines: string[] = [];
-  let depth = 0;
-  for (const entry of entries) {
-    if (!entry) {
-      continue;
-    }
-    if (entry.kind === "end") {
-      depth = Math.max(0, depth - 1);
-      continue;
-    }
-    const indent = "  ".repeat(depth);
-    const [first = "", ...rest] = entry.lines;
-    lines.push(
-      `${indent}${entry.kind === "group" ? "▼ " : ""}${first}`,
-      ...rest.map((line) => `${indent}  ${line}`),
-    );
-    if (entry.kind === "group") {
-      depth += 1;
-    }
-  }
-  return lines;
-};
-
 /** An instrumenter call as its `call` event gives it. */
 interface Call {
   id: string;
@@ -360,21 +230,6 @@ interface Call {
 }
 
 const marks: Record<string, string> = { done: "✓", error: "✗" };
-
-/** How a story ended: played (`storyFinished`), or its module failed to load (`storyMissing`). */
-export type End = "finished" | "missing";
-
-/** How `event` ends the story `storyId`, if it does (`waitForFunction`'s check in the page is its copy). */
-export const endOf = (
-  { type, args }: RecordedEvent,
-  storyId: string,
-): End | undefined =>
-  type === "storyFinished" &&
-  (args[0] as { storyId?: string } | undefined)?.storyId === storyId
-    ? "finished"
-    : type === "storyMissing" && args[0] === storyId
-      ? "missing"
-      : undefined;
 
 /**
  * The story `id`'s result from its events (from its selection to its end, if any) and the page's
@@ -438,33 +293,10 @@ export const readStories = async (
   const context = await (await previewBrowser()).newContext();
   const stories = new Map<string, StoryResult>();
   try {
-    const page = await context.newPage();
-    const consoleErrors: string[] = [];
-    const consoleEntries: Promise<ConsoleEntry | undefined>[] = [];
-    page.on("console", (message) => {
-      if (message.type() === "error") {
-        consoleErrors.push(message.text().split("\n", 1)[0] ?? "");
-      }
-      consoleEntries.push(consoleEntryOf(message));
-    });
-    await page.addInitScript(recorder);
-    for (const [position, { id, tags }] of ids.entries()) {
-      const errorsFrom = consoleErrors.length;
-      const entriesFrom = consoleEntries.length;
-      const from =
-        position === 0
-          ? 0
-          : await page.evaluate(
-              () =>
-                (globalThis as unknown as { __events: unknown[] }).__events
-                  .length,
-            );
-      if (position === 0) {
-        await page.goto(
-          `${url}/iframe.html?id=${id}&viewMode=story&instrument=true`,
-        );
-      } else {
-        await page.evaluate((storyId) => {
+    let kept: PreviewPage | undefined;
+    for (const { id, tags } of ids) {
+      if (kept) {
+        await kept.page.evaluate((storyId) => {
           (
             globalThis as unknown as {
               __STORYBOOK_ADDONS_CHANNEL__: {
@@ -476,56 +308,24 @@ export const readStories = async (
             viewMode: "story",
           });
         }, id);
-      }
-      // `endOf`'s check, in the page.
-      const ended = await page
-        .waitForFunction(
-          ([storyId, start]) =>
-            (globalThis as unknown as { __events: RecordedEvent[] }).__events
-              .slice(start)
-              .some(
-                ({ type, args }) =>
-                  (type === "storyFinished" &&
-                    (args[0] as { storyId?: string } | undefined)?.storyId ===
-                      storyId) ||
-                  (type === "storyMissing" && args[0] === storyId),
-              ),
-          [id, from] as const,
-          { timeout: storyTimeout, polling: "raf" },
-        )
-        .then(
-          () => true,
-          () => false,
+      } else {
+        kept = await openPreviewPage(
+          context,
+          `${url}/iframe.html?id=${id}&viewMode=story&instrument=true`,
         );
-      const events = await page.evaluate(
-        (start) =>
-          (
-            globalThis as unknown as { __events: RecordedEvent[] }
-          ).__events.slice(start),
-        from,
-      );
-      const last = ended
-        ? events.findIndex((event) => endOf(event, id) !== undefined)
-        : -1;
-      const endEvent = last === -1 ? undefined : events[last];
-      const end = endEvent && endOf(endEvent, id);
+      }
+      const { events, end, count } = await storyEnded(kept, id, storyTimeout);
       // The page's console messages up to its events' read (Playwright gives them in order).
-      const entries = await Promise.all(consoleEntries.slice(entriesFrom));
+      const read = await takeRead(kept, count);
       stories.set(
         id,
-        resultOf(
-          last === -1 ? events : events.slice(0, last + 1),
-          id,
-          end,
-          consoleErrors.slice(errorsFrom),
-          tags,
-          consoleLines(entries),
-        ),
+        resultOf(events, id, end, read.errors, tags, read.console),
       );
+      read.commit();
     }
     // The project's log (`e2e/cases/logModule.ts`: its lines kept in the page), as a Vitest run
     // leaves it: `log.txt` at its root.
-    const log = await page.evaluate(
+    const log = await kept?.page.evaluate(
       () => (globalThis as { __e2eLog?: string[] }).__e2eLog,
     );
     if (log) {
@@ -563,7 +363,9 @@ const readBuilt = async (dir: string) => {
     const stories = await readStories(dir, url, featureStoriesOf(index));
     const pages = openDocsPages();
     try {
-      return { stories, docs: await pages.read(url, docsPagesOf(index)) };
+      // A build's pages are read once: nothing to mark as read.
+      const { docs } = await pages.read(url, docsPagesOf(index));
+      return { stories, docs };
     } finally {
       await pages.close();
     }

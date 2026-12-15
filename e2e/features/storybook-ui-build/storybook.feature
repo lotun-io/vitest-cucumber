@@ -107,25 +107,6 @@ Feature: Storybook
       |                                  |        | ✓ Given the "Secondary" story                  |
       |                                  |        | ✓ Then the button says "Secondary"             |
 
-  Scenario: a scenario on the "default" story runs on the stories file's meta
-    Given the file "features/button.feature":
-      """gherkin
-      Feature: Button
-      
-        Background:
-          Given the stories of "src/Button.stories.ts"
-      
-        Scenario: The meta
-          Given the "default" story
-          Then the button says "Button"
-      """
-    When I build its Storybook
-    Then its stories show:
-      | STORY                           | STATUS | STEPS                                          |
-      | button-feature-button--the-meta | passed | ✓ Given the stories of "src/Button.stories.ts" |
-      |                                 |        | ✓ Given the "default" story                    |
-      |                                 |        | ✓ Then the button says "Button"                |
-
   Scenario: an outline's examples, each on the story its row names, and a rule's scenarios are story tests
     Given the file "features/button.feature":
       """gherkin
@@ -303,20 +284,13 @@ Feature: Storybook
         Scenario: Primary
           Given the "Primary" story
           Then its label arg is "Primary"
-      
-        Scenario: The meta
-          Given the "default" story
-          Then its label arg is "Button"
       """
     When I build its Storybook
     Then its stories show:
-      | STORY                           | STATUS | STEPS                                          |
-      | button-feature-button--primary  | passed | ✓ Given the stories of "src/Button.stories.ts" |
-      |                                 |        | ✓ Given the "Primary" story                    |
-      |                                 |        | ✓ Then its label arg is "Primary"              |
-      | button-feature-button--the-meta | passed | ✓ Given the stories of "src/Button.stories.ts" |
-      |                                 |        | ✓ Given the "default" story                    |
-      |                                 |        | ✓ Then its label arg is "Button"               |
+      | STORY                          | STATUS | STEPS                                          |
+      | button-feature-button--primary | passed | ✓ Given the stories of "src/Button.stories.ts" |
+      |                                |        | ✓ Given the "Primary" story                    |
+      |                                |        | ✓ Then its label arg is "Primary"              |
 
   Scenario: a story test's tags are its meta's, its story's, then its scenario's, without Storybook's built-in ones; @tag(!test) skips it
     Given the file "src/Tagged.stories.ts":

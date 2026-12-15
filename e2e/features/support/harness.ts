@@ -60,8 +60,9 @@ const repository = path.resolve(import.meta.dirname, "../../..");
 /** The `storybook/` workspace: Storybook's packages, the addon's among them (`node_modules`). */
 const storybookWorkspace = path.join(repository, "storybook");
 
-/** The stories file a case's features without Storybook steps run on (a meta only). */
+/** The stories file a case's features without Storybook steps run on, and its one story. */
 const emptyStories = "src/Empty.stories.ts";
+const emptyStory = "Basic";
 
 /** The repository's links transform module (a build's `main.ts` imports it: `storybookFiles`). */
 const linksTransformModule = path.join(
@@ -100,11 +101,14 @@ const appendLog: BrowserCommand<[line: string]> = ({ project }, line) => {
 
 /**
  * Browser mode's options in `mode`: its engine, the run's own (`../../utils/browsers.ts`, connected
- * to), headless, no screenshot of a failure (its path in the output), the harness's command.
+ * to), headless, no screenshot of a failure (its path in the output), the harness's command. Two
+ * minutes to connect (Vitest's 60 s isn't always enough on a loaded Windows CI machine: a page's
+ * session timed out there, on 2026-12-12 and 2026-12-15).
  */
 const browserOptions = (mode: Mode) => ({
   enabled: true,
   headless: true,
+  connectTimeout: 120_000,
   provider: playwright({
     connectOptions: { wsEndpoint: inject("browserEndpoints")[engineOf(mode)] },
   }),
@@ -229,7 +233,7 @@ const pluginsOf = (
  * A Storybook mode's project files with `config`: its `.storybook/` (the addon with the plugin's
  * options, then the config's own addons; its stories the test files' globs and its `import` the
  * support code's, both from `.storybook/`),
- * the empty stories (a meta only).
+ * the empty stories (one story, rendering nothing).
  * Its default stories are the feature files alone, not the base `include`'s Markdown ones:
  * Storybook warns of every glob no file matches ("No story files found"), and no Storybook case has
  * one (a case's config naming `.feature.md` in its `include` gets them). `linksModule`: the
@@ -268,7 +272,7 @@ ${
     ? ""
     : `import { defaultLinks, setLinksTransform } from ${JSON.stringify(linksModule)};
 
-setLinksTransform(defaultLinks(${JSON.stringify(emptyStories)}));
+setLinksTransform(defaultLinks(${JSON.stringify(emptyStories)}, ${JSON.stringify(emptyStory)}));
 `
 }
 export default {
@@ -282,7 +286,7 @@ export default {
 };
 `,
     ".storybook/preview.ts": "export default {};\n",
-    [emptyStories]: `export default { title: "Empty", render: () => null };\n`,
+    [emptyStories]: `export default { title: "Empty", render: () => null };\nexport const ${emptyStory} = {};\n`,
   };
 };
 
@@ -707,7 +711,7 @@ export const runVitest = async ({
   // then) and before each run (a kept Vitest serves the next case).
   setLinksTransform(
     isStorybookVitestProject(mode) && defaultLinks
-      ? linksTo(emptyStories)
+      ? linksTo(emptyStories, emptyStory)
       : undefined,
   );
   const current = await vitestFor(mode, config, files);

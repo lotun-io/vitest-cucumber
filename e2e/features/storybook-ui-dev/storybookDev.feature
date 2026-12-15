@@ -2,8 +2,10 @@
 Feature: Storybook dev
   `storybook dev` follows the project as it's saved: a feature, its stories file, the support code
   (its Storybook steps, its list, a module it imports), each change shown in its stories and its
-  index without a restart; and an open page as Storybook sets its annotations up again in place
-  (the AfterAll hooks, then the BeforeAll hooks again).
+  index without a restart (a feature file Storybook doesn't list none of its); and an open page: its
+  story played once as its feature is saved, not again as a save leaves its stories module as it
+  was, and Storybook setting its annotations up again in place (the AfterAll hooks, then the
+  BeforeAll hooks again).
 
   Background:
     Given the file "features/steps/steps.ts":
@@ -311,6 +313,115 @@ Feature: Storybook dev
         AggregateError: AfterAll failed with 2 errors
       """
 
+  Scenario: a feature saved while its story is open: the page plays the story once, its new steps at its new line, in place
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } = defineSupport();
+      """
+    And the file "features/steps/storybook.ts":
+      """ts
+      import { Given } from "../support/api.ts";
+      
+      Given("the stories of {storybook:storiesFile}", () => {});
+      Given("the {storybook:story} story", () => {});
+      Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Pressed
+          Given the "Primary" story
+          Then the button says "Primary"
+      """
+    When I start its Storybook dev server
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      plays: 1
+      story: passed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Primary" story
+        ✓ Then the button says "Primary"
+      console:
+        (nothing)
+      """
+    When I save the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        # A line above the scenario
+        Scenario: Pressed
+          Given the "Primary" story
+          Then the button says "Primary"
+          Then the button says "Primary"
+      """
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      plays: 1
+      story: passed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Primary" story
+        ✓ Then the button says "Primary"
+        ✓ Then the button says "Primary"
+      console:
+        (nothing)
+      """
+    When I save the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        # A line above the scenario
+        # A line above the scenario
+        # A line above the scenario
+        Scenario: Pressed
+          Given the "Secondary" story
+          Then the button says "Secondary"
+      """
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      plays: 1
+      story: passed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Secondary" story
+        ✓ Then the button says "Secondary"
+      console:
+        (nothing)
+      """
+    When I save the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Pressed
+          Given the "Primary" story
+          Then the button says "Primary"
+          Then the button says "Primary"
+      """
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      plays: 1
+      story: passed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Primary" story
+        ✓ Then the button says "Primary"
+        ✓ Then the button says "Primary"
+      console:
+        (nothing)
+      """
+
   Scenario: a support file saved, or a module one imports: an open story's page loads again, with all its support code
     Given the file "features/support/api.ts":
       """ts
@@ -366,6 +477,7 @@ Feature: Storybook dev
     When I start its Storybook dev server
     Then the open story "button-feature-button--pressed" shows:
       """
+      plays: 1
       story: passed
         ✓ Given the stories of "src/Button.stories.ts"
         ✓ Given the "Primary" story
@@ -390,6 +502,7 @@ Feature: Storybook dev
       """
     Then the open story "button-feature-button--pressed", loaded again, shows:
       """
+      plays: 1
       story: passed
         ✓ Given the stories of "src/Button.stories.ts"
         ✓ Given the "Primary" story
@@ -405,12 +518,83 @@ Feature: Storybook dev
       """
     Then the open story "button-feature-button--pressed", loaded again, shows:
       """
+      plays: 1
       story: passed
         ✓ Given the stories of "src/Button.stories.ts"
         ✓ Given the "Primary" story
         ✓ Then the button says what's expected
       console:
         BeforeAll ran
+      """
+
+  Scenario: a feature out of date whose stories module is the same: its open story isn't rendered again
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } = defineSupport();
+      """
+    And the file "features/steps/storybook.ts":
+      """ts
+      import { Given } from "../support/api.ts";
+      
+      Given("the stories of {storybook:storiesFile}", () => {});
+      Given("the {storybook:story} story", () => {});
+      Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Pressed
+          Given the "Primary" story
+          Then the button says "Primary"
+      """
+    And the file "features/other.feature":
+      """gherkin
+      Feature: Other button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Other
+          Given the "Secondary" story
+          Then the button says "Secondary"
+      """
+    When I start its Storybook dev server
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      plays: 1
+      story: passed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Primary" story
+        ✓ Then the button says "Primary"
+      console:
+        (nothing)
+      """
+    When I save the file "features/other.feature":
+      """gherkin
+      Feature: Another button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Other
+          Given the "Secondary" story
+          Then the button says "Secondary"
+      """
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      plays: 0
+      story: passed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Primary" story
+        ✓ Then the button says "Primary"
+      console:
+        (nothing)
       """
 
   Scenario: a stories file added after the feature naming it: the feature, which couldn't be linked, plays on it; deleted, it can't be linked again
@@ -698,3 +882,63 @@ Feature: Storybook dev
       | button-feature-button--pressed | failed | ✓ Given the stories of "src/Button.stories.ts" | Undefined steps:\n  And it's pressed |
       |                                |        | ✓ Given the "Primary" story                    |                                      |
       |                                |        | ✓ Then the button says "Primary"               |                                      |
+
+  Scenario: a feature file Storybook doesn't list, saved: none of its stories, so a listed feature with its label and stories file still plays
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } = defineSupport();
+      """
+    And the file "features/steps/storybook.ts":
+      """ts
+      import { Given } from "../support/api.ts";
+      
+      Given("the stories of {storybook:storiesFile}", () => {});
+      Given("the {storybook:story} story", () => {});
+      Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Pressed
+          Given the "Primary" story
+          Then the button says "Primary"
+      """
+    And the file "node/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Pressed
+          Given the "Secondary" story
+          Then the button says "Secondary"
+      """
+    When I start its Storybook dev server
+    Then its stories show:
+      | STORY                          | STATUS | STEPS                                          |
+      | button-feature-button--pressed | passed | ✓ Given the stories of "src/Button.stories.ts" |
+      |                                |        | ✓ Given the "Primary" story                    |
+      |                                |        | ✓ Then the button says "Primary"               |
+    When I save the file "node/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Pressed
+          Given the "Primary" story
+          Then the button says "Primary"
+      """
+    Then its stories show:
+      | STORY                          | STATUS | STEPS                                          |
+      | button-feature-button--pressed | passed | ✓ Given the stories of "src/Button.stories.ts" |
+      |                                |        | ✓ Given the "Primary" story                    |
+      |                                |        | ✓ Then the button says "Primary"               |

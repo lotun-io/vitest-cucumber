@@ -3,7 +3,7 @@ import { buttonStories, project } from "../storybook/_meta.ts";
 
 export default meta({
   description:
-    "`storybook dev` follows the project as it's saved: a feature, its stories file, the support code\n(its Storybook steps, its list, a module it imports), each change shown in its stories and its\nindex without a restart; and an open page as Storybook sets its annotations up again in place\n(the AfterAll hooks, then the BeforeAll hooks again).",
+    "`storybook dev` follows the project as it's saved: a feature, its stories file, the support code\n(its Storybook steps, its list, a module it imports), each change shown in its stories and its\nindex without a restart (a feature file Storybook doesn't list none of its); and an open page: its\nstory played once as its feature is saved, not again as a save leaves its stories module as it\nwas, and Storybook setting its annotations up again in place (the AfterAll hooks, then the\nBeforeAll hooks again).",
   modes: ["storybook-ui-dev"],
 });
 

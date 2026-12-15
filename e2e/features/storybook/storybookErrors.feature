@@ -199,7 +199,7 @@ Feature: Storybook errors
       """
     And the output has:
       """
-      Error: the scenario "No story" names no story, add a story step (a story of the stories file, or "default" for its meta)
+      Error: the scenario "No story" names no story, add a story step (a story of the stories file)
        ❯ features/broken.feature:6:3
       """
 

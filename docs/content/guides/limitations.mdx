@@ -84,8 +84,7 @@ saying so. The same holds for Storybook's story tests, which run in a browser.
   once their addon compiles them, MDX files have no stories. Write the feature's stories file as
   `X.stories.ts` with your Svelte or Vue component as `component`.
 - **With CSF factories, a scenario runs on a story**: a factory story's own tests (`Story.test(…)`)
-  are left out, and a scenario on the meta (its `"default"` story) needs a story in the file, the
-  meta reached through one.
+  are left out.
 - **A stories file that no pattern of Storybook's `stories` matches** needs a `title` written in its
   meta: its features are listed under its title.
 - **No `vitest` in Storybook's preview**: a support file that imports it fails to load in

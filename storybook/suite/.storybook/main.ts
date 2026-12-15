@@ -10,8 +10,8 @@ import {
 // `node` and `browser` projects load it (the plugin's options, written from this folder as
 // `stories` is). The features write no Storybook steps: the repository's own links transform (not a
 // user's: imported by path; a stories file from the project's root, `suite/`) links each to
-// `../Empty.stories.ts`'s meta (one for all, a meta only).
-setLinksTransform(defaultLinks("Empty.stories.ts"));
+// `../Empty.stories.ts`'s story `Basic` (one for all, rendering nothing).
+setLinksTransform(defaultLinks("Empty.stories.ts", "Basic"));
 
 const config: StorybookConfig = {
   stories: ["../../../features/**/*.feature"],

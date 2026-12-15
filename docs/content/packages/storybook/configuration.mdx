@@ -88,9 +88,26 @@ Node and browser projects next to it: [Projects and monorepos](/guides/projects)
 ## The preview
 
 `.storybook/preview.ts(x)` stays yours: a scenario's story gets its decorators, parameters, loaders
-and tags as any story does. A classic preview (a `Preview` object) and CSF factories
-(`definePreview`) both work, and a stories file can be either:
+and tags as any story does. A stories file can be CSF 3 or CSF factories, whatever your preview:
 [Stories files a feature can use](/guides/storybook/stories-and-steps#stories-files-a-feature-can-use).
+
+- **A classic preview** (a `Preview` object) gets the addon's own annotations by itself.
+- **With CSF factories** (`definePreview`), Storybook takes only what your preview lists in
+  `addons`: list the addon there too, from `@lotun/storybook-cucumber/preview`
+  ([`cucumber()` (preview)](/packages/storybook/api#cucumber-preview)).
+
+```ts filename=".storybook/preview.ts"
+import { cucumber } from "@lotun/storybook-cucumber/preview";
+import { definePreview } from "@storybook/react-vite";
+
+export default definePreview({
+  addons: [cucumber()],
+});
+```
+
+Without it, the scenarios still run and pass, but in Storybook's UI `BeforeAll` runs as the first
+scenario plays, after its story rendered, and `AfterAll` never
+([What differs](/guides/storybook/story-tests#what-differs)). Story tests are the same either way.
 
 A scenario's story plays only its steps: the story's own `play`, and the meta's, are left out
 ([A scenario's story](/guides/storybook/stories-and-steps#a-scenarios-story)).

@@ -141,7 +141,7 @@ export default defineConfig({
       {
         // The same features as Storybook's story tests (`storybook/suite/vitest.config.ts`, on
         // `storybook/suite/.storybook/`: each scenario a story, all on
-        // `storybook/suite/Empty.stories.ts`, a meta only, by the repository's links transform), as
+        // `storybook/suite/Empty.stories.ts`'s story `Basic`, by the repository's links transform), as
         // `node` and `browser` run them. That file alone: a project extending a
         // file doesn't inherit this config (its plugins are written there). Its name given again:
         // an extended file's isn't the project's.

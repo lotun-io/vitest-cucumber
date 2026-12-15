@@ -4,18 +4,23 @@
 // addon's Gherkin language (`language-lotun-gherkin`), its text with each highlight written
 // `{<class>:<text>}` (Prism's token classes but `token`: `{keyword:Feature}`, `{type tag:@ui}`), and
 // their heading (the block's `title`: the heading right before the first feature, if any). Read
-// from the preview's page alone (`iframe.html`, `viewMode=docs`), once its `docsRendered` event came and its features held still
-// (`quietTime`: in `storybook dev` a save reaches an open page by a hot update, after the index).
+// from the preview's page alone (`iframe.html`, `viewMode=docs`), once its `docsRendered` event
+// came, in `storybook dev` it got every `update` message Vite sent since its last read (the
+// preset counts them, `../../utils/storybookDevSeen.ts`; the preview says it handled each,
+// `storyHotUpdated`), and its features held still (`quietTime`).
 // The pages are kept until `close` (`storybook dev`: a case's pages across its saves), each read
 // telling whether its page loaded again since it was opened or last read (the addon's hot update
 // never reloads it, nor a dependency Vite finds only as the page first imports it).
 import { setTimeout as sleep } from "node:timers/promises";
-import type { Page } from "playwright";
 import {
-  previewBrowser,
-  recorder,
-  type StoryIndex,
-} from "./storybookPreview.ts";
+  eventsOf,
+  openPreviewPage,
+  type PreviewPage,
+  takeRead,
+  updatesHandled,
+  updatesSince,
+} from "./storybookPage.ts";
+import { previewBrowser, type StoryIndex } from "./storybookPreview.ts";
 
 /** A docs page's features. */
 export interface DocsResult {
@@ -110,8 +115,16 @@ const featuresInPage = (): PageFeatures => {
   };
 };
 
-/** Page `page`'s features once rendered and held still for `quietTime`. */
-const settledFeatures = async (page: Page, id: string) => {
+/**
+ * Kept page `kept`'s features once rendered, its `updates` messages since its last read got (or
+ * it loaded again), and held still for `quietTime`.
+ */
+const settledFeatures = async (
+  kept: PreviewPage,
+  id: string,
+  updates: number,
+) => {
+  const { page } = kept;
   await page.waitForFunction(
     () =>
       (globalThis as unknown as { __events: { type: string }[] }).__events.some(
@@ -121,6 +134,14 @@ const settledFeatures = async (page: Page, id: string) => {
     { timeout: renderTimeout, polling: 100 },
   );
   const end = Date.now() + settleTimeout;
+  while (!updatesHandled(kept, await eventsOf(page), updates)) {
+    if (Date.now() > end) {
+      throw new Error(
+        `the docs page "${id}" never got the ${String(updates)} update(s) Vite sent it`,
+      );
+    }
+    await sleep(pollInterval);
+  }
   let last = await page.evaluate(featuresInPage);
   let since = Date.now();
   while (Date.now() - since < quietTime) {
@@ -140,31 +161,44 @@ const settledFeatures = async (page: Page, id: string) => {
 /** Docs pages kept open: each read again in its page, until `close`. */
 export const openDocsPages = () => {
   const context = previewBrowser().then((browser) => browser.newContext());
-  /** Each page, and how often it loaded since its last read (`goto` the first time). */
-  const pages = new Map<string, { page: Page; loads: number }>();
+  /** Each page. */
+  const pages = new Map<string, PreviewPage>();
   return {
-    /** The docs pages `ids` of the preview at `url`, by id. */
-    read: async (url: string, ids: readonly string[]) => {
+    /**
+     * The docs pages `ids` of the preview at `url`, by id, each read once it got the `updates`
+     * messages Vite sent so far (a dev server's; none: a build's); `commit` marks what they showed
+     * as read (`./storybookPage.ts`' `takeRead`).
+     */
+    read: async (url: string, ids: readonly string[], updates?: number) => {
       const docs = new Map<string, DocsResult>();
+      const commits: (() => void)[] = [];
       for (const id of ids) {
         let kept = pages.get(id);
         if (!kept) {
-          const page = await (await context).newPage();
-          const opened = { page, loads: -1 };
-          // A load, not a navigation: Storybook's preview writes its address (`replaceState`).
-          page.on("load", () => {
-            opened.loads += 1;
-          });
-          await page.addInitScript(recorder);
-          await page.goto(`${url}/iframe.html?id=${id}&viewMode=docs`);
-          pages.set(id, opened);
-          kept = opened;
+          kept = await openPreviewPage(
+            await context,
+            `${url}/iframe.html?id=${id}&viewMode=docs`,
+          );
+          pages.set(id, kept);
         }
-        const { heading, features } = await settledFeatures(kept.page, id);
-        docs.set(id, { heading, features, reloaded: kept.loads > 0 });
-        kept.loads = 0;
+        const { heading, features } = await settledFeatures(
+          kept,
+          id,
+          updatesSince(kept, updates),
+        );
+        const events = await eventsOf(kept.page);
+        const read = await takeRead(kept, events.length, updates);
+        docs.set(id, { heading, features, reloaded: read.loads > 0 });
+        commits.push(read.commit);
       }
-      return docs;
+      return {
+        docs,
+        commit: () => {
+          for (const commit of commits) {
+            commit();
+          }
+        },
+      };
     },
     close: async () => {
       pages.clear();

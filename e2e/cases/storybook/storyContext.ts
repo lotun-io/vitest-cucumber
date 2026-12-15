@@ -31,17 +31,12 @@ Feature: Button
   Scenario: Primary
     Given the "Primary" story
     Then its label arg is "Primary"
-
-  Scenario: The meta
-    Given the "default" story
-    Then its label arg is "Button"
 `,
   }),
   expect: [
     expect.vitest(
       expect.tests({
         "Button > Primary": { state: "passed", line: 6 },
-        "Button > The meta": { state: "passed", line: 10 },
       }),
     ),
     expect.storybook.ui(
@@ -52,14 +47,6 @@ Feature: Button
             '✓ Given the stories of "src/Button.stories.ts"',
             '✓ Given the "Primary" story',
             '✓ Then its label arg is "Primary"',
-          ],
-        },
-        "button-feature-button--the-meta": {
-          status: "passed",
-          steps: [
-            '✓ Given the stories of "src/Button.stories.ts"',
-            '✓ Given the "default" story',
-            '✓ Then its label arg is "Button"',
           ],
         },
       }),

@@ -11,6 +11,7 @@ import { newWorld, type World } from "../../../utils/world.ts";
 import { defaultLinksOf } from "../defaultLinks.ts";
 import { closeVitest, runVitest, StartFailed } from "../harness.ts";
 import {
+  caseEnded,
   changeServed,
   closeDevServer,
   IndexFailed,
@@ -30,7 +31,7 @@ import {
 } from "../watch.ts";
 
 const support = defineSupport({ world: newWorld });
-const { Given, When, Before, AfterAll } = support;
+const { Given, When, Before, After, AfterAll } = support;
 
 /** A mode by its name. */
 const modeOf = (name: string) => {
@@ -195,6 +196,12 @@ When("I start its Storybook dev server", async (world) => {
 });
 
 defineChecks(support);
+
+// A case that didn't pass (a skipped one did nothing): the kept dev server, if it served the case,
+// is started again for the next.
+After((_world, { result }) => {
+  caseEnded(result?.status === "PASSED" || result?.status === "SKIPPED");
+});
 
 // The last Vitest open, closed as the worker's run ends.
 AfterAll(async () => {

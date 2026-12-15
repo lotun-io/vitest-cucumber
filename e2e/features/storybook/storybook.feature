@@ -109,23 +109,6 @@ Feature: Storybook
       | Button > Primary   | passed |    6 |
       | Button > Secondary | passed |   10 |
 
-  Scenario: a scenario on the "default" story runs on the stories file's meta
-    Given the file "features/button.feature":
-      """gherkin
-      Feature: Button
-      
-        Background:
-          Given the stories of "src/Button.stories.ts"
-      
-        Scenario: The meta
-          Given the "default" story
-          Then the button says "Button"
-      """
-    When I run Vitest in storybook mode
-    Then the tests are:
-      | TEST              | STATE  | LINE |
-      | Button > The meta | passed |    6 |
-
   Scenario: an outline's examples, each on the story its row names, and a rule's scenarios are story tests
     Given the file "features/button.feature":
       """gherkin
@@ -283,16 +266,11 @@ Feature: Storybook
         Scenario: Primary
           Given the "Primary" story
           Then its label arg is "Primary"
-      
-        Scenario: The meta
-          Given the "default" story
-          Then its label arg is "Button"
       """
     When I run Vitest in storybook mode
     Then the tests are:
-      | TEST              | STATE  | LINE |
-      | Button > Primary  | passed |    6 |
-      | Button > The meta | passed |   10 |
+      | TEST             | STATE  | LINE |
+      | Button > Primary | passed |    6 |
 
   Scenario: a story test's tags are its meta's, its story's, then its scenario's, without Storybook's built-in ones; @tag(!test) skips it
     Given the file "src/Tagged.stories.ts":

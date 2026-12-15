@@ -525,7 +525,7 @@ Feature: Errors
           Given the stories of "src/Empty.stories.ts"
       
         Scenario: Failing
-          Given the "default" story
+          Given the "Basic" story
       """
     When I start its Storybook dev server
     Then its stories show:

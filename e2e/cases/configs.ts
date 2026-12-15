@@ -530,3 +530,20 @@ export default {
 `,
   },
 });
+
+/**
+ * A CSF factories preview (`definePreview`), as the docs give it: Storybook's page has only the
+ * annotations it lists, the addon's (`@lotun/storybook-cucumber/preview`) among them.
+ */
+export const csfFactories = config("csfFactories", {
+  files: {
+    ".storybook/preview.ts": `
+import { cucumber } from "@lotun/storybook-cucumber/preview";
+import { definePreview } from "@storybook/react-vite";
+
+export default definePreview({
+  addons: [cucumber()],
+});
+`,
+  },
+});

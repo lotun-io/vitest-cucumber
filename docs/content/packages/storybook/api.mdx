@@ -19,6 +19,23 @@ The addon as an entry of `.storybook/main.ts`'s `addons`, with the plugin's
 `stories` is. It gives Storybook and its story tests the plugin: a Storybook project has no
 `cucumber()` of the plugin's in its Vitest config.
 
+## `@lotun/storybook-cucumber/preview`
+
+For `.storybook/preview.ts` with CSF factories
+([The preview](/packages/storybook/configuration#the-preview)).
+
+### `cucumber()` (preview)
+
+```ts
+cucumber(): PreviewAddon
+```
+
+The addon's annotations, as an entry of `definePreview`'s `addons`: `addons: [cucumber()]`. Also
+the entry's default export. In Storybook's UI they load your support code and run `BeforeAll`
+before the first story renders, and `AfterAll` when Storybook sets its preview up again in place;
+in story tests they do nothing (the plugin runs the hooks there). A classic preview gets them by
+itself: list them only in a `definePreview` preview.
+
 ## `@lotun/storybook-cucumber`
 
 What support code uses, in the page:
@@ -49,8 +66,8 @@ to link each feature to its stories file and each scenario to its story
 | Placeholder | Names | Links |
 | --- | --- | --- |
 | `{storybook:storiesFile}` | a path, from the project's root or `./` from the feature | the feature to that stories file |
-| `{storybook:story}` | an export name, or `"default"` for the meta | the scenario to that story, rendered before the steps |
-| `{storybook:storyUnmounted}` | an export name, or `"default"` for the meta | the scenario to that story, not rendered: a step mounts it ([Mounting](/guides/storybook/stories-and-steps#mounting)) |
+| `{storybook:story}` | a story's export name | the scenario to that story, rendered before the steps |
+| `{storybook:storyUnmounted}` | a story's export name | the scenario to that story, not rendered: a step mounts it ([Mounting](/guides/storybook/stories-and-steps#mounting)) |
 
 ```ts filename="features/support/steps/stories.ts"
 import { Given } from "@lotun/vitest-cucumber";

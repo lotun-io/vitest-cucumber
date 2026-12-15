@@ -26,7 +26,7 @@ Feature: Errors
     Given the stories of "src/Empty.stories.ts"
 
   Scenario: Failing
-    Given the "default" story
+    Given the "Basic" story
 `,
   },
   expect: [

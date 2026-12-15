@@ -3,9 +3,7 @@ Feature: The withTestFiles config
 
   Background:
     Given the config "withTestFiles"
-
-  Scenario: include: a test file that isn't a feature file runs as Vitest's own, next to the feature files
-    Given the file "features/steps/steps.ts":
+    And the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
@@ -30,7 +28,33 @@ Feature: The withTestFiles config
         Scenario: In specs
           Given a passing step
       """
-    And the file "specs/sum.test.ts":
+
+  Scenario: include: a test file imports a feature file as Vite imports any file, its text (`?raw`) or its URL (`?url`), the feature still running as its own test
+    Given the file "specs/featureText.test.ts":
+      """ts
+      import { expect, test } from "vitest";
+      import text from "../features/a.feature?raw";
+      import url from "../features/a.feature?url";
+      
+      test("its text", () => {
+        expect(text).toContain("Feature: A");
+        expect(text).toContain("Scenario: In features");
+      });
+      
+      test("its URL", () => {
+        expect(typeof url).toBe("string");
+        expect(url).toMatch(/a\.feature/);
+      });
+      """
+    When I run Vitest in browser mode
+    Then the tests are:
+      | TEST            | STATE  |
+      | A > In features | passed |
+      | its text        | passed |
+      | its URL         | passed |
+
+  Scenario: include: a test file that isn't a feature file runs as Vitest's own, next to the feature files
+    Given the file "specs/sum.test.ts":
       """ts
       import { expect, test } from "vitest";
       

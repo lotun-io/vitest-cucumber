@@ -4,7 +4,7 @@ import { linksError, project } from "./_meta.ts";
 
 /** The error features/broken.feature fails with. */
 const error = `${linksError}
-  - the scenario "No story" names no story, add a story step (a story of the stories file, or "default" for its meta)
+  - the scenario "No story" names no story, add a story step (a story of the stories file)
     features/broken.feature:6:3`;
 
 export default testCase({
@@ -34,7 +34,7 @@ Feature: Button
     expect.vitest(
       expect.tests({ "Button > Primary": { state: "passed", line: 6 } }),
       expect.fileError("features/broken.feature", linksError),
-      expect.output(`Error: the scenario "No story" names no story, add a story step (a story of the stories file, or "default" for its meta)
+      expect.output(`Error: the scenario "No story" names no story, add a story step (a story of the stories file)
  ❯ features/broken.feature:6:3
 `),
     ),

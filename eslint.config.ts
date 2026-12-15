@@ -215,6 +215,27 @@ export default defineConfig(
     },
   },
   {
+    // `@lotun/storybook-cucumber`'s main code (`core/`, its tests too): Storybook's packages only
+    // through `core/storybook.ts`, the one list of what main uses of them (internal modules
+    // without semver, checked on each Storybook update).
+    files: ["packages/storybook-cucumber/src/core/**/*.{ts,tsx}"],
+    ignores: ["packages/storybook-cucumber/src/core/storybook.ts"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(storybook|@storybook/[^/]+)(/|$)",
+              message:
+                "Storybook's packages through `core/storybook.ts`: the one list of what main uses of them.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // `@lotun/storybook-cucumber`'s browser code (story tests' page, Storybook's preview): no
     // Node.js, nothing of its main's; its one package the plugin's Vitest-free entry (loaded by
     // path, one copy of each browser module), any other for its types only (the browser packages
