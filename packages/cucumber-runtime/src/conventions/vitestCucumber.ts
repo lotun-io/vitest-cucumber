@@ -1,8 +1,11 @@
 // `"@lotun/vitest-cucumber"`'s rules (`ConventionRules`): a call made as the plugin's API takes
-// it. Its arguments are in cucumber's positions, so read and checked on cucumber's reading
-// (`./cucumberArguments.ts`), with its own rules: a timeout of `0` is none (Vitest's
-// `testTimeout: 0`); no `this`, the World the code's first argument (a BeforeAll or AfterAll
-// hook's: the run's context), no arity check and no callback form (a promise awaited); a step's
+// it. A definition's call read as the API types it, and nothing else looked at: a step's
+// `(pattern, code)`, a scenario's or step's hook's `(code)` or `({ tags }, code)`, a run hook's
+// `(code)` (no own `timeout`: Vitest's are the only ones; no hook `name`: a hook is told by its
+// place); each checked with cucumber's messages for what it reads; a parameter type's on
+// cucumber's reading (`./cucumberArguments.ts`). No `this`, the World the code's first argument
+// (a BeforeAll or AfterAll hook's: the run's context), no arity check and no callback form (a
+// promise awaited); a step's
 // `{ dataTable, docString }` always its last argument (its doc string a `DocString`,
 // `../types/docString.ts`: the text and its media type); a parameter type's transformer given the
 // World first; `setDefinitionFunctionWrapper`'s wrapper never applied; `tags` Vitest's tag
@@ -12,16 +15,16 @@
 import type { GeneratedExpression } from "@cucumber/cucumber-expressions";
 import type { PickleStep } from "@cucumber/messages";
 import { escapedSource, snippetComment } from "../runner/suggestion.ts";
-import type { ConventionRules } from "../types/convention.ts";
+import type {
+  ConventionRules,
+  RunHookArguments,
+  StepArguments,
+  StepHookArguments,
+} from "../types/convention.ts";
 import type { DocString } from "../types/docString.ts";
 import type { Code } from "../types/supportCode.ts";
-import {
-  parameterTypeArguments,
-  runHookArguments,
-  scenarioHookArguments,
-  stepArguments,
-  stepHookArguments,
-} from "./cucumberArguments.ts";
+import { runtimeUserError } from "../utils/errors.ts";
+import { parameterTypeArguments } from "./cucumberArguments.ts";
 import {
   makeContextArguments,
   makeWorldArguments,
@@ -29,9 +32,62 @@ import {
 } from "./settingsArguments.ts";
 import { parseVitestTagExpression } from "./vitestTagExpression.ts";
 
-/** What a call's arguments say, its own timeout of `0` none (written as the runner reads none). */
-const zeroIsNone = <T extends { timeout: number | undefined }>(parsed: T): T =>
-  parsed.timeout === 0 ? { ...parsed, timeout: -1 } : parsed;
+/** `code`, if it's a function (the call's `argument` argument), else the user's error. */
+const codeOf = (method: string, argument: string, code: unknown) => {
+  if (typeof code !== "function") {
+    throw runtimeUserError(
+      `${method}'s ${argument} argument should be its code (a function)`,
+    );
+  }
+  return code as Code;
+};
+
+/** A step's `(pattern, code)`. */
+const stepOf = (method: string, [pattern, code]: unknown[]): StepArguments => {
+  if (!(pattern instanceof RegExp) && typeof pattern !== "string") {
+    throw runtimeUserError(
+      `${method}'s first argument should be its expression (a string or a regular expression)`,
+    );
+  }
+  return {
+    pattern,
+    code: codeOf(method, "second", code),
+    timeout: undefined,
+    wrapperOptions: undefined,
+  };
+};
+
+/** A scenario's or step's hook's `(code)` or `({ tags }, code)`: its `tags` alone read. */
+const hookOf = (method: string, args: unknown[]): StepHookArguments => {
+  const [first, second] = args;
+  if (typeof first === "function") {
+    return { code: first as Code, timeout: undefined, tags: undefined };
+  }
+  if (typeof first !== "object" || first === null) {
+    throw runtimeUserError(
+      `${method}'s first argument should be its options (an object) or its code (a function)`,
+    );
+  }
+  const { tags } = first as { tags?: unknown };
+  if (tags != null && typeof tags !== "string") {
+    throw runtimeUserError(
+      `${method}'s tags option should be a tag expression (a string)`,
+    );
+  }
+  return {
+    code: codeOf(method, "second", second),
+    timeout: undefined,
+    tags: tags ?? undefined,
+  };
+};
+
+/** A run hook's `(code)`, on each worker's run. */
+const runHookOf = (method: string, [code]: unknown[]): RunHookArguments => ({
+  code: codeOf(method, "first", code),
+  timeout: undefined,
+  name: undefined,
+  on: "WORKER",
+});
 
 /**
  * A snippet's code: double quotes, the World first (an argument named `world` named `world1`), its
@@ -59,13 +115,15 @@ const makeSnippet = (
   );
 };
 
-export const vitestCucumberRules: ConventionRules = {
+export const vitestCucumberConvention: ConventionRules = {
   parseArguments: {
-    step: (method, args) => zeroIsNone(stepArguments(method, args)),
-    scenarioHook: (method, args) =>
-      zeroIsNone(scenarioHookArguments(method, args)),
-    stepHook: (method, args) => zeroIsNone(stepHookArguments(method, args)),
-    runHook: (method, args) => zeroIsNone(runHookArguments(method, args)),
+    step: stepOf,
+    scenarioHook: (method, args) => ({
+      ...hookOf(method, args),
+      name: undefined,
+    }),
+    stepHook: hookOf,
+    runHook: runHookOf,
     parameterType: (method, args) => {
       const parsed = parameterTypeArguments(method, args);
       // Anything but a function as it is: core refuses it at the call.
@@ -112,7 +170,12 @@ export const vitestCucumberRules: ConventionRules = {
     return [data];
   },
   callback: false,
-  // No World, no context, no default timeout (the host's: Vitest's), no coordinator (a
-  // `"COORDINATOR"` run hook refused at its call).
-  settings: { makeSnippet, coordinator: false },
+  // No World, no context, no default timeout (the host's: Vitest's), every scenario assignable
+  // (Vitest schedules its tests), no coordinator (a `"COORDINATOR"` run hook refused at its call).
+  settings: {
+    defaultTimeouts: { test: -1, hook: -1 },
+    parallelCanAssign: () => true,
+    makeSnippet,
+    coordinator: false,
+  },
 };

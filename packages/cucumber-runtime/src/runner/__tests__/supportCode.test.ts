@@ -37,14 +37,17 @@ type Written = Omit<SupportCall, "convention"> &
  * The support code of `calls`, each with its recorded stack at its location's line, a call of no
  * convention cucumber's.
  */
-const build = (calls: Written[]) =>
+const build = (
+  calls: Written[],
+  options: Partial<Parameters<typeof buildSupportCode>[1]> = {},
+) =>
   buildSupportCode(
     calls.map((call) => ({
       convention: "@cucumber/cucumber" as const,
       ...(call.location && { stack: recordedAt(call.location.line) }),
       ...call,
     })),
-    { newId: IdGenerator.incrementing() },
+    { newId: IdGenerator.incrementing(), coordinator: false, ...options },
   );
 
 describe("steps", () => {
@@ -296,7 +299,7 @@ describe("a host's own parameter types, as built-in as cucumber's", () => {
         convention: "@lotun/vitest-cucumber" as const,
         ...call,
       })),
-      { newId: IdGenerator.incrementing(), parameterTypes },
+      { newId: IdGenerator.incrementing(), parameterTypes, coordinator: false },
     );
 
   test("a built-in type renamed: its match and value, the step's expression as written, no parameter type message", () => {
@@ -562,6 +565,52 @@ describe("hooks", () => {
     expect(support.definitionOf(beforeAll?.fn)?.timeout).toBe(5);
     expect(support.library.getAllAfterAllHooks()).toHaveLength(1);
   });
+
+  test("`\"@lotun/vitest-cucumber\"`: a hook's options but `tags` not read; a run hook's, a step's refused", () => {
+    const convention = "@lotun/vitest-cucumber" as const;
+    const options = { name: "setup", timeout: "5s", tags: "@slow" };
+    const support = build([
+      {
+        method: "Before",
+        args: [options, () => undefined],
+        location: at(1),
+        convention,
+      },
+      {
+        method: "BeforeStep",
+        args: [options, () => undefined],
+        location: at(2),
+        convention,
+      },
+    ]);
+    const [before] = support.library.findAllBeforeHooksBy(["@slow"]);
+    expect(before?.name).toBeUndefined();
+    expect(support.definitionOf(before?.fn)?.timeout).toBeUndefined();
+    expect(support.library.findAllBeforeHooksBy([])).toHaveLength(0);
+    expect(support.beforeStepHooks[0]?.timeout).toBeUndefined();
+    expect(support.beforeStepHooks[0]?.tags?.evaluate(["@slow"])).toBe(true);
+    for (const [method, args, message] of [
+      [
+        "BeforeAll",
+        [{}, () => undefined],
+        "BeforeAll's first argument should be its code (a function)",
+      ],
+      [
+        "Given",
+        ["a step", {}, () => undefined],
+        "Given's second argument should be its code (a function)",
+      ],
+      [
+        "Before",
+        ["@slow", () => undefined],
+        "Before's first argument should be its options (an object) or its code (a function)",
+      ],
+    ] as const) {
+      expect(() =>
+        build([{ method, args: [...args], location: at(3), convention }]),
+      ).toThrow(refused(message, 3));
+    }
+  });
 });
 
 test("parameter types: cucumber's defaults, the transformer called with `this`", () => {
@@ -690,12 +739,15 @@ test("the settings calls: each the last one's, whatever its convention", () => {
   expect(build([]).settings).toEqual({});
 });
 
-test("a BeforeAll or AfterAll hook's target: kept on its definition, cucumber's default the worker", () => {
-  const support = build([
-    { method: "BeforeAll", args: [{ on: "COORDINATOR" }, () => undefined] },
-    { method: "BeforeAll", args: [{ on: "WORKER" }, () => undefined] },
-    { method: "AfterAll", args: [() => undefined] },
-  ]);
+test("a BeforeAll or AfterAll hook's target, where the run has a coordinator: kept on its definition, cucumber's default the worker", () => {
+  const support = build(
+    [
+      { method: "BeforeAll", args: [{ on: "COORDINATOR" }, () => undefined] },
+      { method: "BeforeAll", args: [{ on: "WORKER" }, () => undefined] },
+      { method: "AfterAll", args: [() => undefined] },
+    ],
+    { coordinator: true },
+  );
   const targets = [
     ...support.library.getAllBeforeAllHooks(),
     ...support.library.getAllAfterAllHooks(),
@@ -703,24 +755,21 @@ test("a BeforeAll or AfterAll hook's target: kept on its definition, cucumber's 
   expect(targets).toEqual(["COORDINATOR", "WORKER", "WORKER"]);
 });
 
-test("a hook on the coordinator where the run has none: refused at the call's location", () => {
-  for (const convention of [
-    "@cucumber/cucumber",
-    "@lotun/vitest-cucumber",
-  ] as const) {
+test("a hook on the coordinator where the run has none (`coordinator: false`): refused at the call's location", () => {
+  // Cucumber's: the plugin's convention reads no `on` (a run hook takes its code alone).
+  for (const convention of ["@cucumber/cucumber"] as const) {
     for (const method of ["BeforeAll", "AfterAll"]) {
       expect(() =>
-        buildSupportCode(
+        build(
           [
             {
               method,
               args: [{ on: "COORDINATOR" }, () => undefined],
               location: at(4),
-              stack: recordedAt(4),
               convention,
             },
           ],
-          { newId: IdGenerator.incrementing(), coordinator: false },
+          { coordinator: false },
         ),
       ).toThrow(refused(`${method}({ on: "COORDINATOR" }) isn't supported`, 4));
     }
@@ -794,29 +843,35 @@ test("a refused call's error: the user's, its frames the call's recorded stack (
     "Error\n    at features/steps.ts:7:1\n    at features/index.ts:2:1";
   let thrown: unknown;
   try {
-    buildSupportCode([
-      {
-        method: "Given",
-        args: ["a step", 42],
-        convention: "@lotun/vitest-cucumber",
-        stack,
-      },
-    ]);
+    buildSupportCode(
+      [
+        {
+          method: "Given",
+          args: ["a step", 42],
+          convention: "@lotun/vitest-cucumber",
+          stack,
+        },
+      ],
+      { coordinator: false },
+    );
   } catch (error) {
     thrown = error;
   }
   expect(runtimeErrorKind(thrown)).toBe("user");
   expect((thrown as Error).stack).toBe(
-    "Error: Given's second argument should be its options (an object) or its code (a function)\n    at features/steps.ts:7:1\n    at features/index.ts:2:1",
+    "Error: Given's second argument should be its code (a function)\n    at features/steps.ts:7:1\n    at features/index.ts:2:1",
   );
   expect(() =>
-    buildSupportCode([
-      {
-        method: "Given",
-        args: ["a step", 42],
-        convention: "@lotun/vitest-cucumber",
-      },
-    ]),
+    buildSupportCode(
+      [
+        {
+          method: "Given",
+          args: ["a step", 42],
+          convention: "@lotun/vitest-cucumber",
+        },
+      ],
+      { coordinator: false },
+    ),
   ).toThrow(expect.objectContaining({ stack: "" }));
 });
 
@@ -843,7 +898,7 @@ test("anything else thrown at a call (not the runtime's: the user's wrapper's, a
             stack,
           },
         ],
-        { newId: IdGenerator.incrementing() },
+        { newId: IdGenerator.incrementing(), coordinator: false },
       );
     } catch (error) {
       return error as Error;
@@ -892,9 +947,11 @@ describe("what a convention's reader throws", () => {
         ],
         {
           newId: IdGenerator.incrementing(),
-          rulesOf: conventionRules({
-            "@lotun/vitest-cucumber": { parseArguments: { runHook } },
-          }),
+          coordinator: false,
+          rulesOf: conventionRules(
+            {},
+            { "@lotun/vitest-cucumber": { parseArguments: { runHook } } },
+          ),
         },
       );
     } catch (error) {

@@ -35,6 +35,8 @@ export { DataTable } from "./cucumber/dataTable.ts";
 export type {
   Around,
   CaseHookInfo,
+  CurrentDefinition,
+  RunHookInfo,
   StepHookInfo,
   StepInfo,
 } from "./types/around.ts";
@@ -42,11 +44,14 @@ export type { AttachmentBody, RecordAttachment } from "./types/attachments.ts";
 export type {
   CodeCall,
   ConventionOverrides,
+  ConventionOverridesByName,
   ConventionRules,
+  ConventionSettings,
   Conventions,
   Invocation,
   MakeSnippet,
   ParameterTypeArguments,
+  ParseOverrides,
   RunHookArguments,
   RunHookTarget,
   ScenarioHookArguments,
@@ -78,7 +83,6 @@ export type {
   DefaultTimeouts,
   DefinitionLocation,
   ParallelCanAssign,
-  RunHook,
   SupportCall,
   TableClass,
   TagCompiler,

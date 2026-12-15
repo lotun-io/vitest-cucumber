@@ -78,7 +78,7 @@ export const runUserCode = async ({
   uncaught,
   timers,
   signal,
-  callback = true,
+  callback,
 }: {
   args: readonly unknown[];
   thisArg: unknown;
@@ -88,8 +88,8 @@ export const runUserCode = async ({
   timers: Timers;
   /** Its run's abort: the call fails with its reason (none: it can't be aborted). */
   signal?: AbortSignal | undefined;
-  /** Whether the code may take cucumber's callback (default: it may). */
-  callback?: boolean;
+  /** Whether the code may take cucumber's callback (its convention's `callback`). */
+  callback: boolean;
 }): Promise<UserCodeOutcome> => {
   const aborted = abortedOutcome(signal);
   if (aborted) {

@@ -22,9 +22,6 @@ const snippetsOf = (
     );
   }
   const { makeSnippet } = conventionRules()(syntax).settings;
-  if (!makeSnippet) {
-    throw new Error(`convention "${syntax}" has no snippet`);
-  }
   const { snippets } = makeSuggestion({
     newId: () => "id",
     generator: new CucumberExpressionGenerator(() => registry.parameterTypes),

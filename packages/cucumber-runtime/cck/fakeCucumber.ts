@@ -2,7 +2,8 @@
 // functions record each call as the runtime's support call (`SupportCall`), its location the
 // sample's line it was made on (its stack, which Vitest maps to the sample's source). Cucumber's
 // calling convention (`this` the World), or the plugin's (`"@lotun/vitest-cucumber"`: the World first), each call's
-// code then adapted to it (`asLotun`), doing what the sample's code does: the kit's samples, written
+// code then adapted to it (`asLotun`), doing what the sample's code does, and the call written in
+// that convention's forms (`argsIn`): the kit's samples, written
 // for cucumber, check the runtime's `"@lotun/vitest-cucumber"` convention too. One sample's support code loads at a
 // time (`recordSupport`).
 import { DataTable } from "../src/cucumber/dataTable.ts";
@@ -59,8 +60,22 @@ const stepAsLotun = (code: Code): Code =>
   };
 
 const stepMethods = new Set(["Given", "When", "Then", "defineStep"]);
+const runHookMethods = new Set(["BeforeAll", "AfterAll"]);
 
-/** `args` of a call of `method` in `convention`: its code (its last function) adapted. */
+/** A hook's tags, as cucumber reads them: its first argument as a string, or its `tags` option. */
+const tagsOf = ([first]: unknown[]): unknown =>
+  typeof first === "string"
+    ? first
+    : typeof first === "object" && first !== null && "tags" in first
+      ? first.tags
+      : undefined;
+
+/**
+ * `args` of a call of `method` in `convention`: in `"@lotun/vitest-cucumber"`, its code (its last
+ * function) adapted and the call written as that convention's API takes it: a step's
+ * `(pattern, code)`, a run hook's `(code)`, another hook's `(code)` or `({ tags }, code)` (what
+ * else the sample gives, a hook's name, an empty options object, isn't that API's).
+ */
 const argsIn = (method: string, args: unknown[], convention: Convention) => {
   if (convention === "@cucumber/cucumber") {
     return args;
@@ -68,9 +83,15 @@ const argsIn = (method: string, args: unknown[], convention: Convention) => {
   if (method === "defineParameterType") {
     return args.map(transformerAsLotun);
   }
-  const code = args.findLastIndex((arg) => typeof arg === "function");
-  const adapt = stepMethods.has(method) ? stepAsLotun : asLotun;
-  return args.map((arg, index) => (index === code ? adapt(arg as Code) : arg));
+  const code = args.findLast((arg) => typeof arg === "function") as Code;
+  if (stepMethods.has(method)) {
+    return [args[0], stepAsLotun(code)];
+  }
+  if (runHookMethods.has(method)) {
+    return [asLotun(code)];
+  }
+  const tags = tagsOf(args);
+  return tags === undefined ? [asLotun(code)] : [{ tags }, asLotun(code)];
 };
 
 /** The first frame in a kit sample's file: its file's name, its line and column. */

@@ -8,8 +8,9 @@
 //   passed), its messages (the support code's, the feature's, the run's), each failure's real
 //   error on the query's record of its result (`./runQuery.ts`: never on the message).
 // - Its settings (`Settings`): the convention's `environment.settingsFrom` names, each replaced by
-//   its settings call's, the last one's (`SupportCode["settings"]`); without `makeSnippet`, the
-//   runtime's error as it's made. A missing default timeout is none.
+//   its settings call's, the last one's (`SupportCode["settings"]`): a convention has each but the
+//   World's and the context's makers (`ConventionSettings`), so the runner has no default of its
+//   own.
 // - The run's context: the settings' `makeContext`'s (one per run, shared as the World is), given
 //   the runtime's copy of the world parameters (what it changes on them, as a cucumber BeforeAll
 //   changes `this.parameters`, every later World's own clone has),
@@ -31,6 +32,9 @@
 //   (an attempt each: `parallelCanAssign` answers for the support code's `setParallelCanAssign`);
 //   what it may set is `environment` (`../types/runtimeEnvironment.ts`), each setting with a
 //   default.
+// - What's running is the host's to ask (`currentDefinition`: the step or hook whose code runs, as
+//   its around is told it, from its start until its outcome settles), for a host reacting to its
+//   own timeout or abort. One run at a time, as `attach` reads the one running test case.
 // No state but each runtime's own. Anywhere.
 import {
   makeTestPlan,
@@ -49,11 +53,16 @@ import { resolveEnvironment } from "../environment/resolve.ts";
 import type {
   Around,
   CaseHookInfo,
+  CurrentDefinition,
+  RunHookInfo,
   StepHookInfo,
   StepInfo,
 } from "../types/around.ts";
 import type { AttachmentBody, RecordAttachment } from "../types/attachments.ts";
-import type { Conventions } from "../types/convention.ts";
+import type {
+  ConventionOverridesByName,
+  Conventions,
+} from "../types/convention.ts";
 import type {
   Run,
   RunHooks,
@@ -62,7 +71,7 @@ import type {
   ScenarioRun,
 } from "../types/run.ts";
 import type { RuntimeEnvironment } from "../types/runtimeEnvironment.ts";
-import type { RunHook, SupportCall } from "../types/supportCode.ts";
+import type { SupportCall } from "../types/supportCode.ts";
 import { RuntimeError } from "../utils/errors.ts";
 import { defaultRunOptions } from "../utils/runOptions.ts";
 import { runAround } from "./around.ts";
@@ -91,8 +100,12 @@ export interface RuntimeOptions {
   /** The host's settings (`RuntimeEnvironment`). Default: each one's own. */
   environment?: RuntimeEnvironment;
   /**
-   * The host's conventions, by name: what it changes of one of the runtime's own (the members it
-   * gives), and conventions of its own (every member). Default: the runtime's own two.
+   * The host's changes of the runtime's conventions, by name: the members it gives, the rest the
+   * convention's own (`ConventionOverrides`). Default: none.
+   */
+  conventionOverrides?: ConventionOverridesByName;
+  /**
+   * The host's own conventions, by name, each complete (`ConventionRules`). Default: none.
    */
   conventions?: Conventions;
   /** The messages' ids. Default: random UUIDs. */
@@ -103,30 +116,26 @@ export const createRuntime = ({
   calls,
   options,
   environment: host,
+  conventionOverrides,
   conventions,
   newId = IdGenerator.uuid(),
 }: RuntimeOptions) => {
   const environment = resolveEnvironment(host);
-  const rulesOf = conventionRules(conventions);
+  const rulesOf = conventionRules(conventions, conventionOverrides);
   // What the run starts with: the settings of the convention `settingsFrom` names (a name that's
   // none, the error as the runtime is made).
   const startsWith = rulesOf(environment.settingsFrom).settings;
   const { makeSnippet } = startsWith;
-  if (!makeSnippet) {
-    throw new RuntimeError(
-      `convention "${environment.settingsFrom}" has no settings.makeSnippet: the convention settingsFrom names gives one`,
-    );
-  }
   const support = buildSupportCode(calls, {
     newId,
     parameterTypes: environment.parameterTypes,
     rulesOf,
-    coordinator: startsWith.coordinator ?? true,
+    coordinator: startsWith.coordinator,
   });
   /** The run's settings: what it starts with, each replaced by its settings call's (the last one). */
   const settings = { ...startsWith, ...support.settings };
-  /** The default timeouts, as the runner reads one (negative, none): the settings', else none. */
-  const defaultTimeouts = settings.defaultTimeouts ?? { test: -1, hook: -1 };
+  /** The default timeouts, as the runner reads one (negative, none). */
+  const { defaultTimeouts } = settings;
   const clock = createClock(environment.timers);
   const defaultTimeout = defaultTimeouts.hook;
   const { strict, dryRun, ...run } = {
@@ -138,6 +147,8 @@ export const createRuntime = ({
   const worldParameters: unknown = structuredClone(run.worldParameters);
   /** The running test case's attachment recorder (its `record`), while one runs. */
   let attaching: RecordAttachment | undefined;
+  /** The step or hook whose code is running (`currentDefinition`), while one runs. */
+  let current: CurrentDefinition | undefined;
 
   /**
    * Adds an attachment of the running test case's step or hook to its messages (its ids and time
@@ -190,8 +201,8 @@ export const createRuntime = ({
       query,
       runContext: madeContext,
     }: {
-      /** The hook as the host sees it (`RunHook`): what its around is told. */
-      runHook: RunHook;
+      /** The hook as the host sees it (`RunHookInfo`): what its around is told. */
+      runHook: RunHookInfo;
       aroundRunHook: RunHooksOptions["aroundRunHook"];
       /** The run's query, which its messages go to. */
       query: RunQuery;
@@ -237,11 +248,17 @@ export const createRuntime = ({
             return outcome;
           });
       };
-      const ran = await runAround<RunHook, UserCodeOutcome>(
-        { around: aroundRunHook, name: "aroundRunHook", info: runHook },
-        call,
-        failed,
-      );
+      current = runHook;
+      let ran: UserCodeOutcome;
+      try {
+        ran = await runAround<RunHookInfo, UserCodeOutcome>(
+          { around: aroundRunHook, name: "aroundRunHook", info: runHook },
+          call,
+          failed,
+        );
+      } finally {
+        current = undefined;
+      }
       if (ran.failure) {
         result = {
           duration,
@@ -287,9 +304,9 @@ export const createRuntime = ({
     );
   };
 
-  /** Each of `hooks` of `kind` as the host sees it (`RunHook`): its predicate, its around. */
+  /** Each of `hooks` of `kind` as the host sees it (`RunHookInfo`): its predicate, its around. */
   const runHooksOf = (
-    kind: RunHook["kind"],
+    kind: RunHookInfo["kind"],
     hooks: readonly DefinedTestRunHook[],
   ) =>
     hooks.map((hook) => {
@@ -297,7 +314,7 @@ export const createRuntime = ({
       if (!message) {
         throw new RuntimeError("a run hook without its message");
       }
-      const runHook: RunHook = {
+      const runHook: RunHookInfo = {
         kind,
         name: hook.name,
         on: support.definitionOf(hook.fn).on ?? "WORKER",
@@ -308,7 +325,7 @@ export const createRuntime = ({
 
   /** Runs the BeforeAll hooks, or the AfterAll hooks (`hooks` in the order they run). */
   const runTestRunHooks = async (
-    hooks: readonly { hook: DefinedTestRunHook; runHook: RunHook }[],
+    hooks: readonly { hook: DefinedTestRunHook; runHook: RunHookInfo }[],
     { aroundRunHook }: RunHooksOptions,
   ): Promise<Run> => {
     const query = createRunQuery({ support: support.query });
@@ -344,12 +361,12 @@ export const createRuntime = ({
    */
   const runHooks =
     (
-      kind: RunHook["kind"],
+      kind: RunHookInfo["kind"],
       hooks: readonly DefinedTestRunHook[],
       reversed: boolean,
     ): RunHooks =>
     (
-      first?: ((hook: RunHook) => boolean) | RunHooksOptions,
+      first?: ((hook: RunHookInfo) => boolean) | RunHooksOptions,
       second?: RunHooksOptions,
     ) => {
       const { predicate, options } =
@@ -373,11 +390,19 @@ export const createRuntime = ({
      */
     attach,
     /**
+     * The step or hook whose code is running, as its around is told it (its `kind`, its
+     * definition's message, a step's or step hook's pickle step), from its start until its outcome
+     * settles (a timed-out one's too, until its timeout's failure is read); else `undefined`. For
+     * a host's own timeout or abort: where its scenario or hook run was.
+     */
+    currentDefinition: (): CurrentDefinition | undefined => current,
+    /**
      * Whether `pickle` may start while `inProgress` run: the support code's `setParallelCanAssign`
-     * function's answer, else always. For a host's scheduler: the runtime never asks it.
+     * function's answer, read as cucumber reads it (truthy: yes; `undefined` no), else the
+     * settings' (always). For a host's scheduler: the runtime never asks it.
      */
     parallelCanAssign: (pickle: Pickle, inProgress: readonly Pickle[]) =>
-      settings.parallelCanAssign?.(pickle, inProgress) ?? true,
+      Boolean(settings.parallelCanAssign(pickle, inProgress)),
     /**
      * Runs the BeforeAll hooks the predicate takes (cucumber's `runBeforeAllHooks`: a host's
      * coordinator its `"COORDINATOR"` ones, a worker its `"WORKER"` ones; default: every one).
@@ -478,6 +503,9 @@ export const createRuntime = ({
           runContext: made?.result,
           attaching: (record) => {
             attaching = record;
+          },
+          running: (definition) => {
+            current = definition;
           },
         });
       } catch (crash) {

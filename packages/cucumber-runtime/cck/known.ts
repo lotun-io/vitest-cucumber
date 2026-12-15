@@ -21,7 +21,10 @@ export const leftOut: Record<string, string> = {
  * expects its comparison to fail (it passes while it differs, and fails once it doesn't: then
  * remove it here).
  */
-export const knownDifferences: Record<string, string> = {};
+export const knownDifferences: Record<string, string> = {
+  "hooks-named (@lotun/vitest-cucumber)":
+    "`@lotun/vitest-cucumber` takes no hook `name` (a hook is told by its place): its hooks' messages have none",
+};
 
 /**
  * Samples in a convention compared with the kit's own expected messages (its reference

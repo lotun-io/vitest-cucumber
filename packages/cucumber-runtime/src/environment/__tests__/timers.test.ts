@@ -41,7 +41,8 @@ test("a host's real timers, saved before a test faked them: a step's timeout sti
     calls: [
       {
         method: "Given",
-        convention: "@lotun/vitest-cucumber",
+        // Cucumber's convention: ours takes no timeout of a step's own.
+        convention: "@cucumber/cucumber",
         args: [
           "a slow step",
           { timeout: 20 },

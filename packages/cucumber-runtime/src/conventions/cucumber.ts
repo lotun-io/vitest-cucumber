@@ -7,7 +7,8 @@
 // cucumber's (`../runner/suggestion.ts`); of the settings calls, `setWorldConstructor`,
 // `setDefaultTimeout` (one number for steps and hooks) and `setParallelCanAssign` taken
 // (`./settingsArguments.ts`). Its settings, where a run starts with them: cucumber's `World`
-// (`../cucumber/world.ts`), a context of `{ parameters }`, cucumber's 5000 ms default timeout.
+// (`../cucumber/world.ts`), a context of `{ parameters }`, cucumber's 5000 ms default timeout,
+// every scenario assignable, a coordinator (its `"COORDINATOR"` run hooks taken).
 // Anywhere.
 import { parse } from "@cucumber/tag-expressions";
 import { World, worldMaker } from "../cucumber/world.ts";
@@ -27,7 +28,7 @@ import {
   worldConstructorArguments,
 } from "./settingsArguments.ts";
 
-export const cucumberRules: ConventionRules = {
+export const cucumberConvention: ConventionRules = {
   parseArguments: {
     step: stepArguments,
     scenarioHook: scenarioHookArguments,
@@ -59,11 +60,15 @@ export const cucumberRules: ConventionRules = {
       "rows" in argument ? new Table(argument) : argument.content,
     ),
   callback: true,
-  // Cucumber's builder's: its `World`, its context, 5000 ms, its snippets.
+  // Cucumber's builder's: its `World`, its context, 5000 ms, every scenario assignable (its
+  // `reset`'s), its snippets; a coordinator, as cucumber's parallel runs have (its `"COORDINATOR"`
+  // run hooks taken).
   settings: {
     makeWorld: worldMaker(World),
     makeContext: ({ parameters }) => ({ parameters }),
     defaultTimeouts: { test: 5000, hook: 5000 },
+    parallelCanAssign: () => true,
     makeSnippet: cucumberSnippet,
+    coordinator: true,
   },
 };

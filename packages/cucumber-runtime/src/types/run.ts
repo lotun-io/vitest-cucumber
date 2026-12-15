@@ -1,8 +1,7 @@
 // A run's options and outcome, and how a host runs the run hooks (`RunHooks`). Anywhere.
 import type { AssembledTestCase } from "@cucumber/core";
-import type { Around } from "./around.ts";
+import type { Around, RunHookInfo } from "./around.ts";
 import type { Query } from "./query.ts";
-import type { RunHook } from "./supportCode.ts";
 
 /** The options a run follows: of the plugin's configuration (main's, with cucumber's defaults), what the runtime reads. */
 export interface RunOptions {
@@ -31,7 +30,7 @@ export interface ScenarioRun extends Run {
 /** What a host gives a run of the BeforeAll or AfterAll hooks besides which ones run. */
 export interface RunHooksOptions {
   /** Runs each hook's code inside the host's own (`./around.ts`). */
-  aroundRunHook?: Around<RunHook>;
+  aroundRunHook?: Around<RunHookInfo>;
 }
 
 /**
@@ -40,7 +39,7 @@ export interface RunHooksOptions {
  */
 export interface RunHooks {
   (
-    predicate?: (hook: RunHook) => boolean,
+    predicate?: (hook: RunHookInfo) => boolean,
     options?: RunHooksOptions,
   ): Promise<Run>;
   (options: RunHooksOptions): Promise<Run>;

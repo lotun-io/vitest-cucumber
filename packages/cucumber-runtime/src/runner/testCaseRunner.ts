@@ -45,6 +45,7 @@ import { DataTable } from "../cucumber/dataTable.ts";
 import type {
   Around,
   CaseHookInfo,
+  CurrentDefinition,
   StepHookInfo,
   StepInfo,
 } from "../types/around.ts";
@@ -112,6 +113,8 @@ interface TestCaseRun {
   runContext: unknown;
   /** Makes `record` the runtime's `attach` while this test case runs (`./runner.ts`). */
   attaching(record: RecordAttachment): void;
+  /** Tells the runtime which definition's code runs, `undefined` once its outcome settled (`./runner.ts`). */
+  running(definition: CurrentDefinition | undefined): void;
 }
 
 /** A hook's invocation: its hook parameter; 0 or 1 arguments, or 2 with a callback. */
@@ -306,7 +309,7 @@ export const runTestCase = async (
    * inside the host's `around` of its kind (`./around.ts`); `abortable` (a Before hook's, a
    * BeforeStep hook's, a step's) with the host's abort.
    */
-  const invoke = async <Info>(
+  const invoke = async <Info extends CurrentDefinition>(
     definition: Definition,
     invocationOf: DefinitionCall["invocationOf"],
     { around, abortable }: { around: AroundOf<Info>; abortable: boolean },
@@ -325,7 +328,13 @@ export const runTestCase = async (
           signal: abortable ? signal : undefined,
         }),
       );
-    const outcome = await runAround(around, call, failedDefinition);
+    run.running(around.info);
+    let outcome: Awaited<ReturnType<typeof call>>;
+    try {
+      outcome = await runAround(around, call, failedDefinition);
+    } finally {
+      run.running(undefined);
+    }
     if (outcome.failure) {
       failures.push(outcome.failure.value);
     }
@@ -415,6 +424,7 @@ export const runTestCase = async (
     }
     const keyword = query.stepOf(pickleStep)?.keyword ?? "";
     return {
+      kind: "Step",
       text: `${keyword}${pickleStep.text}`,
       keyword,
       pickleStep,

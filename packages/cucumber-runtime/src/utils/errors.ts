@@ -9,6 +9,7 @@
 //   frames (`../runner/supportCode.ts`);
 // - a bug of the runtime's (`RuntimeError`): its sentence, its own stack (where it broke).
 // Only the top error is marked. Anywhere.
+import { withHeader } from "./stackFrames.ts";
 
 /** The mark of the runtime's errors (`Symbol.for`: a worker could load two copies of the runtime). */
 const kindKey = Symbol.for("@lotun/cucumber-runtime:error");
@@ -38,26 +39,13 @@ export class RuntimeError extends Error {
   }
 }
 
-/** A V8 stack's header as a recorder captures it (`Error.captureStackTrace`: no message). */
-const recordedHeader = "Error\n";
-
 /**
- * A call's recorded `stack` as an error's own, the error's first line `header`: a V8 stack's frames
- * under it (the recorded first line, `Error`, replaced), a Firefox or Safari one's as they are
- * (such a stack has no header, and a header there would be read as a frame).
- */
-export const stackAtCall = (header: string, stack: string) =>
-  stack.startsWith(recordedHeader)
-    ? `${header}\n${stack.slice(recordedHeader.length)}`
-    : stack;
-
-/**
- * An error `message` whose frames are a call's recorded `stack` (`stackAtCall`); none, no frames
+ * An error `message` whose frames are a call's recorded `stack` (`withHeader`); none, no frames
  * (`""`).
  */
 const callError = (message: string, stack = "", cause?: unknown) => {
   const error = new Error(message, cause === undefined ? undefined : { cause });
-  error.stack = stackAtCall(`Error: ${message}`, stack);
+  error.stack = withHeader(stack, `Error: ${message}`);
   return error;
 };
 

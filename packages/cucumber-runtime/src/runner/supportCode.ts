@@ -28,7 +28,7 @@
 //   `setParallelCanAssign`), each read by its convention's reader, which takes it or refuses it
 //   (`../conventions/settingsArguments.ts`): the last call's value, whatever its convention;
 // - a BeforeAll or AfterAll hook's target (`on`): a `"COORDINATOR"` one refused at its call where
-//   the run has no coordinator (`coordinator: false`, its settings' `Settings["coordinator"]`).
+//   the run has no coordinator (its settings' `Settings["coordinator"]` `false`).
 //
 // Each call's location is the host's (`SupportCall["location"]`).
 import { IdGenerator, type SourceReference } from "@cucumber/messages";
@@ -47,8 +47,8 @@ import {
   RuntimeError,
   runtimeErrorKind,
   runtimeUserError,
-  stackAtCall,
 } from "../utils/errors.ts";
+import { withHeader } from "../utils/stackFrames.ts";
 import {
   createSupportCodeBuilder,
   DefinitionError,
@@ -73,7 +73,7 @@ type Reader = keyof ConventionRules["parseArguments"];
 
 /**
  * What `convention`'s reader `reader` reads of `call`'s arguments (`read`). What it throws: the
- * user's error at the call, its frames the call's (`stackAtCall`: none without a recorded stack);
+ * user's error at the call, its frames the call's (`withHeader`: none without a recorded stack);
  * the runtime's own bug as it is; anything else, the reader broke: a `RuntimeError` naming it, its
  * cause what was thrown.
  */
@@ -89,9 +89,9 @@ const readBy = <T>(
     const kind = runtimeErrorKind(error);
     if (kind === "user") {
       const thrown = error as Error;
-      thrown.stack = stackAtCall(
-        `${thrown.name}: ${thrown.message}`,
+      thrown.stack = withHeader(
         call.stack ?? "",
+        `${thrown.name}: ${thrown.message}`,
       );
       throw thrown;
     }
@@ -148,7 +148,7 @@ export const buildSupportCode = (
     newId = IdGenerator.uuid(),
     parameterTypes = [],
     rulesOf = conventionRules(),
-    coordinator = true,
+    coordinator,
   }: {
     /** The messages' ids. Default: random UUIDs. */
     newId?: IdGenerator.NewId;
@@ -161,10 +161,10 @@ export const buildSupportCode = (
     rulesOf?: ReturnType<typeof conventionRules>;
     /**
      * Whether the run takes a `"COORDINATOR"` BeforeAll or AfterAll hook (`Settings["coordinator"]`);
-     * without, one is refused at its call. Default: it does.
+     * without, one is refused at its call.
      */
-    coordinator?: boolean;
-  } = {},
+    coordinator: boolean;
+  },
 ): SupportCode => {
   const builder = createSupportCodeBuilder({ newId, parameterTypes });
   /** Each call, by the `sourceReference` its definition is given. */
@@ -347,14 +347,14 @@ export const buildSupportCode = (
       // Anything else thrown at the call (not the runtime's own errors, which say where; the user's
       // definition function wrapper's, as it wraps the call's code): the call's frames, as node
       // mode has it (a V8 stack's first line, its own `Error`, replaced by
-      // the error's; a Firefox or Safari one has none: `stackAtCall`).
+      // the error's; a Firefox or Safari one has none: `withHeader`).
       if (
         runtimeErrorKind(error) === undefined &&
         error instanceof Error &&
         error.stack &&
         stack
       ) {
-        error.stack = stackAtCall(`${error.name}: ${error.message}`, stack);
+        error.stack = withHeader(stack, `${error.name}: ${error.message}`);
       }
       throw error;
     }

@@ -1,6 +1,7 @@
 // What a host wraps a definition's code in, per run (`runScenario`'s `aroundStep`,
 // `aroundCaseHook`, `aroundStepHook`; `beforeAll`'s and `afterAll`'s `aroundRunHook`), and what
-// each gets of the code it wraps: a step of a host's own report, a span. The rules (the code's
+// each gets of the code it wraps: a step of a host's own report, a span; the code running now,
+// what its around gets (`CurrentDefinition`: `Runtime["currentDefinition"]`). The rules (the code's
 // outcome is the result, whatever the around does): `../runner/around.ts`. Anywhere.
 import type {
   Hook,
@@ -9,6 +10,7 @@ import type {
   SourceReference,
   StepDefinition,
 } from "@cucumber/messages";
+import type { RunHookTarget } from "./convention.ts";
 
 /**
  * Runs a definition's code (`run`) inside the host's own. `run` runs it once (a second call gives
@@ -24,6 +26,8 @@ export type Around<Info> = (
 
 /** A Gherkin step's code (`aroundStep`). */
 export interface StepInfo {
+  /** Not its keyword (that's `keyword`): `Given`, `When` and `Then` are one function. */
+  kind: "Step";
   /** The step as the feature file reads it, its keyword first: `When I add an apple`. */
   text: string;
   /** Its keyword as written: `When `. */
@@ -62,3 +66,22 @@ export interface StepHookInfo {
   testStepId: string;
   testCaseStartedId: string;
 }
+
+/**
+ * A BeforeAll or AfterAll hook (`aroundRunHook`), as `Runtime["beforeAll"]`'s and `["afterAll"]`'s
+ * predicate sees it too.
+ */
+export interface RunHookInfo {
+  kind: "BeforeAll" | "AfterAll";
+  name: string | undefined;
+  on: RunHookTarget;
+  /** Its message: its id and place. */
+  hook: Hook;
+}
+
+/**
+ * The step or hook whose code the runtime is running (`Runtime["currentDefinition"]`): what an
+ * around of its kind gets, told apart by `kind`.
+ */
+export type CurrentDefinition =
+  StepInfo | CaseHookInfo | StepHookInfo | RunHookInfo;

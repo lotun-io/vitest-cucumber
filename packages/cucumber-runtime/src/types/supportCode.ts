@@ -1,12 +1,7 @@
 // The support code as the runtime runs it, built from its calls (a host's support code made them:
 // `SupportCall`, `createRuntime`'s `calls`, built by `../runner/supportCode.ts`). Anywhere.
 import type { SupportCodeLibrary } from "@cucumber/core";
-import type {
-  Hook,
-  Pickle,
-  PickleTable,
-  SourceReference,
-} from "@cucumber/messages";
+import type { Pickle, PickleTable, SourceReference } from "@cucumber/messages";
 import type { Node } from "@cucumber/tag-expressions";
 import type { RecordAttachment } from "./attachments.ts";
 import type { ConventionRules, RunHookTarget, Settings } from "./convention.ts";
@@ -126,18 +121,6 @@ export interface Definition {
   DataTable?: TableClass;
   /** A BeforeAll or AfterAll hook's target (`RunHookArguments["on"]`). */
   on?: RunHookTarget;
-}
-
-/**
- * A BeforeAll or AfterAll hook as `Runtime["beforeAll"]`'s and `["afterAll"]`'s predicate and their
- * `aroundRunHook` see it.
- */
-export interface RunHook {
-  kind: "BeforeAll" | "AfterAll";
-  name: string | undefined;
-  on: RunHookTarget;
-  /** Its message: its id and place. */
-  hook: Hook;
 }
 
 /** A `BeforeStep` or `AfterStep` hook (core has none). */

@@ -2,9 +2,10 @@
 // `convention` (`SupportCall["convention"]`, a name: `../conventions/conventions.ts` has each
 // name's rules). How its arguments are read and checked, how its code is called, what its `tags`
 // are written in, and what a run starts with where it's the one `settingsFrom` names (`Settings`:
-// the World, the context, the default timeouts, an undefined step's snippet). The runner asks a
-// definition's rules and names no convention itself. A host changes a convention's rules, or adds a convention of its
-// own, by its name (`createRuntime`'s `conventions`: `Conventions`). Anywhere.
+// the World, the context, the default timeouts, an undefined step's snippet, a coordinator). The runner asks a
+// definition's rules and names no convention itself. A host changes one of the runtime's two by its
+// name (`createRuntime`'s `conventionOverrides`: `ConventionOverridesByName`), or adds conventions of
+// its own, each complete (`conventions`: `Conventions`). Anywhere.
 import type { GeneratedExpression } from "@cucumber/cucumber-expressions";
 import type {
   PickleDocString,
@@ -107,23 +108,26 @@ export interface ConventionRules {
      * build, at its call).
      */
     parameterType(method: string, args: unknown[]): ParameterTypeArguments;
-    /** `makeWorld`, `setWorldConstructor`: the World's maker. */
-    makeWorld(method: string, args: unknown[]): { makeWorld: WorldFactory };
+    /**
+     * `makeWorld`, `setWorldConstructor`: the World's maker. A settings reader returns what its
+     * call sets, `{}` nothing (a call ignored: the run's setting stays what it was).
+     */
+    makeWorld(method: string, args: unknown[]): { makeWorld?: WorldFactory };
     /** `makeContext`: the run's context's maker. */
     makeContext(
       method: string,
       args: unknown[],
-    ): { makeContext: ContextFactory };
+    ): { makeContext?: ContextFactory };
     /** `setDefaultTimeout`: the default timeouts, as the runner reads one (negative, none). */
     defaultTimeouts(
       method: string,
       args: unknown[],
-    ): { defaultTimeouts: DefaultTimeouts };
+    ): { defaultTimeouts?: DefaultTimeouts };
     /** `setParallelCanAssign`: the function, kept for a host's scheduler. */
     parallelCanAssign(
       method: string,
       args: unknown[],
-    ): { parallelCanAssign: ParallelCanAssign };
+    ): { parallelCanAssign?: ParallelCanAssign };
   };
   /** Whether `setDefinitionFunctionWrapper`'s wrapper wraps its definitions' code. */
   wrapped: boolean;
@@ -151,7 +155,7 @@ export interface ConventionRules {
   /** Whether its code may take cucumber's callback (one more argument than it's given). */
   callback: boolean;
   /** What a run starts with, where `RuntimeEnvironment["settingsFrom"]` names this convention. */
-  settings: Settings;
+  settings: ConventionSettings;
 }
 
 /** An undefined step's snippet: a call of `functionName` for `expression`. */
@@ -164,8 +168,9 @@ export type MakeSnippet = (
 /**
  * What a run starts with: the settings of the convention `RuntimeEnvironment["settingsFrom"]`
  * names. A settings call replaces one (`SupportCode["settings"]`: the last call's, whatever its
- * convention); `makeSnippet` none. A missing one: the World and the context `undefined`, no default
- * timeout, every scenario assignable; a missing `makeSnippet` is the runtime's error as it's made.
+ * convention); `makeSnippet` and `coordinator` none. A convention has each but the World's and the
+ * context's makers (`ConventionSettings`); a missing one of those, the World or the context
+ * `undefined` (no code run to make it).
  */
 export interface Settings {
   makeWorld?: WorldFactory;
@@ -175,28 +180,62 @@ export interface Settings {
   parallelCanAssign?: ParallelCanAssign;
   makeSnippet?: MakeSnippet;
   /**
-   * Whether a run has a coordinator: `false`, a BeforeAll or AfterAll hook `on: "COORDINATOR"` is
-   * refused at its call, whatever its convention. Missing: taken (`Runtime["beforeAll"]`'s
-   * predicate picks which hooks a run runs).
+   * Whether a run has a coordinator: `true`, a BeforeAll or AfterAll hook `on: "COORDINATOR"` is
+   * taken (`Runtime["beforeAll"]`'s predicate picks which hooks a run runs); `false`, it's refused
+   * at its call, whatever its convention.
    */
   coordinator?: boolean;
 }
 
 /**
+ * A convention's settings (`ConventionRules["settings"]`): every one but the World's and the
+ * context's makers, whose absence is none. A host's change of them (`ConventionOverrides`) gives
+ * any.
+ */
+export type ConventionSettings = Settings &
+  Required<
+    Pick<
+      Settings,
+      "defaultTimeouts" | "parallelCanAssign" | "makeSnippet" | "coordinator"
+    >
+  >;
+
+/**
+ * A host's readers (`ConventionOverrides["parseArguments"]`): each a convention's reader
+ * (`ConventionRules["parseArguments"]`) given `parse` too, the convention's own reader of the call,
+ * which checks it and returns what it says. A reader that refuses the call needn't call it; one
+ * that acts on what the call says does.
+ */
+export type ParseOverrides = {
+  [Reader in keyof ConventionRules["parseArguments"]]?: (
+    method: string,
+    args: unknown[],
+    parse: () => ReturnType<ConventionRules["parseArguments"][Reader]>,
+  ) => ReturnType<ConventionRules["parseArguments"][Reader]>;
+};
+
+/**
  * A host's change of a convention's rules: the members it gives, the rest the convention's own
- * (`parseArguments` and `settings` key by key).
+ * (`parseArguments` and `settings` key by key; a member given `undefined` is the convention's own
+ * too).
  */
 export type ConventionOverrides = Partial<
   Omit<ConventionRules, "parseArguments" | "settings">
 > & {
-  parseArguments?: Partial<ConventionRules["parseArguments"]>;
+  parseArguments?: ParseOverrides;
   settings?: Settings;
 };
 
 /**
- * A host's conventions, by name (`createRuntime`'s `conventions`): one of the runtime's own names,
- * its overrides; any other name, a convention of the host's own, every member given (a missing
- * one is the runtime's error).
+ * A host's changes of the runtime's conventions, by name (`createRuntime`'s `conventionOverrides`):
+ * of `"@cucumber/cucumber"`, of `"@lotun/vitest-cucumber"`.
  */
-export type Conventions = Partial<Record<Convention, ConventionOverrides>> &
-  Record<string, ConventionOverrides>;
+export type ConventionOverridesByName = Partial<
+  Record<Convention, ConventionOverrides>
+>;
+
+/**
+ * A host's own conventions, by name (`createRuntime`'s `conventions`): each complete, taken as
+ * given; none of the runtime's names.
+ */
+export type Conventions = Record<string, ConventionRules>;
