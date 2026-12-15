@@ -7,18 +7,16 @@ import type {
   FeatureSuite,
   FeatureTest,
 } from "@lotun/vitest-cucumber/internal/core";
-import { sanitize, storyNameFromExport, toId } from "storybook/internal/csf";
+import { sanitize } from "../storybook.ts";
 import { type Located, locatedErrors } from "../utils/errors.ts";
 import type { FeatureLinks } from "./featureLinks.ts";
-import { featurePlacesOf } from "./featurePlaces.ts";
 import type { FailedPlan, FeaturePlan } from "./featurePlan.ts";
-import { featureModuleOf } from "./featureRuntimeModule.ts";
 import { featureStoriesOf } from "./featureStories.ts";
 import { linkedFeatureOf, type SameLabel } from "./linkedFeature.ts";
 import type { StoriesOf } from "./storiesFile.ts";
 import type { AutoTitleOf } from "./storiesTitle.ts";
 import type { StorybookPlan } from "./storybookPlans.ts";
-import { storybookTags, testTagsOf } from "./storybookTags.ts";
+import { testTagsOf } from "./storybookTags.ts";
 import { sameIdErrorsOf } from "./storyIds.ts";
 
 /** `tree` with each test's tags the ones `tagsOf` gives it. */
@@ -72,9 +70,7 @@ export const storybookPlanFrom = async ({
   previewTags?: readonly string[];
 }): Promise<StorybookPlan | FailedPlan> => {
   const { gherkin, tree } = plan;
-  const places = featurePlacesOf(feature, gherkin.document);
-  // Storybook's built-in tags (`Tag`).
-  const tag = storybookTags;
+  const { places } = links;
   const linked = await linkedFeatureOf({
     featureLine: gherkin.document.feature?.location.line ?? 1,
     places,
@@ -85,7 +81,6 @@ export const storybookPlanFrom = async ({
     sameLabel,
     storiesOf,
     autoTitleOf,
-    idOf: sanitize,
   });
   if ("errors" in linked) {
     // Each error once (a Background's step reaches every scenario: its error would be each
@@ -99,16 +94,13 @@ export const storybookPlanFrom = async ({
   }
   const { code, title, titles, scenarios } = featureStoriesOf({
     feature,
-    document: gherkin.document,
     pickles: gherkin.pickles,
     tree,
     storiesFile: linked.storiesFile,
     storiesTitle: linked.title,
     stories: linked.stories,
     links: linked.links,
-    featureModule: featureModuleOf(feature),
-    idOf: sanitize,
-    tag,
+    label,
   });
   // Two of its stories with one id: stopped, each named (its module isn't used).
   const sameIds = sameIdErrorsOf({
@@ -116,7 +108,6 @@ export const storybookPlanFrom = async ({
     document: gherkin.document,
     metaId: sanitize(title),
     stories: scenarios,
-    ids: { toId, storyNameFromExport },
   });
   if (sameIds.length > 0) {
     return {
@@ -131,15 +122,24 @@ export const storybookPlanFrom = async ({
   const storyTags = new Map(
     scenarios.map(({ line, storyTags: tags }) => [
       line,
-      testTagsOf([...previewTags, ...linked.stories.metaTags, ...tags], tag),
+      testTagsOf([...previewTags, ...linked.stories.metaTags, ...tags]),
     ]),
   );
   return {
     ...plan,
     tree: withTestTags(
       tree,
-      (test) => storyTags.get(test.line) ?? testTagsOf(test.tags, tag),
+      (test) => storyTags.get(test.line) ?? testTagsOf(test.tags),
     ),
-    stories: { code, title, titles },
+    stories: {
+      code,
+      title,
+      titles,
+      // As Storybook's preview makes a meta's id (`normalizeComponentAnnotations`).
+      storiesFileId: sanitize(linked.stories.id ?? linked.title),
+      exports: new Map(
+        scenarios.map((scenario) => [scenario.line, scenario.export]),
+      ),
+    },
   };
 };

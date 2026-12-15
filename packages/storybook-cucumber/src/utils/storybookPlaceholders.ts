@@ -21,9 +21,9 @@ import {
 
 /** The placeholders, by what each names: a story, a story the steps mount, the stories file. */
 export const storybookPlaceholders = {
-  /** A story of the stories file (an export name, or `default`: the meta): Storybook renders it before the steps. */
+  /** A story of the stories file (an export name): Storybook renders it before the steps. */
   story: "storybook:story",
-  /** A story of the stories file (an export name, or `default`: the meta): the steps mount it. */
+  /** A story of the stories file (an export name): the steps mount it. */
   storyUnmounted: "storybook:storyUnmounted",
   /** The feature's stories file (a path: from the project's root, or the feature's folder with `./`). */
   storiesFile: "storybook:storiesFile",

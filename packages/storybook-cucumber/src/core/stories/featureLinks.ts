@@ -1,12 +1,11 @@
 // Storybook: which story each scenario of a feature file runs on, from its Storybook steps
 // (`./storybookSteps.ts`; `notes/packages.md`, "Scenarios as tests of stories"). Nothing is taken
-// for granted (no stories file found next to the feature, no story meaning the meta). Each scenario (or Outline row: a pickle, its Backgrounds' steps included)
+// for granted (no stories file found next to the feature, no default story). Each scenario (or Outline row: a pickle, its Backgrounds' steps included)
 // names its stories file and its story, once each. A feature file has one stories file step, so
 // it's written in its Background (it reaches each scenario), naming its stories file from the
 // project's root, or from the feature file's folder with `./` or `../`: a feature runs on one (its
 // module, which Storybook indexes and tests, has one meta: the stories file's). The story is one of
-// the stories file's, or `default` (no story can be named so), its meta (its component, args,
-// decorators), mounted or not; scenarios may name others. A scenario without steps of its own gets
+// the stories file's exports, mounted or not; scenarios may name others. A scenario without steps of its own gets
 // no Background steps, so it names neither: an error.
 // What can be checked from the feature file and the file system is checked here (the export, against
 // the stories file's stories: `./linkedFeature.ts`).
@@ -27,16 +26,13 @@ export interface ScenarioLink {
   name: string;
   /** Its tags as written, read (`readTagsOf`): a removal `!<name>`. */
   tags: string[];
-  /** The story's export, or none: the meta (the story `default`). */
-  exportName?: string;
+  /** The story's export. */
+  exportName: string;
   /** Whether the scenario mounts the story itself. */
   unmounted: boolean;
   /** The story step's line (the error messages'). */
   storyLine: number;
 }
-
-/** The story a Storybook step names for the meta (its export: no story can be named so). */
-const metaStory = "default";
 
 /** Each step's line in `document`, by its id (Backgrounds', scenarios', rules'). */
 const stepLines = (document: GherkinDocument) => {
@@ -64,7 +60,8 @@ const stepLines = (document: GherkinDocument) => {
  * `pickles`) that run on a story, by `steps`, and the errors in their links, each at its place in
  * the feature (`./featurePlaces.ts`), a step's matching definitions at theirs: its stories file
  * (one that exists; `named`, the one it names, whether it exists or not: what a watcher's event on
- * it concerns), the line naming it, each scenario's story.
+ * it concerns), the line naming it, each scenario's story; and the feature's `places`, which the
+ * rest of its plan names its errors by.
  */
 export const featureLinksOf = ({
   feature,
@@ -184,7 +181,7 @@ export const featureLinksOf = ({
         : noFile
           ? `${scenario} names no stories file, move the stories file step to the feature's Background`
           : story
-            ? `${scenario} names no story, add a story step (a story of the stories file, or "${metaStory}" for its meta)`
+            ? `${scenario} names no story, add a story step (a story of the stories file)`
             : undefined;
     if (message !== undefined && (noFile || story)) {
       errors.push({ message, at: positionOf(line) });
@@ -216,6 +213,7 @@ export const featureLinksOf = ({
       storiesLine: undefined,
       links: [],
       errors,
+      places,
     };
   }
   const exists = existsSync(named.file);
@@ -234,10 +232,7 @@ export const featureLinksOf = ({
         tags: readTagsOf(document, pickle),
         unmounted: storyStep.unmounted,
         storyLine: storyStep.line,
-        ...(storyStep.exportName !== undefined &&
-          storyStep.exportName !== metaStory && {
-            exportName: storyStep.exportName,
-          }),
+        exportName: storyStep.exportName,
       }))
     : [];
   return {
@@ -246,6 +241,7 @@ export const featureLinksOf = ({
     storiesLine: named.line,
     links,
     errors,
+    places,
   };
 };
 
@@ -267,9 +263,7 @@ const storiesFileOf = ({
   featureLine: number;
   storiesSteps: ReadonlyMap<number, ReadonlySet<string>>;
   places: FeaturePlaces;
-}):
-  | { file: string; written: string; line: number; relative: boolean }
-  | { error: Located } => {
+}): { file: string; written: string; line: number } | { error: Located } => {
   if (storiesSteps.size === 0) {
     return {
       error: {
@@ -308,7 +302,7 @@ const storiesFileOf = ({
   }
   const relative = written.startsWith("./") || written.startsWith("../");
   const file = path.resolve(relative ? path.dirname(feature) : root, written);
-  return { file, written, line, relative };
+  return { file, written, line };
 };
 
 /** A feature file linked by the Storybook steps (`featureLinksOf`'s): its stories file, each scenario's story, its links' errors. */

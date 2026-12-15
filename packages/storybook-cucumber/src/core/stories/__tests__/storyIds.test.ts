@@ -1,4 +1,3 @@
-import { storyNameFromExport, toId } from "storybook/internal/csf";
 import { expect, test } from "vitest";
 import { planOf } from "../../../__tests__/planOf.ts";
 import { featurePlacesOf } from "../featurePlaces.ts";
@@ -27,7 +26,6 @@ const errorsOf = (source: string, names?: string[]) => {
         name: shown,
       };
     }),
-    ids: { toId, storyNameFromExport },
   }).map(asLines("/p"));
 };
 

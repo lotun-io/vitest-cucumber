@@ -3,8 +3,10 @@
 //
 // - A feature file (one of Storybook's `stories`) is its stories module
 //   (`../stories/featureStories.ts`: its stories file's meta, a story per scenario), the same as
-//   story tests'; the feature module it imports gives its feature to the preview's runtime
-//   (`../stories/featureRuntimeModule.ts`'s `previewFeatureModule`).
+//   story tests', but for its import of the feature: the feature itself, given to the preview's
+//   runtime (`../stories/featureRuntimeModule.ts`' `inPreview`), so a feature file is one module
+//   and a save one hot update (two, the stories module's and a module of the feature's, rendered
+//   an open story twice, the second render clearing it under the first play's steps).
 // - The support module, the placeholder's import (`./supportModule.ts`): the support files and the
 //   run.
 // - The features map, the placeholder's import (`./featuresModule.ts`): each stories file's
@@ -20,7 +22,8 @@
 //   addon's folders served.
 // - In `storybook dev`, the page's support code calls located by the dev server
 //   (`./pageAnswers.ts`, the page's `../../worker/preview/devServer.ts`), and its watcher's events
-//   followed (`./devWatch.ts`).
+//   followed (`./devWatch.ts`), each feature's module as last served recorded for it
+//   (`./madeStories.ts`).
 // Main only.
 import {
   browserDependencies,
@@ -33,25 +36,16 @@ import type { Plugin } from "vite";
 import { packageName } from "../../utils/packageName.ts";
 import { slash } from "../../utils/slash.ts";
 import { type PresetOptions, projectOf } from "../project.ts";
-import {
-  featureFileOfModule,
-  featureModuleIdOf,
-  isFeatureModule,
-  previewFeatureModule,
-} from "../stories/featureRuntimeModule.ts";
+import { inPreview } from "../stories/featureRuntimeModule.ts";
+import type { StorybookPlan } from "../stories/storybookPlans.ts";
 import { ownRoot } from "../utils/ownModule.ts";
 import { type IndexGenerator, watchDevServer } from "./devWatch.ts";
-import {
-  featuresMapId,
-  isFeaturesMap,
-  mayBeFeaturesMap,
-} from "./featuresModule.ts";
+import { featuresMapId, featuresMapPlaceholder } from "./featuresModule.ts";
 import { answerPage } from "./pageAnswers.ts";
 import { rootedGlob } from "./rootedGlob.ts";
 import {
-  isPreviewSupport,
-  mayBePreviewSupport,
   previewSupportId,
+  previewSupportPlaceholder,
   supportModuleCode,
 } from "./supportModule.ts";
 
@@ -76,7 +70,14 @@ const docsBlocks = "@storybook/addon-docs/blocks";
 /** The preview's Vite plugin, for the Storybook project of `options`. */
 export const previewPlugin = (options: PresetOptions): Plugin => {
   const project = projectOf(options);
-  const { root, configuration, plans, storybookPlans, featuresMap } = project;
+  const {
+    root,
+    configuration,
+    plans,
+    storybookPlans,
+    featuresMap,
+    madeStories,
+  } = project;
   const { dryRun, strict, worldParameters } = configuration;
   const runOptions = { dryRun, strict, worldParameters };
   /** Whether Vite builds (`storybook build`), not serves (`storybook dev`). */
@@ -86,6 +87,14 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
    * file), none in a static build (it's published: no path of the machine that built it).
    */
   const cwd = () => (building ? "." : root);
+  /** Feature plan `plan`'s stories module as the page is served it, the feature written in. */
+  const servedOf = (plan: StorybookPlan) =>
+    inPreview(plan.stories.code, {
+      cwd: cwd(),
+      uri: plan.uri,
+      gherkin: plan.gherkin,
+      options: runOptions,
+    });
   /** Storybook's index generator (its `storyIndexGenerator` preset: internal). */
   const indexGenerator = () =>
     options.presets.apply<IndexGenerator | undefined>("storyIndexGenerator");
@@ -128,46 +137,24 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
         server,
         project,
         indexGenerator,
+        servedOf,
       });
     },
+    // A placeholder's import (`./placeholder.ts`): its module's id.
     async resolveId(source, importer) {
-      const featureModule = featureModuleIdOf(source);
-      if (featureModule) {
-        return featureModule;
+      const placeholder = [
+        featuresMapPlaceholder,
+        previewSupportPlaceholder,
+      ].find(({ mayBe }) => mayBe(source));
+      if (!placeholder) {
+        return undefined;
       }
-      if (mayBeFeaturesMap(source)) {
-        const resolved = await this.resolve(source, importer, {
-          skipSelf: true,
-        });
-        if (resolved && isFeaturesMap(resolved.id)) {
-          return featuresMapId;
-        }
-      }
-      if (mayBePreviewSupport(source)) {
-        const resolved = await this.resolve(source, importer, {
-          skipSelf: true,
-        });
-        if (resolved && isPreviewSupport(resolved.id)) {
-          return previewSupportId;
-        }
-      }
-      return undefined;
+      const resolved = await this.resolve(source, importer, { skipSelf: true });
+      return resolved && placeholder.is(resolved.id)
+        ? placeholder.id
+        : undefined;
     },
     async load(id) {
-      if (isFeatureModule(id)) {
-        const plan = await storybookPlans.storybookPlanOf(
-          featureFileOfModule(id),
-        );
-        if ("error" in plan) {
-          throw plan.error;
-        }
-        return previewFeatureModule({
-          cwd: cwd(),
-          uri: plan.uri,
-          gherkin: plan.gherkin,
-          options: runOptions,
-        });
-      }
       if (id === featuresMapId) {
         // A static build bakes the map as Vite loads it, from the features linked so far, and
         // only Storybook's index links them all (made next to Vite's build, not before it): the
@@ -187,16 +174,19 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
       }
       return undefined;
     },
-    // A feature file: its stories module.
+    // A feature file: its stories module, recorded as served (`./madeStories.ts`).
     async transform(content, id) {
       if (id.startsWith("\0") || !isFeatureFile(id)) {
         return undefined;
       }
       const plan = await storybookPlans.storybookPlanOf(id, content);
       if ("error" in plan) {
+        madeStories.served(id, undefined);
         throw plan.error;
       }
-      return { code: plan.stories.code, map: { mappings: "" } };
+      const code = servedOf(plan);
+      madeStories.served(id, code);
+      return { code, map: { mappings: "" } };
     },
   };
 };

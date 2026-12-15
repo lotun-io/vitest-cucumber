@@ -1,7 +1,7 @@
 // The runtime in Storybook's own preview (`storybook dev`, a static build), one per page (the
 // page's on the support module the preset serves; `previewRuntime` on any support code): the
 // support code loaded and the BeforeAll hooks run once, at the project's `beforeAll`
-// (`./annotation.ts`) or the first story that plays, whichever comes first, their error each
+// (`./index.ts`) or the first story that plays, whichever comes first, their error each
 // story's (a story's play runs them again: their run kept); the AfterAll hooks once after them (at
 // the `beforeAll`'s cleanup: a later story runs BeforeAll again). Each scenario's run aborted by
 // its story's `abortSignal` (the story torn down, remounted, or hot updated while it plays): the

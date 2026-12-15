@@ -41,7 +41,14 @@ const linksOf = (uri: string, lines: string[]) => {
   if (!gherkin) {
     throw new Error("no Gherkin");
   }
-  const links = featureLinksOf({ feature, uri, root, steps, ...gherkin });
+  // Its places aside (the feature's: `featurePlaces.test.ts`).
+  const { places: _places, ...links } = featureLinksOf({
+    feature,
+    uri,
+    root,
+    steps,
+    ...gherkin,
+  });
   // Its errors' places as lines (`./located.ts`).
   return { ...links, errors: links.errors.map(asLines(root)) };
 };
@@ -136,7 +143,7 @@ describe("a feature's scenarios, linked to stories", () => {
     expect(input.storiesFile).toBe(path.join(root, "src/Input.stories.ts"));
   });
 
-  test("the story `default`: the meta, mounted or not (an Outline's rows on stories and on the meta)", () => {
+  test("a story, mounted or not (an Outline's rows on two stories)", () => {
     const { links, errors } = linksOf("src/Button.feature", [
       "Feature: Button",
       "  Background:",
@@ -144,11 +151,11 @@ describe("a feature's scenarios, linked to stories", () => {
       "  Scenario Outline: Sizes",
       '    Given the "<story>" story',
       "    Examples:",
-      "      | story   |",
-      "      | Small   |",
-      "      | default |",
+      "      | story |",
+      "      | Small |",
+      "      | Large |",
       "  Scenario: Mounting",
-      '    Given the unmounted "default" story',
+      '    Given the unmounted "Small" story',
     ]);
     expect(errors).toEqual([]);
     const link = { tags: [] };
@@ -161,8 +168,22 @@ describe("a feature's scenarios, linked to stories", () => {
         exportName: "Small",
         storyLine: 5,
       },
-      { ...link, line: 9, name: "Sizes", unmounted: false, storyLine: 5 },
-      { ...link, line: 10, name: "Mounting", unmounted: true, storyLine: 11 },
+      {
+        ...link,
+        line: 9,
+        name: "Sizes",
+        unmounted: false,
+        exportName: "Large",
+        storyLine: 5,
+      },
+      {
+        ...link,
+        line: 10,
+        name: "Mounting",
+        unmounted: true,
+        exportName: "Small",
+        storyLine: 11,
+      },
     ]);
   });
 
@@ -181,7 +202,7 @@ describe("a feature's scenarios, linked to stories", () => {
       errors: [
         {
           message:
-            'the scenario "A" names no story, add a story step (a story of the stories file, or "default" for its meta)',
+            'the scenario "A" names no story, add a story step (a story of the stories file)',
           at: ["src/Button.feature:2"],
         },
         {
@@ -235,7 +256,7 @@ describe("a feature's scenarios, linked to stories", () => {
       },
       {
         message:
-          'the scenario "No story" names no story, add a story step (a story of the stories file, or "default" for its meta)',
+          'the scenario "No story" names no story, add a story step (a story of the stories file)',
         at: ["src/Button.feature:4"],
       },
       {

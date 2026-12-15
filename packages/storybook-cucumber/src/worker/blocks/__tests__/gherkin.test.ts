@@ -20,7 +20,7 @@ class Token {
 }
 
 const feature: FeatureSource = {
-  fileName: "./src/Cart.feature",
+  uri: "src/Cart.feature",
   source: "\n@ui\nFeature: Cart\n  Scenario: Empty\n",
   spans: [
     [1, 3, "type.tag"],

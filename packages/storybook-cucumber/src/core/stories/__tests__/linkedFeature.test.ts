@@ -1,12 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { sanitize } from "storybook/internal/csf";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { planOf } from "../../../__tests__/planOf.ts";
 import { featureLinksOf } from "../featureLinks.ts";
 import { featurePlacesOf } from "../featurePlaces.ts";
 import { linkedFeatureOf, type SameLabel } from "../linkedFeature.ts";
+import { readStoriesFile } from "../storiesFile.ts";
 import { storybookStepsOfFiles } from "../supportSteps.ts";
 import { asLines } from "./located.ts";
 
@@ -87,7 +87,7 @@ const linkedOf = async (
     label: "Its label",
     sameLabel: sameLabel.map((other) => ({ ...other, column: 1 })),
     autoTitleOf: () => Promise.resolve(autoTitle),
-    idOf: sanitize,
+    storiesOf: async (file) => (await readStoriesFile(file)).stories,
   });
   // Its errors' places as lines (`./located.ts`).
   return "errors" in linked
@@ -385,7 +385,7 @@ describe("a feature file, linked to its stories file", () => {
         "Feature: Folder",
         "  Scenario: A",
         '    Given the stories of "src"',
-        '    And the "default" story',
+        '    And the "Primary" story',
       ]),
     );
     expect(folder).toHaveLength(1);

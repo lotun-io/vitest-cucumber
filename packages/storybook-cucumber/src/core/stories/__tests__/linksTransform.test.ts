@@ -65,20 +65,34 @@ test("no transform: a feature without Storybook steps is an error", () => {
   );
 });
 
-test("the default links: a feature naming no stories file and no story runs on the stories file's meta, each scenario at its own line", () => {
-  setLinksTransform(defaultLinks("src/Empty.stories.ts"));
+test("the default links: a feature naming no stories file and no story runs on the given story, each scenario at its own line", () => {
+  setLinksTransform(defaultLinks("src/Empty.stories.ts", "Basic"));
   const { errors, storiesFile, storiesLine, links } = linksOf(unlinked);
   expect(errors).toEqual([]);
   expect(storiesFile).toBe(path.join(root, "src/Empty.stories.ts"));
   expect(storiesLine).toBe(1);
   expect(links).toEqual([
-    { line: 2, name: "A", tags: [], unmounted: false, storyLine: 2 },
-    { line: 8, name: "B 1", tags: [], unmounted: false, storyLine: 8 },
+    {
+      line: 2,
+      name: "A",
+      tags: [],
+      unmounted: false,
+      storyLine: 2,
+      exportName: "Basic",
+    },
+    {
+      line: 8,
+      name: "B 1",
+      tags: [],
+      unmounted: false,
+      storyLine: 8,
+      exportName: "Basic",
+    },
   ]);
 });
 
 test("the default links leave a feature that names either as written: its own links, its errors", () => {
-  setLinksTransform(defaultLinks("src/Empty.stories.ts"));
+  setLinksTransform(defaultLinks("src/Empty.stories.ts", "Basic"));
   const own = linksOf([
     "Feature: F",
     "  Background:",
@@ -97,6 +111,6 @@ test("the default links leave a feature that names either as written: its own li
     "    Given a step",
   ]);
   expect(partial.errors.map(({ message }) => message)).toEqual([
-    'the scenario "A" names no story, add a story step (a story of the stories file, or "default" for its meta)',
+    'the scenario "A" names no story, add a story step (a story of the stories file)',
   ]);
 });

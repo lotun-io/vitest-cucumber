@@ -1,18 +1,13 @@
 import { expect, test, vi } from "vitest";
 import type { FeatureSource } from "../../../utils/featureSource.ts";
 import { ownModule } from "../../utils/ownModule.ts";
-import {
-  createFeaturesMap,
-  featuresModuleCode,
-  isFeaturesMap,
-  mayBeFeaturesMap,
-} from "../featuresModule.ts";
+import { createFeaturesMap, featuresModuleCode } from "../featuresModule.ts";
 
 test("the map's code: the store filled with each stories file's features (their text written in: no import of a feature), the store's `features` and `onFeaturesChange` exported, and its own hot update accepted", () => {
   const features: Record<string, FeatureSource[]> = {
-    "./src/Header.stories.ts": [
+    header: [
       {
-        fileName: "./src/Header.feature",
+        uri: "src/Header.feature",
         source: 'Feature: Header\n  Scenario: "it\'s" `quoted`\n',
         spans: [[0, 8, "keyword"]],
       },
@@ -38,21 +33,11 @@ test("the map's code: the store filled with each stories file's features (their 
   expect(filled).toEqual([features]);
 });
 
-test("the placeholder: its path as Vite writes it (any query), and the imports that may be it", () => {
-  const placeholder = ownModule("worker/preview/featuresMap");
-  expect(isFeaturesMap(placeholder.replaceAll("\\", "/"))).toBe(true);
-  expect(isFeaturesMap(`${placeholder}?v=1`)).toBe(true);
-  expect(isFeaturesMap(ownModule("worker/preview/features"))).toBe(false);
-  expect(mayBeFeaturesMap("./featuresMap.mjs")).toBe(true);
-  expect(mayBeFeaturesMap("./featuresMap.ts")).toBe(true);
-  expect(mayBeFeaturesMap("./features.ts")).toBe(false);
-});
-
 test("a project's features map: made at each ask; made again, whether it's another than the one last made (never made: no)", async () => {
   const linked = {
-    "./src/Header.stories.ts": [
+    header: [
       {
-        fileName: "./src/Header.feature",
+        uri: "src/Header.feature",
         source: "Feature: Header\n",
         spans: [],
       },
@@ -80,9 +65,9 @@ test("a project's features map: made at each ask; made again, whether it's anoth
 
 test("a page's first load and a links' change at once: made one after the other, so the change compares with what the load served (a reload if it's another)", async () => {
   const linked = {
-    "./src/Header.stories.ts": [
+    header: [
       {
-        fileName: "./src/Header.feature",
+        uri: "src/Header.feature",
         source: "Feature: Header\n",
         spans: [],
       },

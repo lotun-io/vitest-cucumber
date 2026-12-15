@@ -2,18 +2,18 @@
 // `storybook/internal/csf-tools`: CSF 3 and CSF factories, a factory story's own tests,
 // `Story.test(…)`, left out: a scenario runs on a story), kept by the file's text in the
 // caller's cache (`storiesByText`: a project's plans keep one, `./storybookPlans.ts`; its
-// features, often several, each ask for them, and `loadCsf` parses it with Babel).
+// features, often several, each ask for them, and `loadCsf` parses it).
 import { fileCache } from "@lotun/vitest-cucumber/internal/core";
 import { readFile } from "node:fs/promises";
-import { loadCsf } from "storybook/internal/csf-tools";
-import { Tag } from "storybook/preview-api";
+import { loadCsf, Tag } from "../storybook.ts";
 
 /**
- * A stories file's stories, as Storybook reads them: their exports, the meta's literal title (none: Storybook's automatic one) and tags, each story's own tags.
+ * A stories file's stories, as Storybook reads them: their exports, the meta's literal title (none: Storybook's automatic one), its literal `id` (none: its title's) and tags, each story's own tags.
  */
 export interface StoriesOf {
   exports: string[];
   title?: string;
+  id?: string;
   metaTags: string[];
   tags: Record<string, string[]>;
 }
@@ -33,23 +33,15 @@ export const readStoriesFile = async (
   cache?: ReturnType<typeof storiesByText>,
 ) => {
   const content = await readFile(file, "utf8");
-  const read = () => storiesOfCsf(content, file, Tag.PLAY_FN);
+  const read = () => storiesOfCsf(content, file);
   return {
     content,
     stories: cache ? cache(file, content, read) : read(),
   };
 };
 
-/** Stories file `file`'s stories, read. */
-export const storiesOfFile = async (file: string): Promise<StoriesOf> =>
-  (await readStoriesFile(file)).stories;
-
 /** The stories of stories file `file` (its `content`), read by Storybook's parser. */
-const storiesOfCsf = (
-  content: string,
-  file: string,
-  playTag: string,
-): StoriesOf => {
+const storiesOfCsf = (content: string, file: string): StoriesOf => {
   const csf = loadCsf(content, {
     fileName: file,
     makeTitle: (title?: string) => title ?? untitled,
@@ -63,13 +55,14 @@ const storiesOfCsf = (
     exports: inputs.map(({ exportName }) => exportName),
     ...(csf.meta?.title !== undefined &&
       csf.meta.title !== untitled && { title: csf.meta.title }),
+    ...(csf.meta?.id !== undefined && { id: csf.meta.id }),
     metaTags,
-    // An entry's tags: the meta's, the story's own, then `play-fn` (`playTag`: Storybook's
-    // `Tag.PLAY_FN`) if it has a `play`.
+    // An entry's tags: the meta's, the story's own, then `play-fn` (Storybook's `Tag.PLAY_FN`) if
+    // it has a `play`.
     tags: Object.fromEntries(
       inputs.map(({ exportName, tags = [] }) => [
         exportName,
-        tags.slice(metaTags.length).filter((tag) => tag !== playTag),
+        tags.slice(metaTags.length).filter((tag) => tag !== Tag.PLAY_FN),
       ]),
     ),
   };

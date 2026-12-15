@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { features, fillFeatures, onFeaturesChange } from "../linkedFeatures.ts";
 
 const feature = (name: string, text = name) => ({
-  fileName: `./${name}.feature`,
+  uri: `${name}.feature`,
   source: `Feature: ${text}\n`,
   spans: [],
 });
@@ -13,15 +13,15 @@ beforeEach(() => {
 
 test("filled: the map; filled again: the same object, its stories files added, changed and gone", () => {
   const a = [feature("a")];
-  fillFeatures({ "./a.stories.ts": a, "./b.stories.ts": [feature("b")] });
+  fillFeatures({ a: a, b: [feature("b")] });
   expect(features).toEqual({
-    "./a.stories.ts": [feature("a")],
-    "./b.stories.ts": [feature("b")],
+    a: [feature("a")],
+    b: [feature("b")],
   });
   // A stories file's list: the one it was filled with, until it's filled again.
-  expect(features["./a.stories.ts"]).toBe(a);
-  fillFeatures({ "./a.stories.ts": [feature("c")] });
-  expect(features).toEqual({ "./a.stories.ts": [feature("c")] });
+  expect(features["a"]).toBe(a);
+  fillFeatures({ a: [feature("c")] });
+  expect(features).toEqual({ a: [feature("c")] });
 });
 
 test("the listeners: told each time the map is filled, until stopped", () => {
@@ -29,11 +29,11 @@ test("the listeners: told each time the map is filled, until stopped", () => {
   const second = vi.fn();
   const stopFirst = onFeaturesChange(first);
   onFeaturesChange(second);
-  fillFeatures({ "./a.stories.ts": [feature("a")] });
+  fillFeatures({ a: [feature("a")] });
   expect(first).toHaveBeenCalledTimes(1);
   expect(second).toHaveBeenCalledTimes(1);
   stopFirst();
-  fillFeatures({ "./a.stories.ts": [feature("a", "edited")] });
+  fillFeatures({ a: [feature("a", "edited")] });
   expect(first).toHaveBeenCalledTimes(1);
   expect(second).toHaveBeenCalledTimes(2);
 });

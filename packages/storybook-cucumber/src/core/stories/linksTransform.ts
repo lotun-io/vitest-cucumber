@@ -16,7 +16,7 @@ export interface ReadScenario {
   ambiguous: boolean;
   /** Its stories file steps: the file each names, as written, and the step's line. */
   storiesFiles: { file: string; line: number }[];
-  /** Its story steps: the export each names (`default` the meta), and the step's line. */
+  /** Its story steps: the export each names, and the step's line. */
   stories: { exportName: string; unmounted: boolean; line: number }[];
 }
 
@@ -46,10 +46,10 @@ export const transformLinks: LinksTransform = (scenarios, feature) =>
 
 /**
  * A transform linking a feature that names no stories file and no story to `storiesFile` (from
- * the project's root), each scenario to its meta; a feature naming either, as written.
+ * the project's root), each scenario to its story `story`; a feature naming either, as written.
  */
 export const defaultLinks =
-  (storiesFile: string): LinksTransform =>
+  (storiesFile: string, story: string): LinksTransform =>
   (scenarios, { featureLine }) =>
     scenarios.some(
       ({ storiesFiles, stories }) =>
@@ -60,6 +60,6 @@ export const defaultLinks =
           ...scenario,
           storiesFiles: [{ file: storiesFile, line: featureLine }],
           stories: [
-            { exportName: "default", unmounted: false, line: scenario.line },
+            { exportName: story, unmounted: false, line: scenario.line },
           ],
         }));

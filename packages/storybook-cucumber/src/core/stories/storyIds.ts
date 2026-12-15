@@ -4,18 +4,12 @@
 // scenarios with one id (the same name, names differing in case or punctuation only, an Outline's
 // rows its name doesn't tell apart) would be one story. Each is an error naming them and the id (a
 // name to change, not a number added; node and browser mode run them as cucumber does). The ids
-// are made by
-// Storybook's own functions (`storybook/internal/csf`), as Storybook will make them.
+// are made by Storybook's own functions (`storybook/internal/csf`), as Storybook will make them.
 import type { GherkinDocument, Scenario } from "@cucumber/messages";
 import { exampleName } from "@lotun/vitest-cucumber/internal/core";
+import { storyNameFromExport, toId } from "../storybook.ts";
 import type { Located, Place } from "../utils/errors.ts";
 import type { FeaturePlaces } from "./featurePlaces.ts";
-
-/** Storybook's functions making ids (`storybook/internal/csf`'s). */
-interface StorybookIds {
-  toId: (kind: string, name?: string) => string;
-  storyNameFromExport: (key: string) => string;
-}
 
 /** A story of a feature's module: its export, the line it comes from, its name as shown. */
 interface ModuleStory {
@@ -60,19 +54,17 @@ export const sameIdErrorsOf = ({
   document,
   metaId,
   stories,
-  ids,
 }: {
   places: FeaturePlaces;
   document: GherkinDocument;
   metaId: string;
   stories: readonly ModuleStory[];
-  ids: StorybookIds;
 }): Located[] => {
   const kinds = kindsOf(document);
   /** Each id's stories: what each is, where. */
   const byId = new Map<string, Place[]>();
   for (const story of stories) {
-    const id = ids.toId(metaId, ids.storyNameFromExport(story.export));
+    const id = toId(metaId, storyNameFromExport(story.export));
     byId.set(id, [
       ...(byId.get(id) ?? []),
       {

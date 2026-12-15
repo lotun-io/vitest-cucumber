@@ -2,17 +2,30 @@ import { DecodedMap, getOriginalPosition } from "@vitest/utils/source-map";
 import { expect, test } from "vitest";
 import { ownModule } from "../../utils/ownModule.ts";
 import {
-  featureModule,
-  featureModuleOf,
-  isFeatureModule,
-  storyTestsModuleId,
+  featureImport,
+  inPreview,
+  inStoryTests,
 } from "../featureRuntimeModule.ts";
 import {
   failingStoriesModule,
   storiesModule,
 } from "../featureStoriesModule.ts";
 
-test("a stories module in story tests: its stories' code, then the feature's tests as calls, each at its Gherkin line by its map; a broken feature's: the plugin's failing module, then its own story alone, hidden", () => {
+/** A stories module's own code: its import of the feature, then the rest. */
+const storiesCode = [
+  `import __cucumberFeature from "${featureImport}";`,
+  "the code",
+].join("\n");
+
+/** A stories module's runtime in story tests, in place of its import of the feature. */
+const runtime = [
+  'import * as __cucumberTestUtils from "@storybook/addon-vitest/internal/test-utils";',
+  `import { storyTestsModule as __cucumberStoryTestsModule } from ${JSON.stringify(ownModule("worker/vitest/tests"))};`,
+  "const __cucumberFeatureModule = __cucumberStoryTestsModule(__cucumberTestUtils);",
+  "const __cucumberFeature = __cucumberFeatureModule.feature;",
+];
+
+test("a stories module in story tests: its stories' code, its runtime made first, then the feature's tests as calls, each at its Gherkin line by its map; a broken feature's: the plugin's failing module, then its own story alone, hidden", () => {
   const file = "/p/a.feature";
   const feature = {
     cwd: "/p",
@@ -38,28 +51,29 @@ test("a stories module in story tests: its stories' code, then the feature's tes
     },
     feature,
     supportFiles: ["/p/steps.ts"],
-    stories: "the code",
+    stories: storiesCode,
+    exports: new Map([[4, "One"]]),
   });
   expect(code).toBe(
     [
+      ...runtime,
       "the code",
-      `import { storyTests as __cucumberStoryTests } from "virtual:storybook-cucumber-feature?file=/p/a.feature";`,
-      `const { describe, storyTest } = __cucumberStoryTests({ feature: ${JSON.stringify(feature)}, importSupport: async () => { await import("/p/steps.ts"); } });`,
+      `const { describe, storyTest } = __cucumberFeatureModule.storyTests({ feature: ${JSON.stringify(feature)}, importSupport: async () => { await import("/p/steps.ts"); } });`,
       'describe("A", { line: 1, column: 1 }, () => {',
       "",
       "",
-      'storyTest("One", { tags: ["@smoke"] }, { line: 4, column: 3 }); });',
+      'storyTest("One", { tags: ["@smoke"] }, { line: 4, column: 3 }, "One"); });',
       "",
       "",
     ].join("\n"),
   );
   const decoded = new DecodedMap(JSON.parse(map.toString()), file);
-  // The feature's suite (the module's line 4) and its scenario's test (line 7), at their keywords.
-  expect(getOriginalPosition(decoded, { line: 4, column: 0 })).toMatchObject({
+  // The feature's suite (the module's line 7) and its scenario's test (line 10), at their keywords.
+  expect(getOriginalPosition(decoded, { line: 7, column: 0 })).toMatchObject({
     line: 1,
     column: 0,
   });
-  expect(getOriginalPosition(decoded, { line: 7, column: 0 })).toMatchObject({
+  expect(getOriginalPosition(decoded, { line: 10, column: 0 })).toMatchObject({
     line: 4,
     column: 2,
   });
@@ -74,29 +88,23 @@ test("a stories module in story tests: its stories' code, then the feature's tes
   );
 });
 
-test("a feature module: one per feature file, a virtual module, the addon's test utilities its stories module's import of them; its code the same for every feature", () => {
-  const testUtils = "@storybook/addon-vitest/internal/test-utils";
-  const own = featureModuleOf("/p/a.feature");
-  expect(own).toBe("virtual:storybook-cucumber-feature?file=/p/a.feature");
-  expect(storyTestsModuleId(own, "/p/a.feature")).toBe(`\0${own}`);
-  expect(storyTestsModuleId(testUtils, "/p/a.feature")).toBe(`\0${own}`);
-  // The feature module's own import of them: the addon's.
-  expect(storyTestsModuleId(testUtils, `\0${own}`)).toBeUndefined();
-  expect(storyTestsModuleId(testUtils, "/p/Button.stories.ts")).toBeUndefined();
-  expect(isFeatureModule(`\0${own}`)).toBe(true);
-  expect(isFeatureModule("/p/a.feature")).toBe(false);
-  expect(featureModule()).toBe(
+test("a stories module's runtime in story tests: its import of the feature replaced, the addon's test utilities imported as the project resolves them", () => {
+  expect(inStoryTests(storiesCode)).toBe([...runtime, "the code"].join("\n"));
+});
+
+test("a stories module in Storybook's preview: its import of the feature replaced by the feature itself, made as the module loads", () => {
+  const code = [
+    "import * as __cucumberStories from './Login.stories';",
+    `import __cucumberFeature from "${featureImport}";`,
+    "export const LogIn = {};",
+  ].join("\n");
+  const feature = { uri: "a.feature" };
+  expect(inPreview(code, feature)).toBe(
     [
-      "import {",
-      "  testStory as addonTestStory,",
-      "  convertToFilePath as addonConvertToFilePath,",
-      `} from "${testUtils}";`,
-      `import { storyTestsModule } from ${JSON.stringify(ownModule("worker/vitest/tests"))};`,
-      "export const { testStory, storyTests, convertToFilePath, vitest, feature } = storyTestsModule({",
-      "  testStory: addonTestStory,",
-      "  convertToFilePath: addonConvertToFilePath,",
-      "});",
-      "export default feature;",
+      "import * as __cucumberStories from './Login.stories';",
+      `import { previewFeature as __cucumberPreviewFeature } from ${JSON.stringify(ownModule("worker/preview/feature"))};`,
+      `const __cucumberFeature = __cucumberPreviewFeature(${JSON.stringify(feature)});`,
+      "export const LogIn = {};",
     ].join("\n"),
   );
 });

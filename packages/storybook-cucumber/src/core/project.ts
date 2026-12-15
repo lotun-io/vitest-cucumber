@@ -10,15 +10,15 @@ import {
   type CucumberOptions,
 } from "@lotun/vitest-cucumber/internal/core";
 import path from "node:path";
-import type { Options } from "storybook/internal/types";
 import type { FeatureSource } from "../utils/featureSource.ts";
 import { slash } from "../utils/slash.ts";
 import { addonOptionsKey, type AddonOptions } from "./config.ts";
 import { createFeaturesMap } from "./preset/featuresModule.ts";
-import { importPathOf } from "./preset/importPath.ts";
+import { createMadeStories } from "./preset/madeStories.ts";
 import { gherkinSpans } from "./stories/gherkinTokens.ts";
 import { autoTitleOfStorybook } from "./stories/storiesTitle.ts";
 import { createStorybookPlans } from "./stories/storybookPlans.ts";
+import type { Options } from "./storybook.ts";
 
 /** Storybook's options to a preset's functions: its config folder, its presets, the addon entry's options. */
 export type PresetOptions = Pick<Options, "configDir" | "presets"> &
@@ -80,21 +80,27 @@ const createProject = (options: PresetOptions) => {
       linkedFeaturesChanged = listener;
     },
     /**
-     * Each stories file's feature files (`./preset/featuresModule.ts`), by their import paths (as
-     * Storybook's index writes them: a docs page's `parameters.fileName`, `./preset/importPath.ts`):
-     * the feature files asked for so far that name a stories file, but those whose plan fails (a
+     * `storybook dev`: each feature's stories module as last made for the page and for Storybook's
+     * index (`./preset/madeStories.ts`).
+     */
+    madeStories: createMadeStories(),
+    /**
+     * Each stories file's feature files (`./preset/featuresModule.ts`), by the stories file's meta's
+     * id (as Storybook's preview has it: a docs page's `useOf("meta").preparedMeta.id`): the
+     * feature files asked for so far that name a stories file, but those whose plan fails (a
      * broken feature is on no docs page), each file's features in their paths'
-     * order, each with the text it was planned from and its highlights (`./stories/gherkinTokens.ts`).
+     * order, each with its path, the text it was planned from and its highlights
+     * (`./stories/gherkinTokens.ts`).
      */
     featuresMap: createFeaturesMap(async () => {
       const features: Record<string, FeatureSource[]> = {};
-      for (const [feature, storiesFile] of storybookPlans.links
+      for (const [feature] of storybookPlans.links
         .linked()
         .sort(([a], [b]) => a.localeCompare(b))) {
         const plan = await storybookPlans.storybookPlanOf(feature);
         if (!("error" in plan)) {
-          (features[importPathOf(storiesFile)] ??= []).push({
-            fileName: importPathOf(feature),
+          (features[plan.stories.storiesFileId] ??= []).push({
+            uri: plan.uri,
             source: plan.content,
             spans: gherkinSpans(plan.content, plan.gherkin.document),
           });

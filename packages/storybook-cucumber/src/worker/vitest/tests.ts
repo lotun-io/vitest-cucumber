@@ -1,17 +1,17 @@
-// A feature module's exports in story tests: the feature's story tests' calls
+// A stories module's runtime in story tests: the feature's story tests' calls
 // (`./cucumberTests.ts`: how a scenario's story test is collected and run as the feature file's
-// own test, at its Gherkin place), its feature's `playAt` and the rest (`../feature.ts`), on the
+// own test, at its Gherkin place), its feature's `play` and the rest (`../feature.ts`), on the
 // plugin's feature runtime with the story host (`../story.ts`). The file's `beforeAll` sets up the
 // plugin's worker fixture (the support code, BeforeAll and AfterAll), whose runtime runs each
-// scenario (`runScenario`) in the test whose run its play was made for: that test's abort and skip,
-// each step's code a step of the play's story (`../story.ts`), and nothing once the test is over
-// (its abort, as Vitest times it out). Browser-safe.
+// scenario (`runScenario`) in the test whose run its story's context carries: that test's abort and
+// skip, each step's code a step of the playing story (`../story.ts`), and nothing once the test is
+// over (its abort, as Vitest times it out). Browser-safe.
 import {
   featureRuntime,
   type Feature,
 } from "@lotun/vitest-cucumber/internal/worker";
 import * as vitestModule from "vitest";
-import { createFeature, scenarioPlay } from "../feature.ts";
+import { createFeature } from "../feature.ts";
 import {
   cucumberTests,
   locate,
@@ -20,7 +20,7 @@ import {
 } from "./cucumberTests.ts";
 import { storyHost } from "./storyHost.ts";
 
-/** What a feature module's story tests are made from: the addon's (they resolve from the project). */
+/** What a stories module's runtime is made of: the addon's (they resolve from the project). */
 interface StoryTests {
   testStory: TestStory;
   convertToFilePath: unknown;
@@ -30,10 +30,11 @@ interface StoryTests {
 const runtimeOf = featureRuntime(storyHost);
 
 /**
- * A feature module's exports in story tests (`../../core/stories/featureRuntimeModule.ts` writes
- * its call), which its stories module imports: `storyTests` and `feature` for its own code, and for
- * the addon's test code `testStory`, `convertToFilePath` and `vitest`: the addon's `testStory`
- * marking a scenario's test, Vitest's exports with a `test` collecting the scenarios' tests.
+ * A stories module's runtime in story tests, which the module makes as it loads
+ * (`../../core/stories/featureRuntimeModule.ts` writes its call): `storyTests` and `feature` for
+ * its own code, and for the addon's test code `testStory`, `convertToFilePath` and `vitest`: the
+ * addon's `testStory` marking a scenario's test, Vitest's exports with a `test` collecting the
+ * scenarios' tests.
  * `storyTests` takes the feature and its support code to load (as the file runs, the worker
  * fixture: not as it's collected) and gives back the calls the module declares the feature's
  * tests with.
@@ -47,20 +48,13 @@ export const storyTestsModule = ({
    * calls as it loads: before any of its tests runs.
    */
   let runScenario!: ReturnType<typeof runtimeOf>["runScenario"];
-  // A run's play: its scenario in that run's test, its abort and skip the test's, each step's code
-  // a step of the play's story.
-  const tests = cucumberTests(vitestModule.test, testStory, (scenario, test) =>
-    scenarioPlay(
-      scenario,
-      (line, _context, aroundStep) =>
-        runScenario(line, {
-          signal: test.signal,
-          skip: test.skip,
-          aroundStep,
-        }),
-      test.signal,
-    ),
-  );
+  // A run: its scenario in that run's test, its abort and skip the test's, each step's code a step
+  // of the story playing it.
+  const tests = cucumberTests(vitestModule.test, testStory, (test) => ({
+    signal: test.signal,
+    runAt: (line, _context, aroundStep) =>
+      runScenario(line, { signal: test.signal, skip: test.skip, aroundStep }),
+  }));
   return {
     testStory: tests.testStory,
     storyTests: ({
@@ -85,8 +79,8 @@ export const storyTestsModule = ({
     },
     convertToFilePath,
     vitest: { ...vitestModule, test: tests.test },
-    // The stories module's own plays say which scenario each story plays, and play nothing: a
-    // test's run plays its own.
+    // The stories module's own plays, each run's scenario played by the run its test writes on the
+    // story's context (`./cucumberTests.ts`).
     feature: createFeature(),
   };
 };

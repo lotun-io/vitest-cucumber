@@ -1,5 +1,6 @@
 // Storybook: the code of a feature file's stories module in story tests, the feature's test module
-// too: its stories (`./featureStories.ts`: its stories file's meta, a story per scenario), then its
+// too: its stories (`./featureStories.ts`: its stories file's meta, a story per scenario; its import
+// of the feature its story tests' runtime, `./featureRuntimeModule.ts`' `inStoryTests`), then its
 // test tree as calls, written from the feature file's own text as the plugin's own feature module
 // is (`@lotun/vitest-cucumber/internal/core`'s `treeCalls`). A feature that can't be made fails as the
 // plugin's own module does (its error made again where it runs), then its own story alone, hidden
@@ -13,28 +14,26 @@ import {
   stringify,
   treeCalls,
 } from "@lotun/vitest-cucumber/internal/core";
-import { featureModuleOf } from "./featureRuntimeModule.ts";
+import { inStoryTests } from "./featureRuntimeModule.ts";
 import { brokenFeatureStories } from "./featureStories.ts";
-import { storybookTags } from "./storybookTags.ts";
 
 /**
  * The code of feature file `file`'s stories module in story tests (`content`, its text; `tree`, its
- * tests, their tags their stories'; `stories`, its stories module's code), its feature's tests as
- * the feature's text gives them:
+ * tests, their tags their stories'; `stories`, its stories module's code; `exports`, each test's
+ * story's export by its Gherkin line), its feature's tests as the feature's text gives them:
  *
- *   <its stories module: its stories file's meta, a story per scenario>
- *   import { storyTests as __cucumberStoryTests } from "<its feature module>";
- *   const { describe, storyTest } = __cucumberStoryTests({ feature, importSupport });
+ *   <its stories module: its stories file's meta, a story per scenario, its runtime made first>
+ *   const { describe, storyTest } = __cucumberFeatureModule.storyTests({ feature, importSupport });
  *   describe("Cart", { line: 1, column: 1 }, () => {
- *   storyTest("Adding an item", { tags: ["@smoke"] }, { line: 2, column: 3 });
+ *   storyTest("Adding an item", { tags: ["@smoke"] }, { line: 2, column: 3 }, "AddingAnItem");
  *   … });
  *
  * `storyTests` gives the page the feature (the plugin's `Feature`: the root, its Gherkin, the
  * run's options) and its support code to load (the support files' import written here, in the
  * test file's own module: whoever follows a test file's imports finds them), and gives back the
  * calls (`../../worker/vitest/tests.ts`): a suite's `describe`, a scenario's `storyTest`, whose
- * test is the addon's story test of the scenario at that line (the addon's transform, which runs
- * next, declares one per story after these). Its map gives each call its Gherkin line and column:
+ * test is the addon's story test of the story it names (the addon's transform, which runs next,
+ * declares one per story after these). Its map gives each call its Gherkin line and column:
  * where Vitest places every suite and test as it lists them without running (`vitest list`). Each
  * call also carries that place, for a run: Vitest's page applies a `file:line` filter to where a
  * call is in the module it was served, before the map is read, and the addon prints the module
@@ -47,6 +46,7 @@ export const storiesModule = ({
   feature,
   supportFiles,
   stories,
+  exports,
 }: {
   file: string;
   content: string;
@@ -54,6 +54,7 @@ export const storiesModule = ({
   feature: Feature;
   supportFiles: readonly string[];
   stories: string;
+  exports: ReadonlyMap<number, string>;
 }) => {
   const place = ({ line, column }: { line: number; column: number }) =>
     `{ line: ${String(line)}, column: ${String(column)} }`;
@@ -64,14 +65,13 @@ export const storiesModule = ({
       describe: (suite) =>
         `describe(${stringify(suite.name)}, ${place(suite)}, () => {`,
       test: (test) =>
-        `storyTest(${stringify(test.name)}, { tags: ${stringify(test.tags)} }, ${place(test)});`,
+        `storyTest(${stringify(test.name)}, { tags: ${stringify(test.tags)} }, ${place(test)}, ${stringify(exports.get(test.line) ?? null)});`,
     },
   });
   code.prepend(
     [
-      stories,
-      `import { storyTests as __cucumberStoryTests } from ${stringify(featureModuleOf(file))};`,
-      `const { describe, storyTest } = __cucumberStoryTests({ feature: ${stringify(feature)}, importSupport: ${importSupportCode(supportFiles)} });`,
+      inStoryTests(stories),
+      `const { describe, storyTest } = __cucumberFeatureModule.storyTests({ feature: ${stringify(feature)}, importSupport: ${importSupportCode(supportFiles)} });`,
       "",
     ].join("\n"),
   );
@@ -88,4 +88,4 @@ export const storiesModule = ({
  * index has that story, so a docs page attached to the feature still finds it).
  */
 export const failingStoriesModule = (code: string) =>
-  [code, brokenFeatureStories(storybookTags)].join("\n");
+  [code, brokenFeatureStories].join("\n");

@@ -2,6 +2,7 @@ import {
   configurationOf,
   createFeaturePlans,
   type FileChange,
+  isFeatureFile,
 } from "@lotun/vitest-cucumber/internal/core";
 import {
   mkdirSync,
@@ -36,7 +37,7 @@ const file = (name: string, content: string) => {
 const stories = (name: string, exports: string[]) =>
   file(
     name,
-    `export default { title: "T" };\n${exports.map((story) => `export const ${story} = {};`).join("\n")}\n`,
+    `export default { title: "T" };\n${["Default", ...exports].map((story) => `export const ${story} = {};`).join("\n")}\n`,
   );
 
 /** The project's Storybook steps: always there (every Storybook feature names its stories file and story). */
@@ -49,13 +50,13 @@ const storybookSteps = file(
 );
 
 /**
- * A feature `name`, its Background naming `storiesFile`, then `scenarios` (one on the meta by
- * default).
+ * A feature `name`, its Background naming `storiesFile`, then `scenarios` (one on the story
+ * `Default`, which `stories` always writes).
  */
 const linked = (
   name: string,
   storiesFile: string,
-  scenarios = '  Scenario: s\n    Given the "default" story\n',
+  scenarios = '  Scenario: s\n    Given the "Default" story\n',
 ) =>
   `Feature: ${name}\n  Background:\n    Given the stories of "${storiesFile}"\n${scenarios}`;
 
@@ -64,15 +65,24 @@ const linked = (
  * folder's, `import`), told a file's event as a host tells them: the feature plans first, then
  * the Storybook plans with their answer.
  */
-const project = ({ previewTags }: { previewTags?: PreviewTags } = {}) => {
+const project = ({
+  previewTags,
+  unlisted = [],
+}: { previewTags?: PreviewTags; unlisted?: string[] } = {}) => {
   const configuration = configurationOf({ import: ["support"] });
   const plans = createFeaturePlans({ root: () => root, configuration });
   const counted = { linkedChanges: 0 };
   const storybook = createStorybookPlans({
     plans,
     root: () => root,
-    // Every stories file here writes its title.
-    autoTitleOf: () => Promise.resolve(undefined),
+    // Every feature file here one of Storybook's stories (a title: a `stories` pattern matches
+    // it) but those `unlisted`; every stories file here writes its title.
+    autoTitleOf: (file) =>
+      Promise.resolve(
+        isFeatureFile(file) && !unlisted.includes(slash(file))
+          ? "Listed"
+          : undefined,
+      ),
     ...(previewTags && { previewTags }),
     onLinkedFeaturesChanged: () => {
       counted.linkedChanges += 1;
@@ -102,6 +112,29 @@ const nothing = {
   supportFilesChanged: false,
   staleFeatures: [],
 };
+
+test("storybookPlanOf: its stories file's meta's id, as Storybook's preview makes it (its literal `id`, else its title's)", async () => {
+  file(
+    "src/Titled.stories.ts",
+    'export default { title: "Shop/My Cart" };\nexport const Default = {};\n',
+  );
+  file(
+    "src/Ided.stories.ts",
+    'export default { title: "Shop/Other", id: "My Own" };\nexport const Default = {};\n',
+  );
+  const titled = file(
+    "src/Titled.feature",
+    linked("Titled", "./Titled.stories.ts"),
+  );
+  const ided = file("src/Ided.feature", linked("Ided", "./Ided.stories.ts"));
+  const { storybook } = project();
+  const idOf = async (feature: string) => {
+    const plan = await storybook.storybookPlanOf(feature);
+    return "error" in plan ? textOf(plan.error) : plan.stories.storiesFileId;
+  };
+  expect(await idOf(titled)).toBe("shop-my-cart");
+  expect(await idOf(ided)).toBe("my-own");
+});
 
 test("storybookPlanOf: a feature on its stories file: its plan from the parts as read, until one is read again", async () => {
   const id = file("src/Login.feature", linked("Login", "./Login.stories.ts"));
@@ -174,14 +207,14 @@ test("an error a Background's step gives every scenario is listed once", async (
   const { storybook } = project();
   const plan = await storybook.storybookPlanOf(id);
   const message = "error" in plan ? textOf(plan.error) : "";
-  expect(message).toContain('has no story "Nope" (it has Primary)');
+  expect(message).toContain('has no story "Nope" (it has Default, Primary)');
   expect(message.match(/has no story "Nope"/g)).toHaveLength(1);
 });
 
 test("a feature naming no stories file is stopped by its links' error, and linked to none: a stories file next to it, added, isn't its", async () => {
   const id = file(
     "c.feature",
-    '@smoke\nFeature: A\n  @one\n  Scenario: s\n    Given the "default" story\n',
+    '@smoke\nFeature: A\n  @one\n  Scenario: s\n    Given the "Default" story\n',
   );
   const { storybook, fileChanged } = project();
   const plan = await storybook.storybookPlanOf(id);
@@ -232,7 +265,7 @@ test("storybookIndexPlanOf: its Storybook plan and its index entries, with the t
     linked(
       "Login",
       "./Login.stories.ts",
-      '  Scenario: Sign in\n    Given the "default" story\n',
+      '  Scenario: Sign in\n    Given the "Default" story\n',
     ),
   );
   stories("index/Login.stories.ts", ["LogIn"]);
@@ -268,7 +301,7 @@ test("storybookIndexPlanOf: its Storybook plan and its index entries, with the t
     linked(
       "Login",
       "./Login.stories.ts",
-      '  Scenario: Sign out\n    Given the "default" story\n',
+      '  Scenario: Sign out\n    Given the "Default" story\n',
     ),
   );
   const changed = await storybook.storybookIndexPlanOf(id, makeTitle);
@@ -403,7 +436,7 @@ test("a touch changes nothing: a stories file's event with its text as read, and
     linked(
       "Card",
       "./Card.stories.ts",
-      '  Scenario: edited\n    Given the "default" story\n',
+      '  Scenario: edited\n    Given the "Default" story\n',
     ),
   );
   expect(await fileChanged("change", id)).toEqual(nothing);
@@ -421,7 +454,7 @@ test("two features on one stories file with the same label: refused, each naming
   const one = file("src/Dup.feature", linked("Login", "./Dup.stories.ts"));
   const two = file(
     "src/Dup.feature.md",
-    '# Feature: Login\n\n## Background:\n* Given the stories of "./Dup.stories.ts"\n\n## Scenario: s\n* Given the "default" story\n',
+    '# Feature: Login\n\n## Background:\n* Given the stories of "./Dup.stories.ts"\n\n## Scenario: s\n* Given the "Default" story\n',
   );
   stories("src/Dup.stories.ts", ["S"]);
   const { storybook, fileChanged } = project();
@@ -451,7 +484,7 @@ test("two features on one stories file with the same label: refused, each naming
     linked(
       "Login",
       "./Dup.stories.ts",
-      '  Scenario: t\n    Given the "default" story\n',
+      '  Scenario: t\n    Given the "Default" story\n',
     ),
   );
   expect(await fileChanged("change", one)).toEqual(nothing);
@@ -469,7 +502,7 @@ test("two features on one stories file with the same label: refused, each naming
     linked(
       "Login",
       "./Dup.stories.ts",
-      '  Scenario: t\n    Given the "default" story\n',
+      '  Scenario: t\n    Given the "Default" story\n',
     ),
   );
   await fileChanged("change", one);
@@ -479,6 +512,28 @@ test("two features on one stories file with the same label: refused, each naming
     staleFeatures: [one],
   });
   expect(await planErrorOf(one)).toBeUndefined();
+});
+
+test("a feature file Storybook doesn't list (no `stories` pattern matches it): its event links nothing, and a listed one with its label isn't refused", async () => {
+  const listed = file(
+    "listed/Cart.feature",
+    linked("Cart", "./Cart.stories.ts"),
+  );
+  const node = file(
+    "node/Cart.feature",
+    linked("Cart", "../listed/Cart.stories.ts"),
+  );
+  stories("listed/Cart.stories.ts", ["S"]);
+  const { storybook, fileChanged, counted } = project({ unlisted: [node] });
+  expect("error" in (await storybook.storybookPlanOf(listed))).toBe(false);
+  const changes = counted.linkedChanges;
+  // Saved, added, deleted: never linked, nothing to make again.
+  for (const type of ["change", "add", "unlink"] as const) {
+    expect(await fileChanged(type, node)).toEqual(nothing);
+  }
+  expect(storybook.links.has(node)).toBe(false);
+  expect(counted.linkedChanges).toBe(changes);
+  expect("error" in (await storybook.storybookPlanOf(listed))).toBe(false);
 });
 
 test("a feature moved to another stories file, its label the same: the others on its old one to make again, no longer refused", async () => {
@@ -539,7 +594,7 @@ test("its tests' Vitest tags: their pickles' but Storybook's built-in ones (`@ta
     linked(
       "Tagged",
       "./Tagged.stories.ts",
-      '  @tag(!dev) @tag(slow) @tag(!test) @smoke\n  Scenario: s\n    Given the "default" story\n',
+      '  @tag(!dev) @tag(slow) @tag(!test) @smoke\n  Scenario: s\n    Given the "Default" story\n',
     ),
   );
   stories("tags/Tagged.stories.ts", []);
@@ -565,7 +620,7 @@ test("its tests' Vitest tags: their stories' as Storybook combines them, the pre
         '    Given the "Primary" story',
         "  @tag(!smoke)",
         "  Scenario: Taken off",
-        '    Given the "default" story',
+        '    Given the "Default" story',
         "  @tag(!wip) @tag(wip)",
         "  Scenario: Put back",
         '    Given the "Primary" story',
@@ -575,7 +630,7 @@ test("its tests' Vitest tags: their stories' as Storybook combines them, the pre
   );
   file(
     "tags/Combined.stories.ts",
-    'export default { title: "T", tags: ["visual", "smoke"] };\nexport const Primary = { tags: ["wip"] };\n',
+    'export default { title: "T", tags: ["visual", "smoke"] };\nexport const Default = {};\nexport const Primary = { tags: ["wip"] };\n',
   );
   // The preview, as a list of tags (the host reads it with Storybook's `readConfig`).
   const preview = file("tags/preview.json", '["fast", "!dev"]');
@@ -675,7 +730,7 @@ test("the Storybook steps only moved (a line above them): the features whose pla
     linked(
       "Card",
       "./Card.stories.ts",
-      '  Scenario: s\n    Given the "default" card\n',
+      '  Scenario: s\n    Given the "Default" card\n',
     ),
   );
   const passing = file(
@@ -730,7 +785,10 @@ test("Storybook's automatic title failing to be read: the feature's plan fails, 
     linked("Plain", "./Plain.stories.ts"),
   );
   // No title written: Storybook's automatic one.
-  file("titles/Plain.stories.ts", "export default {};\nexport const A = {};\n");
+  file(
+    "titles/Plain.stories.ts",
+    "export default {};\nexport const Default = {};\nexport const A = {};\n",
+  );
   let asked = 0;
   const plans = createFeaturePlans({
     root: () => root,

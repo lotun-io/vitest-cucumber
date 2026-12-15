@@ -1,7 +1,5 @@
 import { readTagsOf } from "@lotun/vitest-cucumber/internal/core";
 import { Script } from "node:vm";
-import { sanitize } from "storybook/internal/csf";
-import { Tag } from "storybook/preview-api";
 import { expect, test } from "vitest";
 import { planOf } from "../../../__tests__/planOf.ts";
 import {
@@ -51,30 +49,32 @@ test("a feature's label: its keyword and name, as written; no name, its file's b
   ).toBe("Feature: Log in|out");
 });
 
-/** Feature file `src/Login.feature` (its Gherkin `source`) as stories: every pickle a link, on no story. */
-const storiesOf = (source: string, storiesFile = "/p/src/Login.stories.ts") => {
+/** Feature file `src/Login.feature` (its Gherkin `source`) as stories: every pickle a link, on the story `Primary`. */
+const storiesOf = (
+  source: string,
+  storiesFile = "/p/src/Login.stories.ts",
+  unmounted = false,
+) => {
   const { gherkin, tree } = planOf(source, "src/Login.feature");
   if (!gherkin) {
     throw new Error("no Gherkin");
   }
   return featureStoriesOf({
     feature: "/p/src/Login.feature",
-    document: gherkin.document,
     pickles: gherkin.pickles,
     tree,
     storiesFile,
     storiesTitle: "Example/Login",
-    stories: { exports: [], metaTags: [], tags: {} },
+    stories: { exports: ["Primary"], metaTags: [], tags: {} },
     links: gherkin.pickles.map((pickle) => ({
       line: pickle.location?.line ?? 0,
       name: pickle.name,
       tags: readTagsOf(gherkin.document, pickle),
-      unmounted: false,
+      unmounted,
       storyLine: pickle.location?.line ?? 0,
+      exportName: "Primary",
     })),
-    featureModule: "/p/feature",
-    idOf: sanitize,
-    tag: Tag,
+    label: featureLabelOf(gherkin.document, "/p/src/Login.feature"),
   });
 };
 
@@ -84,6 +84,16 @@ test("the meta is the stories file's (its parameters spread with it), its id and
   expect(code).toContain('  id: "example-login-feature-login",');
   expect(code).toContain('  title: "Example/Login/Feature: Login",');
   expect(code).not.toContain("parameters");
+});
+
+test("a scenario's play: the feature's play of its line, an unmounted one's destructuring `mount` in its parameter (Storybook doesn't render first), any other's not", () => {
+  const source = "Feature: Login\n\n  Scenario: Log in\n    Given a step\n";
+  expect(storiesOf(source).code).toContain(
+    "  play: (context) => __cucumberFeature.play(3, context),",
+  );
+  expect(storiesOf(source, undefined, true).code).toContain(
+    "  play: ({ mount, ...context }) => __cucumberFeature.play(3, { mount, ...context }),",
+  );
 });
 
 test("a scenario's story's tags: its own as written (`@tag(<name>)` as `<name>`, a removal kept, Storybook's own among them; a feature's before its own), then what a scenario's story never has", () => {

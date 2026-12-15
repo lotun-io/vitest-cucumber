@@ -6,30 +6,24 @@
 // stories module (`../stories/featureStories.ts`: its stories file's meta, a story per scenario),
 // then its test tree as calls (`../stories/featureStoriesModule.ts`). The story tests are the
 // Vitest addon's, from the stories module (its transform runs between the plugin's and the
-// `post` one here), handed to the plugin's runtime: the module's import of the addon's test
-// utilities resolved to its feature module (`../stories/featureRuntimeModule.ts`), its Vitest
-// import the feature module's `vitest` (`./vitestImport.ts`), each of the feature's tests running
+// `post` one here), handed to the plugin's runtime, which the module makes itself
+// (`../stories/featureRuntimeModule.ts`): the addon's imports of Vitest and of its test utilities
+// taken from it (`./vitestImport.ts`), each of the feature's tests running
 // the story test the addon declared for its scenario. Its tests' tags are their stories'
 // (`../stories/storybookTags.ts`), declared as the plugin's are; a watching Vitest's file events
 // go to the Storybook plans (a stories file, the Storybook steps), and the features they say are
 // out of date are rerun. Main only.
 import {
   createPlugin,
-  isFeatureFile,
   type FeatureSuite,
   type FeatureTest,
+  isFeatureFile,
   type PluginExtension,
 } from "@lotun/vitest-cucumber/internal/core";
 import type { Plugin } from "vitest/config";
 import { packageName } from "../../utils/packageName.ts";
 import { cucumberOptionsOf, type PresetOptions } from "../project.ts";
-import {
-  featureModule,
-  featureModuleOf,
-  isFeatureModule,
-  storyTestsModuleId,
-  testUtils,
-} from "../stories/featureRuntimeModule.ts";
+import { runtimeLine, testUtils } from "../stories/featureRuntimeModule.ts";
 import {
   failingStoriesModule,
   storiesModule,
@@ -37,7 +31,7 @@ import {
 import { previewTagsOf } from "../stories/previewTags.ts";
 import { autoTitleOfStorybook } from "../stories/storiesTitle.ts";
 import { createStorybookPlans } from "../stories/storybookPlans.ts";
-import { declaredTagsOf, storybookTags } from "../stories/storybookTags.ts";
+import { declaredTagsOf } from "../stories/storybookTags.ts";
 import { ownRoot } from "../utils/ownModule.ts";
 import { vitestFromFeature } from "./vitestImport.ts";
 
@@ -62,34 +56,22 @@ const storyTestsExtension = (options: PresetOptions): PluginExtension => ({
     /** Each feature file's number of lines, as its stories module was last made (`./vitestImport.ts`). */
     const lines = new Map<string, number>();
 
-    /** A feature file's stories module, and the feature module its imports reach. */
-    const storiesPlugin: Plugin = {
-      name: "storybook-cucumber",
-      // Before Vite's resolver.
-      enforce: "pre",
-      resolveId: (source, importer) => storyTestsModuleId(source, importer),
-      load: (id) => (isFeatureModule(id) ? featureModule() : undefined),
-    };
-    /** A stories module's Vitest import, the feature module's (after the addon's transform). */
+    /** A stories module's imports of the addon's code, its runtime's (after the addon's transform). */
     const testsPlugin: Plugin = {
       name: "storybook-cucumber:tests",
       // After the addon's transform (a normal plugin's), before Vite's import analysis.
       enforce: "post",
-      transform: (code, id) => {
-        // A feature file's stories module (a feature module's virtual id ends with its file too).
-        if (
-          id.startsWith("\0") ||
-          !isFeatureFile(id) ||
-          !code.includes(testUtils)
-        ) {
+      transform: (code, file) => {
+        // A feature file's stories module, its id the file, as the plugin reads it.
+        if (!isFeatureFile(file)) {
           return undefined;
         }
         return vitestFromFeature({
           code,
-          file: id,
-          featureModule: featureModuleOf(id),
+          file,
           testUtils,
-          lines: lines.get(id) ?? 0,
+          runtimeLine,
+          lines: lines.get(file) ?? 0,
         });
       },
     };
@@ -110,11 +92,9 @@ const storyTestsExtension = (options: PresetOptions): PluginExtension => ({
             feature,
             supportFiles,
             stories: plan.stories.code,
+            exports: plan.stories.exports,
           }),
-          tags: declaredTagsOf(
-            testsOf(plan.tree).flatMap((test) => test.tags),
-            storybookTags,
-          ),
+          tags: declaredTagsOf(testsOf(plan.tree).flatMap((test) => test.tags)),
         };
       },
       failingModule: failingStoriesModule,
@@ -125,12 +105,9 @@ const storyTestsExtension = (options: PresetOptions): PluginExtension => ({
       declaredTagsOf: async (file, tags) => {
         const plan = await storybookPlans.storybookPlanOf(file);
         const tests = "error" in plan ? [] : testsOf(plan.tree);
-        return declaredTagsOf(
-          [...tags, ...tests.flatMap((test) => test.tags)],
-          storybookTags,
-        );
+        return declaredTagsOf([...tags, ...tests.flatMap((test) => test.tags)]);
       },
-      plugins: [storiesPlugin, testsPlugin],
+      plugins: [testsPlugin],
     };
   },
 });

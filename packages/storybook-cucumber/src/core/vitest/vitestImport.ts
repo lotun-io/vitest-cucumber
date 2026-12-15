@@ -2,17 +2,22 @@
 // (`../stories/featureStoriesModule.ts`), as its transform generates them after the module's own
 // code, handed to the plugin's runtime, two edits (`magic-string`, with the code's map).
 //
-// Its import of Vitest (`import { test as _test, expect as _expect } from "vitest"`) is taken from
-// the feature module's `vitest` instead (Vitest's exports with `cucumberTests`'s `test`, which
-// collects each scenario's story test instead of declaring it: `../stories/featureRuntimeModule.ts`,
-// `../../worker/vitest/cucumberTests.ts`), destructured into the addon's names (`const { test:
-// _test, expect: _expect } = __cucumberVitest`): the feature's own calls, written before the
-// addon's (`describe`, `storyTest`), are its tests, each running the story test collected for its
-// line. A destructured `_test` is also no test to Vitest's static collection (`vitest list`
-// reads calls by name: an imported `test` would be listed next to the feature's own). Only the
-// import that has `test` (the addon's). The addon's other import, its test utilities, resolves to
-// the feature module (`storyTestsModuleId`). A file with the test utilities but no such import
-// fails: the addon's output changed (`CLAUDE.md`, "Updating Storybook").
+// The addon puts its two imports first (`import { test as _test, expect as _expect } from "vitest"`,
+// `import { testStory as _testStory, convertToFilePath } from "<its test utilities>"`); both are
+// taken from the module's own runtime instead (`../stories/featureRuntimeModule.ts`: Vitest's
+// exports with `cucumberTests`'s `test`, which collects each scenario's story test instead of
+// declaring it, and `testStory`, `../../worker/vitest/cucumberTests.ts`), destructured into the
+// addon's names right after the runtime's last line (`runtimeLine`: before it, the runtime isn't
+// made yet), which the addon keeps as written (it edits the module, `magic-string`). The
+// feature's own calls, written before the addon's (`describe`, `storyTest`), are its tests, each
+// running the story test collected for its line. A destructured `_test` is also no test to Vitest's
+// static collection (`vitest list` reads calls by name: an imported `test` would be listed next to
+// the feature's own). Only the Vitest import that has `test` (the addon's), only a named import of
+// the test utilities (the runtime's is a namespace's). Story tests without either, or without the
+// runtime's line, fail: the addon's output changed (`CLAUDE.md`, "Updating Storybook"). Every
+// story left out by its tags, the addon declares no story test, but a skipped suite of its own
+// (`No valid tests found`), dropped: the feature's own tests are each scenario's, skipped. A
+// feature that can't be made has no runtime: its module's Vitest import stays Vitest's.
 //
 // The module's code is put below the feature file's last line (as many empty lines before it as
 // the feature has). An error's first frame is its step's line in the feature file
@@ -21,12 +26,11 @@
 // nothing on a step's line, so the frame stays; the addon prints the module again, its lines
 // its own, and a step's line could be a mapped call's (the scenario's line printed for its
 // step). Past the feature's last line no step has one.
-import { stringify } from "@lotun/vitest-cucumber/internal/core";
 import MagicString from "magic-string";
 import { locatedError } from "../utils/errors.ts";
 
-/** A named import from "vitest": its specifiers. */
-const vitestImport = /import\s*\{([^}]*)\}\s*from\s*["']vitest["'];?/g;
+/** The addon's suite of a stories module without story tests (every story left out by its tags). */
+const noTestsSuite = /\b[\w$]+\.skip\(\s*["']No valid tests found["']\s*\);?/;
 
 /** `test as _test` as a destructuring's property (`test: _test`). */
 const propertyOf = (specifier: string) => {
@@ -34,14 +38,28 @@ const propertyOf = (specifier: string) => {
   return local ? `${imported}: ${local}` : imported;
 };
 
-/** The addon's Vitest import in `code` (the one that has `test`): where it is, its specifiers. */
-const testImportOf = (code: string) => {
-  for (const match of code.matchAll(vitestImport)) {
+/** `text` as a regular expression's literal text. */
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+
+/**
+ * The named import from `source` in `code` with a specifier `named` (its first): where it is, its
+ * specifiers.
+ */
+const namedImportOf = (code: string, source: string, named: string) => {
+  const pattern = new RegExp(
+    String.raw`import\s*\{([^}]*)\}\s*from\s*["']${literal(source)}["'];?`,
+    "g",
+  );
+  for (const match of code.matchAll(pattern)) {
     const specifiers = (match[1] ?? "")
       .split(",")
       .map((specifier) => specifier.trim())
       .filter(Boolean);
-    if (specifiers.some((specifier) => /^test(\s|$)/.test(specifier))) {
+    if (
+      specifiers.some(
+        (specifier) => propertyOf(specifier).split(":")[0] === named,
+      )
+    ) {
       return {
         start: match.index,
         end: match.index + match[0].length,
@@ -52,42 +70,69 @@ const testImportOf = (code: string) => {
   return undefined;
 };
 
+/** The error of story tests the addon wrote otherwise than expected (`why`). */
+const unexpectedError = (file: string, why: string) =>
+  locatedError(
+    `Storybook's story tests aren't written as the addon expects, your Storybook may be newer than the addon supports (${why})`,
+    { file, line: 1, column: 1 },
+  );
+
 /**
- * `code` (the addon's output for feature file `file`'s stories module) with its Vitest import (the
- * one that has `test`) taken from `featureModule`'s `vitest` (none to take if the addon declared no
- * story tests in it, no import of `testUtils`: every story left out by its tags), below `lines`
- * empty lines (the feature file's number of lines), and its source map.
+ * `code` (the addon's output for feature file `file`'s stories module) with the addon's imports of
+ * Vitest (the one that has `test`) and of `testUtils` taken from the module's runtime, after its
+ * `runtimeLine` (without story tests, every story left out by its tags, its skipped suite
+ * dropped), below `lines` empty lines (the feature file's number of lines), and its source map.
  */
 export const vitestFromFeature = ({
   code,
   file,
-  featureModule,
   testUtils,
+  runtimeLine,
   lines,
 }: {
   code: string;
   /** The feature file (its error's place). */
   file: string;
-  featureModule: string;
   testUtils: string;
+  runtimeLine: string;
   lines: number;
 }) => {
   const s = new MagicString(code);
-  if (code.includes(testUtils)) {
-    const found = testImportOf(code);
-    if (!found) {
-      throw locatedError(
-        `Storybook's story tests aren't written as the addon expects, your Storybook may be newer than the addon supports (no \`test\` imported from "vitest")`,
-        { file, line: 1, column: 1 },
-      );
+  const utils = namedImportOf(code, testUtils, "testStory");
+  const vitest = namedImportOf(code, "vitest", "test");
+  const runtime = code.indexOf(runtimeLine);
+  if (utils && !vitest) {
+    throw unexpectedError(file, 'no `test` imported from "vitest"');
+  }
+  if (utils && runtime === -1) {
+    throw unexpectedError(file, "the stories module's own code not kept");
+  }
+  if (!utils) {
+    const none = noTestsSuite.exec(code);
+    if (none) {
+      s.remove(none.index, none.index + none[0].length);
     }
-    s.overwrite(
-      found.start,
-      found.end,
-      [
-        `import { vitest as __cucumberVitest } from ${stringify(featureModule)};`,
-        `const { ${found.specifiers.map(propertyOf).join(", ")} } = __cucumberVitest;`,
-      ].join("\n"),
+  }
+  // A feature that can't be made has no runtime: its Vitest import stays.
+  const taken =
+    runtime === -1
+      ? []
+      : [
+          vitest && { ...vitest, from: "__cucumberFeatureModule.vitest" },
+          utils && { ...utils, from: "__cucumberFeatureModule" },
+        ].filter((found) => found !== undefined);
+  for (const { start, end } of taken) {
+    s.remove(start, end);
+  }
+  if (taken.length > 0) {
+    s.appendLeft(
+      runtime + runtimeLine.length,
+      taken
+        .map(
+          ({ specifiers, from }) =>
+            `\nconst { ${specifiers.map(propertyOf).join(", ")} } = ${from};`,
+        )
+        .join(""),
     );
   }
   s.prepend("\n".repeat(lines));

@@ -35,6 +35,9 @@
     "./preset": {
       "import": "./src/core/preset.ts"
     },
+    "./preview": {
+      "import": "./src/worker/preview/index.ts"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -53,6 +56,10 @@
       },
       "./preset": {
         "default": "./dist/core/preset.mjs"
+      },
+      "./preview": {
+        "types": "./dist/worker/preview/index.d.mts",
+        "default": "./dist/worker/preview/index.mjs"
       },
       "./package.json": "./package.json"
     }

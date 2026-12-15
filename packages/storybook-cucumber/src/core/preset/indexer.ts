@@ -2,13 +2,14 @@
 // process and in the Vitest addon's, which loads presets too: Storybook builds its index there as
 // well, once (its builder's Vite plugin asks for it as the project's config is resolved), and a
 // docs page of a feature (`<Meta of={…}>` in an MDX file) needs the feature's entries, or the index
-// fails and Vitest can't start: a broken one too (its own story alone). Main only.
+// fails and Vitest can't start: a broken one too (its own story alone). What it indexed a feature
+// from is recorded (`./madeStories.ts`: `storybook dev` tells the index only where it's another).
+// Main only.
 import { featureFilePattern } from "@lotun/vitest-cucumber/internal/core";
-import { loadCsf } from "storybook/internal/csf-tools";
 import { type PresetOptions, projectOf } from "../project.ts";
 import { brokenFeatureStories } from "../stories/featureStories.ts";
 import type { IndexInput, MakeTitle } from "../stories/indexEntries.ts";
-import { storybookTags } from "../stories/storybookTags.ts";
+import { loadCsf } from "../storybook.ts";
 import { indexingError } from "./indexingError.ts";
 
 /** A Storybook indexer, as a preset's `experimental_indexers` gets and gives them. */
@@ -39,11 +40,15 @@ export const featureIndexer = (options: PresetOptions): Indexer => ({
       fileName,
       makeTitle,
     );
+    project.madeStories.indexed(
+      fileName,
+      "error" in plan ? undefined : plan.stories,
+    );
     if ("error" in plan) {
       if (!process.env.VITEST) {
         throw indexingError(plan.error, project.root);
       }
-      return loadCsf(brokenFeatureStories(storybookTags), {
+      return loadCsf(brokenFeatureStories, {
         makeTitle,
         fileName,
       }).parse().indexInputs;

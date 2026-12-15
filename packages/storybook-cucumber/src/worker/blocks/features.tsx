@@ -1,5 +1,5 @@
-// `<Features />`, the docs block: the features of the docs page's stories file (its meta's
-// `parameters.fileName`), a heading (its `title`, as Storybook's `<Stories />` takes its own: a
+// `<Features />`, the docs block: the features of the docs page's stories file (by its meta's id,
+// `useOf("meta")`'s, as main's map keys them: `../../core/project.ts`), a heading (its `title`, as Storybook's `<Stories />` takes its own: a
 // string a `<Heading>`, an element drawn as it is; "Behavior" unless given, none for a falsy one,
 // `false` or `""`) then each feature's Gherkin as written, in their paths' order, highlighted
 // (`./gherkin.ts`); nothing if none runs on it. A feature whose plan failed isn't there (the
@@ -43,9 +43,8 @@ export const Features = ({
   title = "Behavior",
 }: FeaturesProps = {}): ReactElement | null => {
   const { preparedMeta } = useOf("meta", ["meta"]);
-  const storiesFile = String(preparedMeta.parameters["fileName"]);
   const features = useSyncExternalStore(onFeaturesChange, () =>
-    featuresOf(storiesFile),
+    featuresOf(preparedMeta.id),
   );
   if (features.length === 0) {
     return null;
@@ -55,7 +54,7 @@ export const Features = ({
       {title &&
         (typeof title === "string" ? <Heading>{title}</Heading> : title)}
       {features.map((feature) => (
-        <FeatureSourceBlock key={feature.fileName} feature={feature} />
+        <FeatureSourceBlock key={feature.uri} feature={feature} />
       ))}
     </>
   );

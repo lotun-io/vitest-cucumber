@@ -7,9 +7,8 @@
 // is taken as written too). Both hosts make them from Storybook's options (its config folder,
 // its presets' `stories`: `autoTitleOfStorybook`): the preset has them (`../project.ts`),
 // story tests get the same ones, the preset's (`../vitest/storyTests.ts`, from its `viteFinal`).
-import { getStoryTitle } from "storybook/internal/common";
-import type { StoriesEntry } from "storybook/internal/types";
 import type { PresetOptions } from "../project.ts";
+import { getStoryTitle, type StoriesEntry } from "../storybook.ts";
 
 /** Storybook's automatic title of stories file `file`; none: no `stories` pattern matches it. */
 export type AutoTitleOf = (file: string) => Promise<string | undefined>;

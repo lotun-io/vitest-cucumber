@@ -4,8 +4,8 @@
 
 /** A feature file of a stories file: its path and its Gherkin. */
 export interface FeatureSource {
-  /** Its import path, as Storybook writes a file's (`./src/Header.feature`). */
-  fileName: string;
+  /** Its path, from the project's root (`src/Header.feature`). */
+  uri: string;
   /** Its Gherkin, as written. */
   source: string;
   /**

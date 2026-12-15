@@ -19,7 +19,9 @@
 // its stories file).
 //
 // A watching host's file event (`onFileChange`: the one call a host makes, the feature plans told
-// first, by the host: their answer, whether the support files' list is another, given here). Each
+// first, by the host: their answer, whether the support files' list is another, given here). A
+// feature file Storybook doesn't list (no `stories` pattern matches it) is none of its: its event
+// links nothing. Each
 // part the file may change that a plan read is made again and compared with what was made before
 // (`changed`), and the features whose plans read one that's another are what it gives back for
 // the host to make again (their stories module is made from their stories file, the Storybook
@@ -45,8 +47,8 @@ import type {
 } from "@lotun/vitest-cucumber/internal/core";
 import { isFeatureFile } from "@lotun/vitest-cucumber/internal/core";
 import { existsSync } from "node:fs";
-import { sanitize } from "storybook/internal/csf";
 import { slash } from "../../utils/slash.ts";
+import { sanitize } from "../storybook.ts";
 import { featureLinksOf } from "./featureLinks.ts";
 import {
   failedPlan,
@@ -75,11 +77,18 @@ import { scansByText, storybookStepsOfFiles } from "./supportSteps.ts";
 
 /** A feature file made for Storybook: its plan (its tests' tags its stories'), its stories module. */
 export interface StorybookPlan extends FeaturePlan {
-  /** Its stories module: its code, its title (its stories file's, then its label), each story's own title by export. */
+  /**
+   * Its stories module: its code, its title (its stories file's, then its label), each story's own
+   * title by export; its stories file's meta's id, as Storybook's preview has it (its literal `id`,
+   * else its title's: a docs page's `useOf("meta").preparedMeta.id`); each scenario's, or Outline
+   * row's, story's export by its Gherkin line (its test's: story tests match the two by it).
+   */
   stories: {
     code: string;
     title: string;
     titles: Record<string, string>;
+    storiesFileId: string;
+    exports: ReadonlyMap<number, string>;
   };
 }
 
@@ -136,6 +145,17 @@ export const createStorybookPlans = ({
   /** A feature file's plan, or what stops it. */
   const planOf = (file: string, content?: string) =>
     featurePlanOf(file, content).catch(failedPlan);
+  /**
+   * Whether feature file `file` is one of Storybook's stories: a `stories` pattern matches it
+   * (Storybook's automatic title, `autoTitleOf`, is none otherwise: Storybook's own test, which
+   * refuses to index such a file). Patterns that can't be read: taken as one (the plans' own asks
+   * fail then, at its title).
+   */
+  const isStorybookFeature = (file: string) =>
+    autoTitleOf(file).then(
+      (title) => title !== undefined,
+      () => true,
+    );
 
   // What a file's text alone decides (the plugin's `fileCache`): not cleared.
   /** Each support file's scan for the Storybook steps, by its text. */
@@ -379,7 +399,8 @@ export const createStorybookPlans = ({
      * `./planReads.ts`):
      * - a feature file: its label (`label:`), and the stories files it's on, the one it named and
      *   the one it names now, if they differ or it's deleted (`on:`; deleted, it's forgotten). Its
-     *   own module is its host's.
+     *   own module is its host's. One no `stories` pattern matches, never linked: nothing (a
+     *   host's watcher reports every file, node or browser mode's features too).
      * - a stories file a plan read (whether it exists or not): its stories (`stories:`).
      * - a support file (whatever its event: an editor may save one as a delete, then an add),
      *   or the support files' list another: the Storybook steps' expressions (`steps`) and where
@@ -396,6 +417,11 @@ export const createStorybookPlans = ({
       /** The keys of what plans read that this event changed. */
       const changed: string[] = [];
       if (isFeatureFile(id)) {
+        // One Storybook doesn't list (node or browser mode's, next to its features) is none of
+        // its stories: never linked, so on no docs page and in no stories file's label check.
+        if (!links.has(id) && !(await isStorybookFeature(id))) {
+          return [];
+        }
         const before = links.storiesFileOf(id);
         if (type === "unlink") {
           links.unlink(id);

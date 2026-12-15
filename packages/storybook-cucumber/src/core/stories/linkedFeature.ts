@@ -11,10 +11,11 @@
 // are the feature file's.
 import path from "node:path";
 import { slash } from "../../utils/slash.ts";
+import { sanitize } from "../storybook.ts";
 import type { Located } from "../utils/errors.ts";
 import type { FeatureLinks, ScenarioLink } from "./featureLinks.ts";
 import type { FeaturePlaces } from "./featurePlaces.ts";
-import { type StoriesOf, storiesOfFile } from "./storiesFile.ts";
+import type { StoriesOf } from "./storiesFile.ts";
 import type { AutoTitleOf } from "./storiesTitle.ts";
 
 /** A feature file linked to its stories file, or every error that stops it. */
@@ -47,7 +48,7 @@ export interface SameLabel {
  * file's own, else Storybook's automatic one, `autoTitleOf`) and the scenarios that run on them;
  * or every error in its links, these among them: it has no stories file, or another feature on
  * its stories file has a label with its `label`'s id (`sameLabel`: those that do, linked so far;
- * `idOf`, Storybook's `sanitize`: the error names the id).
+ * the error names the id, Storybook's `sanitize`).
  */
 export const linkedFeatureOf = async ({
   featureLine,
@@ -58,8 +59,7 @@ export const linkedFeatureOf = async ({
   label,
   sameLabel,
   autoTitleOf,
-  storiesOf = storiesOfFile,
-  idOf,
+  storiesOf,
 }: {
   /** Its `Feature:` line. */
   featureLine: number;
@@ -72,9 +72,7 @@ export const linkedFeatureOf = async ({
   /** The other feature files on its stories file whose labels give its id (by path). */
   sameLabel: readonly SameLabel[];
   autoTitleOf: AutoTitleOf;
-  storiesOf?: (file: string) => Promise<StoriesOf>;
-  /** Storybook's `sanitize`: a title's id. */
-  idOf: (title: string) => string;
+  storiesOf: (file: string) => Promise<StoriesOf>;
 }): Promise<LinkedFeature> => {
   const errors = [...stepErrors, ...linked.errors];
   const { storiesFile, links } = linked;
@@ -95,7 +93,7 @@ export const linkedFeatureOf = async ({
     const details = [
       ...(title === undefined
         ? []
-        : [`story id "${idOf(`${title}/${label}`)}"`]),
+        : [`story id "${sanitize(`${title}/${label}`)}"`]),
       ...(theirs.some((other) => other !== label)
         ? ["Storybook's ids ignore case and punctuation"]
         : []),
@@ -155,7 +153,7 @@ export const linkedFeatureOf = async ({
         ]
       : []),
     ...links.flatMap(({ exportName, storyLine }) =>
-      exportName !== undefined && !known.has(exportName)
+      !known.has(exportName)
         ? [
             {
               message: `${storiesUri} has no story "${exportName}" (it has ${stories.exports.join(", ") || "none"})`,

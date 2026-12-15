@@ -5,8 +5,13 @@
 //
 // The module imports its stories file (`./linkedFeature.ts`), whose meta is its own (Storybook
 // composes a story with the meta of the module exporting it), and exports a story per scenario or
-// Outline row: the story it runs on spread (its args, render, decorators, loaders), or none (the
-// meta's defaults), its name and tags, its `play` the scenario's steps (`../../worker/feature.ts`).
+// Outline row: the story it runs on spread (its args, render, decorators, loaders), its name and
+// tags, its `play` the scenario's steps (`../../worker/feature.ts`' `play`), written here in the
+// form Storybook reads from its text (`getUsedProps`): an unmounted scenario's destructures `mount`
+// in its parameter, so Storybook doesn't render the story before it, the form a minified build
+// keeps (`({mount:e,...t})`; a body's `const { mount } = context` loses its parameter's
+// parentheses, `e=>`, and Storybook finds none). In Storybook's preview the module's
+// `__cucumberFeature` import is the feature itself (`../preset/previewPlugin.ts`).
 // The stories file is never transformed: its stories are ordinary stories, listed and tested
 // there.
 //
@@ -29,10 +34,12 @@ import {
 import path from "node:path";
 import { asRelative } from "../../utils/asRelative.ts";
 import { slash } from "../../utils/slash.ts";
+import { sanitize, Tag } from "../storybook.ts";
 import type { ScenarioLink } from "./featureLinks.ts";
+import { featureImport } from "./featureRuntimeModule.ts";
 import { placesOf } from "./placesOf.ts";
 import type { StoriesOf } from "./storiesFile.ts";
-import { type StorybookTags, without } from "./storybookTags.ts";
+import { without } from "./storybookTags.ts";
 
 /** A name as a title's part: a `/` would split it, a `|` splits nothing (the feature's label too). */
 const segmentOf = (name: string) => name.replaceAll("/", "|");
@@ -79,13 +86,12 @@ export const exportNameOf = (name: string) => {
  * own process has none: its index fails. A feature that can be made has its scenarios' stories
  * alone (one at least: a feature with none is a link error, `./featureLinks.ts`).
  */
-export const brokenFeatureStories = (tag: StorybookTags) =>
-  [
-    `export default { tags: ${stringify(
-      [tag.DEV, tag.TEST, tag.AUTODOCS, tag.MANIFEST].map(without),
-    )} };`,
-    "export const __vitestCucumberFeature = {};",
-  ].join("\n");
+export const brokenFeatureStories = [
+  `export default { tags: ${stringify(
+    [Tag.DEV, Tag.TEST, Tag.AUTODOCS, Tag.MANIFEST].map(without),
+  )} };`,
+  "export const __vitestCucumberFeature = {};",
+].join("\n");
 
 /** A scenario's story, as the module exports it and Storybook indexes it. */
 interface ScenarioStory extends ScenarioLink {
@@ -104,41 +110,34 @@ interface ScenarioStory extends ScenarioLink {
 }
 
 /**
- * The stories module of feature file `feature` (its Gherkin `document` and `pickles`, its Vitest
- * `tree`), linked
+ * The stories module of feature file `feature` (its Gherkin `pickles`, its Vitest `tree`), linked
  * to `storiesFile` (its `stories`, as Storybook reads them; its title, `storiesTitle`) by `links`;
- * `featureModule`, the feature module's id (its `playAt`); `idOf`, Storybook's `sanitize` (a
- * title's id); `tag`, Storybook's built-in tags (`Tag`). Its title: the stories file's, then the feature's label; each story's, its place
- * below it (`titles`, by export). Its meta: the stories file's (`metaOf`, its parameters among
- * it), its `id` the feature title's. A feature's text for docs: `featuresOf` (by its stories file:
+ * its plays the feature's (`featureImport`, which each mode replaces). Its title: the stories file's, then the
+ * feature's `label`; each story's, its place below it (`titles`, by export). Its meta: the stories
+ * file's (`metaOf`, its parameters among it), its `id` the feature title's (Storybook's
+ * `sanitize`). A feature's text for docs: `featuresOf` (by its stories file:
  * `../../worker/preview/features.ts`), or Vite's `?raw` import of the file.
  */
 export const featureStoriesOf = ({
   feature,
-  document,
   pickles,
   tree,
   storiesFile,
   storiesTitle,
   stories,
   links,
-  featureModule,
-  idOf,
-  tag,
+  label,
 }: {
   feature: string;
-  document: GherkinDocument;
   pickles: readonly Pickle[];
   tree: FeatureSuite;
   storiesFile: string;
   storiesTitle: string;
   stories: StoriesOf;
   links: readonly ScenarioLink[];
-  featureModule: string;
-  idOf: (title: string) => string;
-  tag: StorybookTags;
+  /** Its label (`featureLabelOf`). */
+  label: string;
 }) => {
-  const label = featureLabelOf(document, feature);
   const title = `${storiesTitle}/${label}`;
   const places = placesOf(tree, pickles);
   const scenarios: ScenarioStory[] = links.map((link) => {
@@ -165,12 +164,10 @@ export const featureStoriesOf = ({
         ...(scenarioPart === undefined ? [] : [scenarioPart]),
       ].join("/"),
       storyTags: [
-        ...(link.exportName === undefined
-          ? []
-          : (stories.tags[link.exportName] ?? [])),
+        ...(stories.tags[link.exportName] ?? []),
         ...link.tags,
-        without(tag.AUTODOCS),
-        without(tag.MANIFEST),
+        without(Tag.AUTODOCS),
+        without(Tag.MANIFEST),
       ],
     };
   });
@@ -181,10 +178,10 @@ export const featureStoriesOf = ({
   const json = stringify;
   const code = [
     `import * as __cucumberStories from ${json(relative)};`,
-    `import __cucumberFeature from ${json(featureModule)};`,
+    `import __cucumberFeature from ${json(featureImport)};`,
     "export default {",
     "  ...__cucumberFeature.metaOf(__cucumberStories),",
-    `  id: ${json(idOf(title))},`,
+    `  id: ${json(sanitize(title))},`,
     `  title: ${json(title)},`,
     `  tags: ${json(stories.metaTags)},`,
     "};",
@@ -203,14 +200,12 @@ export const featureStoriesOf = ({
       }) =>
         [
           `export const ${exportName} = {`,
-          ...(story === undefined
-            ? []
-            : [
-                `  ...__cucumberFeature.storyOf(__cucumberStories[${json(story)}]),`,
-              ]),
+          `  ...__cucumberFeature.storyOf(__cucumberStories[${json(story)}]),`,
           `  name: ${json(name)},`,
           `  tags: ${json(storyTags)},`,
-          `  play: __cucumberFeature.playAt(${json({ line, unmounted })}),`,
+          unmounted
+            ? `  play: ({ mount, ...context }) => __cucumberFeature.play(${String(line)}, { mount, ...context }),`
+            : `  play: (context) => __cucumberFeature.play(${String(line)}, context),`,
           "};",
         ].join("\n"),
     ),

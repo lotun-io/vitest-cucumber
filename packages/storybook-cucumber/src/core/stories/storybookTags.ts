@@ -13,29 +13,21 @@
 // `manifest` are always taken off a scenario's story after its tags (`./featureStories.ts`).
 // Storybook's tags are its own constants, `Tag` (`storybook/preview-api`, public API), never
 // written here.
-import { combineTags } from "storybook/internal/csf";
-import { Tag } from "storybook/preview-api";
-
-/** Storybook's built-in tags, by name (`Tag`: `Tag.DEV` is `dev`). */
-export type StorybookTags = typeof Tag;
-
-/** Storybook's built-in tags (`storybook/preview-api`'s `Tag`). */
-export const storybookTags: StorybookTags = Tag;
+import { combineTags, Tag } from "../storybook.ts";
 
 /** Storybook tag `tag`, taken off (`!dev`). */
 export const without = (tag: string) => `!${tag}`;
 
-/** Whether `tag`, or its `!` form, is one of Storybook's built-in tags (`builtIns`). */
-const isBuiltIn = (tag: string, builtIns: StorybookTags) =>
-  (Object.values(builtIns) as string[]).includes(tag.replace(/^!/, ""));
+/** Whether `tag`, or its `!` form, is one of Storybook's built-in tags (`Tag`). */
+const isBuiltIn = (tag: string) =>
+  (Object.values(Tag) as string[]).includes(tag.replace(/^!/, ""));
 
 /**
  * A story's `tags` in order (the preview's, its meta's, its own, its scenario's: `@tag(<name>)` as
- * `<name>`) as its Vitest test's: combined as Storybook combines them, without the built-in ones
- * (`builtIns`).
+ * `<name>`) as its Vitest test's: combined as Storybook combines them, without the built-in ones.
  */
-export const testTagsOf = (tags: readonly string[], builtIns: StorybookTags) =>
-  combineTags(...tags).filter((tag) => !isBuiltIn(tag, builtIns));
+export const testTagsOf = (tags: readonly string[]) =>
+  combineTags(...tags).filter((tag) => !isBuiltIn(tag));
 
 /**
  * The tags a project's tests may have (its feature files', its stories files' and its preview's
@@ -43,11 +35,6 @@ export const testTagsOf = (tags: readonly string[], builtIns: StorybookTags) =>
  * built-in ones. A tag one scenario takes off is still declared (another may have it: Vitest
  * refuses a test's tag it doesn't know, and a filter's; one no test has is no error).
  */
-export const declaredTagsOf = (
-  tags: readonly string[],
-  builtIns: StorybookTags,
-) => [
-  ...new Set(
-    tags.filter((tag) => !tag.startsWith("!") && !isBuiltIn(tag, builtIns)),
-  ),
+export const declaredTagsOf = (tags: readonly string[]) => [
+  ...new Set(tags.filter((tag) => !tag.startsWith("!") && !isBuiltIn(tag))),
 ];

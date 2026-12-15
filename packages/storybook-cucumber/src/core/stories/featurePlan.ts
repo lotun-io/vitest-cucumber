@@ -33,13 +33,12 @@ export interface FailedPlan {
 
 /**
  * A failed plan for `error`: the plugin's own as it is; any other (Node's, Storybook's, the
- * project's) under the plugin's `header`, the error its cause.
+ * project's) under the plugin's header, the error its cause.
  */
-export const failedPlan = (
-  error: unknown,
-  header = "feature file can't be planned",
-): FailedPlan => ({
-  error: isPluginError(error) ? error : addonError(header, { cause: error }),
+export const failedPlan = (error: unknown): FailedPlan => ({
+  error: isPluginError(error)
+    ? error
+    : addonError("feature file can't be planned", { cause: error }),
 });
 
 /** Feature files' plans on the plugin's `plans`, for the project at `root`. */

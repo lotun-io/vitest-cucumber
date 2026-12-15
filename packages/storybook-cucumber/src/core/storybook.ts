@@ -1,0 +1,34 @@
+// Storybook, as the addon's main code has it: every value and type of Storybook's packages that
+// `core/` uses, imported here and nowhere else in it (ESLint's rule, `eslint.config.ts`), so this
+// file is the list to check on a Storybook update. Most are internal modules, without semver
+// (`storybook/internal/*`); what the code relies on of each, and of Storybook's behavior beyond
+// its imports, is in `notes/private-api.md`. The page's code (`worker/`) imports Storybook's
+// packages itself, each entry those its ESLint rule allows: a page shares no module with main,
+// and Storybook's builder breaks a re-export of its packages there (`notes/issues.md` 40).
+// Main only.
+
+// A file's path and title as Storybook makes them: the preview's file (`previewTags.ts`), a
+// stories file's automatic title (`storiesTitle.ts`), a story's import path (`devWatch.ts`).
+export {
+  getInterpretedFile,
+  getStoryTitle,
+  normalizeStoryPath,
+  slash,
+} from "storybook/internal/common";
+// Ids and tags as Storybook makes them: a title's id (`sanitize`: `featureStories.ts`,
+// `linkedFeature.ts`, `storybookPlan.ts`, `storybookPlans.ts`), a story's (`storyIds.ts`), tags
+// combined (`storybookTags.ts`).
+export {
+  combineTags,
+  sanitize,
+  storyNameFromExport,
+  toId,
+} from "storybook/internal/csf";
+// A CSF module read as Storybook's indexer reads it (`storiesFile.ts`, `indexEntries.ts`,
+// `indexer.ts`), a preview's static fields (`previewTags.ts`).
+export { loadCsf, readConfig } from "storybook/internal/csf-tools";
+// Storybook's built-in tags, public API (`featureStories.ts`, `storiesFile.ts`,
+// `storybookTags.ts`).
+export { Tag } from "storybook/preview-api";
+// A preset's options (`project.ts`), a `stories` entry (`storiesTitle.ts`).
+export type { Options, StoriesEntry } from "storybook/internal/types";

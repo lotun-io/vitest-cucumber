@@ -5,7 +5,7 @@
 // its story's own (its place in Vitest's tree: `titles`), given to `makeTitle`, Storybook's, as
 // any written title is (it adds the `titlePrefix` of the feature file's `stories` pattern); their
 // ids the meta's `id`'s, whatever their titles (the module writes one).
-import { loadCsf } from "storybook/internal/csf-tools";
+import { loadCsf } from "../storybook.ts";
 
 /** Storybook's function making a file's title, from the one written in it (none: its automatic one). */
 export type MakeTitle = (title?: string) => string;

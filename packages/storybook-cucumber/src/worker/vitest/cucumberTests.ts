@@ -1,19 +1,23 @@
 // A feature file's story tests' calls, as a feature file's tests (`./tests.ts` gives them to a
-// feature module: `storyTestsModule`). Its stories module declares the feature's tests itself, as
+// stories module's runtime: `storyTestsModule`). Its stories module declares the feature's tests itself, as
 // the plugin's own feature module does: its tree written as calls
 // (`../../core/stories/featureStoriesModule.ts`: a suite's `describe`, a scenario's
 // `storyTest(name, { tags }, place)`). The addon declares a story test per story after them, in
 // the same module: its generated code's `test` and `testStory` are the ones `cucumberTests` gives
 // (`../../core/stories/featureRuntimeModule.ts`, `../../core/vitest/vitestImport.ts`).
 //
-// - `testStory` gives a scenario's story a test function of its own, marked with its scenario
-//   (`../scenarioPlay.ts`): each run of it (an attempt of its test) is the addon's story test of
-//   the story with a play made for that run's test (`playIn`), so a play runs its scenario in the
-//   test that started it, whenever Storybook calls it. A story's test that timed out as the story
-//   loaded goes on loading, and plays as a later test runs: the addon gives Storybook's run no
-//   abort. The addon composes a story at each run of its test anyway, from the story it's given.
-// - `test` collects such a test by its Gherkin line instead of declaring it.
-// - A `storyTest`'s test runs the one collected for its line (looked up as it runs: the addon's
+// - `testStory` gives a scenario's story a test function of its own, marked with its story's export
+//   (every story of a feature's stories module is a scenario's, or Outline row's): each run of it
+//   (an attempt of its test) is the addon's story test of a copy of the story with one more
+//   `beforeEach`, which writes that run (`runIn`: its scenario's runner, its test's signal) on the
+//   story's context (`cucumberRun`, `../feature.ts`), where the module's own play reads it. The run
+//   is made as the attempt starts: a story's test that timed out as the story loaded goes on
+//   loading, and plays as a later test runs (the addon gives Storybook's run no abort), with its
+//   own attempt's run, whose signal is aborted: it plays nothing. (Vitest's test context is the
+//   test's, each attempt's signal on it as that attempt runs: read late, it's a later attempt's.)
+//   The addon composes a story at each run of its test anyway, from the story it's given.
+// - `test` collects such a test by its story's export instead of declaring it.
+// - A `storyTest`'s test runs the one collected for its story's export (looked up as it runs: the addon's
 //   calls come after the feature's), with its Gherkin tags as Vitest tags, never concurrent (the
 //   support code's module state is shared by every scenario the page runs); a scenario without one
 //   (left out by Storybook's tag filter) skips itself, as the addon's own story tests do for its
@@ -33,16 +37,19 @@
 // other test is the addon's, as it is. Nothing here needs a page (its unit test runs in Node).
 import type { RunnerTask, SuiteCollector, TestAPI, TestContext } from "vitest";
 import * as vitestModule from "vitest";
-import { type PlayedScenario, scenarioOf } from "../scenarioPlay.ts";
+import { cucumberRun, type StoryRun } from "../feature.ts";
 
 /** A test function, as the addon's `test` gets it. */
 type TestFunction = (...args: unknown[]) => unknown;
 
-/** The addon's `testStory`: its options (only the story is read here), a test function. */
-export type TestStory = (options: { story?: unknown }) => TestFunction;
+/** The addon's `testStory`: its options (only the story and its export are read here), a test function. */
+export type TestStory = (options: {
+  story?: unknown;
+  exportName?: string;
+}) => TestFunction;
 
-/** A scenario's play for one run of its test (`test`, that run's context). */
-export type PlayIn = (scenario: PlayedScenario, test: TestContext) => unknown;
+/** A scenario's run for one run of its test (`test`, that run's context). */
+export type RunIn = (test: TestContext) => StoryRun;
 
 const scenarioTest = Symbol("storybook-cucumber scenario test");
 
@@ -62,63 +69,78 @@ export const locate = (
   }
 };
 
-/** A story's `play` (CSF 3: `story.play`; a factory story's, its composed story's). */
-const playOf = (story: unknown): unknown =>
-  typeof story === "object" && story !== null && "play" in story
-    ? story.play
-    : undefined;
+/** A story's `beforeEach`, as a list (Storybook takes one or a list). */
+const beforeEachOf = (story: unknown): unknown[] => {
+  const beforeEach =
+    typeof story === "object" && story !== null && "beforeEach" in story
+      ? story.beforeEach
+      : undefined;
+  if (beforeEach === undefined) {
+    return [];
+  }
+  return Array.isArray(beforeEach) ? beforeEach : [beforeEach];
+};
 
 /**
  * A feature file's `test` and `testStory` (Vitest's `test`, the addon's `testStory`), and its
- * `storyTest` (a scenario's test), a scenario's play made for each run of its test by `playIn`.
- * Each stories module calls it once, as it loads.
+ * `storyTest` (a scenario's test), each run of a scenario's test given its run by `runIn`. Each
+ * stories module calls it once, as it loads.
  */
 export const cucumberTests = (
   test: TestAPI,
   testStory: TestStory,
-  playIn: PlayIn,
+  runIn: RunIn,
 ) => {
-  const collected = new Map<number, TestFunction>();
+  const collected = new Map<string, TestFunction>();
   const declare = test as (...args: unknown[]) => unknown;
   return {
     testStory: (options: Parameters<TestStory>[0]) => {
-      const { story } = options;
-      const scenario = scenarioOf(playOf(story));
-      if (!scenario) {
+      const { story, exportName } = options;
+      if (exportName === undefined) {
         return testStory(options);
       }
-      // A scenario's story is its stories module's own object: copied with the run's play.
-      const run: TestFunction = (context, ...rest) =>
-        testStory({
+      // A scenario's story is its stories module's own object: copied with a `beforeEach` writing
+      // the run, made as the run starts, on the story's context.
+      const run: TestFunction = (context, ...rest) => {
+        const storyRun = runIn(context as TestContext);
+        return testStory({
           ...options,
           story: {
             ...(story as object),
-            play: playIn(scenario, context as TestContext),
+            beforeEach: [
+              ...beforeEachOf(story),
+              (storyContext: Record<symbol, unknown>) => {
+                storyContext[cucumberRun] = storyRun;
+              },
+            ],
           },
         })(context, ...rest);
-      return Object.assign(run, { [scenarioTest]: scenario });
+      };
+      return Object.assign(run, { [scenarioTest]: exportName });
     },
     test: (name: string, ...rest: unknown[]) => {
       const fn = rest.at(-1) as
-        ({ [scenarioTest]?: PlayedScenario } & TestFunction) | undefined;
-      const scenario = fn?.[scenarioTest];
-      if (fn && scenario) {
-        collected.set(scenario.line, fn);
+        ({ [scenarioTest]?: string } & TestFunction) | undefined;
+      const exportName = fn?.[scenarioTest];
+      if (fn && exportName !== undefined) {
+        collected.set(exportName, fn);
         return undefined;
       }
       return declare(name, ...rest);
     },
     /**
      * Declares the test of the scenario, or example, at Gherkin `place`, with its Gherkin tags: the
-     * addon's story test collected for its line, or, none collected, skipped.
+     * addon's story test collected for its story's export (`exportName`), or, none collected (or
+     * no export: the plan names one for each test), skipped.
      */
     storyTest: (
       name: string,
       { tags }: { tags: string[] },
       place: GherkinPlace,
+      exportName: string | null,
     ) => {
       declare(name, { tags, concurrent: false }, (context: TestContext) => {
-        const fn = collected.get(place.line);
+        const fn = exportName === null ? undefined : collected.get(exportName);
         return fn ? fn(context) : context.skip();
       });
       locate(vitestModule.TestRunner.getCurrentSuite().tasks.at(-1), place);

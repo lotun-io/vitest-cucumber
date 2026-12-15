@@ -1,6 +1,6 @@
 // Storybook's preview's features map (`../../worker/preview/featuresMap.ts`, a placeholder whose
-// import the preset's plugin resolves to an id of its own, as the support module's:
-// `./supportModule.ts`, so Vite serves it `no-cache`): each stories file's feature files, as the
+// import the preset's plugin resolves to an id of its own, as the support module's, so Vite serves
+// it `no-cache`: `./placeholder.ts`): each stories file's feature files, as the
 // project's links have them (Storybook's index links every feature), each one's Gherkin written in
 // (no import of it: one of a deleted feature would fail the module in Vite's transform, and the
 // preview with it), for the docs block (`../../worker/preview/features.ts`).
@@ -14,22 +14,17 @@
 // for it. Main only.
 import { stringify } from "@lotun/vitest-cucumber/internal/core";
 import type { FeatureSource } from "../../utils/featureSource.ts";
-import { slash } from "../../utils/slash.ts";
 import { ownModule } from "../utils/ownModule.ts";
+import { placeholderOf } from "./placeholder.ts";
 
-/** The placeholder's path, as Vite writes ids (`/`, on Windows too). */
-const featuresPlaceholder = slash(ownModule("worker/preview/featuresMap"));
-
-/** Whether Vite's module `id` is the placeholder's (any query). */
-export const isFeaturesMap = (id: string) =>
-  slash(id.split("?")[0] ?? "") === featuresPlaceholder;
-
-/** Whether an import's `source` may be the placeholder's (`./featuresMap.ts`, `.mjs`): resolved then. */
-export const mayBeFeaturesMap = (source: string) =>
-  /(?:^|\/)featuresMap(?:\.[cm]?[jt]s)?$/.test(source.split("?")[0] ?? "");
-
-/** The features map's id: not a file (`\0`), Vite serving it as `/@id/__x00__…`. */
+/** The features map's id (`./placeholder.ts`). */
 export const featuresMapId = "\0storybook-cucumber:features";
+
+/** The features map, in place of its placeholder (`worker/preview/featuresMap`). */
+export const featuresMapPlaceholder = placeholderOf(
+  "featuresMap",
+  featuresMapId,
+);
 
 /** The features map's store: one for the page, filled by each copy of the map. */
 const linkedFeatures = ownModule("worker/preview/linkedFeatures");
