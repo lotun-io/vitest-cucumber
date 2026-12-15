@@ -28,7 +28,7 @@ Feature: The happyDom config
         expect(typeof document).toBe("undefined");
       });
       
-      Before("@page", () => {
+      Before({ tags: "@page" }, () => {
         document.body.replaceChildren();
       });
       Given("a button on the page", (world) => {

@@ -4,7 +4,9 @@ import { Callout, FileTree } from "nextra/components";
 
 A feature file and its steps, as in the other modes, with the page at hand: `document`, and Vitest's
 `page` and `userEvent` from `vitest/browser`. The rest is as in every mode:
-[Support code](/guides/support-code).
+[Support code](/#support-code).
+
+## The files
 
 <FileTree>
   <FileTree.Folder name="features" defaultOpen>
@@ -65,7 +67,8 @@ Feature: Pricing
 ```
 
 The cart is the page's, so these steps keep nothing on the World (no `defineSupport`): its first
-argument, `_world`, goes unused.
+argument, `_world`, goes unused. They find the cart's elements by their `data-testid`
+(`cart-line-<product>`, `cart-line-quantity`, `cart-subtotal`, …), which `src/cart.ts` writes.
 
 ```ts filename="features/support/steps/cart.ts"
 import { Given, Then, When } from "@lotun/vitest-cucumber";
@@ -73,29 +76,28 @@ import { expect } from "vitest";
 import { page } from "vitest/browser";
 import { renderCart } from "../../../src/cart.ts";
 
-/** The amount the summary shows for `label` (Subtotal, Shipping, Total). */
-const amount = (label: string) =>
-  page.getByText(label, { exact: true }).element().nextElementSibling?.textContent;
+/** The text of the element with the test id `testId`. */
+const text = (testId: string) => page.getByTestId(testId).element().textContent;
 
 Given("a cart with:", (_world, { docString }) => {
   renderCart(document.body, JSON.parse(docString?.content ?? "[]"));
 });
 
 When("I change the quantity of {string} to {int}", async (_world, product, quantity) => {
-  const line = page.getByRole("listitem", { name: product });
-  await line.getByRole("spinbutton", { name: "Quantity" }).fill(String(quantity));
+  const line = page.getByTestId(`cart-line-${product}`);
+  await line.getByTestId("cart-line-quantity").fill(String(quantity));
 });
 
 Then("the subtotal is {}", (_world, price) => {
-  expect(amount("Subtotal")).toBe(price);
+  expect(text("cart-subtotal")).toBe(price);
 });
 
 Then("shipping is {}", (_world, price) => {
-  expect(amount("Shipping")).toBe(price);
+  expect(text("cart-shipping")).toBe(price);
 });
 
 Then("the total is {}", (_world, price) => {
-  expect(amount("Total")).toBe(price);
+  expect(text("cart-total")).toBe(price);
 });
 ```
 

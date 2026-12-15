@@ -4,6 +4,40 @@ Feature: The compatibleNotIsolated config
   Background:
     Given the config "compatibleNotIsolated"
 
+  Scenario: compatibility: an ignored settings call is warned of once per worker: a second call, a second feature file in the worker, none
+    Given the file "features/steps/cart.ts":
+      """ts
+      import { Given, setDefaultTimeout } from "@cucumber/cucumber";
+      
+      setDefaultTimeout(1000);
+      setDefaultTimeout(2000);
+      
+      Given("a cart", function () {});
+      """
+    And the file "features/a.feature":
+      """gherkin
+      Feature: A
+      
+        Scenario: One
+          Given a cart
+      """
+    And the file "features/b.feature":
+      """gherkin
+      Feature: B
+      
+        Scenario: One
+          Given a cart
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST    | STATE  |
+      | A > One | passed |
+      | B > One | passed |
+    And the output matches:
+      """
+      /^(?![\s\S]*setDefaultTimeout is ignored[\s\S]*setDefaultTimeout is ignored)[\s\S]*\[@lotun\/vitest-cucumber\] setDefaultTimeout is ignored, set Vitest's testTimeout and hookTimeout instead\n/
+      """
+
   Scenario: compatibility: without isolate, cucumber's `world` is the running World in every feature file of the worker
     Given the file "features/support/world.ts":
       """ts

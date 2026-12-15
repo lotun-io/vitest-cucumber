@@ -93,6 +93,7 @@ interface RuntimeOptions {
   calls: readonly SupportCall[];
   options?: { strict?: boolean; dryRun?: boolean; worldParameters?: unknown };
   environment?: RuntimeEnvironment;
+  conventionOverrides?: ConventionOverridesByName;
   conventions?: Conventions;
   newId?: () => string;
 }
@@ -106,7 +107,8 @@ whose frames are the call's recorded `stack`.
   (default `false`) and `worldParameters` (default `{}`), exported as `defaultRunOptions`.
 - **`environment`**: the host's settings, each with a default
   ([`RuntimeEnvironment`](#runtimeenvironment)).
-- **`conventions`**: what the host changes of a convention, and conventions of its own
+- **`conventionOverrides`**: what the host changes of the runtime's two conventions;
+  **`conventions`**: conventions of its own, each complete
   ([A host's conventions](/packages/runtime/conventions#a-hosts-conventions)).
 - **`newId`**: the messages' ids. Default: random UUIDs.
 
@@ -121,13 +123,14 @@ A runtime has no state but its own: a host can make several.
 | `runScenario(document, pickle, options?)` | `Promise<ScenarioRun>` | Runs one attempt of a scenario |
 | `afterAll(predicate?, options?)`, `afterAll(options)` | `Promise<Run>` | Runs the `AfterAll` hooks `predicate` takes, in reverse, every one without |
 | `attach(attachment)` | | Adds an attachment to the running step or hook; throws when none is running |
-| `parallelCanAssign(pickle, inProgress)` | `boolean` | Whether a scenario may start while others run: the support code's `setParallelCanAssign` function's answer, else `true`. For a host's scheduler: the runtime never asks it |
+| `currentDefinition()` | `CurrentDefinition \| undefined` | The step or hook whose code is running, as its [around](#arounds) is told it, from its start until its outcome settles; else `undefined`. For a host's own timeout or abort: where its run was |
+| `parallelCanAssign(pickle, inProgress)` | `boolean` | Whether a scenario may start while others run: the support code's `setParallelCanAssign` function's answer (truthy: `true`; `undefined`: `false`, as Cucumber's coordinator reads it), else `true`. For a host's scheduler: the runtime never asks it |
 
-A predicate is given each hook as `RunHook`, `{ kind, name, on, hook }`: `"BeforeAll"` or
+A predicate is given each hook as `RunHookInfo`, `{ kind, name, on, hook }`: `"BeforeAll"` or
 `"AfterAll"`, its `name` option, its `on`, `"WORKER"` (Cucumber's default) or `"COORDINATOR"`, and
 its `Hook` message (its id and where it was defined). A host with a coordinator runs the
 coordinator's hooks there and the worker's in each worker, as Cucumber's parallel runs do. The
-options' `aroundRunHook`, an [around](#arounds) told the same `RunHook`, runs each hook's code
+options' `aroundRunHook`, an [around](#arounds) told the same `RunHookInfo`, runs each hook's code
 inside the host's own.
 
 ### `runScenario()`
@@ -166,10 +169,10 @@ type Around<Info> = (info: Info, run: () => Promise<void>) => Promise<void>;
 
 | Around | `info` |
 | --- | --- |
-| `aroundStep` | `StepInfo`: `text` (the step as the feature file reads it, keyword first), `keyword`, `pickleStep`, `pickle`, `stepDefinition` (the one it matched), `testStepId`, `testCaseStartedId` |
+| `aroundStep` | `StepInfo`: `kind` (`"Step"`), `text` (the step as the feature file reads it, keyword first), `keyword`, `pickleStep`, `pickle`, `stepDefinition` (the one it matched), `testStepId`, `testCaseStartedId` |
 | `aroundCaseHook` | `CaseHookInfo`: `kind` (`"Before"`, `"After"`), `hook` (its message), `pickle`, `testStepId`, `testCaseStartedId` |
 | `aroundStepHook` | `StepHookInfo`: `kind` (`"BeforeStep"`, `"AfterStep"`), `tagExpression`, `sourceReference` (a step hook has no message), `pickleStep`, `pickle`, `testStepId`, `testCaseStartedId` |
-| `aroundRunHook` | `RunHook`: `kind` (`"BeforeAll"`, `"AfterAll"`), `name`, `on`, `hook` |
+| `aroundRunHook` | `RunHookInfo`: `kind` (`"BeforeAll"`, `"AfterAll"`), `name`, `on`, `hook` |
 
 `run` runs the code once (a second call gives the same promise), with everything the runtime puts
 around it: the World's or context's scope, the timeout, the abort, uncaught errors. It resolves if
@@ -189,6 +192,11 @@ The code's outcome is the result, whatever the around does:
 
 The around itself isn't timed: the code's timeout bounds `run`. What the runtime doesn't run (a step
 skipped after a failure, an undefined or ambiguous step, a dry run's code) reaches no around.
+
+`currentDefinition()` gives the same info for the code running now, whether the host gave an around
+or not: `CurrentDefinition`, any of the four, told apart by `kind`. A host that reacts to its own
+timeout, as its abort signal fires, reads it there: the code is still running, its failure not yet
+read.
 
 ### `Run`, `ScenarioRun`
 
@@ -300,10 +308,11 @@ plugin exports as its own: [`DataTable`](/packages/vitest/api#datatable).
 `Finished`, `SupportCall`, `Convention`, `ConventionName`, `DefinitionLocation`, `TableClass`,
 `DocString`, `Scope`, `Timers`, `Uncaught`, `HostParameterType`, `AttachmentBody`,
 `RecordAttachment`, `RuntimeErrorKind`; an around's: `Around`, `StepInfo`, `CaseHookInfo`,
-`StepHookInfo`, `RunHooks`, `RunHooksOptions`; a convention's: `Conventions`, `ConventionRules`,
-`ConventionOverrides`, `TagCompiler`, `StepArguments`, `ScenarioHookArguments`,
+`StepHookInfo`, `RunHookInfo` (a run hook as `beforeAll`'s and `afterAll`'s predicate sees it too),
+`CurrentDefinition`, `RunHooks`, `RunHooksOptions`; a convention's: `Conventions`,
+`ConventionRules`, `ConventionOverrides`, `ConventionOverridesByName`, `ParseOverrides` (an
+override's readers, each given `parse`), `TagCompiler`, `StepArguments`, `ScenarioHookArguments`,
 `StepHookArguments`, `RunHookArguments`, `RunHookTarget`, `ParameterTypeArguments`, `Invocation`,
 `CodeCall`, `Code`, `WorldFactory`, `WorldRun`, `ContextFactory`, `DefaultTimeouts`,
-`ParallelCanAssign`; a run hook as `beforeAll`'s and `afterAll`'s predicate and around see it:
-`RunHook`;
-and what a run starts with: `Settings`, `MakeSnippet`.
+`ParallelCanAssign`; and what a run starts with: `Settings`, `ConventionSettings` (a convention's
+`settings`: every one but `makeWorld` and `makeContext`), `MakeSnippet`.

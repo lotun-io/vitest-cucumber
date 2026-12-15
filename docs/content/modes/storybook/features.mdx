@@ -4,8 +4,12 @@ import { FileTree } from "nextra/components";
 
 A feature file names the stories it runs on with two steps of yours: its Background names its
 **stories file**, and each scenario names its **story**. Each scenario becomes a story that renders
-that story, then plays the scenario's steps. Keep feature files in `features/`, as here, or next to
-their stories files (then named relative to the feature: `Given the stories of "./Cart.stories.tsx"`):
+that story, then plays the scenario's steps.
+
+## The files
+
+Keep feature files in `features/`, as here, or next to their stories files (then named relative to
+the feature: `Given the stories of "./Cart.stories.tsx"`):
 
 <FileTree>
   <FileTree.Folder name="features" defaultOpen>
@@ -97,8 +101,8 @@ export const WithItems: Story = {
 
 ## The Storybook steps
 
-Two step definitions of yours, worded as you like, with the plugin's placeholders. Their code does
-nothing: the plugin reads them to link each scenario to its story.
+Two step definitions of yours, worded as you like, with the addon's placeholders. Their code does
+nothing: the addon reads them to link each scenario to its story.
 
 ```ts filename="features/support/steps/stories.ts"
 import { Given } from "@lotun/vitest-cucumber";
@@ -113,7 +117,7 @@ Given("the {storybook:story} story", () => {});
 - **Every scenario names its story**, an export of the stories file. `"default"` is the meta.
 
 All the rules, unmounted stories and the errors:
-[Storybook steps](/packages/storybook/stories-and-steps#storybook-steps).
+[Storybook steps](/guides/storybook/stories-and-steps#storybook-steps).
 
 ## Steps for stories
 
@@ -158,30 +162,29 @@ import { expect, within } from "storybook/test";
 
 /** The cart's line of `product`. */
 const line = (story: StoryContext, product: string) =>
-  within(story.canvas.getByRole("listitem", { name: product }));
+  within(story.canvas.getByTestId(`cart-line-${product}`));
 
-/** The amount the summary shows for `label` (Subtotal, Shipping, Total). */
-const amount = (story: StoryContext, label: string) =>
-  story.canvas.getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
+/** The text of the element with the test id `testId`. */
+const text = (story: StoryContext, testId: string) => story.canvas.getByTestId(testId).textContent;
 
 When("I change the quantity of {string} to {int}", async (world, product, quantity) => {
   const { userEvent } = world.story;
-  const input = line(world.story, product).getByRole("spinbutton", { name: "Quantity" });
+  const input = line(world.story, product).getByTestId("cart-line-quantity");
   await userEvent.clear(input);
   await userEvent.type(input, String(quantity));
   await userEvent.tab();
 });
 
 Then("the subtotal is {}", async (world, price) => {
-  await expect(amount(world.story, "Subtotal")).toBe(price);
+  await expect(text(world.story, "cart-subtotal")).toBe(price);
 });
 
 Then("shipping is {}", async (world, price) => {
-  await expect(amount(world.story, "Shipping")).toBe(price);
+  await expect(text(world.story, "cart-shipping")).toBe(price);
 });
 
 Then("the total is {}", async (world, price) => {
-  await expect(amount(world.story, "Total")).toBe(price);
+  await expect(text(world.story, "cart-total")).toBe(price);
 });
 ```
 
@@ -192,7 +195,7 @@ Storybook's UI, where there is no Vitest. The whole project, its components and 
 ## In depth
 
 - [Configuration](/packages/storybook/configuration): the addon entry and its options.
-- [Stories and steps](/packages/storybook/stories-and-steps): a scenario's story, its name, id and
+- [Stories and steps](/guides/storybook/stories-and-steps): a scenario's story, its name, id and
   title; every Storybook step rule; unmounted stories; which stories files work.
-- [Storybook tags](/packages/storybook/tags): a story's tags and its test's.
-- [Features in docs pages](/packages/storybook/docs): a stories file's features on its docs page.
+- [Storybook tags](/guides/storybook/tags): a story's tags and its test's.
+- [Features in docs pages](/guides/storybook/docs): a stories file's features on its docs page.

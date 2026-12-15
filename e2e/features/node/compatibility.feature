@@ -3,7 +3,8 @@ Feature: Compatibility
   Cucumber's own support code (`cucumberCompatibility("@cucumber/cucumber")` in the project's plugins, node
   mode): `@cucumber/cucumber`'s methods the plugin's, recording each call, run as cucumber runs them (`this`
   the World `defineSupport`'s `world` makes, its tag expressions, its checks), with the plugin's own in one
-  order, and what the plugin doesn't support refused at the call.
+  order; cucumber's settings calls ignored, each warned of, and what the plugin doesn't support
+  refused at the call.
 
   Scenario: cucumber's support code without cucumberCompatibility(): cucumber's own error (its builder isn't running), at the call
     Given the file "features/steps/cart.ts":

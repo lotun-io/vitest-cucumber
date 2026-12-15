@@ -134,10 +134,11 @@ Then("the cart has {int} item(s)", (world, count) => {
 });
 ```
 
-Each scenario gets a new [World](/guides/support-code#definesupport), what `defineSupport`'s `world`
-returns: the place to keep state between steps. Every step and hook gets it as its first argument,
-then the step's own arguments, typed by `Register`. Code written for `@cucumber/cucumber` runs too,
-in node mode: [Cucumber's own code](/packages/vitest/compatibility).
+Each scenario gets a new [World](/guides/support-code/world-and-context#definesupport), what
+`defineSupport`'s `world` returns: the place to keep state between steps. Every step and hook gets
+it as its first argument, then the step's own arguments, typed by `Register`. What differs from
+`@cucumber/cucumber`: [Support code](/#support-code). Code written for it runs too, in node mode:
+[Cucumber compatibility](/guides/support-code/cucumber-compatibility).
 
 - A step's doc string is its last argument's `docString`. Its `content` is the text between its
   `"""`: here the cart's lines as JSON, which `JSON.parse` reads with their numbers as numbers.

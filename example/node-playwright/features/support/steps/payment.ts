@@ -4,7 +4,24 @@
 import { Given, Then, When } from "@lotun/vitest-cucumber";
 import { expect, type Page } from "@playwright/test";
 
-const field = (page: Page, label: string) => page.getByRole("textbox", { name: label });
+/** Each card field's test id, by its label (the features' words). */
+const fieldIds: Record<string, string> = {
+  "Name on card": "payment-name",
+  "Card number": "payment-number",
+  Expiry: "payment-expiry",
+  CVC: "payment-cvc",
+};
+
+/** The test id of the field labelled `label`. */
+const fieldId = (label: string) => {
+  const id = fieldIds[label];
+  if (id === undefined) {
+    throw new Error(`No card field is labelled "${label}"`);
+  }
+  return id;
+};
+
+const field = (page: Page, label: string) => page.getByTestId(fieldId(label));
 
 Given("a card:", async ({ page }, { dataTable }) => {
   await page.goto("/payment");
@@ -18,13 +35,13 @@ When("its {string} is {string}", async ({ page }, label, value) => {
 });
 
 When("I pay by card", async ({ page }) => {
-  await page.getByRole("button", { name: /^Pay / }).click();
+  await page.getByTestId("payment-submit").click();
 });
 
 When("I pay with PayPal", async ({ page }) => {
   // Chakra's radio card: its input is visually hidden, a user clicks the card.
-  await page.getByText("PayPal", { exact: true }).click();
-  await page.getByRole("button", { name: "Continue with PayPal" }).click();
+  await page.getByTestId("payment-method-paypal").click();
+  await page.getByTestId("payment-submit").click();
 });
 
 Then("the {string} shows {string}", async ({ page }, label, error) => {
@@ -32,13 +49,13 @@ Then("the {string} shows {string}", async ({ page }, label, error) => {
 });
 
 Then("it was paid by the card ending {int}", async ({ page }, last4) => {
-  await expect(page.getByRole("status")).toHaveText(`Paid by the card ending ${String(last4)}`);
+  await expect(page.getByTestId("payment-status")).toHaveText(`Paid by the card ending ${String(last4)}`);
 });
 
 Then("it was paid with PayPal", async ({ page }) => {
-  await expect(page.getByRole("status")).toHaveText("Paid with PayPal");
+  await expect(page.getByTestId("payment-status")).toHaveText("Paid with PayPal");
 });
 
 Then("I can't pay by card", async ({ page }) => {
-  await expect(page.getByRole("button", { name: /^Pay / })).toBeDisabled();
+  await expect(page.getByTestId("payment-submit")).toBeDisabled();
 });

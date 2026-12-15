@@ -8,7 +8,7 @@ export default testCase({
     "features/support/hooks.ts": `
 import { Before } from "./api.ts";
 
-Before("@smoke and", () => {});
+Before({ tags: "@smoke and" }, () => {});
 `,
     "features/hooks.feature": `
 Feature: Hooks
@@ -28,7 +28,7 @@ Feature: Hooks
         'Caused by: Error: Invalid tags expression: unexpected end of expression in "@smoke and"',
       ),
       expect.output(
-        ' ❯ features/support/hooks.ts:3:1\n      1| import { Before } from "./api.ts";\n      2|\n      3| Before("@smoke and", () => {});\n       | ^',
+        ' ❯ features/support/hooks.ts:3:1\n      1| import { Before } from "./api.ts";\n      2|\n      3| Before({ tags: "@smoke and" }, () => {});\n       | ^',
       ),
     ),
     expect.storybook.ui(

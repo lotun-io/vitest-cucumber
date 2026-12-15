@@ -1,0 +1,82 @@
+# Annotations
+
+Cucumber's attachments (`this.attach`, `this.log`) are Vitest's
+[annotations](https://vitest.dev/guide/test-annotations) here: what you attach to a scenario is its
+test's annotation, made through your World.
+
+## Your World's `annotate`
+
+Each scenario is a Vitest test, and Vitest's `TestRunner.getCurrentTest()` is the running one: its
+[context](https://vitest.dev/guide/test-context) has `annotate`. Give your World a getter for it:
+
+```ts filename="features/support/world.ts"
+import { defineSupport } from "@lotun/vitest-cucumber";
+import { type RunnerTestCase, type TestContext, TestRunner } from "vitest";
+import { Cart } from "../../src/cart.ts";
+
+/** The running scenario's Vitest test. */
+const currentTest = (): RunnerTestCase => {
+  const test = TestRunner.getCurrentTest();
+  if (!test) {
+    throw new Error("No Vitest test is running");
+  }
+  return test;
+};
+
+export const support = defineSupport({
+  world: () => ({
+    cart: new Cart(),
+    /** An annotation on the scenario's test: Vitest's `annotate`. */
+    get annotate(): TestContext["annotate"] {
+      return currentTest().context.annotate;
+    },
+  }),
+});
+
+declare module "@lotun/vitest-cucumber" {
+  interface Register {
+    support: typeof support;
+  }
+}
+```
+
+Then any step or hook annotates its scenario's test:
+
+```ts filename="features/support/hooks.ts"
+import { After } from "@lotun/vitest-cucumber";
+
+// After each cart scenario (`@cart`), its cart as it ended, on its test.
+After({ tags: "@cart" }, async (world) => {
+  await world.annotate("the cart as it ended", "cart", {
+    contentType: "application/json",
+    body: JSON.stringify(world.cart.lines),
+    bodyEncoding: "utf-8",
+  });
+});
+```
+
+With Vitest's verbose reporter (`npx vitest run --reporter=verbose`), each scenario's test lists
+its annotations, their type, then their message (without it, Vitest prints them only for a test
+that failed: [Results and failures](/guides/results#attachments)):
+
+```ansi
+ [32m✓[39m features/cart.feature[2m:4[22m[2m > [22mCart[2m > [22mAdding products[32m 10[2mms[22m[39m
+
+   [34m❯[39m [1mcart[22m
+     [34m↳[39m the cart as it ended
+```
+
+Outside a scenario's test there's none, and `currentTest()` throws: in `BeforeAll` and `AfterAll`,
+or in code that still runs after its scenario ended.
+
+## Attachments
+
+- **An annotation's message and type** (`"notice"` when you give none) are what reporters list.
+- **Its attachment** is a `body`, or a `path` (a file or a URL), with its `contentType`. A string
+  `body` is read as base64 unless its `bodyEncoding` is `"utf-8"`.
+- **Vitest's reporters show them**: [Results and failures](/guides/results#attachments).
+
+## In a Storybook project
+
+Story tests annotate as Vitest does anywhere; Storybook's own preview has no Vitest, so no
+annotations there: [What differs in story tests](/guides/storybook/story-tests#what-differs).

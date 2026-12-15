@@ -8,16 +8,16 @@ export default testCase({
     "features/support/hooks.ts": `
 import { Before } from "./api.ts";
 
-Before("@smoke && !@slow", (world) => {
+Before({ tags: "@smoke && !@slow" }, (world) => {
   world.hooks.push("smoke");
 });
 Before({ tags: "@cart and (@smoke or @ui-*)" }, (world) => {
   world.hooks.push("cart");
 });
-Before("@ui-*", (world) => {
+Before({ tags: "@ui-*" }, (world) => {
   world.hooks.push("ui");
 });
-Before("@nowhere", (world) => {
+Before({ tags: "@nowhere" }, (world) => {
   world.hooks.push("nowhere");
 });
 `,

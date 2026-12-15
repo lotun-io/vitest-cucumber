@@ -2,6 +2,10 @@ import { Callout } from "nextra/components";
 
 # Running
 
+Your feature files run as Vitest's test files do.
+
+## Run
+
 ```bash
 npx vitest run features/cart/pricing.feature
 ```
@@ -32,14 +36,14 @@ More, with retries, bail, watch mode and coverage: [Running and filtering](/guid
 ## Specific to browser mode
 
 - **Every browser instance runs every scenario**, each with its own `BeforeAll`, Worlds and
-  attachments. Add instances to run your features in several browsers:
+  annotations. Add instances to run your features in several browsers:
 
   ```ts
   instances: [{ browser: "chromium" }, { browser: "firefox" }, { browser: "webkit" }],
   ```
 
 - **`BeforeAll` and `AfterAll` run once per page**: once per feature file with Vitest's default
-  `isolate: true`. See [BeforeAll and AfterAll](/guides/support-code#beforeall-and-afterall).
+  `isolate: true`. See [BeforeAll and AfterAll](/guides/support-code/hooks#beforeall-and-afterall).
 - **A page's `VITEST_WORKER_ID` and `VITEST_POOL_ID`** are its slot, shared by the pages that use
   it in turn.
 - **No `@cucumber/cucumber` in the page**: write the support code with the plugin's API.

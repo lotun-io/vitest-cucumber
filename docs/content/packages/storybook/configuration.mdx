@@ -38,7 +38,7 @@ export default config;
 - **Feature files in `stories`**: a pattern of their own (`"../features/**/*.feature"`), or one
   next to the stories files (`"../src/**/*.feature"`); `.feature.md` for Markdown ones. A
   `titlePrefix` goes on both entries:
-  [Feature files become stories](/packages/storybook/stories-and-steps#feature-files-become-stories).
+  [A scenario's story](/guides/storybook/stories-and-steps#a-scenarios-story).
 
 ## The story tests' project
 
@@ -77,8 +77,11 @@ export default defineConfig({
 });
 ```
 
+- **A `cucumber()` it inherits steps aside**: `extends: true` gives it the config's plugins, so a
+  `cucumber()` written there for node or browser projects is in it too, and does nothing there. The
+  addon's own runs the project, with the options of `.storybook/main.ts`.
 - **The Vitest addon's own options** (`storybookTest({ tags })`, …) apply to the scenarios' story
-  tests as to any story's: [Filters](/packages/storybook/story-tests#filters).
+  tests as to any story's: [Filters](/guides/storybook/story-tests#filters).
 
 Node and browser projects next to it: [Projects and monorepos](/guides/projects).
 
@@ -87,7 +90,7 @@ Node and browser projects next to it: [Projects and monorepos](/guides/projects)
 `.storybook/preview.ts(x)` stays yours: a scenario's story gets its decorators, parameters, loaders
 and tags as any story does. A classic preview (a `Preview` object) and CSF factories
 (`definePreview`) both work, and a stories file can be either:
-[Stories files a feature can use](/packages/storybook/stories-and-steps#stories-files-a-feature-can-use).
+[Stories files a feature can use](/guides/storybook/stories-and-steps#stories-files-a-feature-can-use).
 
 A scenario's story plays only its steps: the story's own `play`, and the meta's, are left out
-([Feature files become stories](/packages/storybook/stories-and-steps#feature-files-become-stories)).
+([A scenario's story](/guides/storybook/stories-and-steps#a-scenarios-story)).

@@ -7,12 +7,15 @@ export default testCase({
   examples: [
     {
       call: `Given("a step", 42);`,
-      error:
-        "Given's second argument should be its options (an object) or its code (a function)",
+      error: "Given's second argument should be its code (a function)",
+    },
+    {
+      call: `Given("a step", { timeout: 100 }, () => {});`,
+      error: "Given's second argument should be its code (a function)",
     },
     {
       call: `BeforeAll({ on: "COORDINATOR" }, () => {});`,
-      error: `BeforeAll({ on: "COORDINATOR" }) isn't supported`,
+      error: "BeforeAll's first argument should be its code (a function)",
     },
   ],
   files: {

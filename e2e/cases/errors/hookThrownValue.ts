@@ -9,7 +9,7 @@ import { defineSupport } from "@lotun/vitest-cucumber";
 
 const { Given, After } = defineSupport();
 
-After({ name: "close the shop" }, () => {
+After(() => {
   throw "closed";
 });
 Given("a basket", () => {});
@@ -23,7 +23,7 @@ Feature: Hooks
   },
   expect: [
     expect.vitest(
-      expect.testError("Hooks > A throwing hook", "After (close the shop)"),
+      expect.testError("Hooks > A throwing hook", "After"),
       expect.output(/❯ (?:module code )?features\/steps\/steps\.ts:5:1\n/),
     ),
     expect.storybook.ui(
@@ -31,7 +31,7 @@ Feature: Hooks
         "empty-feature-hooks--a-throwing-hook": {
           status: "failed",
           steps: ["✓ Given a basket"],
-          error: "After (close the shop)",
+          error: "After",
         },
       }),
     ),

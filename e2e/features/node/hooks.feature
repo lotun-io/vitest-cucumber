@@ -280,7 +280,7 @@ Feature: Hooks
       import { After, AfterStep, log } from "./api.ts";
       
       AfterStep((_world, { pickleStep, result, error }) =>
-        log(`AfterStep ${pickleStep.text} ${result.status} ${error instanceof Error ? error.message : "-"}`),
+        log(`AfterStep ${pickleStep.text} ${result?.status} ${error instanceof Error ? error.message : "-"}`),
       );
       After((_world, { result, error }) =>
         log(`After ${String(result?.status)} ${error instanceof Error ? error.message : "-"}`),
@@ -337,7 +337,7 @@ Feature: Hooks
       BeforeStep(() => log("BeforeStep 2"));
       AfterStep((_world, { pickleStep, result, testCaseStartedId }) =>
         log(
-          `AfterStep 1 ${pickleStep.text} ${result.status}${testCaseStartedId === started ? "" : " in another run"}`,
+          `AfterStep 1 ${pickleStep.text} ${result?.status}${testCaseStartedId === started ? "" : " in another run"}`,
         ),
       );
       AfterStep(() => log("AfterStep 2"));

@@ -1,0 +1,101 @@
+# Cucumber compatibility
+
+Support code written for `@cucumber/cucumber` (its `Given`, hooks and parameter types, your own or
+a package of steps) runs in node mode, next to the plugin's, with `cucumberCompatibility()`. New
+code is better written with the plugin's own functions: [Support code](/#support-code).
+
+## Setup
+
+Install `@cucumber/cucumber` 13.3 or later (an optional peer of the plugin), and add
+`cucumberCompatibility()` next to `cucumber()`:
+
+```ts filename="vitest.config.ts"
+import { cucumber, cucumberCompatibility } from "@lotun/vitest-cucumber/config";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  plugins: [
+    cucumber({ import: ["features/**/*.ts"] }),
+    cucumberCompatibility("@cucumber/cucumber"),
+  ],
+});
+```
+
+Cucumber's World and the run's context come from your support code, as the plugin's own do:
+
+```ts filename="features/support/world.ts"
+import { World } from "@cucumber/cucumber";
+import { defineSupport } from "@lotun/vitest-cucumber";
+
+// Cucumber's World takes your own attach, log and link: these do nothing.
+const attachments = {
+  attach: (_data: unknown, _mediaType?: unknown, callback?: () => void) => {
+    callback?.();
+    return Promise.resolve();
+  },
+  log: () => undefined,
+  link: () => undefined,
+};
+
+export const support = defineSupport({
+  context: ({ parameters }) => ({ parameters }),
+  world: ({ parameters }) => new World({ parameters: structuredClone(parameters), ...attachments }),
+});
+```
+
+To keep what they attach, make them call Vitest's `annotate` instead, which puts it on the
+scenario's test: [Annotations](/guides/support-code/annotations).
+
+## How it runs
+
+- **Every way to `@cucumber/cucumber` gets the plugin's functions**: an `import` in your support
+  code, a `require`, a package of steps in `node_modules` (ES module or CommonJS). Cucumber's other
+  exports (`World`, `DataTable`, `Status`, …) and its subpaths (`@cucumber/cucumber/api`) stay
+  Cucumber's own.
+- **Cucumber's functions get the World as `this`**, what `world` returns, and the plugin's own get
+  it as their first argument: one World for both. Without `world`, `this` is `undefined`, and a
+  step that doesn't use it still passes.
+- **One order for both**: definitions run in the order they're written, Cucumber's and the
+  plugin's alike, hooks included.
+- **`BeforeAll` and `AfterAll` get the run's context as `this`**, what `context` returns (given
+  `{ parameters }`, the [`worldParameters`](/packages/vitest/options#worldparameters) option's);
+  `world` gets it in turn.
+- **Cucumber's `world` and `context` exports** are those same values: the running scenario's World
+  in steps, hooks and parameter type transformers, the run's context in `BeforeAll` and `AfterAll`.
+  Read anywhere else, they throw Cucumber's error.
+- **Cucumber's rules for its own calls**: a hook's `tags` is a Cucumber tag expression
+  (`@a and not @b`; the plugin's own hooks take Vitest's, `@a && !@b`, `and`/`or`/`not` too), a
+  step's data table is Cucumber's `DataTable` and its doc string a string, as its last argument. A
+  step or hook that takes Cucumber's callback is done when it calls it. `defineStep` works, and
+  `setDefinitionFunctionWrapper` wraps Cucumber's definitions, not the plugin's.
+- **Cucumber's options**: a Cucumber step or hook keeps its own `timeout` (`0` times out at once,
+  `-1` is no limit, as in Cucumber), a hook its `name` and its tags written as a string
+  (`Before("@a", …)`). The plugin's own take none of them: a hook's tags are `{ tags }`, its limit
+  Vitest's.
+- **Cucumber's settings calls are ignored**: `setDefaultTimeout`, `setWorldConstructor` and
+  `setParallelCanAssign` are checked as Cucumber checks them, then set nothing, each with a
+  warning in the feature file's output, once per worker (`[@lotun/vitest-cucumber]
+  setDefaultTimeout is ignored, set Vitest's testTimeout and hookTimeout instead`). Timeouts stay
+  Vitest's, the World `defineSupport`'s, and Vitest picks the worker of each feature file: code
+  written for Cucumber runs unchanged.
+- **A parameter type both define**: a Cucumber `defineParameterType` whose name `defineSupport`'s
+  `parameterTypes` also has is dropped, with a warning
+  (`defineParameterType "color" is defined by defineSupport too: defineSupport's is used`).
+  Cucumber's steps then get `defineSupport`'s, its transformer given the World first.
+- **A wrong call** (a pattern that isn't a string or a regular expression, a step without its
+  function, an unknown option) fails with Cucumber's check, as the plugin's error at the call. A
+  step taking more arguments than its expression gives fails its scenario as it runs, with
+  Cucumber's own message (`function has 3 arguments, should have 1 …`).
+- **Attachments**: Cucumber's `World` keeps the `attach`, `log` and `link` you give it. Send them to
+  Vitest's [annotations](/guides/support-code/annotations), or give it ones that do nothing, as
+  above.
+- **Cucumber's worker variables** are set for code that reads them: `CUCUMBER_PARALLEL` (`"true"`),
+  `CUCUMBER_WORKER_ID` (the worker's slot, from `"0"`) and `CUCUMBER_TOTAL_WORKERS` (Vitest's
+  `maxWorkers`).
+
+## What it doesn't do
+
+- **A `BeforeAll` or `AfterAll` hook `on: "COORDINATOR"`** fails where it's made:
+  [Limitations](/guides/limitations#cucumbers-own-code).
+- **Cucumber's error about an instance that isn't running**:
+  [Troubleshooting](/guides/troubleshooting#youre-calling-functions-on-an-instance-of-cucumber-that-isnt-running).

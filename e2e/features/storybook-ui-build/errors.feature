@@ -125,7 +125,7 @@ Feature: Errors
       
       const { Given, After } = defineSupport();
       
-      After({ name: "close the shop" }, () => {
+      After(() => {
         throw "closed";
       });
       Given("a basket", () => {});
@@ -139,8 +139,8 @@ Feature: Errors
       """
     When I build its Storybook
     Then its stories show:
-      | STORY                                | STATUS | STEPS            | ERROR                  |
-      | empty-feature-hooks--a-throwing-hook | failed | ✓ Given a basket | After (close the shop) |
+      | STORY                                | STATUS | STEPS            | ERROR |
+      | empty-feature-hooks--a-throwing-hook | failed | ✓ Given a basket | After |
 
   Scenario: an undefined step an expression with a missing parameter type could match: the summary names the type
     Given the file "features/steps/steps.ts":
@@ -263,14 +263,14 @@ Feature: Errors
           features/broken.feature:9:5
       """
 
-  Scenario: a pending Before hook's error is its kind and name at its definition, then cucumber's summary
+  Scenario: a pending Before hook's error is its kind at its definition, then cucumber's summary
     Given the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       const { Given, Before } = defineSupport();
       
-      Before({ name: "open the shop" }, () => "pending");
+      Before(() => "pending");
       Given("a basket", () => {});
       """
     And the file "features/hooks.feature":
@@ -282,8 +282,8 @@ Feature: Errors
       """
     When I build its Storybook
     Then its stories show:
-      | STORY                               | STATUS | STEPS | ERROR MATCHING                                                                                                 |
-      | empty-feature-hooks--a-pending-hook | failed |       | /^Before \\(open the shop\\)\\n\\nPending steps:\\n  Before \\(open the shop\\) # assets\\/[\\w-]+\\.js:\\d+$/ |
+      | STORY                               | STATUS | STEPS | ERROR MATCHING                                                         |
+      | empty-feature-hooks--a-pending-hook | failed |       | /^Before\\n\\nPending steps:\\n  Before # assets\\/[\\w-]+\\.js:\\d+$/ |
 
   Scenario: a pending step's error is its text at its line, then cucumber's summary with its definition
     Given the file "features/support/expect.ts":

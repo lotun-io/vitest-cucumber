@@ -8,13 +8,13 @@ export default testCase({
     "features/support/hooks.ts": `
 import { AfterStep, BeforeStep } from "./api.ts";
 
-BeforeStep("@smoke && !@slow", (world) => {
+BeforeStep({ tags: "@smoke && !@slow" }, (world) => {
   world.hooks.push("before smoke");
 });
 AfterStep({ tags: "@cart" }, (world) => {
   world.hooks.push("after cart");
 });
-BeforeStep("@nowhere", (world) => {
+BeforeStep({ tags: "@nowhere" }, (world) => {
   world.hooks.push("nowhere");
 });
 `,

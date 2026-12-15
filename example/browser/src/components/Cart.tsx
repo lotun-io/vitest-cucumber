@@ -51,7 +51,7 @@ export const Cart = ({ lines: initial = [], onCheckout }: CartProps) => {
   return (
     <Card.Root w="sm" maxW="full" variant="outline">
       <Card.Header>
-        <Card.Title>
+        <Card.Title data-testid="cart-title">
           My cart ({items} {items === 1 ? "item" : "items"})
         </Card.Title>
         <Text textStyle="sm" color="fg.muted">
@@ -60,11 +60,20 @@ export const Cart = ({ lines: initial = [], onCheckout }: CartProps) => {
       </Card.Header>
       <Card.Body gap="5">
         {lines.length === 0 ? (
-          <Text color="fg.muted">Your cart is empty</Text>
+          <Text color="fg.muted" data-testid="cart-empty">
+            Your cart is empty
+          </Text>
         ) : (
           <Stack as="ul" gap="4" aria-label="Lines">
             {lines.map((line) => (
-              <Flex as="li" key={line.product} justify="space-between" gap="4" aria-label={line.product}>
+              <Flex
+                as="li"
+                key={line.product}
+                justify="space-between"
+                gap="4"
+                aria-label={line.product}
+                data-testid={`cart-line-${line.product}`}
+              >
                 <Stack gap="1">
                   <Text fontWeight="medium">{line.product}</Text>
                   <Text textStyle="sm" color="fg.muted">
@@ -75,6 +84,7 @@ export const Cart = ({ lines: initial = [], onCheckout }: CartProps) => {
                     size="xs"
                     alignSelf="flex-start"
                     px="0"
+                    data-testid="cart-line-remove"
                     onClick={() => setLines(lines.filter((each) => each.product !== line.product))}
                   >
                     Remove
@@ -98,7 +108,12 @@ export const Cart = ({ lines: initial = [], onCheckout }: CartProps) => {
                         −
                       </IconButton>
                     </NumberInput.DecrementTrigger>
-                    <NumberInput.Input aria-label="Quantity" w="6ch" textAlign="center" />
+                    <NumberInput.Input
+                      aria-label="Quantity"
+                      w="6ch"
+                      textAlign="center"
+                      data-testid="cart-line-quantity"
+                    />
                     <NumberInput.IncrementTrigger asChild>
                       <IconButton variant="outline" size="xs" aria-label="One more">
                         +
@@ -116,7 +131,7 @@ export const Cart = ({ lines: initial = [], onCheckout }: CartProps) => {
             <Text as="dt" color="fg.muted">
               Subtotal
             </Text>
-            <Text as="dd">
+            <Text as="dd" data-testid="cart-subtotal">
               <Price value={subtotal} />
             </Text>
           </Flex>
@@ -124,18 +139,25 @@ export const Cart = ({ lines: initial = [], onCheckout }: CartProps) => {
             <Text as="dt" color="fg.muted">
               Shipping
             </Text>
-            <Text as="dd">{shippingCost === 0 ? "Free" : <Price value={shippingCost} />}</Text>
+            <Text as="dd" data-testid="cart-shipping">
+              {shippingCost === 0 ? "Free" : <Price value={shippingCost} />}
+            </Text>
           </Flex>
           <Flex justify="space-between" fontWeight="semibold">
             <Text as="dt">Total</Text>
-            <Text as="dd">
+            <Text as="dd" data-testid="cart-total">
               <Price value={subtotal + shippingCost} />
             </Text>
           </Flex>
         </Stack>
       </Card.Body>
       <Card.Footer>
-        <Button w="full" disabled={lines.length === 0} onClick={() => onCheckout?.(lines)}>
+        <Button
+          w="full"
+          disabled={lines.length === 0}
+          onClick={() => onCheckout?.(lines)}
+          data-testid="cart-checkout"
+        >
           Check out
         </Button>
       </Card.Footer>

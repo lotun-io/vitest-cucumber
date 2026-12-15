@@ -1,86 +1,8 @@
-import { Callout } from "nextra/components";
-
 # Running and filtering
 
 Everything runs through Vitest's CLI and config. Cucumber's CLI options have Vitest equivalents:
-see [Options](/packages/vitest/options#cucumbers-options).
-
-## How scenarios become tests
-
-Each feature file is a Vitest test file:
-
-| Gherkin                  | Vitest                                        |
-| ------------------------ | --------------------------------------------- |
-| `Feature`                | a suite                                       |
-| `Rule`                   | a suite inside it                             |
-| `Scenario Outline`       | a suite, named as written (`<quantity>` kept) |
-| `Scenario`, Examples row | a test                                        |
-
-```gherkin filename="features/cart/pricing.feature"
-Feature: Pricing
-
-  Background:
-    Given a cart with:
-      """json
-      [
-        { "product": "Leather bag", "price": 39.99, "quantity": 1 },
-        { "product": "Bamboo case", "price": 19.99, "quantity": 2 }
-      ]
-      """
-
-  Rule: A line costs its price times its quantity
-
-    @smoke
-    Scenario: The subtotal
-      Then the subtotal is $79.97
-
-    Scenario: Changing a quantity
-      When I change the quantity of "Leather bag" to 2
-      Then the subtotal is $119.96
-
-  Rule: Shipping is free from $100
-
-    Scenario Outline: Shipping with <quantity> leather bags
-      When I change the quantity of "Leather bag" to <quantity>
-      Then shipping is <shipping>
-      And the total is <total>
-
-      Examples:
-        | quantity | shipping | total   |
-        |        1 | $5.00    | $84.97  |
-        |        3 | Free     | $159.95 |
-```
-
-```bash
-npx vitest run features/cart/pricing.feature
-```
-
-```ansi
- [32m✓[39m features/cart/pricing.feature [2m([22m[2m4 tests[22m[2m)[22m[32m 56[2mms[22m[39m
-   [32m✓[39m Pricing [2m(4)[22m
-     [32m✓[39m A line costs its price times its quantity [2m(2)[22m
-       [32m✓[39m The subtotal[32m 16[2mms[22m[39m
-       [32m✓[39m Changing a quantity[32m 3[2mms[22m[39m
-     [32m✓[39m Shipping is free from $100 [2m(2)[22m
-       [32m✓[39m Shipping with <quantity> leather bags [2m(2)[22m
-         [32m✓[39m Shipping with 1 leather bags[32m 2[2mms[22m[39m
-         [32m✓[39m Shipping with 3 leather bags[32m 2[2mms[22m[39m
-```
-
-Vitest lists every scenario when a run has one test file, and one line per file when it has more.
-Scenarios with the same name are separate tests, each running its own steps. A Feature with no name
-has no suite: its scenarios are the file's own tests. A Rule, Scenario or Outline with no name is
-named by its keyword (`Rule`, `Scenario`, `Scenario Outline`), an unnamed Outline's examples
-`Example`.
-
-All of Gherkin works, as Cucumber parses it: `Background`, `Rule`, a `Scenario Outline` with one or
-more `Examples` (and tags on them), data tables, doc strings, a `# language:` header (or the
-[`language`](/packages/vitest/options) option) and
-[Markdown feature files](/guides/projects#markdown-feature-files).
-
-<Callout type="warning">
-  A feature file with no scenarios fails with Vitest's `No test found in suite`.
-</Callout>
+see [Options](/packages/vitest/options#cucumbers-options). How a feature file becomes Vitest's
+tests, and its tags: [Feature files](/guides/feature-files).
 
 ## Filtering
 
@@ -99,10 +21,10 @@ npx vitest run -t "Pricing > Shipping"            # by name: feature > rule > ou
   [tags](https://vitest.dev/guide/test-tags), `@` included, and inherited as in Cucumber (a
   Feature's, a Rule's and an Examples block's tags apply to their scenarios). You don't need to
   declare them in `test.tags`. A tag without the `@` is written `@tag(<name>)`: see
-  [Plain tag names](#plain-tag-names). `--tagsFilter` takes
+  [Plain tag names](/guides/feature-files#plain-tag-names). `--tagsFilter` takes
   [Vitest's syntax](https://vitest.dev/guide/test-tags#syntax), which has Cucumber's tag
   expression words too: `"@smoke and not @slow"` is the same as `"@smoke && !@slow"`, and works as
-  it is in a hook's `tags` ([Hooks](/guides/support-code#hooks)).
+  it is in a hook's `tags` ([Hooks](/guides/support-code/hooks)).
 - **[By name](https://vitest.dev/guide/filtering#filtering-by-test-name)**: `-t` matches the full
   name, so `-t "Pricing > Shipping"` runs every scenario of the rule "Shipping is free from $100".
 
@@ -129,45 +51,8 @@ test: {
 ```
 
 `retry`, `timeout`, `skip` and the others apply to the tagged scenarios. `concurrent` doesn't: a
-worker always runs its scenarios one at a time. A tag's `timeout` times the whole scenario; a step's
-own: [Timeouts](/guides/support-code#timeouts).
-
-## Plain tag names
-
-Gherkin writes every tag with an `@`. To give a scenario a tag without one, as Vitest's tag filters
-and definitions name tags (`slow`, not `@slow`), write it `@tag(<name>)`: the scenario has the tag
-`<name>`, what's inside the parentheses, in every mode.
-
-```gherkin filename="features/cart/pricing.feature"
-@tag(slow)
-Scenario: The subtotal
-  Then the subtotal is $79.97
-```
-
-```bash
-npx vitest run --tagsFilter "slow"
-```
-
-```ts filename="vitest.config.ts"
-test: { tags: [{ name: "slow", timeout: 30_000 }] },
-```
-
-It's that tag for cucumber too: a hook's tag expression names it, `Before({ tags: "slow" }, …)`,
-and cucumber's messages show it. In Storybook, `@tag(<name>)` is also how you write
-[Storybook's own tags](/packages/storybook/tags) (`@tag(!dev)`).
-
-`@tag(!<name>)` takes the tag `<name>` off a test, in every mode. A test's tags are its scenario's
-in order (the feature's, the rule's, its own, its `Examples` block's), as Storybook combines a
-story's:
-
-- a feature's `@tag(slow)` and one scenario's `@tag(!slow)`: that scenario's test isn't `slow`, the
-  others are;
-- a later `@tag(slow)` puts it back;
-- a tag with `!` is never a test's tag;
-- a tag is taken off as it's named: `@tag(!slow)` takes off `slow`, `@tag(!@slow)` a plain `@slow`.
-
-Cucumber sees the combined tags too, in a hook's `tags` and in its messages: the plugin combines
-them before cucumber reads the scenario.
+worker always runs its scenarios one at a time. A tag's `timeout` times the whole scenario:
+[Timeouts](/guides/support-code/steps#timeouts).
 
 ## Retries
 
@@ -194,7 +79,7 @@ files don't start.
 Vitest spreads feature files across its workers (up to
 [`maxWorkers`](https://vitest.dev/config/maxworkers)). Inside a worker, scenarios run one at a time,
 in file order, even with `sequence.concurrent`. Each worker loads the support code and runs
-`BeforeAll` once; see [`isolate`](/guides/support-code#beforeall-and-afterall).
+`BeforeAll` once; see [`isolate`](/guides/support-code/hooks#beforeall-and-afterall).
 
 ## Watch mode
 

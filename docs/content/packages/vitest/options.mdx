@@ -1,14 +1,16 @@
 # Options
 
+What `cucumber()` takes: a subset of Cucumber's
+[configuration](https://github.com/cucumber/cucumber-js/blob/main/docs/configuration.md), with the
+same meaning.
+
+## All options
+
 ```ts
 import { cucumber, type CucumberOptions } from "@lotun/vitest-cucumber/config";
 
 cucumber(options: CucumberOptions)
 ```
-
-`CucumberOptions` is a subset of Cucumber's
-[configuration](https://github.com/cucumber/cucumber-js/blob/main/docs/configuration.md), with the
-same meaning:
 
 | Option            | Type       | Default | |
 | ----------------- | ---------- | ------- | - |
@@ -83,7 +85,7 @@ Errors hide frames from Cucumber and the plugin. `backtrace: true` keeps every f
 The run's parameters: `defineSupport`'s `context` gets them as `{ parameters }`, and makes the
 run's context of them, which each scenario's `world` gets in turn. They're taken through JSON, as
 Cucumber takes them: a value JSON can't hold doesn't reach your code as it was written.
-[World parameters](/guides/support-code#world-parameters).
+[World parameters](/guides/support-code/world-and-context#world-parameters).
 
 ## Cucumber's options
 

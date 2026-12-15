@@ -3,8 +3,24 @@ import { Given, Then, When } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
 import { expect, type Mock } from "storybook/test";
 
-const field = (story: StoryContext, label: string) =>
-  story.canvas.getByRole("textbox", { name: label });
+/** Each card field's test id, by its label (the features' words). */
+const fieldIds: Record<string, string> = {
+  "Name on card": "payment-name",
+  "Card number": "payment-number",
+  Expiry: "payment-expiry",
+  CVC: "payment-cvc",
+};
+
+/** The test id of the field labelled `label`. */
+const fieldId = (label: string) => {
+  const id = fieldIds[label];
+  if (id === undefined) {
+    throw new Error(`No card field is labelled "${label}"`);
+  }
+  return id;
+};
+
+const field = (story: StoryContext, label: string) => story.canvas.getByTestId(fieldId(label));
 
 const fill = async (story: StoryContext, label: string, value: string) => {
   await story.userEvent.clear(field(story, label));
@@ -25,13 +41,13 @@ When("its {string} is {string}", async (world, label, value) => {
 
 When("I pay by card", async (world) => {
   const { canvas, userEvent } = world.story;
-  await userEvent.click(canvas.getByRole("button", { name: /^Pay / }));
+  await userEvent.click(canvas.getByTestId("payment-submit"));
 });
 
 When("I pay with PayPal", async (world) => {
   const { canvas, userEvent } = world.story;
-  await userEvent.click(canvas.getByRole("radio", { name: "PayPal" }));
-  await userEvent.click(canvas.getByRole("button", { name: "Continue with PayPal" }));
+  await userEvent.click(canvas.getByTestId("payment-method-paypal"));
+  await userEvent.click(canvas.getByTestId("payment-submit"));
 });
 
 Then("the {string} shows {string}", async (world, label, error) => {
@@ -50,5 +66,5 @@ Then("it was paid with PayPal", async (world) => {
 });
 
 Then("I can't pay by card", async (world) => {
-  await expect(world.story.canvas.getByRole("button", { name: /^Pay / })).toBeDisabled();
+  await expect(world.story.canvas.getByTestId("payment-submit")).toBeDisabled();
 });

@@ -1,20 +1,23 @@
 // The docs' examples as projects (`./snippets/<page>/<example>/`): each written by following its
 // page, its code the page's (copied by hand), run in the modes the page says it works in, so a page
-// whose code no longer works fails the suite. `pnpm test` in `docs/` runs them alone; the root's
-// suite (`../vitest.config.ts`) runs `docsProjects`, with its coverage's plugin.
+// whose code no longer works fails here. Run while working on the docs (`pnpm test` in `docs/`),
+// not by the root's suite.
 import { cucumber } from "@lotun/vitest-cucumber/config";
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import { playwright } from "@vitest/browser-playwright";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import type { Plugin } from "vite";
 import {
   defineConfig,
   type TestProjectInlineConfiguration,
 } from "vitest/config";
 
-/** The modes a snippet's project runs in: node mode, browser mode, Storybook's story tests. */
-type Mode = "node" | "browser" | "storybook";
+/**
+ * The modes a snippet's project runs in: node mode, browser mode, Storybook's story tests, and
+ * `cucumber-js`: the example's `cucumber.test.ts`, a plain test that runs cucumber-js itself (code
+ * a page shows written for `@cucumber/cucumber`).
+ */
+type Mode = "node" | "browser" | "storybook" | "cucumber-js";
 
 /** Browser mode in Chromium: a project's own (Vitest writes its instances' names into it). */
 const browser = () => ({
@@ -29,14 +32,11 @@ const browser = () => ({
  * The project of `example` (its folder in `./snippets/`) in `mode`: its own `vitest.config.ts` where
  * it has one (a page quotes it), else node and browser mode's with the plugin, its support code
  * `features/**\/*.ts`; story tests' by the Vitest addon (the plugin from the addon,
- * `.storybook/main.ts`). `plugins`: the caller's own, as the root's coverage, for a project with
- * its own config file alone: one without extends the caller's config (Vitest's default for an
- * inline project), its plugins too.
+ * `.storybook/main.ts`); `cucumber-js`'s its `cucumber.test.ts` alone, no plugin.
  */
 const snippetProject = (
   example: string,
   mode: Mode,
-  plugins: Plugin[],
 ): TestProjectInlineConfiguration => {
   const root = path.join(import.meta.dirname, "snippets", example);
   const name = `docs: ${example} (${mode})`;
@@ -44,13 +44,15 @@ const snippetProject = (
   if (existsSync(config)) {
     return {
       extends: config,
-      plugins,
       test: {
         name,
         root,
         ...(mode === "browser" && { browser: browser() }),
       },
     };
+  }
+  if (mode === "cucumber-js") {
+    return { test: { name, root, include: ["cucumber.test.ts"] } };
   }
   if (mode === "storybook") {
     return {
@@ -73,22 +75,33 @@ const snippetProject = (
 const snippets: Record<string, readonly Mode[]> = {
   // Getting started, and the plugin's README.
   "getting-started/cart": ["node"],
-  // Guides › Support code, "Vitest's test context".
-  "guides/support-code/vitest-world": ["node", "browser"],
-  // Guides › Support code, "In a Storybook project".
-  "guides/support-code/storybook-world": ["storybook"],
+  // Guides › Support code › World and context, "Vitest's test context".
+  "guides/support-code/world-and-context/vitest-world": ["node", "browser"],
+  // Guides › Support code › World and context, "In a Storybook project".
+  "guides/support-code/world-and-context/storybook-world": ["storybook"],
+  // Guides › Support code › World and context, "Typing your steps": `#support`.
+  "guides/support-code/world-and-context/support-module": ["node", "browser"],
+  "guides/support-code/world-and-context/support-module-storybook": [
+    "storybook",
+  ],
+  // Guides › Support code › Steps, "A step's data".
+  "guides/support-code/steps/cart": ["node", "browser"],
+  // Guides › Support code › Steps, "Timeouts": a tag's `timeout`, the tagged scenario's limit.
+  "guides/support-code/steps/slow": ["node", "browser"],
+  // Guides › Support code › Annotations, "Your World's annotate".
+  "guides/support-code/annotations/vitest-annotations": ["node", "browser"],
+  // Guides › Support code › Annotations, "In a Storybook project".
+  // Introduction, "Support code" and "Feature files": the plugin's side of each pair, and
+  // Cucumber's, run by cucumber-js on the same feature file.
+  "introduction/plugin": ["node", "browser"],
+  "introduction/cucumber": ["cucumber-js"],
 };
-
-/** The docs' projects: each example's, in each of its modes. */
-export const docsProjects = (
-  plugins: Plugin[] = [],
-): TestProjectInlineConfiguration[] =>
-  Object.entries(snippets).flatMap(([example, modes]) =>
-    modes.map((mode) => snippetProject(example, mode, plugins)),
-  );
 
 export default defineConfig({
   test: {
-    projects: docsProjects(),
+    // Each example's projects, in each of its modes.
+    projects: Object.entries(snippets).flatMap(([example, modes]) =>
+      modes.map((mode) => snippetProject(example, mode)),
+    ),
   },
 });

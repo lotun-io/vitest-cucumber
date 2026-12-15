@@ -59,22 +59,78 @@ All three use the same plugin, the same support code and the same Gherkin.
   at its line in the feature file, and undefined steps come with
   [Cucumber's snippets](/guides/results#undefined-pending-and-ambiguous-steps).
 
-## What the plugin adds
+## Support code
 
-**[The World as the first argument](/guides/support-code#the-convention)** of every step and
-hook, typed by what your `defineSupport` registers, instead of Cucumber's `this`.
+Your steps, hooks, World and parameter types, written with the plugin's functions from
+`@lotun/vitest-cucumber`, the same in every mode: [Node](/modes/node), [Browser](/modes/browser)
+and [Storybook](/modes/storybook). They take what Cucumber's do (an expression, options, the code)
+but call your code their own way.
 
-```ts filename="features/support/steps/cart.ts"
-// `world` is your World's type, `product` a string: both inferred
-When("I remove {string}", (world, product) => {
-  world.lines = world.lines.filter((line) => line.product !== product);
+Code written for `@cucumber/cucumber` runs as it is in [Node](/modes/node) mode, next to the
+plugin's, so a project can move one file at a time:
+[Cucumber compatibility](/guides/support-code/cucumber-compatibility).
+
+### The World comes from `defineSupport`
+
+```ts
+// @cucumber/cucumber
+export class CartWorld extends World {
+  cart = new Cart();
+}
+
+setWorldConstructor(CartWorld);
+
+// @lotun/vitest-cucumber
+export const support = defineSupport({
+  world: () => ({ cart: new Cart() }),
+});
+
+declare module "@lotun/vitest-cucumber" {
+  interface Register {
+    support: typeof support;
+  }
+}
+```
+
+A plain object, made for each scenario. Registering `support` is what types every `Given`, `When`,
+… in the project: [World and context](/guides/support-code/world-and-context#definesupport).
+
+### The World is the first argument
+
+```ts
+// @cucumber/cucumber
+When("I add {int} {string}", function (this: CartWorld, quantity: number, product: string) {
+  this.cart.add(product, quantity);
+});
+
+// @lotun/vitest-cucumber: world: { cart: Cart }, quantity: number and product: string are typed
+When("I add {int} {string}", (world, quantity, product) => {
+  world.cart.add(product, quantity);
 });
 ```
 
-**[Cucumber's own code](/packages/vitest/compatibility)**: steps written for
-`@cucumber/cucumber`, yours or a package's, run in node mode next to the plugin's.
+Never `this`: in steps, hooks and parameter type transformers alike, so arrow functions work. The
+arguments are typed by the expression and the registered World, with nothing written by hand.
 
-**[Plain tag names](/guides/running#plain-tag-names)**: a Gherkin tag written `@tag(<name>)` is
-the tag `<name>`.
+The rest of what differs (a step's data table and doc string, hooks' tag expressions, annotations,
+timeouts): [Support code](/guides/support-code).
+
+## Feature files
+
+Gherkin as in Cucumber, in `.feature` and `.feature.md` files. A tag written as usual is the Vitest
+tag of that name, `@` included: `@smoke`, filtered with `--tagsFilter "@smoke"`. For a tag without
+the `@`, as Vitest names its own (`--tagsFilter slow`, a tag's options in your Vitest config), write
+`@tag(<name>)`: it's the tag `<name>`.
+
+```gherkin filename="features/cart.feature"
+Feature: Cart
+
+  @smoke @tag(slow)
+  Scenario: Adding products
+    When I add 2 "Bamboo case"
+    Then the cart has 2 items
+```
+
+The scenario has the tags `@smoke` and `slow`: [Plain tag names](/guides/feature-files#plain-tag-names).
 
 Start with [Getting started](/getting-started).

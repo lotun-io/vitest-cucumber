@@ -20,7 +20,7 @@ npx vitest run features/cart/pricing.feature
 
 Each scenario is a story test, listed as in the other modes. With other projects in your config,
 add `--project storybook` to run only these. Filters by file, line, tag and name work as in the
-other modes: [Filters](/packages/storybook/story-tests#filters).
+other modes: [Filters](/guides/storybook/story-tests#filters).
 
 ## In Storybook's UI
 
@@ -37,11 +37,11 @@ the bottom of the sidebar runs the scenarios' story tests ("Run tests"), and aga
 
 We recommend plain tags in a Storybook project, `@tag(smoke)` over `@smoke`: Storybook names tags
 without `@` (its sidebar's filter, the Vitest addon's `tags`). A scenario's tags are its story's
-and its test's: [Storybook tags](/packages/storybook/tags).
+and its test's: [Storybook tags](/guides/storybook/tags).
 
 ## In depth
 
-- [Story tests and Storybook's UI](/packages/storybook/story-tests): the sidebar, filters, what
+- [Story tests and Storybook's UI](/guides/storybook/story-tests): the sidebar, filters, what
   differs between the two (`BeforeAll`, timeouts, attachments, a skipped scenario), a broken
   feature.
-- [Storybook tags](/packages/storybook/tags): a story's tags and its test's, Storybook's own.
+- [Storybook tags](/guides/storybook/tags): a story's tags and its test's, Storybook's own.

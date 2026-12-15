@@ -1,0 +1,197 @@
+# Steps
+
+Step definitions, a step's data table or doc string, and your own parameter types. The convention:
+[Support code](/#support-code).
+
+## Step definitions
+
+```ts filename="features/support/steps/add.ts"
+import { When } from "@lotun/vitest-cucumber";
+
+When("I add {int} {string}", (world, quantity, product) => {
+  world.cart.add(product, quantity);
+});
+```
+
+- **Expressions**: a [Cucumber expression](https://github.com/cucumber/cucumber-expressions#readme)
+  or a regular expression. A Cucumber expression written in the call types each argument: `{int}`
+  a `number`, `{string}` a `string`, your parameter type its transformer's result. TypeScript can't
+  read a regular expression, so its arguments are `unknown`: convert them (`Number(quantity)`).
+- **Undefined, ambiguous and pending steps** fail their scenario, with Cucumber's snippet for an
+  undefined one: [Results and failures](/guides/results#undefined-pending-and-ambiguous-steps).
+
+## A step's data
+
+A step's data table or doc string is always the last argument, after the expression's:
+`{ dataTable, docString }`. Gherkin gives a step one of them at most, so the other is `undefined`,
+and both are when the step has none. This feature has both kinds:
+
+```gherkin filename="features/cart.feature"
+Feature: Cart
+
+  Scenario: Adding products
+    Given a cart
+    When I add 2 "Bamboo case"
+    And I add 1 "Leather bag"
+    Then the lines are:
+      | product     | quantity |
+      | Bamboo case |        2 |
+      | Leather bag |        1 |
+    And the receipt is:
+      """
+      2 × Bamboo case
+      1 × Leather bag
+      """
+
+  Scenario: A cart from a table
+    Given a cart:
+      | product     | quantity |
+      | Bamboo case |        2 |
+    Then the cart has 2 items
+
+  Scenario: A cart from JSON
+    Given a cart:
+      """json
+      [{ "product": "Leather bag", "quantity": 1 }]
+      """
+    Then the cart has 1 item
+```
+
+### Data tables
+
+`dataTable` is a [`DataTable`](/packages/vitest/api#datatable): `hashes()` an object per row, keyed
+by the first row; `rows()`, `rowsHash()` and `raw()` the other ways to read it. Every cell is a
+string:
+
+```ts filename="features/support/steps/lines.ts"
+import { Then } from "@lotun/vitest-cucumber";
+import { expect } from "vitest";
+
+Then("the lines are:", (world, { dataTable }) => {
+  const lines = dataTable?.hashes().map(({ product, quantity }) => ({
+    product,
+    quantity: Number(quantity),
+  }));
+  expect(world.cart.lines).toEqual(lines);
+});
+```
+
+### Doc strings
+
+`docString` is `{ content, mediaType }`: the text between the delimiters, and the word after the
+opening one (`json` in `"""json`), `undefined` without one
+([`DocString`](/packages/vitest/api#docstring)):
+
+```ts filename="features/support/steps/receipt.ts"
+import { Then } from "@lotun/vitest-cucumber";
+import { expect } from "vitest";
+
+Then("the receipt is:", (world, { docString }) => {
+  expect(world.cart.receipt()).toBe(docString?.content);
+});
+```
+
+### One step, with or without data
+
+`(:)` is a Cucumber expression's optional text, so one definition matches `Given a cart`, with no
+data, and `Given a cart:`, with a data table or a doc string. It reads whichever the step has:
+
+```ts filename="features/support/steps/cart.ts"
+import { Given } from "@lotun/vitest-cucumber";
+
+// `Given a cart`, or `Given a cart:` with a data table or a JSON doc string.
+Given("a cart(:)", (world, { dataTable, docString }) => {
+  const lines = dataTable?.hashes() ?? JSON.parse(docString?.content ?? "[]");
+  for (const { product, quantity } of lines) {
+    world.cart.add(product, Number(quantity));
+  }
+});
+```
+
+## Parameter types
+
+Your own parameter types are `defineSupport`'s `parameterTypes`, by name:
+
+```ts filename="features/support/world.ts"
+export const support = defineSupport({
+  world: () => ({ currency: "USD" }),
+  parameterTypes: {
+    money: {
+      regexp: /\$\d+(?:\.\d{2})?/,
+      transformer: (world, text) => ({ amount: Number(text.slice(1)), currency: world.currency }),
+    },
+  },
+});
+```
+
+```ts
+Then("the total is {money}", (world, total) => {
+  // total: { amount: number; currency: string }
+});
+```
+
+- **`transformer`** gets the World first, then the match's groups (the whole match when the
+  expression has none); it may return a promise. Without one, the argument is the matched text.
+- **`regexp`** can be several (an array); `useForSnippets` and `preferForRegexpMatch` work as in
+  Cucumber.
+
+A package of steps shares its parameter types as a plain object the project spreads into its own:
+[A package of steps](/packages/vitest/api#a-package-of-steps).
+
+## Timeouts
+
+A scenario is one Vitest test, so Vitest's timeouts apply: `testTimeout` to the scenario as a
+whole (its hooks and steps together), `hookTimeout` to `BeforeAll` and `AfterAll` (Vitest's
+defaults: 5 and 10 seconds in Node.js, 15 and 30 in browser mode; `0` for none). `BeforeAll`'s
+limit covers loading your support code too, and the `BeforeAll` hooks share it, as the `AfterAll`
+hooks share theirs. With `isolate: false`, `AfterAll` has no limit:
+[Limitations](/guides/limitations#different-from-cucumbers-cli).
+
+A scenario that times out is reported at what was running: the step's line in the feature file,
+then its definition, or the hook's definition. A `BeforeAll` or `AfterAll` that times out is
+reported at its definition.
+
+A step or hook has no limit of its own, only its scenario's. For scenarios that need longer, tag
+them and give the tag a `timeout` in Vitest's config ([Tag options](/guides/running#tag-options)):
+
+```ts filename="vitest.config.ts"
+export default defineConfig({
+  plugins: [cucumber({ import: ["features/support/*.ts"] })],
+  test: {
+    include: ["features/**/*.feature"],
+    tags: [{ name: "@slow", timeout: 30_000 }],
+  },
+});
+```
+
+```gherkin filename="features/reports.feature"
+Feature: Reports
+
+  @slow
+  Scenario: The yearly report
+    When the yearly report is made
+```
+
+A scenario tagged `@slow` has 30 seconds for its hooks and steps together; tag the `Feature:` line
+to give every scenario in the file that limit. For one call that should give up sooner, give it a
+signal of its own, `AbortSignal.timeout()`:
+
+```ts
+When("the report is ready", async (world) => {
+  await fetch("https://example.com/report", { signal: AbortSignal.timeout(2_000) });
+});
+```
+
+- In Storybook's UI (`storybook dev` and static builds) there's no Vitest, and Storybook has no
+  timeout for a play function: a scenario has none either.
+- Cucumber's own steps and hooks, with
+  [Cucumber compatibility](/guides/support-code/cucumber-compatibility), keep their `timeout`
+  option.
+
+## When definitions are made
+
+Steps, hooks and parameter types are defined as the support code loads, at a support file's top
+level. Calling `Given` (or any of them) later, in a step for instance, fails that step:
+`[@lotun/vitest-cucumber] Given can only be called while the support code loads (a support file's top level)`.
+
+A support file that throws as it loads fails every feature file, with its error.

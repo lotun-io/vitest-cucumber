@@ -68,7 +68,7 @@ Feature: Tags
       """ts
       import { Before } from "./api.ts";
       
-      Before("@smoke and", () => {});
+      Before({ tags: "@smoke and" }, () => {});
       """
     And the file "features/hooks.feature":
       """gherkin
@@ -94,7 +94,7 @@ Feature: Tags
        ❯ features/support/hooks.ts:3:1
             1| import { Before } from "./api.ts";
             2|
-            3| Before("@smoke and", () => {});
+            3| Before({ tags: "@smoke and" }, () => {});
              | ^
       """
 
@@ -103,16 +103,16 @@ Feature: Tags
       """ts
       import { Before } from "./api.ts";
       
-      Before("@smoke && !@slow", (world) => {
+      Before({ tags: "@smoke && !@slow" }, (world) => {
         world.hooks.push("smoke");
       });
       Before({ tags: "@cart and (@smoke or @ui-*)" }, (world) => {
         world.hooks.push("cart");
       });
-      Before("@ui-*", (world) => {
+      Before({ tags: "@ui-*" }, (world) => {
         world.hooks.push("ui");
       });
-      Before("@nowhere", (world) => {
+      Before({ tags: "@nowhere" }, (world) => {
         world.hooks.push("nowhere");
       });
       """
@@ -210,13 +210,13 @@ Feature: Tags
       """ts
       import { AfterStep, BeforeStep } from "./api.ts";
       
-      BeforeStep("@smoke && !@slow", (world) => {
+      BeforeStep({ tags: "@smoke && !@slow" }, (world) => {
         world.hooks.push("before smoke");
       });
       AfterStep({ tags: "@cart" }, (world) => {
         world.hooks.push("after cart");
       });
-      BeforeStep("@nowhere", (world) => {
+      BeforeStep({ tags: "@nowhere" }, (world) => {
         world.hooks.push("nowhere");
       });
       """

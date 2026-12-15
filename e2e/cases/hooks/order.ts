@@ -27,7 +27,7 @@ BeforeStep((_world, { pickleStep }) => log(\`BeforeStep 1 \${pickleStep.text}\`)
 BeforeStep(() => log("BeforeStep 2"));
 AfterStep((_world, { pickleStep, result, testCaseStartedId }) =>
   log(
-    \`AfterStep 1 \${pickleStep.text} \${result.status}\${testCaseStartedId === started ? "" : " in another run"}\`,
+    \`AfterStep 1 \${pickleStep.text} \${result?.status}\${testCaseStartedId === started ? "" : " in another run"}\`,
   ),
 );
 AfterStep(() => log("AfterStep 2"));

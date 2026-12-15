@@ -1,8 +1,8 @@
 # Limitations
 
 What the plugin and the Storybook addon don't do, or do differently from Cucumber's own runner. An
-unsupported call fails where it's made, with the plugin's error saying what to use instead; an
-unsupported option is ignored.
+unsupported call fails where it's made (Cucumber's settings calls are ignored, with a warning), its
+error or warning saying what to use instead; an unsupported option is ignored.
 
 ## Every mode
 
@@ -11,7 +11,8 @@ unsupported option is ignored.
 | What | What happens | Use instead |
 | --- | --- | --- |
 | Hooks once per whole run (Cucumber's `BeforeAll`/`AfterAll` with `on: "COORDINATOR"`) | The plugin's `BeforeAll`/`AfterAll` run once per worker; Cucumber's with `on: "COORDINATOR"` fails where it's defined: `BeforeAll({ on: "COORDINATOR" }) isn't supported` | Vitest's [`globalSetup`](https://vitest.dev/config/globalsetup) |
-| Cucumber's `setDefaultTimeout`, `setWorldConstructor` and `setParallelCanAssign` | Calling one fails, its error naming what to use | Vitest's `testTimeout` and `hookTimeout`, `defineSupport`'s `world`; Vitest decides which worker runs which feature file. The plugin's own API has none of them: they reach a run only through [Cucumber's own code](/packages/vitest/compatibility) |
+| Cucumber's `setDefaultTimeout`, `setWorldConstructor` and `setParallelCanAssign` | Ignored, each with a warning naming what to use | Vitest's `testTimeout` and `hookTimeout`, `defineSupport`'s `world`; Vitest decides which worker runs which feature file. The plugin's own API has none of them: they reach a run only through [Cucumber compatibility](/guides/support-code/cucumber-compatibility) |
+| A step's or hook's own limit or name | The plugin's steps and hooks take no `timeout` or `name` option (a hook's errors name its kind and its place) | Vitest's timeouts, a tag with a `timeout` on its scenarios, or a signal of its own for one call: [Timeouts](/guides/support-code/steps#timeouts) |
 | Cucumber's formatters, plugins and publishing | The options are ignored | Vitest's [reporters](https://vitest.dev/guide/reporters) |
 | Cucumber's configuration files and profiles | They aren't read | Your Vitest config: [Options](/packages/vitest/options#cucumbers-options) |
 | Concurrent scenarios | A worker runs its scenarios one at a time, whatever `concurrent` says | Feature files run in parallel across workers |
@@ -20,10 +21,12 @@ unsupported option is ignored.
 
 - **`test.include` and `import` have no defaults**: set both.
 - **`BeforeAll`/`AfterAll` run per worker**, so per feature file unless `isolate: false`:
-  [BeforeAll and AfterAll](/guides/support-code#beforeall-and-afterall).
+  [BeforeAll and AfterAll](/guides/support-code/hooks#beforeall-and-afterall).
 - **Timeouts** are Vitest's: `testTimeout` for a scenario as a whole, `hookTimeout` for `BeforeAll`
-  and `AfterAll`. A step or hook has a limit of its own only with its `timeout` option, where `0`
-  is no limit: [Timeouts](/guides/support-code#timeouts).
+  and `AfterAll`. A step or hook has no limit of its own:
+  [Timeouts](/guides/support-code/steps#timeouts). With `isolate: false`, `AfterAll` has none at
+  all: it runs as the worker ends, where Vitest sets no limit, so an `AfterAll` that never ends
+  keeps the run from ending (Vitest's `teardownTimeout` doesn't stop it).
 - **Retries** are Vitest's: a scenario retried runs again from its start, as another attempt of
   its test: [Retries](/guides/running#retries).
 - **A feature file with no scenarios** fails (`No test found in suite`), as a test file without
@@ -39,10 +42,33 @@ With `isolate: false`, a failing `AfterAll` hook's error is lost and doesn't fai
 ([vitest-dev/vitest#11763](https://github.com/vitest-dev/vitest/issues/11763)). With Vitest's
 default `isolate: true`, it's reported as usual.
 
+### Cucumber's own code
+
+Code written for `@cucumber/cucumber` runs in node mode alone
+([Cucumber compatibility](/guides/support-code/cucumber-compatibility)). Cucumber's settings calls
+are checked as Cucumber checks them, then ignored, each with a warning in the feature file's output
+(once per worker) saying what the plugin uses instead:
+
+| Call | Warning | Instead |
+| --- | --- | --- |
+| `setWorldConstructor` | `setWorldConstructor is ignored, make the World with defineSupport's world function instead` | `defineSupport`'s `world` |
+| `setDefaultTimeout` | `setDefaultTimeout is ignored, set Vitest's testTimeout and hookTimeout instead` | Vitest's `testTimeout` and `hookTimeout` |
+| `setParallelCanAssign` | `setParallelCanAssign is ignored, Vitest decides which worker runs each feature file` | Nothing: Vitest schedules the feature files |
+
+A `BeforeAll` or `AfterAll` hook `on: "COORDINATOR"` fails at its call
+(`BeforeAll({ on: "COORDINATOR" }) isn't supported`): use Vitest's
+[`globalSetup`](https://vitest.dev/config/globalsetup).
+
+- **Node mode only**: Cucumber's own code needs Node.js, so a browser project (Storybook's story
+  tests too) with `cucumberCompatibility()` doesn't start: `cucumberCompatibility() runs in node
+  mode only: …`.
+- **Next to `cucumber()`**: without it in the same project's plugins, the project doesn't start
+  either: `cucumberCompatibility() needs cucumber() in the same project's plugins`.
+
 ## Browser mode
 
 A page has no `@cucumber/cucumber`: write the support code with the plugin's API.
-[Cucumber's own code](/packages/vitest/compatibility)
+[Cucumber compatibility](/guides/support-code/cucumber-compatibility)
 (`cucumberCompatibility()`) runs in node mode only, and a browser project fails with an error
 saying so. The same holds for Storybook's story tests, which run in a browser.
 
@@ -51,7 +77,7 @@ saying so. The same holds for Storybook's story tests, which run in a browser.
 - **Storybook 11, on a framework its Vitest addon supports**:
   [Requirements](/packages/storybook#requirements).
 - **A feature names one stories file**, in its Background, and **each scenario its story**:
-  [Storybook steps](/packages/storybook/stories-and-steps#storybook-steps).
+  [Storybook steps](/guides/storybook/stories-and-steps#storybook-steps).
 - **A stories file is CSF 3 or CSF factories, in JavaScript or TypeScript**, read without running
   it: a story's `tags` and the meta's `title` and `tags` are written as literals.
 - **Not `.stories.svelte`, `.stories.vue` or MDX**: Svelte and Vue stories files are JavaScript only
@@ -63,8 +89,10 @@ saying so. The same holds for Storybook's story tests, which run in a browser.
 - **A stories file that no pattern of Storybook's `stories` matches** needs a `title` written in its
   meta: its features are listed under its title.
 - **No `vitest` in Storybook's preview**: a support file that imports it fails to load in
-  `storybook dev` and static builds. Import it only while Vitest runs:
-  [In a Storybook project](/guides/support-code#in-a-storybook-project).
+  `storybook dev` and static builds (`TypeError: Cannot read properties of undefined (reading
+  'customEqualityTesters')`), though story tests pass. Use `storybook/test` instead (`expect`,
+  `fn`: Vitest's matchers), and the story's own abort signal:
+  [In a Storybook project](/guides/support-code/world-and-context#in-a-storybook-project).
 
 ## File names
 

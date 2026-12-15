@@ -1,40 +1,41 @@
 // A preset the e2e harness adds to its kept `storybook dev` server's `.storybook/main.ts` (the
-// `storybook-ui-dev` mode, `../features/support/storybookDev.ts`), so that a switch to the next
-// case reads the server's index once the server has handled the case's saves. Three parts of the
-// server follow a saved file, each by a watcher of its own, either first, each as late as its
-// platform makes it (macOS: seconds): Storybook a `stories` file (its watcher invalidates the index:
-// the `storyIndexGenerator` preset's `invalidate`, wrapped here), Vite every file it has modules
-// of (its hot update: a `hotUpdate` hook, the client environment's), the addon what its plans
-// read (`core/preset/devWatch.ts`, on Vite's watcher).
-// - `?ready`: answers once Vite's watcher has scanned the project (`ready`): a file written before
-//   then may be taken as one it found (`ignoreInitial`), never told of. A started server is asked
-//   before the case's files are written.
-// - `?begin`: answers a mark (the count of what was seen so far).
-// - `?after=<mark>&files=<json>` (each file written or removed since the mark, by path from the
-//   project's root): answers once each file was seen after the mark as it is now (its text read
-//   as it was seen; a removed file's, gone): by Vite's watcher; a `stories` file by an
-//   invalidation; a file Vite has modules of by its hot update; then `quietTime` passed with
-//   nothing seen and no module reloading or update sent (the addon's own work after a watcher's
-//   event: reloads, then its own invalidations, then the features map, no signal of its end). No
-//   clock is compared: Windows' file times and `Date.now()` differ by milliseconds. The harness
-//   gives up by closing the request (its own deadline); asked again with `report`, it answers at
-//   once what it still waits for.
-// Relies on Storybook's internals (no semver; a change fails every switch of the mode, naming what
-// it missed): the `storyIndexGenerator` preset (the addon's too), its `invalidate` wrapped and its
-// `specifierToSlots`' `importPathMatcher`s read (which saved files are `stories` files); Vite's
-// client environment's `reloadModule` and `hot.send` wrapped (what the addon reloads, what Vite
-// sends).
+// `storybook-ui-dev` mode, `../features/support/storybookDev.ts`): the case's saves told to the
+// server by the harness, not by the file system, so that a switch to the next case reads the
+// server's index once the server has handled them. The file system's watchers tell late (macOS:
+// seconds) or not at all (chokidar 3, Vite's, has lost a feature written right after a start on a
+// loaded CI machine), each part of the server by a watcher of its own. So Vite watches nothing
+// (`server.watch: null`: its `server.watcher` a plain emitter, its own handlers and every
+// plugin's still on it), and the harness says what it saved:
+// - `?saved&files=<json>` (each file written or removed, by path from the project's root, and its
+//   event: `add`, `change`, `unlink`): each event emitted on `server.watcher` as chokidar emits it
+//   (the event, then `all`): Vite's hot update, the addon's following (`core/preset/devWatch.ts`)
+//   and Storybook's builder run as on a save; a `stories` file's also told to Storybook's index
+//   (the `storyIndexGenerator` preset's `invalidate`, as Storybook's own watcher does; that watcher
+//   still runs, and tells again, the same text: harmless). Answers once Vite's hot update of each
+//   file it has modules of has run (its `hotUpdate` hook), no module is reloading, and `quietTime`
+//   passed with nothing happening (the addon's own work after an event: reloads, then its own
+//   invalidations, then the features map, no signal of its end), with `activity` as it is then.
+//   The harness gives up by closing the request (its own deadline); asked `report`, it answers at
+//   once what the last saves still wait for.
+// - `?activity`: answers the count of what changed what a page shows (`activity`): the harness
+//   reads a case's stories again if it moved while they were read.
+// Relies on Storybook's internals (no semver; a change fails every switch of the mode): the
+// `storyIndexGenerator` preset (the addon's too), its `invalidate` and its `specifierToSlots`'
+// `importPathMatcher`s (which saved files are `stories` files); Vite's client environment's
+// `reloadModule` and `hot.send` wrapped (what the addon reloads, what Vite sends).
 // Repo only: Storybook's own process (its loader loads this file), never the e2e worker's but for
 // `seenRoute`.
-import { readFileSync } from "node:fs";
-import type { IncomingMessage, ServerResponse } from "node:http";
+import type { ServerResponse } from "node:http";
 import path from "node:path";
 import type { Plugin, UserConfig, ViteDevServer } from "vite";
 
-/** The route the harness asks of a switch's saves. */
+/** The route the harness tells the server's saves to. */
 export const seenRoute = "/__e2e/seen";
 
-/** How long nothing is seen before the saves are taken as handled (the addon's own work). */
+/** A saved file's event, as chokidar names it. */
+export type SavedKind = "add" | "change" | "unlink";
+
+/** How long nothing happens before the saves are taken as handled (the addon's own work). */
 const quietTime = 100;
 
 /** What the preset needs of Storybook's index generator (internal). */
@@ -52,60 +53,62 @@ interface PresetOptions {
   };
 }
 
-/** What a part of the server saw of a file (`key`): its text then (`null`: gone), in order. */
-interface Seen {
-  mark: number;
-  kind: "watched" | "invalidated" | "updated";
-  file: string;
-  text: string | null;
-}
+/** A file's absolute path as Vite's graph has it (`/`). */
+const key = (file: string) => path.resolve(file).replaceAll("\\", "/");
 
-/** A file's absolute path as every part's events are compared (Windows: any case). */
-const key = (file: string) => {
-  const resolved = path.resolve(file).replaceAll("\\", "/");
-  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
-};
+/** Vite's hot updates run (its `hotUpdate` hook), in order: each a mark and a file (`key`). */
+let updated: { mark: number; file: string }[] = [];
 
-/** A file's text now (`null`: gone). */
-const textOf = (file: string) => {
-  try {
-    return readFileSync(file, "utf8");
-  } catch {
-    return null;
-  }
-};
-
-/** The last events seen (a switch's are a few). */
-let seen: Seen[] = [];
-
-/** How many events were seen: the next one's mark. */
+/** How many hot updates ran: the next one's mark. */
 let marks = 0;
 
-/** When anything last happened: an event, a module reload begun or ended, an update sent. */
+/** When anything last happened: a hot update, a module reload begun or ended, an update sent. */
 let lastAt = Date.now();
 
 /** The module reloads in flight. */
 let reloading = 0;
 
+/**
+ * How many things happened that change what a page shows: a hot update of a module, a module
+ * reload begun or ended, an update or a reload sent (not a `prune`, nor an index invalidated:
+ * Storybook's own watcher tells a saved feature again, late, the same text).
+ */
+let activity = 0;
+
 /** What each pending answer checks again as anything happens. */
 const checks = new Set<() => void>();
 
-const happened = (kind?: Seen["kind"], file?: string) => {
+const happened = (active: boolean) => {
   lastAt = Date.now();
-  if (kind && file) {
-    marks += 1;
-    seen = [
-      ...seen.slice(-1999),
-      { mark: marks, kind, file: key(file), text: textOf(file) },
-    ];
+  if (active) {
+    activity += 1;
   }
   for (const check of checks) {
     check();
   }
 };
 
-/** Resolves once `check` holds, checked as anything happens; `false` if `response` closes first. */
-const once = (response: ServerResponse, holds: () => boolean) =>
+/** The last saves told: their mark and the files whose hot update they wait for. */
+let lastSaves: { mark: number; files: { name: string; key: string }[] } = {
+  mark: 0,
+  files: [],
+};
+
+/** What the last saves still wait for. */
+const missing = () => [
+  ...lastSaves.files
+    .filter(
+      (file) =>
+        !updated.some(
+          (update) => update.mark > lastSaves.mark && update.file === file.key,
+        ),
+    )
+    .map(({ name }) => `Vite's hot update: ${name}`),
+  ...(reloading > 0 ? [`${String(reloading)} module reload(s)`] : []),
+];
+
+/** Resolves once nothing is missing and `quietTime` passed; `false` if `response` closes first. */
+const settled = (response: ServerResponse) =>
   new Promise<boolean>((resolve) => {
     let quiet: NodeJS.Timeout | undefined;
     const done = (answered: boolean) => {
@@ -117,7 +120,7 @@ const once = (response: ServerResponse, holds: () => boolean) =>
     const closed = () => done(false);
     const check = () => {
       clearTimeout(quiet);
-      if (holds()) {
+      if (missing().length === 0) {
         quiet = setTimeout(
           () => done(true),
           Math.max(0, lastAt + quietTime - Date.now()),
@@ -130,138 +133,119 @@ const once = (response: ServerResponse, holds: () => boolean) =>
     check();
   });
 
-/** The answer to a switch's saves (`{ missing, seen }`). */
-const answerSaves = async (
+const json = (response: ServerResponse, value: unknown) => {
+  response.setHeader("Content-Type", "application/json");
+  response.end(JSON.stringify(value));
+};
+
+/** Tells the server the saves `files`, then answers once it handled them. */
+const tellSaves = async (
   root: string,
   server: ViteDevServer,
   generator: IndexGenerator,
-  query: URLSearchParams,
+  files: [name: string, kind: SavedKind][],
   response: ServerResponse,
 ) => {
-  const after = Number(query.get("after"));
-  const files = (JSON.parse(query.get("files") ?? "[]") as string[]).map(
-    (name) => {
-      const file = path.join(root, name);
-      const text = textOf(file);
-      return {
-        name,
-        key: key(file),
-        text,
-        story: [...generator.specifierToSlots.keys()].some(
-          ({ importPathMatcher }) => importPathMatcher.test(`./${name}`),
-        ),
-        // Vite's modules of it now (its graph's paths have `/`), if it's there: a removed file's
-        // update is the addon's reload of what imported it (`reloading`).
-        modules:
-          text !== null &&
-          (server.environments.client.moduleGraph.getModulesByFile(
-            file.replaceAll("\\", "/"),
-          )?.size ?? 0) > 0,
-      };
-    },
-  );
-  const has = (kind: Seen["kind"], file: string, text: string | null) =>
-    seen.some(
-      (event) =>
-        event.mark > after &&
-        event.kind === kind &&
-        event.file === file &&
-        event.text === text,
-    );
-  const missing = () =>
-    files.flatMap(({ name, key: file, text, story, modules }) => [
-      ...(has("watched", file, text) ? [] : [`Vite's watcher: ${name}`]),
-      ...(!story || has("invalidated", file, text)
-        ? []
-        : [`Storybook's index: ${name}`]),
-      ...(!modules || has("updated", file, text)
-        ? []
-        : [`Vite's hot update: ${name}`]),
-    ]);
-  if (
-    !query.has("report") &&
-    !(await once(response, () => reloading === 0 && missing().length === 0))
-  ) {
-    return;
+  const stories = [...generator.specifierToSlots.keys()];
+  const graph = server.environments.client.moduleGraph;
+  lastSaves = { mark: marks, files: [] };
+  for (const [name, kind] of files) {
+    const file = path.join(root, name);
+    // Vite's modules of it, if it's there (a removed file's update is the addon's reload of what
+    // imported it: `reloading`).
+    if (
+      kind !== "unlink" &&
+      (graph.getModulesByFile(key(file))?.size ?? 0) > 0
+    ) {
+      lastSaves.files.push({ name, key: key(file) });
+    }
+    server.watcher.emit(kind, file);
+    server.watcher.emit("all", kind, file);
+    const importPath = `./${name}`;
+    if (
+      stories.some(({ importPathMatcher }) =>
+        importPathMatcher.test(importPath),
+      )
+    ) {
+      generator.invalidate(importPath, kind === "unlink");
+    }
   }
-  response.setHeader("Content-Type", "application/json");
-  response.end(
-    JSON.stringify({
-      missing: missing(),
-      seen: seen
-        .filter(({ mark }) => mark > after)
-        .map(
-          ({ kind, file, text }) =>
-            `${kind} ${path.relative(root, file)}${text === null ? " (gone)" : ""}`,
-        ),
-    }),
-  );
+  if (await settled(response)) {
+    json(response, { activity });
+  }
 };
 
-/** Answers `seenRoute`: `ready`, `begin`, or a switch's saves. */
+/** Answers `seenRoute`: the saves told, `report`, or `activity`. */
 const answer = async (
   root: string,
   server: ViteDevServer,
-  ready: Promise<void>,
   generator: IndexGenerator,
-  request: IncomingMessage,
+  url: string,
   response: ServerResponse,
 ) => {
-  const query = new URL(request.url ?? "", "http://localhost").searchParams;
-  if (query.has("ready")) {
-    await ready;
-    response.end("{}");
-  } else if (query.has("begin")) {
-    response.setHeader("Content-Type", "application/json");
-    response.end(JSON.stringify({ mark: marks }));
+  const query = new URL(url, "http://localhost").searchParams;
+  if (query.has("activity")) {
+    json(response, { activity });
+  } else if (query.has("report")) {
+    json(response, { activity, missing: missing() });
   } else {
-    await answerSaves(root, server, generator, query, response);
+    await tellSaves(
+      root,
+      server,
+      generator,
+      JSON.parse(query.get("files") ?? "[]") as [string, SavedKind][],
+      response,
+    );
   }
 };
 
-/** The plugin recording Vite's watcher, its hot updates and the module reloads; `seenRoute`. */
+/** The plugin recording Vite's hot updates and the module reloads; `seenRoute`. */
 const seenPlugin = (
   root: string,
   generator: Promise<IndexGenerator>,
 ): Plugin => ({
   name: "e2e-storybook-dev-seen",
   configureServer(server) {
-    const ready = new Promise<void>((resolve) => {
-      server.watcher.once("ready", () => resolve());
-    });
-    server.watcher.on("all", (type, file) => {
-      if (type !== "addDir" && type !== "unlinkDir") {
-        happened("watched", file);
-      }
-    });
     const environment = server.environments.client;
     const reloadModule = environment.reloadModule.bind(environment);
     environment.reloadModule = async (module) => {
       reloading += 1;
-      happened();
+      happened(true);
       try {
         await reloadModule(module);
       } finally {
         reloading -= 1;
-        happened();
+        happened(true);
       }
     };
     const send = environment.hot.send.bind(environment.hot);
     environment.hot.send = ((...args: Parameters<typeof send>) => {
       send(...args);
-      happened();
+      // An update or a reload changes what a page shows; not a `prune` (modules a page dropped, as
+      // a read loads it) or a custom event.
+      const [payload]: unknown[] = args;
+      if (
+        typeof payload === "object" &&
+        payload !== null &&
+        "type" in payload &&
+        (payload.type === "update" || payload.type === "full-reload")
+      ) {
+        happened(true);
+      }
     }) as typeof send;
     server.middlewares.use(seenRoute, (request, response, next) => {
       generator
         .then((indexGenerator) =>
-          answer(root, server, ready, indexGenerator, request, response),
+          answer(root, server, indexGenerator, request.url ?? "", response),
         )
         .catch(next);
     });
   },
-  hotUpdate({ file }) {
+  hotUpdate({ file, modules }) {
     if (this.environment.name === "client") {
-      happened("updated", file);
+      marks += 1;
+      updated = [...updated.slice(-1999), { mark: marks, file: key(file) }];
+      happened(modules.length > 0);
     }
   },
 });
@@ -274,15 +258,12 @@ export const viteFinal = (config: UserConfig, options: PresetOptions) => {
       if (!ready) {
         throw new Error("storybook dev has no index generator");
       }
-      const invalidate = ready.invalidate.bind(ready);
-      ready.invalidate = (importPath, removed) => {
-        happened("invalidated", path.join(root, importPath));
-        invalidate(importPath, removed);
-      };
       return ready;
     });
   return {
     ...config,
+    // No file system watching: the harness tells the saves (`tellSaves`).
+    server: { ...config.server, watch: null },
     plugins: [...(config.plugins ?? []), seenPlugin(root, generator)],
   };
 };

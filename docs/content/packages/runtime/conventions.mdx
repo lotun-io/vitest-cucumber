@@ -16,31 +16,64 @@ Cucumber's. The runtime has two; a host changes either one, or adds its own.
 | A parameter type's transformer | The World first, then the match's groups; no `this` | `this` is the World |
 | A hook's `tags` | A [Vitest tag expression](https://vitest.dev/guide/test-tags#syntax): `@smoke && !@slow` | A [Cucumber tag expression](https://cucumber.io/docs/cucumber/api/#tag-expressions): `@smoke and not @slow` |
 | Callbacks (`done`) and the arity check | None: a promise is awaited | Cucumber's |
-| A step's or hook's own `{ timeout: 0 }` | No limit, as Vitest's `0` | Times out at once (Cucumber's no limit is `-1`) |
+| How a call is written | A step `(pattern, code)`; a hook `(code)` or `({ tags }, code)`, no other option read; `BeforeAll` and `AfterAll` `(code)`, on each worker. Any other form is the call's error | Cucumber's: a step's options, a hook's tags as a string, its `name`, `timeout` (`0` times out at once, `-1` is no limit), a run hook's `on` |
 
 ## A host's conventions
 
-A convention is one object of rules, `ConventionRules`. `createRuntime`'s `conventions` takes
-them by name. Under one of the runtime's two names, the host gives only the members it changes;
-the others stay the convention's own:
+A convention is one object of rules, `ConventionRules`. `createRuntime` takes a host's
+conventions two ways, by name:
+
+- **`conventionOverrides`** changes the runtime's two. The host gives only the members it
+  changes; the others stay the convention's own (`parseArguments` and `settings` are merged key by
+  key, and a member given `undefined` stays the convention's own too).
+- **`conventions`** adds conventions of the host's own, which its calls then name
+  (`convention: "my-host"`). Each is complete (every member given) and taken as given. A name
+  of the runtime's own there is an error.
 
 ```ts
+import { createRuntime } from "@lotun/cucumber-runtime";
+
 createRuntime({
   calls,
-  conventions: {
+  conventionOverrides: {
     "@cucumber/cucumber": { compileTags: myTagParser },
+  },
+  conventions: {
+    // A `ConventionRules` object, every member given.
+    "my-host": myConvention,
   },
 });
 ```
 
-Under any other name, the object is a convention of the host's own, which its calls then name
-(`convention: "my-host"`). It gives every member: a missing one throws as the runtime is made.
+An override's reader (a member of its `parseArguments`) gets a third argument, `parse`: the
+reader it replaces, the convention's own. `parse()` checks the call as the convention does and
+returns what it says, so a reader can refuse a call without calling it, or call it and change what
+it returns. Every reader returns the runtime's
+form of a call, whatever the convention: a convention decides how a call is read, not what the
+runner gets.
+
+```ts
+createRuntime({
+  calls,
+  conventionOverrides: {
+    "@cucumber/cucumber": {
+      parseArguments: {
+        // Checked as Cucumber checks it, then taken as no default timeout.
+        defaultTimeouts: (method, args, parse) => {
+          parse();
+          return { defaultTimeouts: { test: -1, hook: -1 } };
+        },
+      },
+    },
+  },
+});
+```
 
 | Member | |
 | --- | --- |
 | `parseArguments.step`, `.scenarioHook`, `.stepHook`, `.runHook` | `(method, args)`: what a call's arguments say (its code, its `timeout` in milliseconds with a negative one for none, a hook's `tags` and `name`, a run hook's `on`). `parseArguments` is merged member by member |
 | `parseArguments.parameterType` | `(method, args)`: a parameter type as Cucumber takes one, its transformer called with `this` the World |
-| `parseArguments.makeWorld`, `.makeContext`, `.defaultTimeouts`, `.parallelCanAssign` | `(method, args)`: a settings call's value, `{ makeWorld }`, `{ makeContext }`, `{ defaultTimeouts: { test, hook } }` (negative, none) or `{ parallelCanAssign }`. `makeWorld` reads `makeWorld` and `setWorldConstructor` |
+| `parseArguments.makeWorld`, `.makeContext`, `.defaultTimeouts`, `.parallelCanAssign` | `(method, args)`: a settings call's value, `{ makeWorld }`, `{ makeContext }`, `{ defaultTimeouts: { test, hook } }` (negative, none) or `{ parallelCanAssign }`; `{}` sets nothing (the call ignored). `makeWorld` reads `makeWorld` and `setWorldConstructor` |
 | `call` | `(code, { parameters, lengths }, world)`: the `args` and `thisArg` a step's or hook's code is called with, or `invalid`, why it can't be |
 | `runHookCall` | `(context)`: the same for a `BeforeAll` or `AfterAll` hook |
 | `stepData` | `(stepArguments, Table)`: what a step's code gets after its expression's arguments |
@@ -59,16 +92,21 @@ Each refuses the others: `<method> isn't supported`.
 ## What a run starts with
 
 A run starts with the `settings` of the convention `environment.settingsFrom` names. A settings
-call replaces one of them, whatever its convention; the last call wins.
+call replaces one of them, whatever its convention; the last call wins. A convention has every
+setting but `makeWorld` and `makeContext`, whose absence means no World or no context
+(`undefined`, no code run to make it); a host's own convention gives them too.
 
-| Setting | Changed by | Missing | Cucumber's | The plugin's |
-| --- | --- | --- | --- | --- |
-| `makeWorld` `(context, { parameters, attach })` | `makeWorld`, `setWorldConstructor` | The World is `undefined` | Cucumber's `World`: `attach`, `log` and `link` Cucumber's attachment manager on `attach`, `parameters` a clone of the world parameters | None |
-| `makeContext` `({ parameters })` | `makeContext` | The context is `undefined` | `{ parameters }` | None |
-| `defaultTimeouts` `{ test, hook }` | `setDefaultTimeout` | No limit | 5000 ms | None |
-| `parallelCanAssign` | `setParallelCanAssign` | Always `true` | None | None |
-| `makeSnippet` `(functionName, expression, pickleStep)` | No call | An error as the runtime is made | Cucumber's snippet | A step as the plugin's API writes it |
-| `coordinator` | No call | `true` | `true` | `false`: a `BeforeAll` or `AfterAll` hook with `on: "COORDINATOR"` is refused at its call: `BeforeAll({ on: "COORDINATOR" }) isn't supported` |
+| Setting | Changed by | Cucumber's | The plugin's |
+| --- | --- | --- | --- |
+| `makeWorld` `(context, { parameters, attach })` | `makeWorld`, `setWorldConstructor` | Cucumber's `World`: `attach`, `log` and `link` Cucumber's attachment manager on `attach`, `parameters` a clone of the world parameters | None: the World is `undefined` |
+| `makeContext` `({ parameters })` | `makeContext` | `{ parameters }` | None: the context is `undefined` |
+| `defaultTimeouts` `{ test, hook }` | `setDefaultTimeout` | 5000 ms | No limit (`-1`) |
+| `parallelCanAssign` `(pickle, inProgress)` | `setParallelCanAssign` | Always `true` | Always `true` |
+| `makeSnippet` `(functionName, expression, pickleStep)` | No call | Cucumber's snippet | A step as the plugin's API writes it |
+| `coordinator` | No call | `true` | `false`: a `BeforeAll` or `AfterAll` hook with `on: "COORDINATOR"` is refused at its call: `BeforeAll({ on: "COORDINATOR" }) isn't supported` |
+
+`Runtime.parallelCanAssign` reads the function's answer as Cucumber's coordinator does: a truthy
+one is yes, `undefined` no, and it always returns a boolean.
 
 A default timeout is in milliseconds, negative for none; `test` is a scenario's steps' and hooks',
 `hook` `BeforeAll`'s and `AfterAll`'s. A host that wants another starting value overrides the
@@ -78,11 +116,12 @@ A default timeout is in milliseconds, negative for none; `test` is a scenario's 
 createRuntime({
   calls,
   environment: { settingsFrom: "@cucumber/cucumber" },
-  conventions: {
+  conventionOverrides: {
     "@cucumber/cucumber": { settings: { defaultTimeouts: { test: 10_000, hook: 10_000 } } },
   },
 });
 ```
 
 A host that wants a setting the user can't change refuses its call: an override of its reader
-that throws.
+that throws. One that lets the call through but not its value calls `parse()`, so a wrong call is
+still the convention's error, and returns its own value.

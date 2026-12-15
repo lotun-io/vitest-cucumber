@@ -7,7 +7,24 @@ import { expect } from "vitest";
 import { Payment } from "../../../src/components/Payment.tsx";
 import { renderInShop } from "../render.tsx";
 
-const field = (label: string) => screen.getByRole("textbox", { name: label });
+/** Each card field's test id, by its label (the features' words). */
+const fieldIds: Record<string, string> = {
+  "Name on card": "payment-name",
+  "Card number": "payment-number",
+  Expiry: "payment-expiry",
+  CVC: "payment-cvc",
+};
+
+/** The test id of the field labelled `label`. */
+const fieldId = (label: string) => {
+  const id = fieldIds[label];
+  if (id === undefined) {
+    throw new Error(`No card field is labelled "${label}"`);
+  }
+  return id;
+};
+
+const field = (label: string) => screen.getByTestId(fieldId(label));
 
 const fill = async (user: UserEvent, label: string, value: string) => {
   await user.clear(field(label));
@@ -36,12 +53,12 @@ When("its {string} is {string}", async ({ user }, label, value) => {
 });
 
 When("I pay by card", async ({ user }) => {
-  await user.click(screen.getByRole("button", { name: /^Pay / }));
+  await user.click(screen.getByTestId("payment-submit"));
 });
 
 When("I pay with PayPal", async ({ user }) => {
-  await user.click(screen.getByRole("radio", { name: "PayPal" }));
-  await user.click(screen.getByRole("button", { name: "Continue with PayPal" }));
+  await user.click(screen.getByTestId("payment-method-paypal"));
+  await user.click(screen.getByTestId("payment-submit"));
 });
 
 Then("the {string} shows {string}", (_world, label, error) => {
@@ -57,5 +74,5 @@ Then("it was paid with PayPal", ({ payment }) => {
 });
 
 Then("I can't pay by card", () => {
-  expect(screen.getByRole("button", { name: /^Pay / })).toHaveProperty("disabled", true);
+  expect(screen.getByTestId("payment-submit")).toHaveProperty("disabled", true);
 });

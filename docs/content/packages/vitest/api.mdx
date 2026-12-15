@@ -25,8 +25,8 @@ cucumberCompatibility(library: "@cucumber/cucumber"): Plugin
 
 Next to `cucumber()` in a node mode project's `plugins`: support code written for
 `@cucumber/cucumber` runs too, the World as its `this`
-([Cucumber's own code](/packages/vitest/compatibility)). A browser project, or one without
-`cucumber()`, doesn't start with it.
+([Cucumber compatibility](/guides/support-code/cucumber-compatibility)). A browser project, or one
+without `cucumber()`, doesn't start with it.
 
 ### Types
 
@@ -43,7 +43,6 @@ For your support code: it runs where your scenarios do, a Vitest worker or the p
 
 ```ts
 Given(pattern: string | RegExp, code: StepCode): void
-Given(pattern: string | RegExp, options: { timeout?: number }, code: StepCode): void
 
 type StepCode = (
   world: World,
@@ -58,15 +57,15 @@ Defines a step. The three are one function under three names.
 
 - **`pattern`**: a [Cucumber expression](https://github.com/cucumber/cucumber-expressions#readme)
   or a regular expression.
-- **`code`** gets the scenario's [World](/guides/support-code#definesupport) first, then the pattern's
-  arguments, then the step's data table and doc string in one object
+- **`code`** gets the scenario's [World](/guides/support-code/world-and-context#definesupport)
+  first, then the pattern's arguments, then the step's data table and doc string in one object
   ([`DataTable`](#datatable), [`DocString`](#docstring)), each `undefined` when the step has none.
 - **Types**: a Cucumber expression written as a literal types its arguments, the built-in
   parameter types (`{int}`: `number`, `{string}`: `string`, …) and your own; a regular
   expression's are `unknown`.
 - **Returning `"pending"` or `"skipped"`** gives the step that result.
-- **`timeout`**: the step's own limit, in milliseconds
-  ([Timeouts](/guides/support-code#timeouts)).
+- **No options**: a step's limit is Vitest's
+  ([Timeouts](/guides/support-code/steps#timeouts)).
 
 ```ts
 When("I add {int} {string}", (world, count, product, { dataTable }) => {
@@ -77,45 +76,47 @@ When("I add {int} {string}", (world, count, product, { dataTable }) => {
 ### `Before`, `After`
 
 ```ts
-Before(code: ScenarioHookCode): void
-Before(tags: string, code: ScenarioHookCode): void
-Before(options: { name?: string; tags?: string; timeout?: number }, code: ScenarioHookCode): void
-
-type ScenarioHookCode = (world: World, parameter: ScenarioHookParameter) => …;
+Before(code: (world: World, parameter: BeforeParameter) => …): void
+Before(options: { tags?: string }, code: (world: World, parameter: BeforeParameter) => …): void
+After(code: (world: World, parameter: AfterParameter) => …): void
+After(options: { tags?: string }, code: (world: World, parameter: AfterParameter) => …): void
 ```
 
-Runs before, or after, each scenario ([Hooks](/guides/support-code#hooks)).
+Runs before, or after, each scenario ([Hooks](/guides/support-code/hooks)).
 
 - **`tags`**: only for the scenarios matching this Vitest
   [tag expression](https://vitest.dev/guide/test-tags#syntax), a Gherkin tag written with its `@`:
-  `"@smoke && !@slow"`.
-- **`parameter`** (`ScenarioHookParameter`): `gherkinDocument`, `pickle`, `testCaseStartedId`; an
-  `After` hook's also has `result`, the scenario's worst result so far, and `error`, what its last
-  step threw.
+  `{ tags: "@smoke && !@slow" }`. A hook takes no other option: its limit is Vitest's, and its
+  errors name it by its kind (`Before`) and its place.
+- **`parameter`**: `gherkinDocument` and `pickle` (`BeforeParameter`); an `After` hook's
+  (`AfterParameter`) also `result`, the scenario's worst result so far (none in a scenario
+  without steps), and `error`, what its last step threw.
 
 ### `BeforeStep`, `AfterStep`
 
 ```ts
-BeforeStep(code: StepHookCode): void
-BeforeStep(tags: string, code: StepHookCode): void
-BeforeStep(options: { tags?: string; timeout?: number }, code: StepHookCode): void
-
-type StepHookCode = (world: World, parameter: StepHookParameter) => …;
+BeforeStep(code: (world: World, parameter: BeforeStepParameter) => …): void
+BeforeStep(options: { tags?: string }, code: (world: World, parameter: BeforeStepParameter) => …): void
+AfterStep(code: (world: World, parameter: AfterStepParameter) => …): void
+AfterStep(options: { tags?: string }, code: (world: World, parameter: AfterStepParameter) => …): void
 ```
 
-Runs before, or after, each step of a scenario. `parameter` (`StepHookParameter`):
-`gherkinDocument`, `pickle`, `pickleStep`, `result`, `error`, `testCaseStartedId`, `testStepId`.
+Runs before, or after, each step of a scenario, its `tags` a `Before` hook's. `parameter`:
+`gherkinDocument`, `pickle` and `pickleStep` (`BeforeStepParameter`); an `AfterStep` hook's
+(`AfterStepParameter`) also `result` (the step's; none if a `BeforeStep` hook failed: the step
+never ran) and `error` (what the step threw).
 
 ### `BeforeAll`, `AfterAll`
 
 ```ts
 BeforeAll(code: (context: Context) => void | Promise<void>): void
-BeforeAll(options: { name?: string; timeout?: number }, code: …): void
+AfterAll(code: (context: Context) => void | Promise<void>): void
 ```
 
-Runs once per run, in each Vitest worker or page, before the first scenario or after the last
-([BeforeAll and AfterAll](/guides/support-code#beforeall-and-afterall)). No World: they're no
-scenario's. `context` is what `defineSupport`'s `context` returned.
+Runs once in each Vitest worker or page, before its first scenario or after its last
+([BeforeAll and AfterAll](/guides/support-code/hooks#beforeall-and-afterall)). No World: they're no
+scenario's. `context` is what `defineSupport`'s `context` returned. They take no
+options.
 
 ### `defineSupport()`
 
@@ -212,8 +213,8 @@ A step result's statuses, as an `After` hook's `result.status` has them: `Status
 | `StepData` | A step's `{ dataTable, docString }` |
 | `DocString` | A step's doc string: `{ content, mediaType }` |
 | `Outcome` | What a step or hook returns: nothing, `"pending"` or `"skipped"` |
-| `ScenarioHookParameter` | What a `Before` or `After` hook gets after the World |
-| `StepHookParameter` | What a `BeforeStep` or `AfterStep` hook gets after the World |
+| `BeforeParameter`, `AfterParameter` | What a `Before` or `After` hook gets after the World |
+| `BeforeStepParameter`, `AfterStepParameter` | What a `BeforeStep` or `AfterStep` hook gets after the World |
 
 ### A package of steps
 

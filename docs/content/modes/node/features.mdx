@@ -3,7 +3,9 @@ import { FileTree } from "nextra/components";
 # Writing features
 
 A feature file, and the support code its steps need: a World, hooks, step definitions, written
-with the plugin's functions: [Support code](/guides/support-code).
+with the plugin's functions: [Support code](/#support-code).
+
+## The files
 
 <FileTree>
   <FileTree.Folder name="features" defaultOpen>
@@ -23,6 +25,8 @@ with the plugin's functions: [Support code](/guides/support-code).
   </FileTree.Folder>
   <FileTree.File name="vitest.config.ts" />
 </FileTree>
+
+## The feature
 
 The feature tests a shopping cart, `src/cart.ts`'s `createCart`: the code under test, a cart with
 its lines, their subtotal, shipping and total ([`example/node`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node) has it all).
@@ -62,8 +66,11 @@ Feature: Pricing
         |        3 | Free     | $159.95 |
 ```
 
+## Its support code
+
 Each scenario gets a new World, the first argument of its steps and hooks. Here it holds the cart,
-and [Vitest's `annotate`](/guides/support-code#vitests-test-context) for the scenario's test:
+and [Vitest's `annotate`](/guides/support-code/annotations#your-worlds-annotate) for the
+scenario's test:
 
 ```ts filename="features/support/world.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
@@ -141,7 +148,7 @@ Then("the total is {}", (world, price) => {
 
 Code written for `@cucumber/cucumber` (your steps from before, a package of steps) runs here too,
 next to the plugin's, with `cucumberCompatibility()` in your config: how to set it up and how it
-runs, [Cucumber's own code](/packages/vitest/compatibility). The whole project, Cucumber's steps
+runs, [Cucumber compatibility](/guides/support-code/cucumber-compatibility). The whole project, Cucumber's steps
 next to the plugin's: [`example/node-cucumber-js`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-cucumber-js).
 
 ## Components in jsdom

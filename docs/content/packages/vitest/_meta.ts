@@ -1,9 +1,10 @@
 export default {
   index: "Overview",
   options: "Options",
-  compatibility: "Cucumber's own code",
   api: "API",
   changelog: "Changelog",
-  // An old address of `/guides/limitations`: kept for links to it, not listed.
+  // Old addresses of `/guides/limitations` and `/guides/support-code/cucumber-compatibility`:
+  // kept for links to them, not listed.
   limitations: { display: "hidden" },
+  compatibility: { display: "hidden" },
 };

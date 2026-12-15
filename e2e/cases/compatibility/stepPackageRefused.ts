@@ -3,7 +3,7 @@ import { expect } from "../../utils/expect/index.ts";
 import { compatible } from "../configs.ts";
 
 export default testCase({
-  name: "a package's cucumber call the plugin doesn't support: its error's frames from the package's line (none of cucumber's), Vitest's code frame the support file's import (none of a package's)",
+  name: "a package's cucumber call cucumber's checks refuse: its error's frames from the package's line (none of cucumber's), Vitest's code frame the support file's import (none of a package's)",
   config: compatible,
   files: {
     "node_modules/timeout-steps/package.json": `{
@@ -16,7 +16,7 @@ export default testCase({
     "node_modules/timeout-steps/index.js": `
 import { setDefaultTimeout } from "@cucumber/cucumber";
 
-setDefaultTimeout(1000);
+setDefaultTimeout("1s");
 `,
     "features/support/steps.ts": `
 import "timeout-steps";
@@ -33,10 +33,10 @@ Feature: Any
       expect.tests({ "Any > One": "skipped" }),
       expect.fileError(
         "features/any.feature",
-        "[@lotun/vitest-cucumber] setDefaultTimeout isn't supported, set Vitest's testTimeout and hookTimeout instead",
+        "[@lotun/vitest-cucumber] setDefaultTimeout's first argument should be a number of milliseconds",
       ),
       expect.output(
-        'instead\n ❯ node_modules/timeout-steps/index.js:3:1\n ❯ features/support/steps.ts:1:1\n      1| import "timeout-steps";\n       | ^',
+        'milliseconds\n ❯ node_modules/timeout-steps/index.js:3:1\n ❯ features/support/steps.ts:1:1\n      1| import "timeout-steps";\n       | ^',
       ),
     ),
   ],

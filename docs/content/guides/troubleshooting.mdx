@@ -90,6 +90,22 @@ scenario, or leave the file out of `test.include` until it has one. To have such
 test: { passWithNoTests: true },
 ```
 
+## Cucumber's own code
+
+### You're calling functions on an instance of Cucumber that isn't running
+
+```
+You're calling functions (e.g. "Given") on an instance of Cucumber that isn't running (status: PENDING).
+```
+
+Cucumber's own error, at a call of `@cucumber/cucumber`'s `Given`, hook or parameter type:
+
+- **Without `cucumberCompatibility()`** in the project's plugins, Cucumber's functions aren't the
+  plugin's: add it, [Cucumber compatibility](/guides/support-code/cucumber-compatibility).
+- **A package with its own copy of `@cucumber/cucumber`** (one it doesn't share with your project)
+  fails the same way, the error naming a different instance of Cucumber. Make
+  `@cucumber/cucumber` the package's peer dependency, so it uses your project's.
+
 ## Browser mode and Storybook
 
 ### Vite reloads the page mid-run
@@ -122,7 +138,7 @@ NoStoryMountedError: No component is mounted in your story.
 
 Storybook's error, in its Interactions panel: a scenario plays an unmounted story
 (`{storybook:storyUnmounted}`) and none of its steps mounts it. Call `mount()` in a step:
-[Mounting](/packages/storybook/stories-and-steps#mounting).
+[Mounting](/guides/storybook/stories-and-steps#mounting).
 
 ## A bug in the plugin
 

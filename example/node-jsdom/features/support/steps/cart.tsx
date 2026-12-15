@@ -7,44 +7,42 @@ import { Cart } from "../../../src/components/Cart.tsx";
 import { renderInShop } from "../render.tsx";
 
 /** The cart's line of `product`. */
-const line = (product: string) => within(screen.getByRole("listitem", { name: product }));
+const line = (product: string) => within(screen.getByTestId(`cart-line-${product}`));
 
-/** The amount the summary shows for `label` (Subtotal, Shipping, Total). */
-const amount = (label: string) =>
-  screen.getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
+/** The text of the element with the test id `testId`. */
+const text = (testId: string) => screen.getByTestId(testId).textContent;
 
 Given("a cart with:", (_world, { docString }) => {
   renderInShop(<Cart lines={JSON.parse(docString?.content ?? "[]")} />);
 });
 
 When("I change the quantity of {string} to {int}", async ({ user }, product, quantity) => {
-  const input = line(product).getByRole("spinbutton", { name: "Quantity" });
+  const input = line(product).getByTestId("cart-line-quantity");
   await user.clear(input);
   await user.type(input, String(quantity));
   await user.tab();
 });
 
 When("I remove {string}", async ({ user }, product) => {
-  await user.click(line(product).getByRole("button", { name: "Remove" }));
+  await user.click(line(product).getByTestId("cart-line-remove"));
 });
 
 Then("the subtotal is {}", (_world, price) => {
-  expect(amount("Subtotal")).toBe(price);
+  expect(text("cart-subtotal")).toBe(price);
 });
 
 Then("shipping is {}", (_world, price) => {
-  expect(amount("Shipping")).toBe(price);
+  expect(text("cart-shipping")).toBe(price);
 });
 
 Then("the total is {}", (_world, price) => {
-  expect(amount("Total")).toBe(price);
+  expect(text("cart-total")).toBe(price);
 });
 
 Then("the cart has {int} item(s)", (_world, count) => {
-  const heading = `My cart (${String(count)} ${count === 1 ? "item" : "items"})`;
-  expect(screen.queryByText(heading)).not.toBeNull();
+  expect(text("cart-title")).toBe(`My cart (${String(count)} ${count === 1 ? "item" : "items"})`);
 });
 
 Then("the cart is empty", () => {
-  expect(screen.queryByText("Your cart is empty")).not.toBeNull();
+  expect(screen.queryByTestId("cart-empty")).not.toBeNull();
 });

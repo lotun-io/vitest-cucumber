@@ -15,5 +15,11 @@
     "skipLibCheck": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["**/*", "**/.storybook/*", "../vitest.config.ts"]
+  "include": ["**/*", "**/.storybook/*", "../vitest.config.ts"],
+  // Programs of their own: their `Register` would be every snippet's here.
+  "exclude": [
+    "introduction",
+    "guides/support-code/annotations",
+    "guides/support-code/steps"
+  ]
 }

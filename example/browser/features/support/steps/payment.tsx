@@ -6,7 +6,24 @@ import { page } from "vitest/browser";
 import { Payment } from "../../../src/components/Payment.tsx";
 import { renderInShop } from "../render.tsx";
 
-const field = (label: string) => page.getByRole("textbox", { name: label });
+/** Each card field's test id, by its label (the features' words). */
+const fieldIds: Record<string, string> = {
+  "Name on card": "payment-name",
+  "Card number": "payment-number",
+  Expiry: "payment-expiry",
+  CVC: "payment-cvc",
+};
+
+/** The test id of the field labelled `label`. */
+const fieldId = (label: string) => {
+  const id = fieldIds[label];
+  if (id === undefined) {
+    throw new Error(`No card field is labelled "${label}"`);
+  }
+  return id;
+};
+
+const field = (label: string) => page.getByTestId(fieldId(label));
 
 Given("a card:", async (world, { dataTable }) => {
   await renderInShop(<Payment amount={84.97} onPay={world.payment.onPay} />);
@@ -20,13 +37,13 @@ When("its {string} is {string}", async (_world, label, value) => {
 });
 
 When("I pay by card", async () => {
-  await page.getByRole("button", { name: /^Pay / }).click();
+  await page.getByTestId("payment-submit").click();
 });
 
 When("I pay with PayPal", async () => {
   // Chakra's radio card: its input is visually hidden, a user clicks the card.
-  await page.getByText("PayPal", { exact: true }).click();
-  await page.getByRole("button", { name: "Continue with PayPal" }).click();
+  await page.getByTestId("payment-method-paypal").click();
+  await page.getByTestId("payment-submit").click();
 });
 
 Then("the {string} shows {string}", async (_world, label, error) => {
@@ -42,5 +59,5 @@ Then("it was paid with PayPal", (world) => {
 });
 
 Then("I can't pay by card", async () => {
-  await expect.element(page.getByRole("button", { name: /^Pay / })).toBeDisabled();
+  await expect.element(page.getByTestId("payment-submit")).toBeDisabled();
 });

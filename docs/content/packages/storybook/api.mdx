@@ -31,43 +31,26 @@ getCurrentStory<Context = unknown>(): Context | undefined
 
 The running story's context, in a scenario's step or hook; `Context` is your framework's
 `StoryContext` (`canvas`, `userEvent`, `args`, `mount`, …). Outside one, `undefined` (as Vitest's
-`TestRunner.getCurrentTest()`). A World with a getter for it gives every step the story
-([Steps for stories](/modes/storybook/features#steps-for-stories)):
+`TestRunner.getCurrentTest()`). A World with a getter for it gives every step the story:
+[Steps for stories](/modes/storybook/features#steps-for-stories).
 
-```ts filename="features/support/world.ts"
-import { getCurrentStory } from "@lotun/storybook-cucumber";
-import { defineSupport } from "@lotun/vitest-cucumber";
-import type { StoryContext } from "@storybook/react-vite";
-
-/** The running story's context. */
-const currentStory = (): StoryContext => {
-  const story = getCurrentStory<StoryContext>();
-  if (!story) {
-    throw new Error("No story is running");
-  }
-  return story;
-};
-
-export const support = defineSupport({
-  world: () => ({
-    get story(): StoryContext {
-      return currentStory();
-    },
-  }),
-});
-```
+- **Its `abortSignal`** aborts as Storybook tears the story down (in its preview) and, in story
+  tests, as Vitest cancels the scenario's test (its timeout, Ctrl+C, `--bail`): a World's signal in
+  every mode of a Storybook project
+  ([In a Storybook project](/guides/support-code/world-and-context#in-a-storybook-project)).
+- **It's a copy of Storybook's context**: setting a property on it doesn't reach Storybook.
 
 ## The Storybook steps' placeholders
 
 Not exports: names in a step definition's expression, which the addon reads in your support files
 to link each feature to its stories file and each scenario to its story
-([Storybook steps](/packages/storybook/stories-and-steps#storybook-steps)).
+([Storybook steps](/guides/storybook/stories-and-steps#storybook-steps)).
 
 | Placeholder | Names | Links |
 | --- | --- | --- |
-| `{storybook:storiesFile}` | a path | the feature to that stories file |
+| `{storybook:storiesFile}` | a path, from the project's root or `./` from the feature | the feature to that stories file |
 | `{storybook:story}` | an export name, or `"default"` for the meta | the scenario to that story, rendered before the steps |
-| `{storybook:storyUnmounted}` | an export name, or `"default"` for the meta | the scenario to that story, not rendered: a step mounts it |
+| `{storybook:storyUnmounted}` | an export name, or `"default"` for the meta | the scenario to that story, not rendered: a step mounts it ([Mounting](/guides/storybook/stories-and-steps#mounting)) |
 
 ```ts filename="features/support/steps/stories.ts"
 import { Given } from "@lotun/vitest-cucumber";
@@ -81,7 +64,7 @@ Each matches as Cucumber's `{string}`: the feature writes the value in quotes.
 
 ## `@lotun/storybook-cucumber/blocks`
 
-Docs blocks, for your own docs page template ([Features in docs pages](/packages/storybook/docs)).
+Docs blocks, for your own docs page template ([Features in docs pages](/guides/storybook/docs)).
 They need Storybook's docs addon, `@storybook/addon-docs`.
 
 ### `<Features />`

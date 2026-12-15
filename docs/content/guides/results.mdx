@@ -48,8 +48,8 @@ the code frame points at the step's line in the feature file before your own fra
 - Cucumber's and the plugin's own frames are hidden;
   [`backtrace: true`](/packages/vitest/options#backtrace) shows them.
 - A thrown value that isn't an `Error` (a string, an object, `null`) becomes an error named by the
-  step's text, with the value as its `cause`. In a hook: by the hook's kind and name
-  (`After (close the shop)`), at the hook's definition.
+  step's text, with the value as its `cause`. In a hook: by the hook's kind (`After`),
+  at the hook's definition.
 - An `AggregateError` shows each of its errors.
 - An error thrown by a timer while an async step runs fails that step.
 
@@ -126,7 +126,7 @@ snippets. It's in color when Vitest's output is.
 
 What a step or hook attaches to its scenario is its test's
 [annotation](https://vitest.dev/guide/test-annotations), made with Vitest's test context:
-[Attachments](/guides/support-code#attachments).
+[Annotations](/guides/support-code/annotations).
 
 Vitest prints a test's annotations when it fails. To see them for every test, passing ones too,
 use its verbose reporter:

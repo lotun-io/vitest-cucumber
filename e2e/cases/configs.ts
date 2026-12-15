@@ -171,6 +171,19 @@ export const shortTimeout = config("shortTimeout", {
   vitest: { testTimeout: 2000 },
 });
 
+/** A short Vitest hook timeout: a BeforeAll or AfterAll hook that never ends is aborted by it. */
+export const shortHookTimeout = config("shortHookTimeout", {
+  vitest: { hookTimeout: 2000 },
+});
+
+/** That hook timeout, `isolate: false` and one worker: BeforeAll in the first file's `beforeAll`. */
+export const notIsolatedShortHookTimeout = config(
+  "notIsolatedShortHookTimeout",
+  {
+    vitest: { hookTimeout: 2000, isolate: false, maxWorkers: 1 },
+  },
+);
+
 /** That timeout and one retry: a story test that times out as its story loads, then runs again. */
 export const timeoutRetried = config("timeoutRetried", {
   vitest: { testTimeout: 2000, retry: 1 },

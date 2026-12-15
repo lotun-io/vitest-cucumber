@@ -50,7 +50,12 @@ export const Payment = ({ amount, onPay }: PaymentProps) => {
               { value: "card", label: "Card" },
               { value: "paypal", label: "PayPal" },
             ].map((option) => (
-              <RadioCard.Item key={option.value} value={option.value} flex="1">
+              <RadioCard.Item
+                key={option.value}
+                value={option.value}
+                flex="1"
+                data-testid={`payment-method-${option.value}`}
+              >
                 <RadioCard.ItemHiddenInput />
                 <RadioCard.ItemControl>
                   <RadioCard.ItemText>{option.label}</RadioCard.ItemText>
@@ -66,6 +71,7 @@ export const Payment = ({ amount, onPay }: PaymentProps) => {
               <Field.Root key={key} invalid={changed[key] && errors[key] !== undefined}>
                 <Field.Label>{label}</Field.Label>
                 <Input
+                  data-testid={`payment-${key}`}
                   value={card[key]}
                   placeholder={placeholder}
                   onChange={(event) => {
@@ -80,7 +86,7 @@ export const Payment = ({ amount, onPay }: PaymentProps) => {
         )}
       </Card.Body>
       <Card.Footer>
-        <Button w="full" disabled={!ready} onClick={submit}>
+        <Button w="full" disabled={!ready} onClick={submit} data-testid="payment-submit">
           {method === "paypal" ? (
             "Continue with PayPal"
           ) : (

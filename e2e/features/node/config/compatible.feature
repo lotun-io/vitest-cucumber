@@ -162,6 +162,51 @@ Feature: The compatible config
              | ^
       """
 
+  Scenario: compatibility: cucumber's settings calls are ignored, each warned of in the feature file's output: the World defineSupport's, no default timeout
+    Given the file "features/support/world.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      defineSupport({ world: () => ({ kind: "defineSupport's" }) });
+      """
+    And the file "features/steps/cart.ts":
+      """ts
+      import { Given, setDefaultTimeout, setParallelCanAssign, setWorldConstructor } from "@cucumber/cucumber";
+      
+      class Cart {
+        kind = "cucumber's";
+      }
+      
+      setDefaultTimeout(1);
+      setWorldConstructor(Cart);
+      setParallelCanAssign(() => false);
+      
+      Given("a slow cart", async function (this: { kind: string }) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        if (this.kind !== "defineSupport's") {
+          throw new Error(`the World is ${this.kind}`);
+        }
+      });
+      """
+    And the file "features/cart.feature":
+      """gherkin
+      Feature: Cart
+      
+        Scenario: Slow
+          Given a slow cart
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST        | STATE  |
+      | Cart > Slow | passed |
+    And the output has:
+      """
+      stderr | features/cart.feature
+      [@lotun/vitest-cucumber] setDefaultTimeout is ignored, set Vitest's testTimeout and hookTimeout instead
+      [@lotun/vitest-cucumber] setWorldConstructor is ignored, make the World with defineSupport's world function instead
+      [@lotun/vitest-cucumber] setParallelCanAssign is ignored, Vitest decides which worker runs each feature file
+      """
+
   Scenario: compatibility: cucumber's steps in a support file loading before the one defining the World: recorded as cucumber's, its World and DataTable at run time
     Given the file "features/support/a-steps.ts":
       """ts
@@ -338,10 +383,88 @@ Feature: The compatible config
       | Cart > Not using the World | passed |                                                      |
       | Cart > Using the World     | failed | Cannot set properties of undefined (setting 'items') |
 
-  Scenario Outline: compatibility: a cucumber call the plugin doesn't support is its feature file's error, its frames the call's (none of cucumber's): <call>
+  Scenario: compatibility: a cucumber step's or hook's own `timeout` is its limit (cucumber's error), `-1` none
+    Given the file "features/steps/steps.ts":
+      """ts
+      import { Before, Given } from "@cucumber/cucumber";
+      
+      const after = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+      
+      Given("a step that never ends", { timeout: 100 }, () => new Promise(() => {}));
+      Given("a slow step in its limit", { timeout: 2000 }, () => after(150));
+      Given("a slow step without a limit", { timeout: -1 }, () => after(150));
+      Before({ tags: "@hook", timeout: 100 }, () => new Promise(() => {}));
+      """
+    And the file "features/timeout.feature":
+      """gherkin
+      Feature: Timeout
+      
+        Scenario: A step's
+          Given a step that never ends
+      
+        Scenario: In its limit
+          Given a slow step in its limit
+      
+        Scenario: No limit
+          Given a slow step without a limit
+      
+        @hook
+        Scenario: A hook's
+          Given a slow step in its limit
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST                   | STATE  | ERROR                                                                   |
+      | Timeout > A step's     | failed | function timed out, ensure the promise resolves within 100 milliseconds |
+      | Timeout > In its limit | passed |                                                                         |
+      | Timeout > No limit     | passed |                                                                         |
+      | Timeout > A hook's     | failed | function timed out, ensure the promise resolves within 100 milliseconds |
+
+  Scenario: compatibility: a parameter type defineSupport and cucumber both define: defineSupport's, cucumber's steps too, cucumber's warned of in the feature file's output
+    Given the file "features/support/world.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      defineSupport({
+        world: () => ({ shop: "the shop" }),
+        parameterTypes: {
+          color: { regexp: /red|blue/, transformer: (world, color) => `${world.shop}'s ${color}` },
+        },
+      });
+      """
+    And the file "features/steps/cart.ts":
+      """ts
+      import { defineParameterType, Given } from "@cucumber/cucumber";
+      
+      defineParameterType({ name: "color", regexp: /red|blue/, transformer: (color: string) => `cucumber's ${color}` });
+      
+      Given("a {color} ball", function (color: string) {
+        if (color !== "the shop's red") {
+          throw new Error(`the color is ${color}`);
+        }
+      });
+      """
+    And the file "features/cart.feature":
+      """gherkin
+      Feature: Cart
+      
+        Scenario: Color
+          Given a red ball
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST         | STATE  |
+      | Cart > Color | passed |
+    And the output has:
+      """
+      stderr | features/cart.feature
+      [@lotun/vitest-cucumber] defineParameterType "color" is defined by defineSupport too: defineSupport's is used
+      """
+
+  Scenario Outline: compatibility: a cucumber call the plugin doesn't support, or a settings call cucumber's checks refuse, is its feature file's error, its frames the call's (none of cucumber's): <call>
     Given the file "features/support/steps.ts":
       """ts
-      import { BeforeAll, setDefaultTimeout, setParallelCanAssign, setWorldConstructor } from "@cucumber/cucumber";
+      import { BeforeAll, setDefaultTimeout, setWorldConstructor } from "@cucumber/cucumber";
       
       <call>
       """
@@ -372,11 +495,10 @@ Feature: The compatible config
       """
 
     Examples:
-      | call                                              | error                                                                                           |
-      | setDefaultTimeout(1000);                          | setDefaultTimeout isn't supported, set Vitest's testTimeout and hookTimeout instead             |
-      | setParallelCanAssign(() => true);                 | setParallelCanAssign isn't supported, Vitest decides which worker runs each feature file        |
-      | BeforeAll({ on: "COORDINATOR" }, function () {}); | BeforeAll({ on: "COORDINATOR" }) isn't supported                                                |
-      | setWorldConstructor(class Cart {});               | setWorldConstructor isn't supported, make the World with defineSupport's world function instead |
+      | call                                              | error                                                                 |
+      | BeforeAll({ on: "COORDINATOR" }, function () {}); | BeforeAll({ on: "COORDINATOR" }) isn't supported                      |
+      | setDefaultTimeout("1s");                          | setDefaultTimeout's first argument should be a number of milliseconds |
+      | setWorldConstructor({});                          | setWorldConstructor's first argument should be a function             |
 
   Scenario: compatibility: cucumber's BeforeAll and AfterAll: defineSupport's context as `this`, the plugin's hooks' too, its parameters the world parameters, which a BeforeAll's update reaches the scenarios' World with
     Given the file "features/support/log.ts":
@@ -719,7 +841,7 @@ Feature: The compatible config
        ❯ node_modules/other-steps/index.js:9:1
       """
 
-  Scenario: compatibility: a package's cucumber call the plugin doesn't support: its error's frames from the package's line (none of cucumber's), Vitest's code frame the support file's import (none of a package's)
+  Scenario: compatibility: a package's cucumber call cucumber's checks refuse: its error's frames from the package's line (none of cucumber's), Vitest's code frame the support file's import (none of a package's)
     Given the file "node_modules/timeout-steps/package.json":
       """json
       {
@@ -733,7 +855,7 @@ Feature: The compatible config
       """js
       import { setDefaultTimeout } from "@cucumber/cucumber";
       
-      setDefaultTimeout(1000);
+      setDefaultTimeout("1s");
       """
     And the file "features/support/steps.ts":
       """ts
@@ -752,11 +874,11 @@ Feature: The compatible config
       | Any > One | skipped |
     And the file "features/any.feature" fails with:
       """
-      [@lotun/vitest-cucumber] setDefaultTimeout isn't supported, set Vitest's testTimeout and hookTimeout instead
+      [@lotun/vitest-cucumber] setDefaultTimeout's first argument should be a number of milliseconds
       """
     And the output has:
       """
-      instead
+      milliseconds
        ❯ node_modules/timeout-steps/index.js:3:1
        ❯ features/support/steps.ts:1:1
             1| import "timeout-steps";

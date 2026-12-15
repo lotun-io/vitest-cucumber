@@ -4,41 +4,38 @@ import { Given, Then, When } from "@lotun/vitest-cucumber";
 import { expect, type Page } from "@playwright/test";
 
 /** The cart's line of `product`. */
-const line = (page: Page, product: string) => page.getByRole("listitem", { name: product });
-
-/** The amount the summary shows for `label` (Subtotal, Shipping, Total). */
-const amount = (page: Page, label: string) => page.locator(`dt:text-is("${label}") + dd`);
+const line = (page: Page, product: string) => page.getByTestId(`cart-line-${product}`);
 
 Given("a cart with:", async ({ page }, { docString }) => {
   await page.goto(`/cart?${new URLSearchParams({ lines: docString?.content ?? "[]" }).toString()}`);
 });
 
 When("I change the quantity of {string} to {int}", async ({ page }, product, quantity) => {
-  await line(page, product).getByRole("spinbutton", { name: "Quantity" }).fill(String(quantity));
+  await line(page, product).getByTestId("cart-line-quantity").fill(String(quantity));
 });
 
 When("I remove {string}", async ({ page }, product) => {
-  await line(page, product).getByRole("button", { name: "Remove" }).click();
+  await line(page, product).getByTestId("cart-line-remove").click();
 });
 
 Then("the subtotal is {}", async ({ page }, price) => {
-  await expect(amount(page, "Subtotal")).toHaveText(price);
+  await expect(page.getByTestId("cart-subtotal")).toHaveText(price);
 });
 
 Then("shipping is {}", async ({ page }, price) => {
-  await expect(amount(page, "Shipping")).toHaveText(price);
+  await expect(page.getByTestId("cart-shipping")).toHaveText(price);
 });
 
 Then("the total is {}", async ({ page }, price) => {
-  await expect(amount(page, "Total")).toHaveText(price);
+  await expect(page.getByTestId("cart-total")).toHaveText(price);
 });
 
 Then("the cart has {int} item(s)", async ({ page }, count) => {
-  await expect(
-    page.getByRole("heading", { name: `My cart (${String(count)} ${count === 1 ? "item" : "items"})` }),
-  ).toBeVisible();
+  await expect(page.getByTestId("cart-title")).toHaveText(
+    `My cart (${String(count)} ${count === 1 ? "item" : "items"})`,
+  );
 });
 
 Then("the cart is empty", async ({ page }) => {
-  await expect(page.getByText("Your cart is empty")).toBeVisible();
+  await expect(page.getByTestId("cart-empty")).toBeVisible();
 });

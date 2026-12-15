@@ -3,7 +3,7 @@ import { meta } from "../../utils/cases.ts";
 export default meta({
   modes: ["node"],
   description:
-    "Cucumber's own support code (`cucumberCompatibility(\"@cucumber/cucumber\")` in the project's plugins, node\nmode): `@cucumber/cucumber`'s methods the plugin's, recording each call, run as cucumber runs them (`this`\nthe World `defineSupport`'s `world` makes, its tag expressions, its checks), with the plugin's own in one\norder, and what the plugin doesn't support refused at the call.",
+    "Cucumber's own support code (`cucumberCompatibility(\"@cucumber/cucumber\")` in the project's plugins, node\nmode): `@cucumber/cucumber`'s methods the plugin's, recording each call, run as cucumber runs them (`this`\nthe World `defineSupport`'s `world` makes, its tag expressions, its checks), with the plugin's own in one\norder; cucumber's settings calls ignored, each warned of, and what the plugin doesn't support\nrefused at the call.",
 });
 
 /** Cucumber's World (its attachments none) and the run's context (`{ parameters }`), as the docs write them. */

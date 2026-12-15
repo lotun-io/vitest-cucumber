@@ -1,5 +1,9 @@
 # Running
 
+Your feature files run as Vitest's test files do.
+
+## Run
+
 ```bash
 npx vitest run features/cart/pricing.feature
 ```
@@ -34,7 +38,7 @@ More, with retries, bail, watch mode and coverage: [Running and filtering](/guid
 
 - **`BeforeAll` and `AfterAll` run once per Vitest worker**: once per feature file with Vitest's
   default `isolate: true`, once for all a worker's files with `isolate: false`. See
-  [BeforeAll and AfterAll](/guides/support-code#beforeall-and-afterall).
+  [BeforeAll and AfterAll](/guides/support-code/hooks#beforeall-and-afterall).
 - **Cucumber's JavaScript API** (`@cucumber/cucumber/api`, e.g. `runCucumber`) works from a step, as
   plain Cucumber.
 - **Pools**: every one of Vitest's, `forks` (its default), `threads`, `vmForks` and `vmThreads`.

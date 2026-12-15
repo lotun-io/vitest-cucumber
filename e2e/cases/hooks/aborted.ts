@@ -20,7 +20,7 @@ const shown = (error: unknown) =>
   error instanceof Error ? error.message.split("\\n")[0] : "-";
 
 AfterStep((_world, { pickleStep, result, error }) =>
-  log(\`AfterStep \${pickleStep.text} \${result.status} \${shown(error)}\`),
+  log(\`AfterStep \${pickleStep.text} \${result?.status} \${shown(error)}\`),
 );
 After((_world, { result, error }) =>
   log(\`After \${String(result?.status)} \${shown(error)}\`),

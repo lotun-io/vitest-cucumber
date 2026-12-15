@@ -13,7 +13,7 @@ const PaymentPage = () => {
   return (
     <Stack gap="4">
       <Payment amount={84.97} onPay={setPaid} />
-      <Text role="status">
+      <Text role="status" data-testid="payment-status">
         {paid?.method === "card" && `Paid by the card ending ${paid.last4}`}
         {paid?.method === "paypal" && "Paid with PayPal"}
       </Text>

@@ -42,11 +42,11 @@ To run one of them:
 npx vitest run --project browser
 ```
 
-Each project's root is its Cucumber working directory: `import` globs and feature file paths are
-relative to it. A project with its own `root` has its own support code.
+`import` globs and feature file paths are relative to each project's root. A project with its own
+`root` has its own support code.
 
 A Storybook test project gets the plugin from its addon in `.storybook/main.ts`. A `cucumber()` it
-inherits from this config (`extends: true`) steps aside there, its options not applied:
+inherits from this config (`extends: true`) does nothing there, its options not applied:
 [The story tests' project](/packages/storybook/configuration#the-story-tests-project).
 
 ## Feature files and unit tests together
@@ -74,12 +74,3 @@ export default defineConfig({
 
 Each package runs with its own support code, from its own directory. This works with pnpm, npm and
 yarn workspaces, and with `npx vitest --root packages/a`.
-
-## Markdown feature files
-
-[Markdown with Gherkin](https://github.com/cucumber/gherkin/blob/main/MARKDOWN_WITH_GHERKIN.md)
-works: include `*.feature.md`.
-
-```ts
-test: { include: ["features/**/*.{feature,feature.md}"] },
-```

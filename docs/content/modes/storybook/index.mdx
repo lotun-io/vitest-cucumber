@@ -4,11 +4,13 @@ import { storybookUrl } from "../../../components/storybook-url";
 
 # Storybook
 
-List your feature files in Storybook's `stories`, and each one becomes a stories file of its own:
-every scenario, and every row of a Scenario Outline, is a story that renders the story its steps
-name (of the stories file its Background names), then plays the scenario's steps in its `play`
-function. They run wherever
-Storybook runs stories:
+List your feature files in Storybook's `stories`, and each one becomes a stories file of its own.
+Every scenario, and every row of a Scenario Outline, is a story: it renders one of your stories,
+named by the scenario's steps, then plays the scenario's steps as its `play` function.
+
+## Where it runs
+
+Your features run wherever Storybook runs stories:
 
 - **in Vitest**, with [Storybook's Vitest addon](https://storybook.js.org/docs/writing-tests/integrations/vitest-addon):
   every scenario is a story test;
@@ -121,9 +123,9 @@ export default defineConfig({
 ```
 
 This is the project Storybook's Vitest addon writes as it's installed: keep it as it is.
-`@lotun/storybook-cucumber` gives it the plugin from `.storybook/main.ts`, so it has no
-`cucumber()` of its own, and one it inherits from the config (for node or browser projects) steps
-aside there:
+`@lotun/storybook-cucumber` gives it the plugin, with the options of `.storybook/main.ts`: don't add
+a `cucumber()` to it. One it inherits from the config (`extends: true`), written there for node or
+browser projects, does nothing in it:
 [The story tests' project](/packages/storybook/configuration#the-story-tests-project).
 
 </Steps>

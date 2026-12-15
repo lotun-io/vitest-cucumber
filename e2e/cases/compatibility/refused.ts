@@ -3,32 +3,26 @@ import { expect } from "../../utils/expect/index.ts";
 import { compatible } from "../configs.ts";
 
 export default testCase({
-  name: "a cucumber call the plugin doesn't support is its feature file's error, its frames the call's (none of cucumber's): <call>",
+  name: "a cucumber call the plugin doesn't support, or a settings call cucumber's checks refuse, is its feature file's error, its frames the call's (none of cucumber's): <call>",
   examples: [
-    {
-      call: "setDefaultTimeout(1000);",
-      error:
-        "setDefaultTimeout isn't supported, set Vitest's testTimeout and hookTimeout instead",
-    },
-    {
-      call: "setParallelCanAssign(() => true);",
-      error:
-        "setParallelCanAssign isn't supported, Vitest decides which worker runs each feature file",
-    },
     {
       call: `BeforeAll({ on: "COORDINATOR" }, function () {});`,
       error: `BeforeAll({ on: "COORDINATOR" }) isn't supported`,
     },
     {
-      call: "setWorldConstructor(class Cart {});",
+      call: `setDefaultTimeout("1s");`,
       error:
-        "setWorldConstructor isn't supported, make the World with defineSupport's world function instead",
+        "setDefaultTimeout's first argument should be a number of milliseconds",
+    },
+    {
+      call: "setWorldConstructor({});",
+      error: "setWorldConstructor's first argument should be a function",
     },
   ],
   config: compatible,
   files: {
     "features/support/steps.ts": `
-import { BeforeAll, setDefaultTimeout, setParallelCanAssign, setWorldConstructor } from "@cucumber/cucumber";
+import { BeforeAll, setDefaultTimeout, setWorldConstructor } from "@cucumber/cucumber";
 
 <call>
 `,

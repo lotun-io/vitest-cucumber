@@ -258,49 +258,6 @@ Feature: Support code
       | STORY                                  | STATUS | STEPS                           | ERROR                                                                                                       |
       | empty-feature-late--defining-in-a-step | failed | ✗ Given a step defining another | [@lotun/vitest-cucumber] Given can only be called while the support code loads (a support file's top level) |
 
-  Scenario: a step's or hook's own `timeout` is its limit (cucumber's error), `0` none
-    Given the file "features/support/api.ts":
-      """ts
-      import { defineSupport } from "@lotun/vitest-cucumber";
-      
-      export const { Given, Before } = defineSupport();
-      """
-    And the file "features/steps/steps.ts":
-      """ts
-      import { Before, Given } from "../support/api.ts";
-      
-      const after = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-      
-      Given("a step that never ends", { timeout: 100 }, () => new Promise(() => {}));
-      Given("a slow step in its limit", { timeout: 2000 }, () => after(150));
-      Given("a slow step without a limit", { timeout: 0 }, () => after(150));
-      Before({ tags: "@hook", timeout: 100 }, () => new Promise(() => {}));
-      """
-    And the file "features/timeout.feature":
-      """gherkin
-      Feature: Timeout
-      
-        Scenario: A step's
-          Given a step that never ends
-      
-        Scenario: In its limit
-          Given a slow step in its limit
-      
-        Scenario: No limit
-          Given a slow step without a limit
-      
-        @hook
-        Scenario: A hook's
-          Given a slow step in its limit
-      """
-    When I start its Storybook dev server
-    Then its stories show:
-      | STORY                               | STATUS | STEPS                               | ERROR                                                                   |
-      | empty-feature-timeout--a-step-s     | failed | ✗ Given a step that never ends      | function timed out, ensure the promise resolves within 100 milliseconds |
-      | empty-feature-timeout--in-its-limit | passed | ✓ Given a slow step in its limit    |                                                                         |
-      | empty-feature-timeout--no-limit     | passed | ✓ Given a slow step without a limit |                                                                         |
-      | empty-feature-timeout--a-hook-s     | failed |                                     | function timed out, ensure the promise resolves within 100 milliseconds |
-
   Scenario: parameter types: a transformer gets the World first; without one, the match itself; several regular expressions; the one a regular expression's group prefers
     Given the file "features/support/api.ts":
       """ts
@@ -405,9 +362,10 @@ Feature: Support code
       | empty-feature-any--one | failed |       | [@lotun/vitest-cucumber] <error> |
 
     Examples:
-      | call                                        | error                                                                              |
-      | Given("a step", 42);                        | Given's second argument should be its options (an object) or its code (a function) |
-      | BeforeAll({ on: "COORDINATOR" }, () => {}); | BeforeAll({ on: "COORDINATOR" }) isn't supported                                   |
+      | call                                         | error                                                      |
+      | Given("a step", 42);                         | Given's second argument should be its code (a function)    |
+      | Given("a step", { timeout: 100 }, () => {}); | Given's second argument should be its code (a function)    |
+      | BeforeAll({ on: "COORDINATOR" }, () => {});  | BeforeAll's first argument should be its code (a function) |
 
   Scenario: an expression cucumber refuses is its definition's error, its feature file's, at the call, cucumber's error its cause without cucumber's frames
     Given the file "features/support/api.ts":

@@ -273,7 +273,7 @@ Feature: Errors
       
       const { Given, After } = defineSupport();
       
-      After({ name: "close the shop" }, () => {
+      After(() => {
         throw "closed";
       });
       Given("a basket", () => {});
@@ -288,7 +288,7 @@ Feature: Errors
     When I run Vitest in storybook-firefox mode
     Then the test "Hooks > A throwing hook" fails with:
       """
-      After (close the shop)
+      After
       """
     And the output matches:
       """
@@ -455,14 +455,14 @@ Feature: Errors
       ❯ features/broken.feature:1
       """
 
-  Scenario: a pending Before hook's error is its kind and name at its definition, then cucumber's summary
+  Scenario: a pending Before hook's error is its kind at its definition, then cucumber's summary
     Given the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       const { Given, Before } = defineSupport();
       
-      Before({ name: "open the shop" }, () => "pending");
+      Before(() => "pending");
       Given("a basket", () => {});
       """
     And the file "features/hooks.feature":
@@ -475,10 +475,10 @@ Feature: Errors
     When I run Vitest in storybook-firefox mode
     Then the test "Hooks > A pending hook" fails with:
       """
-      Before (open the shop)
+      Before
       
       Pending steps:
-        Before (open the shop) # features/steps/steps.ts:5
+        Before # features/steps/steps.ts:5
       """
     And the output matches:
       """
@@ -673,6 +673,47 @@ Feature: Errors
     Then the tests are:
       | TEST                   | STATE   | NOTE                 |
       | Hooks > A skipped hook | skipped | skipped hook: Before |
+
+  Scenario: a BeforeStep or AfterStep hook's error starts at its step's line, then the hook's frames
+    Given the file "features/steps/steps.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      const { Given, BeforeStep, AfterStep } = defineSupport();
+      
+      Given("a step", () => {});
+      BeforeStep({ tags: "@failingBeforeStep" }, () => {
+        throw new Error("the BeforeStep hook failed");
+      });
+      AfterStep({ tags: "@failingAfterStep" }, () => {
+        throw new Error("the AfterStep hook failed");
+      });
+      """
+    And the file "features/stepHooks.feature":
+      """gherkin
+      Feature: Step hooks
+      
+        @failingBeforeStep
+        Scenario: BeforeStep fails
+          Given a step
+      
+        @failingAfterStep
+        Scenario: AfterStep fails
+          Given a step
+      """
+    When I run Vitest in storybook-firefox mode
+    Then the tests are:
+      | TEST                          | STATE  | ERROR                      |
+      | Step hooks > BeforeStep fails | failed | the BeforeStep hook failed |
+      | Step hooks > AfterStep fails  | failed | the AfterStep hook failed  |
+    And the output matches:
+      """
+      /❯ features\/stepHooks\.feature:5:5\n(?: +\d*\|.*\n)*? +5\| +Given a step\n(?: +\d*\|.*\n)+ ❯ .*features\/steps\/steps\.ts:7:\d+\n/
+      """
+    And the output matches:
+      """
+      /❯ features\/stepHooks\.feature:9:5\n(?: +\d*\|.*\n)*? +9\| +Given a step\n(?: +\d*\|.*\n)+ ❯ .*features\/steps\/steps\.ts:10:\d+\n/
+      """
 
   Scenario: a step's error starts at the step's line, its code frame the Gherkin's, then its definition's
     Given the file "features/support/expect.ts":
