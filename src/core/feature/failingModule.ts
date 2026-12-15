@@ -45,7 +45,7 @@ const plain = (value: unknown) =>
     : valueText(value);
 
 /** `error`'s frames: its own `stacks` as they are, else its stack's parsed, `filter`'s left out. */
-const framesOf = (
+const parsedFramesOf = (
   error: object,
   stack: string,
   filter: FrameFilter,
@@ -90,7 +90,7 @@ const partOf = (
       name: nameOf(value),
       message: messageOf(value),
       stack,
-      stacks: framesOf(value, stack, filter),
+      stacks: parsedFramesOf(value, stack, filter),
       fields,
       ...("cause" in value && { cause: partOf(value.cause, own, filter) }),
       ...(aggregate && {

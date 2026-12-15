@@ -22,14 +22,16 @@ export {
 export const Status = TestStepResultStatus;
 
 export type {
+  AfterParameter,
+  AfterStepParameter,
+  BeforeParameter,
+  BeforeStepParameter,
   ContextOptions,
   Outcome,
   ParameterTypeDefinition,
   ParameterTypes,
   Register,
-  ScenarioHookParameter,
   StepData,
-  StepHookParameter,
   StepPattern,
   Support,
   SupportOptions,

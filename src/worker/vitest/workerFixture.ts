@@ -4,8 +4,9 @@
 // the file's (BeforeAll failed: every file fails without running its scenarios, as cucumber skips
 // them). The AfterAll hooks: with `isolate` (a worker runs one file), in that file's own
 // `afterAll`, their error the file's; else at the fixture's cleanup (the worker's end), where
-// Vitest reports one error. Collecting (`vitest list`) runs none of it. Every host Vitest runs (a
-// page is a worker: with `isolate`, one per file); what differs is its host's
+// Vitest reports one error. A timeout of the file's `beforeAll` or `afterAll` is reported at the
+// hook running then (`./runHookTimeouts.ts`). Collecting (`vitest list`) runs none of it. Every
+// host Vitest runs (a page is a worker: with `isolate`, one per file); what differs is its host's
 // (`../platform/host.ts`), the runtime made the same in every host (`../platform/loadRuntime.ts`).
 import type { Run, Runtime } from "@lotun/cucumber-runtime";
 import { inject, test } from "vitest";
@@ -13,15 +14,23 @@ import type {} from "../../types/providedContext.ts";
 import { isPluginError, pluginError } from "../../utils/errors.ts";
 import { thrownFor } from "../errors/serializedErrors.ts";
 import {
+  loadRuntime,
   type LoadedRuntime,
   type RuntimeSource,
-  loadRuntime,
 } from "../platform/loadRuntime.ts";
 import { outcomeOf } from "../scenario/outcome.ts";
 import { timersError } from "./realTimers.ts";
+import { atRunHooks, type RunHookSource } from "./runHookTimeouts.ts";
 
-/** The worker's state: the last feature file's source, whether AfterAll ran (once per worker). */
-const worker: { source?: RuntimeSource; afterAllRan?: boolean } = {};
+/**
+ * The worker's state: the last feature file's source, whether AfterAll ran (once per worker), what
+ * tells a run hook's place once the runtime is loaded (`./runHookTimeouts.ts`).
+ */
+const worker: {
+  source?: RuntimeSource;
+  afterAllRan?: boolean;
+  runHooks?: RunHookSource;
+} = {};
 
 /**
  * The feature's runtime (`../platform/loadRuntime.ts`), unless a setup file left the timers fake
@@ -75,6 +84,11 @@ export const featureTest = test.extend(
       throw pluginError("the worker has no feature file", { internal: true });
     }
     const { runtime, callFrames } = await loadedRuntime(source);
+    worker.runHooks = {
+      running: () => runtime.currentDefinition(),
+      root: source.feature.cwd.replace(/\/$/, ""),
+      callFrames,
+    };
     const beforeAll = await runtime.beforeAll();
     onCleanup(() => runAfterAll(runtime));
     return { runtime, beforeAll, callFrames };
@@ -85,23 +99,29 @@ export const featureTest = test.extend(
  * Hooks a feature file up to the worker fixture: its `beforeAll` fails with the support code's error
  * if it couldn't load, or with the BeforeAll hooks'; with `isolate`, its `afterAll` runs the
  * AfterAll hooks. Only `beforeAll` uses the fixture: Vitest sets up a fixture whose setup threw
- * again for each hook using it, so an `afterAll` using it would fail the file a second time. Gives
- * back the fixture's value as the file's `beforeAll` got it (`current()`: for a test that doesn't
- * use the fixture itself, a host's own).
+ * again for each hook using it, so an `afterAll` using it would fail the file a second time. Both
+ * report a timeout at the run hook running (`atRunHooks`). Gives back the fixture's value as the
+ * file's `beforeAll` got it (`current()`: for a test that doesn't use the fixture itself, a host's
+ * own).
  */
 export const useWorkerFixture = (source: RuntimeSource) => {
   worker.source = source;
   let cucumber: CucumberWorker | undefined;
-  featureTest.beforeAll(({ cucumberWorker }) => {
-    cucumber = cucumberWorker;
-    throwFailure(cucumberWorker.beforeAll, "BeforeAll failed");
-  });
-  if (inject("vitestCucumber").isolate) {
-    featureTest.afterAll(async () => {
-      if (cucumber) {
-        await runAfterAll(cucumber.runtime);
-      }
+  const runHooks = () => worker.runHooks;
+  atRunHooks(() => {
+    featureTest.beforeAll(({ cucumberWorker }) => {
+      cucumber = cucumberWorker;
+      throwFailure(cucumberWorker.beforeAll, "BeforeAll failed");
     });
+  }, runHooks);
+  if (inject("vitestCucumber").isolate) {
+    atRunHooks(() => {
+      featureTest.afterAll(async () => {
+        if (cucumber) {
+          await runAfterAll(cucumber.runtime);
+        }
+      });
+    }, runHooks);
   }
   return {
     current: () => {

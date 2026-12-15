@@ -38,26 +38,26 @@ const code = () => undefined;
 test("each method's call is recorded in order, as the plugin's own, its stack the user's call's", () => {
   startRecording();
   Given("a step", code);
-  When(/a step/, { timeout: 100 }, code);
+  When(/a step/, code);
   Then("a step", code);
   Before({ tags: "@a" }, code);
   After(code);
   BeforeStep(code);
   AfterStep(code);
   BeforeAll(code);
-  AfterAll({ timeout: 100 }, code);
+  AfterAll(code);
   const { calls, supportStacks } = stopRecording();
 
   expect(calls.map(({ method, args }) => ({ method, args }))).toEqual([
     { method: "Given", args: ["a step", code] },
-    { method: "When", args: [/a step/, { timeout: 100 }, code] },
+    { method: "When", args: [/a step/, code] },
     { method: "Then", args: ["a step", code] },
     { method: "Before", args: [{ tags: "@a" }, code] },
     { method: "After", args: [code] },
     { method: "BeforeStep", args: [code] },
     { method: "AfterStep", args: [code] },
     { method: "BeforeAll", args: [code] },
-    { method: "AfterAll", args: [{ timeout: 100 }, code] },
+    { method: "AfterAll", args: [code] },
   ]);
   for (const call of calls) {
     expect(call.convention).toBe("@lotun/vitest-cucumber");

@@ -76,91 +76,63 @@ export type StepCode<
       ) => Outcome | Promise<Outcome>
   : (world: W, ...args: unknown[]) => Outcome | Promise<Outcome>;
 
-export interface StepOptions {
-  /** The step's own timeout, in milliseconds (else Vitest's test timeout bounds its scenario). */
-  timeout?: number;
-}
-
 export interface DefineStep<W, PT> {
   <Pattern extends StepPattern>(
     pattern: Pattern,
     code: StepCode<W, Pattern, PT>,
   ): void;
-  <Pattern extends StepPattern>(
-    pattern: Pattern,
-    options: StepOptions,
-    code: StepCode<W, Pattern, PT>,
-  ): void;
 }
 
-/** What a `Before` or `After` hook gets after the World. */
-export interface ScenarioHookParameter {
+/** What a `Before` hook gets after the World. */
+export interface BeforeParameter {
   gherkinDocument: GherkinDocument;
   pickle: Pickle;
-  /** An After hook's: the scenario's worst result so far. */
+}
+
+/** What an `After` hook gets after the World. */
+export interface AfterParameter extends BeforeParameter {
+  /** The scenario's worst result so far. None in a scenario without steps. */
   result?: TestStepResult;
   /**
-   * An After hook's: what the scenario's last step threw, as cucumber gives it (none when that step
-   * was skipped after a failing one).
+   * What the scenario's last step threw, as cucumber gives it (none when that step was skipped
+   * after a failing one).
    */
   error?: unknown;
-  testCaseStartedId: string;
 }
 
-/** What a `BeforeStep` or `AfterStep` hook gets after the World. */
-export interface StepHookParameter {
-  gherkinDocument: GherkinDocument;
-  pickle: Pickle;
+/** What a `BeforeStep` hook gets after the World. */
+export interface BeforeStepParameter extends BeforeParameter {
   pickleStep: PickleStep;
-  result: TestStepResult;
+}
+
+/** What an `AfterStep` hook gets after the World. */
+export interface AfterStepParameter extends BeforeStepParameter {
+  /** The step's result. None after a failing BeforeStep hook (the step never ran). */
+  result?: TestStepResult;
+  /** What the step threw, as cucumber gives it. */
   error?: unknown;
-  testCaseStartedId: string;
-  testStepId: string;
 }
 
-export interface ScenarioHookOptions {
-  name?: string;
-  /** A Vitest tag expression (`@smoke && !@slow`). */
+/** A `Before`, `After`, `BeforeStep` or `AfterStep` hook's options. */
+export interface HookOptions {
+  /** A Vitest tag expression (`@smoke && !@slow`): the scenarios it runs for (none: every one). */
   tags?: string;
-  timeout?: number;
-}
-export interface StepHookOptions {
-  /** A Vitest tag expression (`@smoke && !@slow`). */
-  tags?: string;
-  timeout?: number;
-}
-export interface RunHookOptions {
-  name?: string;
-  timeout?: number;
 }
 
-export type ScenarioHookCode<W> = (
+/** A `Before`, `After`, `BeforeStep` or `AfterStep` hook's code: the World, then its parameter `P`. */
+export type HookCode<W, P> = (
   world: W,
-  parameter: ScenarioHookParameter,
-) => Outcome | Promise<Outcome>;
-export type StepHookCode<W> = (
-  world: W,
-  parameter: StepHookParameter,
+  parameter: P,
 ) => Outcome | Promise<Outcome>;
 /** A `BeforeAll` or `AfterAll` hook's code: no World (they're no scenario's), the run's context. */
 export type RunHookCode<C> = (context: C) => void | Promise<void>;
 
-export interface DefineScenarioHook<W> {
-  (code: ScenarioHookCode<W>): void;
-  /** `tags`: a Vitest tag expression (`@smoke && !@slow`). */
-  (
-    tagsOrOptions: string | ScenarioHookOptions,
-    code: ScenarioHookCode<W>,
-  ): void;
-}
-export interface DefineStepHook<W> {
-  (code: StepHookCode<W>): void;
-  /** `tags`: a Vitest tag expression (`@smoke && !@slow`). */
-  (tagsOrOptions: string | StepHookOptions, code: StepHookCode<W>): void;
+export interface DefineHook<W, P> {
+  (code: HookCode<W, P>): void;
+  (options: HookOptions, code: HookCode<W, P>): void;
 }
 export interface DefineRunHook<C> {
   (code: RunHookCode<C>): void;
-  (options: RunHookOptions, code: RunHookCode<C>): void;
 }
 
 // Declared only (no value): an API's World and parameter types, which TypeScript then compares as
@@ -178,10 +150,10 @@ export interface SupportOf<W, PT = Record<never, never>, C = unknown> {
   Given: DefineStep<W, PT>;
   When: DefineStep<W, PT>;
   Then: DefineStep<W, PT>;
-  Before: DefineScenarioHook<W>;
-  After: DefineScenarioHook<W>;
-  BeforeStep: DefineStepHook<W>;
-  AfterStep: DefineStepHook<W>;
+  Before: DefineHook<W, BeforeParameter>;
+  After: DefineHook<W, AfterParameter>;
+  BeforeStep: DefineHook<W, BeforeStepParameter>;
+  AfterStep: DefineHook<W, AfterStepParameter>;
   BeforeAll: DefineRunHook<C>;
   AfterAll: DefineRunHook<C>;
 }

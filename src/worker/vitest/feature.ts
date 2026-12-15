@@ -6,7 +6,8 @@
 // (`./workerFixture.ts`); each scenario's test runs its pickle (`@lotun/cucumber-runtime`) with its
 // Gherkin tags. A host whose tests are another's (Storybook's story tests: the addon's, a story's
 // play running the scenario) declares them itself and runs a scenario in its test with
-// `runScenario`, giving the runtime what it wraps the scenario's code in (its arounds). Vitest's
+// `runScenario`, giving the runtime what it wraps the scenario's code in (its arounds). A scenario
+// that times out is reported at the step or hook it was running (`./timeoutFrames.ts`). Vitest's
 // hosts only (a worker, Vitest's page).
 import type { Pickle } from "@cucumber/messages";
 import type {
@@ -22,6 +23,7 @@ import { thrownFor } from "../errors/serializedErrors.ts";
 import { shownError } from "../errors/shownError.ts";
 import type { Host } from "../platform/host.ts";
 import { outcomeOf } from "../scenario/outcome.ts";
+import { timeoutFrames } from "./timeoutFrames.ts";
 import {
   type CucumberWorker,
   featureTest,
@@ -83,20 +85,28 @@ export const featureRuntime =
       line: number,
       { skip, ...options }: ScenarioRunOptions,
     ) => {
+      const { runtime, callFrames } = cucumberWorker;
+      const scenario = {
+        root,
+        uri,
+        colors: inject("vitestCucumber").colors,
+        callFrames,
+      };
+      const stopTimeoutFrames = timeoutFrames(
+        options.signal,
+        () => runtime.currentDefinition(),
+        { ...scenario, document: gherkin.document },
+      );
       // Vitest's abort (its timeout, a bail, a cancelled run): the running step or Before hook
       // fails at once, the After hooks still run, nothing waits for its code (Vitest doesn't).
-      const scenarioRun = await cucumberWorker.runtime
+      const scenarioRun = await runtime
         .runScenario(gherkin.document, pickleAt(line), options)
         .catch((error: unknown) => {
           // A bug of the runtime's (a run's own failures are its results).
           throw shownError(error);
-        });
-      const outcome = outcomeOf(scenarioRun, {
-        root,
-        uri,
-        colors: inject("vitestCucumber").colors,
-        callFrames: cucumberWorker.callFrames,
-      });
+        })
+        .finally(stopTimeoutFrames);
+      const outcome = outcomeOf(scenarioRun, scenario);
       if ("failures" in outcome) {
         throw thrownFor(outcome.failures, "the scenario failed");
       }

@@ -70,7 +70,7 @@ const moduleIdOf = async (vite: DevServer, file: string) => {
  * How a dev server maps `stacks`' frames (`parseStacktrace`'s options): each frame's module found
  * first (Vite's lookup is async, the parser's aren't), its source map then read as the parser asks.
  */
-const devServerFrames =
+const mappingOf =
   (vite: DevServer) =>
   async (
     stacks: readonly string[],
@@ -100,15 +100,15 @@ const devServerFrames =
 
 /** A dev server's locator: where each of `stacks`' first frame is, from `root` (`null`: nowhere). */
 export const devServerLocate = (vite: DevServer, root: string) => {
-  const framesOf = devServerFrames(vite);
+  const mapping = mappingOf(vite);
   return async (
     stacks: readonly string[],
   ): Promise<(DefinitionLocation | null)[]> => {
-    const mapping = await framesOf(stacks);
+    const options = await mapping(stacks);
     return stacks.map((stack) => {
       const [first] = parseStacktrace(stack, {
         ignoreStackEntries: [],
-        ...mapping,
+        ...options,
       });
       if (!first) {
         return null;

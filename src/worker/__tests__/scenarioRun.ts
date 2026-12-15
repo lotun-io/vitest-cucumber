@@ -26,6 +26,19 @@ export const call = (
   convention: "@lotun/vitest-cucumber",
 });
 
+/**
+ * A support call at `line` as `cucumberCompatibility()` records it (cucumber's convention: a hook's
+ * `name` taken, which ours doesn't take).
+ */
+export const cucumberCall = (
+  method: string,
+  line: number,
+  ...args: unknown[]
+): SupportCall => ({
+  ...call(method, line, ...args),
+  convention: "@cucumber/cucumber",
+});
+
 /** A runtime of `calls`, its ids counted from 0. */
 export const runtimeOf = (
   calls: SupportCall[],

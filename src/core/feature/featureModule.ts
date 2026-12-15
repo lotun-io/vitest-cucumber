@@ -1,8 +1,9 @@
-// A feature file's test module. Its first line, before its own call, imports its mode's feature
-// runtime and gives it the feature (its Gherkin, as plain data) and a function importing the
-// support files; the runtime gives back the calls (`../../worker/vitest/feature.ts`). Every other
-// line of the file is a line of the module: a suite's `describe`, a scenario's `scenarioTest`, else
-// empty (`./treeCalls.ts`), so each call is on its Gherkin line. A feature file that doesn't parse
+// A feature file's test module. Its feature's line (the `Feature:` keyword's), before the feature's
+// own call, imports its mode's feature runtime and gives it the feature (its Gherkin, as plain data)
+// and a function importing the support files; the runtime gives back the calls
+// (`../../worker/vitest/feature.ts`). Every line of the file is a line of the module: a suite's
+// `describe`, a scenario's `scenarioTest`, else empty (`./treeCalls.ts`), so each call is on its
+// Gherkin line, the runtime's too (the frame of the file's `beforeAll` and `afterAll`). A feature file that doesn't parse
 // (a list, every parse error a member at its place), or has a tag that can't be read
 // (`./gherkinTags.ts`, at the tag): its error thrown, the plugin's, which its caller makes the
 // module that fails with it (`./failingModule.ts`).
@@ -90,18 +91,16 @@ export const featureModule = ({
   const code = treeCalls({
     content,
     tree: plan.tree,
+    prelude: [
+      `import { feature } from ${stringify(runtime)};`,
+      `const { describe, scenarioTest } = feature({ feature: ${stringify(feature)}, importSupport: ${importSupportCode(supportFiles)} });`,
+    ].join(" "),
     calls: {
       describe: ({ name }) => `describe(${stringify(name)}, () => {`,
       test: ({ name, tags, line }) =>
         `scenarioTest(${stringify(name)}, { tags: ${stringify(tags)} }, { line: ${String(line)} });`,
     },
   });
-  code.prepend(
-    [
-      `import { feature } from ${stringify(runtime)};`,
-      `const { describe, scenarioTest } = feature({ feature: ${stringify(feature)}, importSupport: ${importSupportCode(supportFiles)} });`,
-    ].join(" ") + " ",
-  );
   return {
     code: code.toString(),
     map: code.generateMap({ source: file, includeContent: true }),

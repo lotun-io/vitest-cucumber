@@ -1,5 +1,6 @@
-// Node mode's host (`../platform/host.ts`): the runtime's settings (`./environment.ts`), and a
-// call's place, its stack's first frame, which the worker has mapped to its source already.
+// Node mode's host (`../platform/host.ts`): the runtime's settings (`./environment.ts`), a call's
+// place, its stack's first frame, which the worker has mapped to its source already, and a
+// warning, `console.warn`'s.
 import type { DefinitionLocation } from "@lotun/cucumber-runtime";
 import { parseStacktrace } from "@vitest/utils/source-map";
 import { slash } from "../../utils/slash.ts";
@@ -38,4 +39,7 @@ export const nodeHost: Host = {
   environment: nodeEnvironment,
   locate: (cwd) => (stacks) =>
     Promise.resolve(stacks.map((stack) => locationOf(stack, cwd))),
+  warn: (message) => {
+    console.warn(message);
+  },
 };

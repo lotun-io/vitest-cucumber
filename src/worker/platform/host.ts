@@ -1,6 +1,7 @@
 // What differs between the hosts a feature file's scenarios run in (node mode's Vitest worker:
 // `../node/host.ts`; browser mode's page: `../browser/host.ts`; Storybook's, the addon's): the
-// runtime's settings and how a call's place is read. Everything else is the same: the support
+// runtime's settings, how a call's place is read, how a warning is shown. Everything else is the
+// same: the support
 // code's import and the runtime (`./loadRuntime.ts`), the outcome, the errors; in a host Vitest
 // runs, the feature's tests and the worker fixture (`../vitest/feature.ts`,
 // `../vitest/workerFixture.ts`). Anywhere.
@@ -22,4 +23,10 @@ export interface Host {
   environment: RuntimeEnvironment;
   /** Where the recorded calls were made (`cwd`: the project's root, their `uri`s from it). */
   locate: (cwd: string) => Locate;
+  /**
+   * Shows the plugin's warning (`message` with its prefix; each once per runtime:
+   * `./loadRuntime.ts`). A host Vitest runs: `console.warn`, which Vitest prints as the file's
+   * output (Vitest's logger is main's).
+   */
+  warn: (message: string) => void;
 }

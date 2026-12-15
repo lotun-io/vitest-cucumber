@@ -2,6 +2,7 @@ import type { ScenarioRun, SupportCall } from "@lotun/cucumber-runtime";
 import { expect, test } from "vitest";
 import {
   call,
+  cucumberCall,
   runtimeOf,
   scenarioRun,
   supportFile,
@@ -101,7 +102,7 @@ test("a hook's error is the failure alone: its own frames are the hook's", async
 
 test("a value a hook throws is an error of the hook's name at its definition: its call's recorded frame, else its place", async () => {
   const calls = [
-    call("Before", 9, { name: "login" }, throws("no session")),
+    cucumberCall("Before", 9, { name: "login" }, throws("no session")),
     call("Given", 1, "a cart", passes),
     call("Given", 2, "a card", passes),
   ];

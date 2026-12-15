@@ -27,7 +27,7 @@ import {
   isError,
   valueText,
 } from "../../utils/errorTree.ts";
-import { type StepFrame, withStepFrame } from "./stacks.ts";
+import { type StepFrame, withFrames } from "./stacks.ts";
 
 /** A run's failure: what was thrown, and the frame of the step it's at (none for a hook's). */
 export interface Failure {
@@ -55,7 +55,7 @@ const withFrame = (
     !("stacks" in copy)
   ) {
     framed.add(copy);
-    copy.stack = withStepFrame(copy.stack, frame);
+    copy.stack = withFrames(copy.stack, [frame]);
   }
   return copy;
 };

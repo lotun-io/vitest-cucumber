@@ -1,6 +1,10 @@
 import type { SupportCall } from "@lotun/cucumber-runtime";
 import { expect, test } from "vitest";
-import { call, scenarioRun } from "../../__tests__/scenarioRun.ts";
+import {
+  call,
+  cucumberCall,
+  scenarioRun,
+} from "../../__tests__/scenarioRun.ts";
 import { summaryOf } from "../summary.ts";
 
 const passes = () => {};
@@ -76,7 +80,7 @@ const every = `Feature: Cart
  * parameter type: one an undefined step could use, one none could.
  */
 const everyCalls = [
-  call("Before", 9, { name: "login" }, () => "pending"),
+  cucumberCall("Before", 9, { name: "login" }, () => "pending"),
   call("Given", 1, "a cart", passes),
   call("Given", 2, "a {word}", passes),
   call("Given", 3, "two {fruit}", passes),

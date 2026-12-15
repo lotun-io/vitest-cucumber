@@ -11,7 +11,7 @@
 // The runtime's errors get the prefix where a worker or page receives them
 // (`../worker/errors/shownError.ts`: the runtime throws only where the support code runs). The messages' standard:
 // `notes/rewrite.md`, "Error messages". Anywhere.
-import { framesOf } from "./stackFrames.ts";
+import { v8LineOf, withHeader } from "./stackFrames.ts";
 
 /** The plugin's package: an error's owner unless it says another. */
 const plugin = "@lotun/vitest-cucumber";
@@ -57,19 +57,6 @@ export const internalMessage = (message: string, owner = plugin) =>
     ` (a bug in ${owner}, please report it at ${issues})`,
   );
 
-/**
- * The stack of an error whose message is `text`, its frames `stack`'s (`framesOf`): a V8 stack's
- * under the error's own first line, a Firefox or Safari one's as they are (such a stack has no
- * header); none, `""`.
- */
-const stackWith = (text: string, stack: string) => {
-  const { v8, frames } = framesOf(stack);
-  if (frames.length === 0) {
-    return "";
-  }
-  return (v8 ? [`Error: ${text}`, ...frames] : frames).join("\n");
-};
-
 /** A place's position: a file (an absolute path or a URL), its line and column (1-based). */
 export interface Position {
   file: string;
@@ -94,11 +81,11 @@ interface ParsedFrame extends Position {
 const atPosition = <E extends Error>(
   error: E,
   message: string,
-  { file, line, column }: Position,
+  position: Position,
 ) => {
-  const stacks: ParsedFrame[] = [{ method: "", file, line, column }];
+  const stacks: ParsedFrame[] = [{ method: "", ...position }];
   return Object.assign(error, {
-    stack: `Error: ${message}\n    at ${file}:${String(line)}:${String(column)}`,
+    stack: `Error: ${message}\n${v8LineOf(position)}`,
     stacks,
   });
 };
@@ -140,7 +127,7 @@ export const pluginError = (
   if (stack !== undefined) {
     // An own property in every engine (Firefox's `stack` is an accessor on `Error.prototype`, so
     // `delete` would bring the frames back), still a string as the types say.
-    error.stack = stackWith(text, stack);
+    error.stack = withHeader(stack, `Error: ${text}`);
   }
   return error;
 };
@@ -160,7 +147,7 @@ export type ErrorPlace = (
 /**
  * A place as an error of its own, a member of the error it's a part of (`pluginErrors`): its
  * message what's there, no prefix; its frames the place's. A call's stack its frames as recorded
- * (`stackWith`: mapped where it's printed, as any stack); none, `""`. A position its one frame
+ * (`withHeader`: mapped where it's printed, as any stack); none, `""`. A position its one frame
  * (`atPosition`).
  */
 export const placeError = (place: ErrorPlace): Error => {
@@ -170,7 +157,7 @@ export const placeError = (place: ErrorPlace): Error => {
     place.cause === undefined ? undefined : { cause: place.cause },
   );
   if ("stack" in place) {
-    error.stack = stackWith(message, place.stack);
+    error.stack = withHeader(place.stack, `Error: ${message}`);
     return error;
   }
   return atPosition(error, message, place.position);

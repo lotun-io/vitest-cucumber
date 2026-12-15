@@ -1,17 +1,21 @@
 // A feature file's runtime, made in its host (`./host.ts`): the support code recorded as its files
-// are imported, each call located, the runtime built on it. Every host's: Vitest's (the worker
-// fixture, `../vitest/workerFixture.ts`) and Storybook's preview, which has no Vitest. Vitest-free
+// are imported, each call located, the runtime built on it; the plugin's warnings as it's made
+// (`./conventions.ts`, `./parameterTypes.ts`) shown by the host, each once. Every host's: Vitest's
+// (the worker fixture, `../vitest/workerFixture.ts`) and Storybook's preview, which has no Vitest.
+// Vitest-free
 // (ESLint's rule for `platform/`).
 import { createRuntime, type Runtime } from "@lotun/cucumber-runtime";
+import { pluginMessage } from "../../utils/errors.ts";
 import { shownError } from "../errors/shownError.ts";
 import {
   type Recorded,
   startRecording,
   stopRecording,
 } from "../support/recording.ts";
-import { conventions } from "./conventions.ts";
+import { conventionOverridesOf } from "./conventions.ts";
 import type { FeatureRun, Host } from "./host.ts";
 import { callFramesOf, locateCalls } from "./locate.ts";
+import { withoutCucumberDuplicates } from "./parameterTypes.ts";
 
 /**
  * What a feature module gives its host's runtime: its feature (its root and options: `FeatureRun`),
@@ -29,11 +33,23 @@ export interface LoadedRuntime {
   callFrames: ReadonlyMap<string, string>;
 }
 
+/** The host's warning, the plugin's message, each message once (a runtime's: once per worker). */
+const warnOnce = (host: Host) => {
+  const warned = new Set<string>();
+  return (message: string) => {
+    if (!warned.has(message)) {
+      warned.add(message);
+      host.warn(pluginMessage(message));
+    }
+  };
+};
+
 /**
  * The support code, recorded as its files are imported (cucumber's calls too, with node mode's
  * `cucumberCompatibility()`: its stand-in records them), each call located, and a runtime on them,
- * the host's settings, the plugin's conventions (cucumber's calls the plugin doesn't take refused:
- * `./conventions.ts`); each call's recorded frame by its place.
+ * the host's settings, the plugin's conventions (cucumber's settings calls the plugin doesn't take
+ * ignored, warned: `./conventions.ts`; cucumber's parameter types `defineSupport` defines too
+ * dropped, warned: `./parameterTypes.ts`); each call's recorded frame by its place.
  */
 export const loadRuntime = async ({
   feature,
@@ -49,17 +65,20 @@ export const loadRuntime = async ({
     recorded = stopRecording();
   }
   try {
-    const calls = await locateCalls(recorded, host.locate(cwd));
+    const warn = warnOnce(host);
+    const calls = withoutCucumberDuplicates(
+      await locateCalls(recorded, host.locate(cwd)),
+      warn,
+    );
     const runtime = createRuntime({
       calls,
       options,
       environment: host.environment,
-      conventions,
+      conventionOverrides: conventionOverridesOf(warn),
     });
     return { runtime, callFrames: callFramesOf(calls) };
   } catch (error) {
-    // `defineSupport` called twice, a call the runtime refuses (the plugin's conventions' refusals,
-    // `./conventions.ts`, too): its error, made the plugin's.
+    // `defineSupport` called twice, a call the runtime refuses: its error, made the plugin's.
     throw shownError(error);
   }
 };

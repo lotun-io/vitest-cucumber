@@ -300,6 +300,50 @@ cartSteps(withoutTypes);
   });
 });
 
+describe("hooks and steps", () => {
+  test("each hook kind its own parameter, hooks' options `{ tags }` alone, a step's code alone", () => {
+    expect(
+      typeErrors({
+        "package.json": `{ "type": "module" }`,
+        "steps.ts": `
+import { AfterAll, After, AfterStep, Before, BeforeAll, BeforeStep, Given } from "@lotun/vitest-cucumber";
+
+Before((_world, { gherkinDocument, pickle }) => void [gherkinDocument, pickle]);
+After((_world, { pickle, result, error }) => void [pickle, result?.status, error]);
+BeforeStep((_world, { pickle, pickleStep }) => void [pickle, pickleStep.text]);
+AfterStep((_world, { pickleStep, result, error }) => void [pickleStep, result?.status, error]);
+Before({ tags: "@smoke" }, () => undefined);
+AfterStep({}, () => undefined);
+BeforeAll(() => undefined);
+AfterAll(() => undefined);
+Given("a step", () => undefined);
+Before((_world, { result }) => void result);
+BeforeStep((_world, { result }) => void result);
+After((_world, { testCaseStartedId }) => void testCaseStartedId);
+AfterStep((_world, { testStepId }) => void testStepId);
+Before("@smoke", () => undefined);
+After({ name: "cleanup" }, () => undefined);
+BeforeStep({ timeout: 100 }, () => undefined);
+BeforeAll({ timeout: 100 }, () => undefined);
+Given("a step", { timeout: 100 }, () => undefined);
+`,
+      }),
+    ).toEqual([
+      // What another kind gets, and the message-stream ids: none.
+      "steps.ts(13): TS2339",
+      "steps.ts(14): TS2339",
+      "steps.ts(15): TS2339",
+      "steps.ts(16): TS2339",
+      // Tags as a string, a name, a timeout: no such option.
+      "steps.ts(17): TS2559",
+      "steps.ts(18): TS2353",
+      "steps.ts(19): TS2353",
+      "steps.ts(20): TS2554",
+      "steps.ts(21): TS2554",
+    ]);
+  });
+});
+
 describe("Status", () => {
   test("an After hook's result's status is one of `Status`'s", () => {
     expect(
@@ -313,10 +357,11 @@ After((_world, { result }) => {
   const wrong = result?.status === Status.BROKEN;
 });
 AfterStep((_world, { result }) => {
-  const passed: boolean = result.status === Status.PASSED;
+  const passed: boolean = result?.status === Status.PASSED;
+  const unchecked = result.status;
 });
 `,
       }),
-    ).toEqual(["steps.ts(6): TS2339"]);
+    ).toEqual(["steps.ts(6): TS2339", "steps.ts(10): TS18048"]);
   });
 });

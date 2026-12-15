@@ -8,6 +8,7 @@
 // `../errors/serializedErrors.ts`. Anywhere.
 import {
   getWorstTestStepResult,
+  type Location,
   TestStepResultStatus,
 } from "@cucumber/messages";
 import type { Query, Run } from "@lotun/cucumber-runtime";
@@ -39,9 +40,30 @@ export interface ScenarioOf {
 const pathOf = (root: string, uri: string) =>
   uri.startsWith("/") || /^[A-Za-z]:\//.test(uri) ? uri : `${root}/${uri}`;
 
+/** A frame at `location`, a line of the scenario's feature file. */
+export const stepFrame = (
+  { root, uri }: Pick<ScenarioOf, "root" | "uri">,
+  { line, column = 1 }: Location,
+): StepFrame => ({ file: pathOf(root, uri), line, column });
+
+/**
+ * A definition's frame, at `location` in support file `uri`: its call's as recorded
+ * (`callFrames`), else at its place.
+ */
+export const definitionFrame = (
+  { root, callFrames }: Pick<ScenarioOf, "root" | "callFrames">,
+  uri: string,
+  { line, column = 1 }: Location,
+): StepFrame | CallFrame => {
+  const call = callFrames.get(placeKey(uri, line, column));
+  return call === undefined
+    ? { file: pathOf(root, uri), line, column }
+    : { call };
+};
+
 /**
  * A test step's text, whether it's a hook's, and its frame (none without `scenario`): a step's at
- * its line in the feature file, a hook's its definition's call's as recorded (else at its place).
+ * its line in the feature file, a hook's its definition's (`definitionFrame`).
  */
 const stepAt = (
   query: Query,
@@ -50,24 +72,16 @@ const stepAt = (
 ): { text: string; hook: boolean; frame?: StepFrame | CallFrame } => {
   const { text, location, sourceReference } = query.testStepOf(testStepId);
   const hook = location === undefined && sourceReference !== undefined;
-  const at = location
-    ? { uri: scenario?.uri, location }
-    : { uri: sourceReference?.uri, location: sourceReference?.location };
-  if (!scenario || at.uri === undefined || !at.location) {
+  if (!scenario) {
     return { text, hook };
   }
-  const { line, column = 1 } = at.location;
-  const call = hook
-    ? scenario.callFrames.get(placeKey(at.uri, line, column))
-    : undefined;
-  return {
-    text,
-    hook,
-    frame:
-      call === undefined
-        ? { file: pathOf(scenario.root, at.uri), line, column }
-        : { call },
-  };
+  if (location) {
+    return { text, hook, frame: stepFrame(scenario, location) };
+  }
+  const { uri, location: at } = sourceReference ?? {};
+  return uri === undefined || !at
+    ? { text, hook }
+    : { text, hook, frame: definitionFrame(scenario, uri, at) };
 };
 
 /**

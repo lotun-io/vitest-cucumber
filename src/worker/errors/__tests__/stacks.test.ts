@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { errorAt, withStepFrame } from "../stacks.ts";
+import { errorAt, withFrames } from "../stacks.ts";
 
 const step = { file: "/project/features/cart.feature", line: 7, column: 5 };
 const stepLine = "    at /project/features/cart.feature:7:5";
@@ -33,7 +33,7 @@ test("a V8 stack: the step's frame after its header, a message's lines among it"
     "    at Then (/project/features/steps.ts:9:3)",
     "    at run (/project/node_modules/runner.js:1:1)",
   ].join("\n");
-  expect(withStepFrame(stack, step)).toBe(
+  expect(withFrames(stack, [step])).toBe(
     [
       "AssertionError: expected 1 to be 2",
       "  a second line",
@@ -49,14 +49,43 @@ test("a Firefox or Safari stack (no header): the step's frame first, as `@locati
     "Then@http://localhost/features/steps.ts:9:3",
     "run@http://localhost/node_modules/runner.js:1:1",
   ].join("\n");
-  expect(withStepFrame(stack, step)).toBe(
+  expect(withFrames(stack, [step])).toBe(
     `@/project/features/cart.feature:7:5\n${stack}`,
   );
 });
 
 test("a stack without frames: the step's frame after its text", () => {
-  expect(withStepFrame("Error: thrown without a stack", step)).toBe(
+  expect(withFrames("Error: thrown without a stack", [step])).toBe(
     `Error: thrown without a stack\n${stepLine}`,
   );
-  expect(withStepFrame("", step)).toBe(`\n${stepLine}`);
+  expect(withFrames("", [step])).toBe(`\n${stepLine}`);
+});
+
+test("a step's frame, then its definition's call's as recorded: first, in the stack's format", () => {
+  const v8Call = "    at Given (http://localhost/features/steps.ts:3:1)";
+  const v8 =
+    "TestTimeoutError: Test timed out in 300ms.\n    at featureTest (/project/node_modules/plugin/feature.ts:1:1)";
+  expect(withFrames(v8, [step, { call: v8Call }])).toBe(
+    [
+      "TestTimeoutError: Test timed out in 300ms.",
+      stepLine,
+      v8Call,
+      "    at featureTest (/project/node_modules/plugin/feature.ts:1:1)",
+    ].join("\n"),
+  );
+  const ffCall = "Given@http://localhost/features/steps.ts:3:1";
+  const firefox = "featureTest@http://localhost/plugin/feature.ts:1:1";
+  expect(withFrames(firefox, [step, { call: ffCall }])).toBe(
+    [`@/project/features/cart.feature:7:5`, ffCall, firefox].join("\n"),
+  );
+});
+
+test("a stack without frames: the frames after its text, in its calls' format", () => {
+  const ffCall = "Before@http://localhost/features/hooks.ts:3:1";
+  expect(withFrames("Error: timed out", [{ call: ffCall }])).toBe(
+    `${ffCall}\nError: timed out`,
+  );
+  expect(withFrames("Error: timed out", [step, { call: ffCall }])).toBe(
+    `@/project/features/cart.feature:7:5\n${ffCall}\nError: timed out`,
+  );
 });

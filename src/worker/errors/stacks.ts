@@ -3,8 +3,14 @@
 // frame is the Gherkin line, the step's definition the next frame. A hook's error at its
 // definition: its call's frame as recorded (`CallFrame`), which Vitest maps as it maps the call's
 // stack (in the page, the served module's place, mapped by main; a frame written at the
-// definition's own place would be mapped again). Anywhere.
-import { framesOf, v8Frame } from "../../utils/stackFrames.ts";
+// definition's own place would be mapped again). A scenario's timeout at what was running: its
+// frames first in Vitest's error's stack (`withFrames`, `../vitest/timeoutFrames.ts`). Anywhere.
+import {
+  ffOrSafariLineOf,
+  framesOf,
+  v8LineOf,
+  withHeader,
+} from "../../utils/stackFrames.ts";
 
 /** A frame at a line of a feature file: its path (absolute), line and column. */
 export interface StepFrame {
@@ -17,14 +23,6 @@ export interface StepFrame {
 export interface CallFrame {
   call: string;
 }
-
-/** `frame` as a V8 stack line. */
-const v8LineOf = ({ file, line, column }: StepFrame) =>
-  `    at ${file}:${String(line)}:${String(column)}`;
-
-/** `frame` as a Firefox or Safari stack line (no method). */
-const ffOrSafariLineOf = ({ file, line, column }: StepFrame) =>
-  `@${file}:${String(line)}:${String(column)}`;
 
 /**
  * An error with `message`, `frame` as its only frame (if given: a step's a V8 line, a call's as
@@ -40,27 +38,42 @@ export const errorAt = (
   error.stack = !frame
     ? header
     : "call" in frame
-      ? v8Frame.test(frame.call)
-        ? `${header}\n${frame.call}`
-        : frame.call
+      ? withHeader(frame.call, header)
       : `${header}\n${v8LineOf(frame)}`;
   return error;
 };
 
 /**
- * `stack` with `frame` as its first frame, in the stack's own format, as Vitest will parse it:
- * Vitest reads a stack as V8's if any line is a V8 frame, else as Firefox's or Safari's, each line
- * `method@location` (it drops the others). So in a V8 stack after its header (`Name: message`, a
- * message's lines), in a Firefox or Safari one (no header) first as `@location`; a stack without
- * frames gets it after its text. The engine's own frames stay as they are.
+ * `stack` with `frames` as its first frames, in order, in the stack's own format, as Vitest will
+ * parse it: Vitest reads a stack as V8's if any line is a V8 frame, else as Firefox's or Safari's,
+ * each line `method@location` (it drops the others). So in a V8 stack after its header (`Name:
+ * message`, a message's lines), in a Firefox or Safari one (no header) first, a `StepFrame` as
+ * `@location`; a call's frame as recorded (the same engine's). A stack without frames of its own
+ * gets them after its text, in its calls' format (V8's without one). The stack's own lines stay as
+ * they are.
  */
-export const withStepFrame = (stack: string, frame: StepFrame) => {
-  const { v8, header, frames } = framesOf(stack);
-  if (v8) {
-    return [...header, v8LineOf(frame), ...frames].join("\n");
+export const withFrames = (
+  stack: string,
+  frames: readonly (StepFrame | CallFrame)[],
+) => {
+  const own = framesOf(stack);
+  const calls = frames.flatMap((frame) =>
+    "call" in frame ? [frame.call] : [],
+  );
+  const v8 =
+    own.frames.length > 0 ? own.v8 : calls.every((call) => framesOf(call).v8);
+  const lines = frames.map((frame) =>
+    "call" in frame
+      ? frame.call
+      : v8
+        ? v8LineOf(frame)
+        : ffOrSafariLineOf(frame),
+  );
+  if (!v8) {
+    return [...lines, stack].join("\n");
   }
-  if (frames.length > 0) {
-    return `${ffOrSafariLineOf(frame)}\n${stack}`;
+  if (own.frames.length === 0) {
+    return [stack, ...lines].join("\n");
   }
-  return `${stack}\n${v8LineOf(frame)}`;
+  return [...own.header, ...lines, ...own.frames].join("\n");
 };
