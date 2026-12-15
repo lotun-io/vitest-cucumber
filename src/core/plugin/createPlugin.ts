@@ -36,7 +36,6 @@ import { addedTagsOf } from "../feature/gherkinTags.ts";
 import { createFeaturePlans, type FileChange } from "../feature/plans.ts";
 import { nodeMode } from "../nodeMode.ts";
 import { isFeatureFile } from "../utils/featureFile.ts";
-import { withoutQuery } from "../utils/withoutQuery.ts";
 import { colorsOf } from "./colors.ts";
 import type { PluginExtension } from "./extension.ts";
 import { handling } from "./fileEvents.ts";
@@ -190,11 +189,12 @@ export const createPlugin = (
       // A feature module holds the plugin's options and the support files' list, not only its
       // file's text: Vitest's file system module cache must not keep it.
       defineCacheKeyGenerator(({ id }) =>
-        isFeatureFile(withoutQuery(id)) ? false : undefined,
+        isFeatureFile(id) ? false : undefined,
       );
     },
-    async transform(content, id) {
-      const file = withoutQuery(id);
+    async transform(content, file) {
+      // A feature file's own module, its id the file: an import with a query (its text, `?raw`;
+      // its URL, `?url`) is another module, Vite's.
       if (!runs || !isFeatureFile(file)) {
         return null;
       }
