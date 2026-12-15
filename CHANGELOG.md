@@ -1,5 +1,15 @@
 # @lotun/vitest-cucumber
 
+## 1.0.0-beta.15
+
+### Patch Changes
+
+- 0aec640: Steps and hooks take no options but a hook's `{ tags }`: timeouts are Vitest's, reported at the step or hook that was running.
+  Each hook kind has its own parameter type (`BeforeParameter`, `AfterParameter`, `BeforeStepParameter`, `AfterStepParameter`); with `cucumberCompatibility()`, Cucumber's options are kept and its settings calls ignored with a warning.
+  A feature file imported with a query (`?raw`, `?url`) is Vite's import of it, no longer its tests.
+- Updated dependencies [6570f22]
+  - @lotun/cucumber-runtime@0.1.0-beta.2
+
 ## 1.0.0-beta.14
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @lotun/cucumber-runtime
 
+## 0.1.0-beta.2
+
+### Patch Changes
+
+- 6570f22: `conventionOverrides` changes the runtime's two conventions (each reader given `parse`), `conventions` adds a host's own, each complete.
+  `"@lotun/vitest-cucumber"` reads a call strictly: a step `(pattern, code)`, a hook `(code)` or `({ tags }, code)`, a run hook `(code)`.
+  New: `runtime.currentDefinition()`; `RunHook` renamed `RunHookInfo`; exported `ConventionOverridesByName`, `ConventionSettings`, `ParseOverrides`.
+
 ## 0.1.0-beta.1
 
 ### Patch Changes
