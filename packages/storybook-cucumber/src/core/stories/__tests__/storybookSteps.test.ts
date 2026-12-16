@@ -393,6 +393,51 @@ describe("Storybook steps, from the support code", () => {
     ]);
   });
 
+  test("a definition of `defineSupport()`'s chain: in `.extend()`'s steps, its parameter destructured; on the support; in an extension's steps typed; the chain's own calls none", () => {
+    const code = [
+      `export const support = defineSupport()`,
+      `  .context(({ parameters }) => ({ a: (parameters as { a: string }).a }))`,
+      `  .world((context) => ({ context }))`,
+      `  .extend(cartExtension)`,
+      `  .extend({`,
+      `    parameterTypes: { color: { regexp: /red/, transformer: (_world, text) => text } },`,
+      `    steps: ({ Given, When: Act }) => {`,
+      `      Given("the {storybook:story} story", () => {});`,
+      `      Act("the unmounted {storybook:storyUnmounted} story", () => {});`,
+      `    },`,
+      `  });`,
+      `support.Given("the stories of {storybook:storiesFile}", () => {});`,
+      `support.world("the {storybook:story} world");`,
+      `export const cartExtension = {`,
+      `  steps: ({ Then }: Support<{ world: World }>) => {`,
+      `    Then<World>("the {storybook:story} outcome", () => {});`,
+      `  },`,
+      `};`,
+    ].join("\n");
+    expect(scannedLines(code, "/p/world.ts")).toEqual([
+      {
+        at: "/p/world.ts:8",
+        method: "Given",
+        source: "the {storybook:story} story",
+      },
+      {
+        at: "/p/world.ts:9",
+        method: "When",
+        source: "the unmounted {storybook:storyUnmounted} story",
+      },
+      {
+        at: "/p/world.ts:12",
+        method: "Given",
+        source: "the stories of {storybook:storiesFile}",
+      },
+      {
+        at: "/p/world.ts:16",
+        method: "Then",
+        source: "the {storybook:story} outcome",
+      },
+    ]);
+  });
+
   test("an escaped brace is text, as cucumber reads it: no placeholder, no parameter type", () => {
     const code = [
       String.raw`Given("the \\{storybook:story} story", () => {});`,
