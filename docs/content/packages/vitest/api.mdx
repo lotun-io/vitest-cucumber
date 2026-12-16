@@ -151,8 +151,12 @@ To type the package's own `Given`, `When`, … everywhere, register what it retu
 ```ts filename="features/support/world.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
 
+interface World {
+  items: string[];
+}
+
 export const support = defineSupport()
-  .world(() => ({ items: [] as string[] }))
+  .world((): World => ({ items: [] }))
   .extend({
     parameterTypes: {
       money: { regexp: /\$\d+/, transformer: (world, text) => Number(text.slice(1)) },

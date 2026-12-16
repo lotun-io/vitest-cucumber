@@ -1,6 +1,6 @@
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { type RunnerTestCase, type TestContext, TestRunner } from "vitest";
-import { createCart } from "../../src/cart.ts";
+import { type Cart, createCart } from "../../src/cart.ts";
 import type { CardDetails, pay } from "../../src/payment.ts";
 
 /** The running scenario's Vitest test. */
@@ -12,16 +12,21 @@ const currentTest = (): RunnerTestCase => {
   return test;
 };
 
-/**
- * Each scenario's World: its cart, the card it pays with, its payment once made, and Vitest's
- * `annotate` for its test.
- */
-export const support = defineSupport().world(() => ({
-  cart: createCart(),
-  card: { name: "", number: "", expiry: "", cvc: "" } as CardDetails,
-  payment: undefined as ReturnType<typeof pay> | undefined,
+/** Each scenario's World. */
+interface World {
+  cart: Cart;
+  /** The card it pays with. */
+  card: CardDetails;
+  /** Its payment, once made. */
+  payment?: ReturnType<typeof pay>;
   /** An annotation on the scenario's test: Vitest's `annotate`. */
-  get annotate(): TestContext["annotate"] {
+  readonly annotate: TestContext["annotate"];
+}
+
+export const support = defineSupport().world((): World => ({
+  cart: createCart(),
+  card: { name: "", number: "", expiry: "", cvc: "" },
+  get annotate() {
     return currentTest().context.annotate;
   },
 }));
