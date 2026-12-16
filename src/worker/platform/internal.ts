@@ -1,14 +1,15 @@
 // `@lotun/vitest-cucumber/internal/platform`: what a plugin built on this one uses in a page Vitest
 // doesn't run (`@lotun/storybook-cucumber`'s preview; its version the plugin's own, so this entry
-// has no semver of its own and changes with the plugin): a host's runtime, made the same in every
-// host (`./loadRuntime.ts`), a scenario's outcome, a thrown value as the plugin shows it
-// (`shownFailure`), an error's parts as the plugin names them (`headerOf`, the preview's console
-// groups), the plugin's errors, a built-in parameter type as a host defines it again (the
+// has no semver of its own and changes with the plugin): a host's feature runner
+// (`./featureRunner.ts`: the support code loaded and the runtime made as in every host, BeforeAll
+// and AfterAll once, a scenario by its line, each run's outcome), a thrown value as the plugin
+// shows it (`shownFailure`), an error's parts as the plugin names them (`headerOf`, the preview's
+// console groups), the plugin's errors, a built-in parameter type as a host defines it again (the
 // Storybook placeholders; safe in Node too: the addon's main shares them), and the runtime's types
-// of what a host wraps a step's code in (`Around`, `StepInfo`: the addon's `aroundStep`). Imported by name,
-// it reaches the very modules the plugin's own feature modules import by path (one copy of each in
-// a page: the support code's recording). Vitest-free (ESLint's rule for `src/worker/`): a page with
-// Vitest uses `/internal/worker` too (`../internal.ts`).
+// of what a host wraps a step's code in (`Around`, `StepInfo`: the addon's `aroundStep`). Imported
+// by name, it reaches the very modules the plugin's own feature modules import by path (one copy
+// of each in a page: the support code's recording). Vitest-free (ESLint's rule for
+// `src/worker/`): a page with Vitest uses `/internal/worker` too (`../internal.ts`).
 export {
   builtInParameterType,
   type Around,
@@ -26,8 +27,8 @@ export {
   nameOf,
 } from "../../utils/errorTree.ts";
 export type { Failure } from "../errors/serializedErrors.ts";
-export { outcomeOf, shownFailure } from "../scenario/outcome.ts";
+export { shownFailure } from "../scenario/outcome.ts";
+export { createFeatureRunner } from "./featureRunner.ts";
 export type { FeatureRun, Host } from "./host.ts";
-export { loadRuntime, type LoadedRuntime } from "./loadRuntime.ts";
 export type { Locate } from "./locate.ts";
 export { stackLocate } from "./stackLocate.ts";

@@ -7,9 +7,10 @@
 // Gherkin tags. A host whose tests are another's (Storybook's story tests: the addon's, a story's
 // play running the scenario) declares them itself and runs a scenario in its test with
 // `runScenario`, giving the runtime what it wraps the scenario's code in (its arounds). A scenario
-// that times out is reported at the step or hook it was running (`./timeoutFrames.ts`). Vitest's
-// hosts only (a worker, Vitest's page).
-import type { Pickle } from "@cucumber/messages";
+// that times out is reported at the step or hook it was running (`./timeoutFrames.ts`). A scenario
+// runs on the worker's feature runner (`../platform/featureRunner.ts`: its pickle, its outcome);
+// its failures thrown here, as Vitest's hosts throw them (copies). Vitest's hosts only (a worker,
+// Vitest's page).
 import type {
   Around,
   CaseHookInfo,
@@ -18,11 +19,8 @@ import type {
 } from "@lotun/cucumber-runtime";
 import { describe, inject } from "vitest";
 import type { Feature } from "../../types/feature.ts";
-import { pluginError } from "../../utils/errors.ts";
 import { thrownFor } from "../errors/serializedErrors.ts";
-import { shownError } from "../errors/shownError.ts";
 import type { Host } from "../platform/host.ts";
-import { outcomeOf } from "../scenario/outcome.ts";
 import { timeoutFrames } from "./timeoutFrames.ts";
 import {
   type CucumberWorker,
@@ -63,21 +61,8 @@ export const featureRuntime =
     /** The project's root, with `/` and no trailing one: the frames' (`../scenario/outcome.ts`). */
     const root = cwd.replace(/\/$/, "");
 
-    /** The pickle on `line` (a scenario's, an example's). */
-    const pickleAt = (line: number): Pickle => {
-      const pickle = gherkin.pickles.find(
-        (candidate) => candidate.location?.line === line,
-      );
-      if (!pickle) {
-        throw pluginError(`no scenario at ${uri}:${String(line)}`, {
-          internal: true,
-        });
-      }
-      return pickle;
-    };
-
     /**
-     * Runs the pickle at Gherkin `line` on `cucumberWorker`'s runtime, in its test, inside the
+     * Runs the scenario at Gherkin `line` on `cucumberWorker`'s runner, in its test, inside the
      * host's arounds: throws its failures, or skips the test.
      */
     const run = async (
@@ -85,28 +70,18 @@ export const featureRuntime =
       line: number,
       { skip, ...options }: ScenarioRunOptions,
     ) => {
-      const { runtime, callFrames } = cucumberWorker;
-      const scenario = {
-        root,
-        uri,
-        colors: inject("vitestCucumber").colors,
-        callFrames,
-      };
+      const { runner, runtime, callFrames } = cucumberWorker;
+      const { colors } = inject("vitestCucumber");
       const stopTimeoutFrames = timeoutFrames(
         options.signal,
         () => runtime.currentDefinition(),
-        { ...scenario, document: gherkin.document },
+        { root, uri, callFrames, document: gherkin.document },
       );
       // Vitest's abort (its timeout, a bail, a cancelled run): the running step or Before hook
       // fails at once, the After hooks still run, nothing waits for its code (Vitest doesn't).
-      const scenarioRun = await runtime
-        .runScenario(gherkin.document, pickleAt(line), options)
-        .catch((error: unknown) => {
-          // A bug of the runtime's (a run's own failures are its results).
-          throw shownError(error);
-        })
+      const outcome = await runner
+        .runScenario(feature, line, { ...options, colors })
         .finally(stopTimeoutFrames);
-      const outcome = outcomeOf(scenarioRun, scenario);
       if ("failures" in outcome) {
         throw thrownFor(outcome.failures, "the scenario failed");
       }

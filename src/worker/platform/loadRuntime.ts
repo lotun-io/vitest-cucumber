@@ -1,8 +1,7 @@
 // A feature file's runtime, made in its host (`./host.ts`): the support code recorded as its files
 // are imported, each call located, the runtime built on it; the plugin's warnings as it's made
-// (`./conventions.ts`, `./parameterTypes.ts`) shown by the host, each once. Every host's: Vitest's
-// (the worker fixture, `../vitest/workerFixture.ts`) and Storybook's preview, which has no Vitest.
-// Vitest-free
+// (`./conventions.ts`, `./parameterTypes.ts`) shown by the host, each once. Every host's, by its
+// feature runner (`./featureRunner.ts`: Vitest's worker fixture, Storybook's preview). Vitest-free
 // (ESLint's rule for `platform/`).
 import { createRuntime, type Runtime } from "@lotun/cucumber-runtime";
 import { pluginMessage } from "../../utils/errors.ts";

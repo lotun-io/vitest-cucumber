@@ -7,71 +7,86 @@
 // Vitest reports one error. A timeout of the file's `beforeAll` or `afterAll` is reported at the
 // hook running then (`./runHookTimeouts.ts`). Collecting (`vitest list`) runs none of it. Every
 // host Vitest runs (a page is a worker: with `isolate`, one per file); what differs is its host's
-// (`../platform/host.ts`), the runtime made the same in every host (`../platform/loadRuntime.ts`).
-import type { Run, Runtime } from "@lotun/cucumber-runtime";
+// (`../platform/host.ts`). The support code loaded, BeforeAll and AfterAll run by the worker's
+// feature runner (`../platform/featureRunner.ts`, every host's), made at the fixture's first setup:
+// its load kept, failed too, so a fixture set up again after it threw (Vitest does, for the next
+// file's `beforeAll`) fails with the same error, the support files not imported again (they'd
+// record nothing: a runtime of no steps).
+import type { Runtime } from "@lotun/cucumber-runtime";
 import { inject, test } from "vitest";
 import type {} from "../../types/providedContext.ts";
 import { isPluginError, pluginError } from "../../utils/errors.ts";
 import { thrownFor } from "../errors/serializedErrors.ts";
 import {
-  loadRuntime,
-  type LoadedRuntime,
-  type RuntimeSource,
-} from "../platform/loadRuntime.ts";
-import { outcomeOf } from "../scenario/outcome.ts";
+  createFeatureRunner,
+  type FeatureRunner,
+} from "../platform/featureRunner.ts";
+import type { LoadedRuntime, RuntimeSource } from "../platform/loadRuntime.ts";
+import type { RunOutcome } from "../scenario/outcome.ts";
 import { timersError } from "./realTimers.ts";
 import { atRunHooks, type RunHookSource } from "./runHookTimeouts.ts";
 
 /**
- * The worker's state: the last feature file's source, whether AfterAll ran (once per worker), what
- * tells a run hook's place once the runtime is loaded (`./runHookTimeouts.ts`).
+ * The worker's state: the last feature file's source, its feature runner (made at the fixture's
+ * first setup, from the source then), what tells a run hook's place once the runtime is loaded
+ * (`./runHookTimeouts.ts`).
  */
 const worker: {
   source?: RuntimeSource;
-  afterAllRan?: boolean;
+  runner?: FeatureRunner;
   runHooks?: RunHookSource;
 } = {};
 
+/** The worker's feature runner, on the last feature file's source (its host, its support code). */
+const runnerOf = (source: RuntimeSource) =>
+  (worker.runner ??= createFeatureRunner({
+    host: source.host,
+    support: () =>
+      Promise.resolve({
+        run: source.feature,
+        importSupport: source.importSupport,
+      }),
+  }));
+
 /**
- * The feature's runtime (`../platform/loadRuntime.ts`), unless a setup file left the timers fake
+ * The feature's runtime (the runner's, loaded once), unless a setup file left the timers fake
  * before the plugin's saved the real ones. The plugin's error as it loads (`defineSupport` called
  * twice, a call the runtime refuses) thrown as a run's failures are (`thrownFor`: a list's head
  * kept, Vitest's runner keeping a thrown AggregateError's members only); a support file's own, as
  * it is.
  */
-const loadedRuntime = (source: RuntimeSource): Promise<LoadedRuntime> => {
+const loadedRuntime = (runner: FeatureRunner): Promise<LoadedRuntime> => {
   if (timersError) {
     throw timersError;
   }
-  return loadRuntime(source).catch((error: unknown) => {
+  return runner.load().catch((error: unknown) => {
     throw isPluginError(error)
       ? thrownFor([{ value: error }], "the support code")
       : error;
   });
 };
 
-/** The worker fixture's value: the runtime, the BeforeAll hooks' run, each call's recorded frame. */
+/**
+ * The worker fixture's value: its feature runner, the runtime, the BeforeAll hooks' outcome, each
+ * call's recorded frame.
+ */
 export interface CucumberWorker {
+  runner: FeatureRunner;
   runtime: Runtime;
-  beforeAll: Run;
+  beforeAll: RunOutcome;
   callFrames: ReadonlyMap<string, string>;
 }
 
 /** Throws a BeforeAll or AfterAll run's failures (`what` failed), if it has any. */
-const throwFailure = (run: Run, what: string) => {
-  const outcome = outcomeOf(run);
-  if ("failures" in outcome) {
+const throwFailure = (outcome: RunOutcome | undefined, what: string) => {
+  if (outcome && "failures" in outcome) {
     throw thrownFor(outcome.failures, what);
   }
 };
 
-/** Runs the AfterAll hooks, unless they ran. */
-const runAfterAll = async (runtime: Runtime) => {
-  if (worker.afterAllRan) {
-    return;
-  }
-  worker.afterAllRan = true;
-  throwFailure(await runtime.afterAll(), "AfterAll failed");
+/** Runs the AfterAll hooks, unless they ran (the runner runs them once after BeforeAll). */
+const runAfterAll = async (runner: FeatureRunner) => {
+  throwFailure(await runner.afterAll(), "AfterAll failed");
 };
 
 /** Vitest's `test`, extended with the worker fixture (`cucumberWorker`). */
@@ -83,15 +98,16 @@ export const featureTest = test.extend(
     if (!source) {
       throw pluginError("the worker has no feature file", { internal: true });
     }
-    const { runtime, callFrames } = await loadedRuntime(source);
+    const runner = runnerOf(source);
+    const { runtime, callFrames } = await loadedRuntime(runner);
     worker.runHooks = {
       running: () => runtime.currentDefinition(),
       root: source.feature.cwd.replace(/\/$/, ""),
       callFrames,
     };
-    const beforeAll = await runtime.beforeAll();
-    onCleanup(() => runAfterAll(runtime));
-    return { runtime, beforeAll, callFrames };
+    const beforeAll = await runner.beforeAll();
+    onCleanup(() => runAfterAll(runner));
+    return { runner, runtime, beforeAll, callFrames };
   },
 );
 
@@ -118,7 +134,7 @@ export const useWorkerFixture = (source: RuntimeSource) => {
     atRunHooks(() => {
       featureTest.afterAll(async () => {
         if (cucumber) {
-          await runAfterAll(cucumber.runtime);
+          await runAfterAll(cucumber.runner);
         }
       });
     }, runHooks);
