@@ -20,6 +20,7 @@
   "exclude": [
     "introduction",
     "guides/support-code/annotations",
+    "guides/support-code/cucumber-compatibility",
     "guides/support-code/steps"
   ]
 }

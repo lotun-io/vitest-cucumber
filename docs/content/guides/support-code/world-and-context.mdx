@@ -134,9 +134,7 @@ export const support = defineSupport().world((): World => {
   // A World is made in its scenario's test: there always is one.
   const test = TestRunner.getCurrentTest()!;
   return {
-    get signal() {
-      return test.context.signal;
-    },
+    signal: test.context.signal,
   };
 });
 ```
@@ -184,9 +182,7 @@ export const support = defineSupport()
     // A World is made in its story's play: there always is one.
     const story = getCurrentStory<StoryContext>()!;
     return {
-      get signal() {
-        return story.abortSignal;
-      },
+      signal: story.abortSignal,
     };
   })
   .extend(storybookExtension); // the Storybook steps' placeholders

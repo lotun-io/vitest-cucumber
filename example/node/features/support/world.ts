@@ -20,9 +20,7 @@ export const support = defineSupport().world((): World => {
   return {
     cart: createCart(),
     card: { name: "", number: "", expiry: "", cvc: "" },
-    get annotate() {
-      return test.context.annotate;
-    },
+    annotate: test.context.annotate,
   };
 });
 

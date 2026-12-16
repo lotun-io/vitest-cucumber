@@ -7,7 +7,7 @@ test's annotation, made through your World.
 ## Your World's `annotate`
 
 Each scenario is a Vitest test, and Vitest's `TestRunner.getCurrentTest()` is the running one: its
-[context](https://vitest.dev/guide/test-context) has `annotate`. Give your World a getter for it:
+[context](https://vitest.dev/guide/test-context) has `annotate`. Give your World its `annotate`:
 
 ```ts filename="features/support/world.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
@@ -25,9 +25,7 @@ export const support = defineSupport().world((): World => {
   const test = TestRunner.getCurrentTest()!;
   return {
     cart: createCart(),
-    get annotate() {
-      return test.context.annotate;
-    },
+    annotate: test.context.annotate,
   };
 });
 

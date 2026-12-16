@@ -1,6 +1,6 @@
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { chromium } from "@playwright/test";
-import { inject, type TestContext, TestRunner } from "vitest";
+import { inject, TestRunner } from "vitest";
 
 export const support = defineSupport()
   // The run's context: one browser for the worker's scenarios, and the shop's address
@@ -19,9 +19,7 @@ export const support = defineSupport()
       context,
       page: await context.newPage(),
       /** An annotation on the scenario's test: Vitest's `annotate`. */
-      get annotate(): TestContext["annotate"] {
-        return test.context.annotate;
-      },
+      annotate: test.context.annotate,
     };
   });
 

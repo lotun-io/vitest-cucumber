@@ -15,17 +15,27 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [
-    cucumber({ import: ["features/**/*.ts"] }),
+    cucumber({
+      import: ["features/**/*.ts"],
+      worldParameters: { baseUrl: "https://shop.example" },
+    }),
     cucumberCompatibility("@cucumber/cucumber"),
   ],
+  test: {
+    include: ["features/**/*.feature"],
+  },
 });
 ```
 
-Cucumber's World and the run's context come from your support code, as the plugin's own do:
+Cucumber's World and the run's context come from your support code, as the plugin's own do: here
+Cucumber's `World` class, with a cart.
 
 ```ts filename="features/support/world.ts"
 import { World } from "@cucumber/cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
+import { createCart } from "../../src/cart.ts";
+
+type WorldParameters = { baseUrl: string };
 
 // Cucumber's World takes your own attach, log and link: these do nothing.
 const attachments = {
@@ -37,60 +47,81 @@ const attachments = {
   link: () => undefined,
 };
 
+/** Each scenario's World: Cucumber's class, with its cart. */
+export class ShopWorld extends World<WorldParameters> {
+  cart = createCart();
+}
+
 export const support = defineSupport()
-  .context(({ parameters }) => ({ parameters }))
-  .world(({ parameters }) => new World({ parameters: structuredClone(parameters), ...attachments }));
+  .context(({ parameters }) => ({ parameters: parameters as WorldParameters }))
+  .world(
+    ({ parameters }) =>
+      new ShopWorld({
+        parameters: structuredClone(parameters),
+        ...attachments,
+      }),
+  );
+
+// Types the package's own `Given`, `When`, … everywhere, by what `defineSupport()` was given.
+declare module "@lotun/vitest-cucumber" {
+  interface Register {
+    support: typeof support;
+  }
+}
 ```
 
 To keep what they attach, make them call Vitest's `annotate` instead, which puts it on the
 scenario's test: [Annotations](/guides/support-code/annotations).
 
+## Steps from both
+
+A step written for Cucumber and one of the plugin's, in one feature, on one World:
+
+```ts filename="features/support/steps/cart.ts"
+import { When } from "@cucumber/cucumber";
+import { Then } from "@lotun/vitest-cucumber";
+import { expect } from "vitest";
+import type { ShopWorld } from "../world.ts";
+
+// Written for Cucumber: the World is `this`.
+When(
+  "I add {int} {string}",
+  function (this: ShopWorld, quantity: number, product: string) {
+    this.cart.add(product, quantity);
+  },
+);
+
+// The plugin's own: the same World, as its first argument.
+Then("the cart has {int} items", (world, items) => {
+  expect(world.cart.items).toBe(items);
+});
+```
+
+```gherkin filename="features/cart.feature"
+@cart
+Feature: Cart
+
+  Scenario: Adding products
+    When I add 2 "Bamboo case"
+    Then the cart has 2 items
+```
+
 ## How it runs
 
-- **Every way to `@cucumber/cucumber` gets the plugin's functions**: an `import` in your support
-  code, a `require`, a package of steps in `node_modules` (ES module or CommonJS). Cucumber's other
-  exports (`World`, `DataTable`, `Status`, …) and its subpaths (`@cucumber/cucumber/api`) stay
-  Cucumber's own.
-- **Cucumber's functions get the World as `this`**, what `world` returns, and the plugin's own get
-  it as their first argument: one World for both. Without `world`, `this` is `undefined`, and a
-  step that doesn't use it still passes.
-- **One order for both**: definitions run in the order they're written, Cucumber's and the
-  plugin's alike, hooks included.
-- **`BeforeAll` and `AfterAll` get the run's context as `this`**, what `context` returns (given
-  `{ parameters }`, the [`worldParameters`](/packages/vitest/options#worldparameters) option's);
-  `world` gets it in turn.
-- **Cucumber's `world` and `context` exports** are those same values: the running scenario's World
-  in steps, hooks and parameter type transformers, the run's context in `BeforeAll` and `AfterAll`.
-  Read anywhere else, they throw Cucumber's error.
-- **Cucumber's rules for its own calls**: a hook's `tags` is a Cucumber tag expression
-  (`@a and not @b`; the plugin's own hooks take Vitest's, `@a && !@b`, `and`/`or`/`not` too), a
-  step's data table is Cucumber's `DataTable` and its doc string a string, as its last argument. A
-  step or hook that takes Cucumber's callback is done when it calls it. `defineStep` works, and
-  `setDefinitionFunctionWrapper` wraps Cucumber's definitions, not the plugin's.
-- **Cucumber's options**: a Cucumber step or hook keeps its own `timeout` (`0` times out at once,
-  `-1` is no limit, as in Cucumber), a hook its `name` and its tags written as a string
-  (`Before("@a", …)`). The plugin's own take none of them: a hook's tags are `{ tags }`, its limit
-  Vitest's.
-- **Cucumber's settings calls are ignored**: `setDefaultTimeout`, `setWorldConstructor` and
-  `setParallelCanAssign` are checked as Cucumber checks them, then set nothing, each with a
-  warning in the feature file's output, once per worker (`[@lotun/vitest-cucumber]
-  setDefaultTimeout is ignored, set Vitest's testTimeout and hookTimeout instead`). Timeouts stay
-  Vitest's, the World `defineSupport().world`'s, and Vitest picks the worker of each feature
-  file: code written for Cucumber runs unchanged.
-- **A parameter type both define**: a Cucumber `defineParameterType` whose name a
-  `defineSupport().extend` also defines is dropped, with a warning
-  (`defineParameterType "color" is defined by defineSupport().extend too: that one is used`).
-  Cucumber's steps then get the plugin's, its transformer given the World first.
-- **A wrong call** (a pattern that isn't a string or a regular expression, a step without its
-  function, an unknown option) fails with Cucumber's check, as the plugin's error at the call. A
-  step taking more arguments than its expression gives fails its scenario as it runs, with
-  Cucumber's own message (`function has 3 arguments, should have 1 …`).
-- **Attachments**: Cucumber's `World` keeps the `attach`, `log` and `link` you give it. Send them to
-  Vitest's [annotations](/guides/support-code/annotations), or give it ones that do nothing, as
-  above.
-- **Cucumber's worker variables** are set for code that reads them: `CUCUMBER_PARALLEL` (`"true"`),
-  `CUCUMBER_WORKER_ID` (the worker's slot, from `"0"`) and `CUCUMBER_TOTAL_WORKERS` (Vitest's
-  `maxWorkers`).
+- **One World for both**: Cucumber's functions get it as `this`, the plugin's as their first
+  argument. `BeforeAll` and `AfterAll` get the run's context as `this`. Cucumber's `world` and
+  `context` exports read the same values.
+- **One order**: definitions run as they're written, Cucumber's and the plugin's alike.
+- **Every way in**: an `import`, a `require`, a package of steps in `node_modules`. Cucumber's other
+  exports (`World`, `DataTable`, …) stay its own.
+- **Cucumber's calls keep Cucumber's rules**: its tag expressions (`@a and not @b`), `DataTable`,
+  callbacks, `timeout` and a hook's `name`; `defineStep` works. A wrong call fails with Cucumber's
+  check.
+- **Its settings calls are ignored**, with a warning: `setDefaultTimeout`, `setWorldConstructor`,
+  `setParallelCanAssign`. Timeouts are Vitest's, the World `.world()`'s.
+- **A parameter type both define** is the plugin's, with a warning.
+- **Cucumber's worker variables** are set: `CUCUMBER_PARALLEL`, `CUCUMBER_WORKER_ID`,
+  `CUCUMBER_TOTAL_WORKERS`.
 
 ## What it doesn't do
 

@@ -2,7 +2,7 @@
 import { Then, When } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
 import { expect, type Mock, within } from "storybook/test";
-import { buttonId } from "./steps.ts";
+import { buttonId } from "./interaction.ts";
 
 /** The cart's line of `product`. */
 const line = (story: StoryContext, product: string) =>

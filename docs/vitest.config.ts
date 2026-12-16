@@ -110,6 +110,9 @@ const snippets: Record<string, readonly Mode[]> = {
   "guides/support-code/steps/package": ["node", "browser"],
   // Guides › Support code › Steps, "Timeouts": a tag's `timeout`, the tagged scenario's limit.
   "guides/support-code/steps/slow": ["node", "browser"],
+  // Guides › Support code › Cucumber compatibility: steps written for Cucumber next to the
+  // plugin's, one World (its own `vitest.config.ts`, the page's).
+  "guides/support-code/cucumber-compatibility/shop": ["node"],
   // Guides › Support code › Annotations, "Your World's annotate".
   "guides/support-code/annotations/vitest-annotations": ["node", "browser"],
   // Guides › Support code › Annotations, "In a Storybook project".

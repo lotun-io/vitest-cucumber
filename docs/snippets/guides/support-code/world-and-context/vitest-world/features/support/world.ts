@@ -11,8 +11,6 @@ export const support = defineSupport().world((): World => {
   // A World is made in its scenario's test: there always is one.
   const test = TestRunner.getCurrentTest()!;
   return {
-    get signal() {
-      return test.context.signal;
-    },
+    signal: test.context.signal,
   };
 });

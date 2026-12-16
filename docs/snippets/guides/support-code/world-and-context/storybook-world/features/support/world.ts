@@ -13,9 +13,7 @@ export const support = defineSupport()
     // A World is made in its story's play: there always is one.
     const story = getCurrentStory<StoryContext>()!;
     return {
-      get signal() {
-        return story.abortSignal;
-      },
+      signal: story.abortSignal,
     };
   })
   .extend(storybookExtension); // the Storybook steps' placeholders

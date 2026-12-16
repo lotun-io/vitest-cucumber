@@ -13,9 +13,7 @@ export const support = defineSupport().world((): World => {
   const test = TestRunner.getCurrentTest()!;
   return {
     cart: createCart(),
-    get annotate() {
-      return test.context.annotate;
-    },
+    annotate: test.context.annotate,
   };
 });
 
