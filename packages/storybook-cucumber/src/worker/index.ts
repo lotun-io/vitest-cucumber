@@ -1,8 +1,10 @@
 // `@lotun/storybook-cucumber`, the page's (`.storybook/main.ts` uses
-// `@lotun/storybook-cucumber/config`: `../core/config.ts`): what steps use, `getCurrentStory()`,
-// the running story. The Storybook steps' placeholders need no export: Storybook's hosts read them
-// as `{string}` (`./vitest/storyHost.ts`). Browser-safe.
+// `@lotun/storybook-cucumber/config`: `../core/config.ts`): what support code uses,
+// `storybookExtension` (the Storybook steps' placeholders, for `defineSupport().extend`:
+// `../utils/storybookPlaceholders.ts`) and `getCurrentStory()`, the running story. Browser-safe.
 import { currentStory } from "./story.ts";
+
+export { storybookExtension } from "../utils/storybookPlaceholders.ts";
 
 /**
  * The running story's context (Storybook's `StoryContext`), for steps and hooks: `undefined` while

@@ -1,11 +1,11 @@
 // Storybook: the steps that link a scenario to a story, found in the support code without running
 // it. A user words them in their own step definitions, with the plugin's placeholders
-// (`../../utils/storybookPlaceholders.ts`: aliases of `{string}` in Storybook's hosts; node
-// and browser mode define none):
+// (`../../utils/storybookPlaceholders.ts`: `{string}` under other names, the support code's by
+// `defineSupport().extend(storybookExtension)`):
 //
-//   Given("the {storybook:story} story", (_story: string) => {});
-//   Given("the unmounted {storybook:storyUnmounted} story", (_story: string) => {});
-//   Given("the stories of {storybook:storiesFile}", (_file: string) => {});
+//   Given("the {storybook:story} story", (_world, story) => {});
+//   Given("the unmounted {storybook:storyUnmounted} story", (_world, story) => {});
+//   Given("the stories of {storybook:storiesFile}", (_world, file) => {});
 //
 // Main needs the links before anything runs (Storybook's index, the story tests), and the support
 // code runs only in the page. So a step is found in each support file's syntax tree:
@@ -15,8 +15,8 @@
 // - how it's read: `oxc-parser`, Vite 8's parser (TypeScript and JSX by the file's extension; a
 //   comment is no code, an old copy commented out no step cucumber defines; a file it can't parse
 //   is the features' error), its value the literal's;
-// - how it matches: compiled as written with the types Storybook's hosts have (cucumber's built-in
-//   ones, the placeholders their aliases of `{string}`), matching a step's text exactly as
+// - how it matches: compiled as written with the types the support code has in Storybook
+//   (cucumber's built-in ones, the placeholders `storybookExtension`'s, aliases of `{string}` here), matching a step's text exactly as
 //   cucumber will, and refused as cucumber refuses it there (its error quoting the expression as
 //   written).
 // A Storybook step has one of the plugin's placeholders, once; another parameter type in it (the
@@ -220,10 +220,10 @@ type Scan = ReturnType<typeof scanSupportCode>;
  * can't be read, or uses a parameter type other than cucumber's built-in ones).
  */
 export const storybookStepsOf = (scans: Scan[]) => {
-  // Storybook's hosts' registry, the runtime's own: cucumber's types, the placeholders aliases.
+  // The runtime's own registry: cucumber's types, the placeholders aliases of `{string}`.
   const registry = createParameterTypeRegistry(storybookParameterTypes);
   const errors: Located[] = [];
-  /** Each Storybook step: its expression as Storybook's hosts define it, its placeholder's kind and place among its parameters. */
+  /** Each Storybook step: its expression as the support code has it in Storybook, its placeholder's kind and place among its parameters. */
   const expressions: {
     place: Place;
     expression: CucumberExpression;

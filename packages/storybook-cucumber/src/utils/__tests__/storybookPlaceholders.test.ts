@@ -19,7 +19,7 @@ test("parameters as cucumber reads them: an escaped brace is text, an escaped ba
   expect(parameterNamesOf("{} and {word}")).toEqual(["", "word"]);
 });
 
-test("a Storybook placeholder, a parameter, escaped text not; in Storybook's hosts an alias of cucumber's {string}", () => {
+test("a Storybook placeholder, a parameter, escaped text not; in main's scan an alias of cucumber's {string}", () => {
   expect(hasStorybookPlaceholder("the {storybook:story} story")).toBe(true);
   expect(
     hasStorybookPlaceholder(String.raw`the \{storybook:story} story`),

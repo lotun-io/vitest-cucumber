@@ -2,18 +2,20 @@
 // definition whose cucumber expression has one links its scenario to a story, or its feature to a
 // stories file. The user words the steps; a placeholder is cucumber's `{string}` under another name
 // (the feature writes the value in quotes, `Given the "Primary" story`, the step gets it without
-// them): Storybook's hosts define each one as an alias of `{string}` (`storybookParameterTypes`,
-// the runtime's built-in types of a host: `{string}`'s options, `builtInParameterType`, renamed,
-// not in snippets, no message), and main's scan the same, by the runtime's own registry
-// (`../core/stories/storybookSteps.ts`), so cucumber reads, and words its errors on, the
-// expression as written, and main links each scenario as cucumber will match its steps. Its one
-// cost, cucumber's own for `{float}`, `{double}` and
-// `{bigdecimal}`: a regular expression's group written as `{string}`'s pattern matches four types,
-// none preferential, cucumber's ambiguous parameter type error (Storybook's hosts only; the user
-// can make a type of that pattern preferential). Node and browser mode define none: a step with a
-// placeholder there has an undefined parameter type. The names are namespaced (`storybook:`): no
+// them): the support code defines them by `defineSupport().extend(storybookExtension)`, the
+// addon's export (each one `{string}`'s patterns and transform, the World first, not in snippets),
+// which types them `string`; no host defines them, so a project without it has cucumber's
+// undefined parameter types, as any. Main's scan defines them itself (`storybookParameterTypes`,
+// the runtime's built-in types of a host: `{string}`'s options, `builtInParameterType`, renamed),
+// by the runtime's own registry (`../core/stories/storybookSteps.ts`): it reads the support files
+// without running them, so cucumber reads, and words its errors on, the expression as written, and
+// main links each scenario as cucumber will match its steps. Its one cost, cucumber's own for
+// `{float}`, `{double}` and `{bigdecimal}`: a regular expression's group written as `{string}`'s
+// pattern matches four types, none preferential, cucumber's ambiguous parameter type error (the
+// user can make a type of that pattern preferential). The names are namespaced (`storybook:`): no
 // app's own parameter type has such a name. Everywhere.
 
+import type { ParameterTypes } from "@lotun/vitest-cucumber";
 import {
   builtInParameterType,
   type HostParameterType,
@@ -46,10 +48,36 @@ export const parameterNamesOf = (expression: string) =>
 export const hasStorybookPlaceholder = (expression: string) =>
   parameterNamesOf(expression).some((name) => placeholderNames.has(name));
 
+/** Cucumber's `{string}`, whose patterns and transform each placeholder has. */
+const stringType = builtInParameterType("string");
+
 /**
- * The placeholders as Storybook's hosts define them: each one an alias of cucumber's `{string}`,
- * never in a snippet (every quoted text's snippet would have them, before `{string}`: cucumber
- * sorts types of one match by name).
+ * A placeholder as the support code defines it: `{string}`'s patterns, its transform (the World
+ * first, as `defineSupport().extend` calls a transformer), never in a snippet (every quoted text's
+ * snippet would have them, before `{string}`: cucumber sorts types of one match by name).
+ */
+const placeholderType = {
+  regexp: stringType.regexp,
+  transformer: (_world, ...groups) =>
+    String(stringType.transformer?.call(undefined, ...groups)),
+  useForSnippets: false,
+} satisfies ParameterTypes[string];
+
+/**
+ * The Storybook steps' placeholders, for `defineSupport().extend(storybookExtension)`: each one
+ * cucumber's `{string}` under another name, a step's argument a `string`.
+ */
+export const storybookExtension = {
+  parameterTypes: {
+    [storybookPlaceholders.story]: placeholderType,
+    [storybookPlaceholders.storyUnmounted]: placeholderType,
+    [storybookPlaceholders.storiesFile]: placeholderType,
+  } satisfies ParameterTypes,
+};
+
+/**
+ * The placeholders as main's scan defines them (a host's own types, `{string}`'s options renamed),
+ * never in a snippet, as `storybookExtension`'s.
  */
 export const storybookParameterTypes: readonly HostParameterType[] = [
   ...placeholderNames,

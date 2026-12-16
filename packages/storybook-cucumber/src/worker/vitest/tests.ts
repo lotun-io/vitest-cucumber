@@ -1,12 +1,13 @@
 // A stories module's runtime in story tests: the feature's story tests' calls
 // (`./cucumberTests.ts`: how a scenario's story test is collected and run as the feature file's
 // own test, at its Gherkin place), its feature's `play` and the rest (`../feature.ts`), on the
-// plugin's feature runtime with the story host (`../story.ts`). The file's `beforeAll` sets up the
+// plugin's feature runtime with browser mode's host (`../story.ts`). The file's `beforeAll` sets up the
 // plugin's worker fixture (the support code, BeforeAll and AfterAll), whose runtime runs each
 // scenario (`runScenario`) in the test whose run its story's context carries: that test's abort and
 // skip, each step's code a step of the playing story (`../story.ts`), and nothing once the test is
 // over (its abort, as Vitest times it out). Browser-safe.
 import {
+  browserHost,
   featureRuntime,
   type Feature,
 } from "@lotun/vitest-cucumber/internal/worker";
@@ -18,7 +19,6 @@ import {
   type GherkinPlace,
   type TestStory,
 } from "./cucumberTests.ts";
-import { storyHost } from "./storyHost.ts";
 
 /** What a stories module's runtime is made of: the addon's (they resolve from the project). */
 interface StoryTests {
@@ -26,8 +26,8 @@ interface StoryTests {
   convertToFilePath: unknown;
 }
 
-/** The story host's feature runtime. */
-const runtimeOf = featureRuntime(storyHost);
+/** Browser mode's feature runtime (the Storybook steps' placeholders: the support code's own). */
+const runtimeOf = featureRuntime(browserHost);
 
 /**
  * A stories module's runtime in story tests, which the module makes as it loads
