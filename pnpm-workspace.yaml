@@ -18,7 +18,7 @@ catalog:
   "@cucumber/core": 0.10.0
   "@cucumber/cucumber": ^13.3.0
   "@cucumber/cucumber-expressions": ^20.2.0
-  "@cucumber/gherkin": ^43.1.0
+  "@cucumber/gherkin": ^43.1.1
   "@cucumber/messages": ^35.0.0
   "@cucumber/query": ^16.4.0
   "@cucumber/tag-expressions": ^11.2.0
@@ -26,19 +26,19 @@ catalog:
   "@storybook/addon-vitest": ^11.0.6
   "@storybook/react-vite": ^11.0.6
   "@types/node": ^26.6.12
-  "@types/react": ^19.3.3
+  "@types/react": ^19.3.4
   "@types/react-dom": ^19.3.0
   "@vitest/browser-playwright": 5.1.2
   "@vitest/coverage-v8": 5.1.2
   "@vitest/utils": ^5.1.2
-  magic-string: ^1.4.5
+  magic-string: ^1.5.0
   react: ^19.3.1
   react-dom: ^19.3.1
   storybook: ^11.0.6
   tinyglobby: ^0.2.17
   tsdown: ^0.23.10
   typescript: ^6.0.3
-  vite: ^8.4.2
+  vite: ^8.4.3
   vitest: 5.1.2
 
 allowBuilds:
