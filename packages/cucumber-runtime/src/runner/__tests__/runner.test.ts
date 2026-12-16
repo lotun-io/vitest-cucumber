@@ -4,7 +4,7 @@ import {
   IdGenerator,
   type Pickle,
 } from "@cucumber/messages";
-import { describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   type FeatureGherkin,
   gherkinOf as gherkinAt,
@@ -486,9 +486,22 @@ describe("user code", () => {
   Scenario: one
     Given a step
 `);
+  // Vitest's fake clock, the runtime's timers too (the globals as it's made): a timeout and the
+  // code it limits are timers of one clock, not a race of real ones, which a pause of the process
+  // between the two decides (Windows CI).
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  /** `running`'s value, the fake clock run until no timer is left. */
+  const settled = <T>(running: Promise<T>) =>
+    Promise.all([running, vi.runAllTimersAsync()]).then(([value]) => value);
   const resultOf = async (calls: SupportCall[]) =>
-    (await runnerOf(calls).runScenario(...scenario(feature))).query.results()[0]
-      ?.result;
+    (
+      await settled(runnerOf(calls).runScenario(...scenario(feature)))
+    ).query.results()[0]?.result;
 
   test("a callback, its error; both a callback and a promise: cucumber's error", async () => {
     expect(
@@ -545,7 +558,9 @@ describe("user code", () => {
     const slow = () => new Promise((resolve) => setTimeout(resolve, 50));
     const resultWith = async (calls: SupportCall[]) =>
       (
-        await runnerOf(calls, {}, {}, fast).runScenario(...scenario(feature))
+        await settled(
+          runnerOf(calls, {}, {}, fast).runScenario(...scenario(feature)),
+        )
       ).query.results()[0]?.result;
     expect(
       (await resultWith([call("Given", "a step", slow)]))?.message,
@@ -563,7 +578,9 @@ describe("user code", () => {
     // A default timeout the code outlasts (`fast`): only "none" passes.
     const resultWith = async (calls: SupportCall[]) =>
       (
-        await runnerOf(calls, {}, {}, fast).runScenario(...scenario(feature))
+        await settled(
+          runnerOf(calls, {}, {}, fast).runScenario(...scenario(feature)),
+        )
       ).query.results()[0]?.result;
     const defaultTimedOut =
       "function timed out, ensure the promise resolves within 5 milliseconds";
@@ -605,9 +622,10 @@ describe("user code", () => {
           conventions,
         );
         passed.push(
-          (await runtime.beforeAll()).success,
-          (await runtime.runScenario(...scenario(feature))).query.results()[0]
-            ?.result.status === "PASSED",
+          (await settled(runtime.beforeAll())).success,
+          (
+            await settled(runtime.runScenario(...scenario(feature)))
+          ).query.results()[0]?.result.status === "PASSED",
         );
       }
       return passed;
@@ -627,7 +645,7 @@ describe("user code", () => {
       {},
       fast,
     );
-    expect((await context.beforeAll()).success).toBe(false);
+    expect((await settled(context.beforeAll())).success).toBe(false);
   });
 
   test("a `setDefaultTimeout` call: its default over the settings', for both conventions' definitions (a run hook's too), the last call's", async () => {
@@ -646,9 +664,10 @@ describe("user code", () => {
           conventions,
         );
         passed.push(
-          (await runtime.beforeAll()).success,
-          (await runtime.runScenario(...scenario(feature))).query.results()[0]
-            ?.result.status === "PASSED",
+          (await settled(runtime.beforeAll())).success,
+          (
+            await settled(runtime.runScenario(...scenario(feature)))
+          ).query.results()[0]?.result.status === "PASSED",
         );
       }
       return passed;
