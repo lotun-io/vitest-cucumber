@@ -88,6 +88,23 @@ plugin's [options](/packages/vitest/options), for Storybook and its story tests 
 written from `.storybook/`, as `stories` is. All of it, feature files next to their stories files
 and a `titlePrefix` too: [Configuration](/packages/storybook/configuration).
 
+### The preview, with CSF factories
+
+If your `.storybook/preview.ts` uses `definePreview`, list the addon in its `addons` too (a classic
+`Preview` gets it by itself):
+
+```ts filename=".storybook/preview.ts"
+import { cucumber } from "@lotun/storybook-cucumber/preview";
+import { definePreview } from "@storybook/react-vite";
+
+export default definePreview({
+  addons: [cucumber()],
+});
+```
+
+Without it, `BeforeAll` and `AfterAll` don't run as they should in Storybook's UI:
+[The preview](/packages/storybook/configuration#the-preview).
+
 ### The story tests' project
 
 ```ts filename="vite.config.ts"

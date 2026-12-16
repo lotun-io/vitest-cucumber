@@ -29,6 +29,14 @@ const browser = () => ({
 });
 
 /**
+ * The packages of its own a snippet's page imports, by the snippet's folder in `./snippets/`: each
+ * one's entry in that folder, as if installed (`tsconfig.json`'s `paths` say the same).
+ */
+const installed: Record<string, Record<string, string>> = {
+  "guides/support-code/steps/package": { "cart-steps": "cart-steps/index.ts" },
+};
+
+/**
  * The project of `example` (its folder in `./snippets/`) in `mode`: its own `vitest.config.ts` where
  * it has one (a page quotes it), else node and browser mode's with the plugin, its support code
  * `features/**\/*.ts`; story tests' by the Vitest addon (the plugin from the addon,
@@ -62,6 +70,14 @@ const snippetProject = (
   }
   return {
     plugins: [cucumber({ import: ["features/**/*.ts"] })],
+    resolve: {
+      alias: Object.fromEntries(
+        Object.entries(installed[example] ?? {}).map(([name, entry]) => [
+          name,
+          path.join(root, entry),
+        ]),
+      ),
+    },
     test: {
       name,
       root,
@@ -89,6 +105,9 @@ const snippets: Record<string, readonly Mode[]> = {
   // Guides › Support code › Steps, "Parameter types" and "Extensions": `.extend()`, an extension in
   // a file of its own, its World imported from the support's file.
   "guides/support-code/steps/shop": ["node", "browser"],
+  // Guides › Support code › Steps, "Extension package": a package's extension, the project's
+  // World with what it needs.
+  "guides/support-code/steps/package": ["node", "browser"],
   // Guides › Support code › Steps, "Timeouts": a tag's `timeout`, the tagged scenario's limit.
   "guides/support-code/steps/slow": ["node", "browser"],
   // Guides › Support code › Annotations, "Your World's annotate".

@@ -503,9 +503,10 @@ Feature: Errors
   Scenario: a support file's AggregateError as it loads is its story's failure, its errors in the scenario's console group
     Given the file "features/steps/steps.ts":
       """ts
+      import { storybookExtension } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      const { Given } = defineSupport();
+      const { Given } = defineSupport().extend(storybookExtension);
       
       Given("the stories of {storybook:storiesFile}", () => {});
       Given("the {storybook:story} story", () => {});

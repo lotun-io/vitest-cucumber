@@ -101,7 +101,8 @@ export const WithItems: Story = {
 
 ## The Storybook steps
 
-Two step definitions of yours, worded as you like, with the addon's placeholders. Their code does
+Two step definitions of yours, worded as you like, with the addon's placeholders, which your support
+defines by `.extend(storybookExtension)` ([Steps for stories](#steps-for-stories)). Their code does
 nothing: the addon reads them to link each scenario to its story.
 
 ```ts filename="features/support/steps/stories.ts"
@@ -125,7 +126,7 @@ Storybook has rendered the story when its steps run, so the steps use it as a us
 running story's context, from `getCurrentStory()`. Give your World a getter for it:
 
 ```ts filename="features/support/world.ts"
-import { getCurrentStory } from "@lotun/storybook-cucumber";
+import { getCurrentStory, storybookExtension } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
 
@@ -138,12 +139,17 @@ const currentStory = (): StoryContext => {
   return story;
 };
 
-/** Each scenario's World: its `story` is the running story's context. */
-export const support = defineSupport().world(() => ({
-  get story(): StoryContext {
-    return currentStory();
-  },
-}));
+/**
+ * Each scenario's World: its `story` is the running story's context. The Storybook steps'
+ * placeholders (`{storybook:story}`, …) are the addon's extension's.
+ */
+export const support = defineSupport()
+  .world(() => ({
+    get story(): StoryContext {
+      return currentStory();
+    },
+  }))
+  .extend(storybookExtension);
 
 // The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
 declare module "@lotun/vitest-cucumber" {

@@ -25,7 +25,7 @@ const parameterTypes = {
   sku: { regexp: /[A-Z]{3}-\\d+/ },
 } satisfies ParameterTypes<{ cart: Cart }>;
 
-export const cartSteps = {
+export const cartExtension = {
   parameterTypes,
   steps: ({
     Given,
@@ -50,11 +50,11 @@ export const cartSteps = {
 `,
     "features/support/api.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { type Cart, cartSteps } from "../../packages/cart-steps/index.ts";
+import { type Cart, cartExtension } from "../../packages/cart-steps/index.ts";
 
 export const { Given, Then } = defineSupport()
   .world(() => ({ cart: { currency: "USD", items: [] } as Cart, coupon: 0 }))
-  .extend(cartSteps)
+  .extend(cartExtension)
   .extend({
     parameterTypes: {
       percent: {

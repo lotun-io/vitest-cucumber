@@ -46,14 +46,15 @@ pnpm storybook                # Storybook's UI on http://localhost:6006
 (`features/**/*.ts`): the step definitions in [`features/support/steps/`](features/support/steps/), the World in
 [`features/support/`](features/support/). The Storybook steps
 ([`features/support/steps/stories.ts`](features/support/steps/stories.ts)) link a feature to its stories file and a
-scenario to its story with the plugin's placeholders (`{storybook:story}`); their code does nothing.
+scenario to its story with the addon's placeholders (`{storybook:story}`, which `.extend(storybookExtension)` defines); their code
+does nothing.
 Storybook has already rendered the story when its steps run, so steps don't render anything (but an
 unmounted story's, which a step mounts). They use the running story's context (`canvas`,
 `userEvent`, `args`) through the World:
 
 ```ts
 // features/support/world.ts
-import { getCurrentStory } from "@lotun/storybook-cucumber";
+import { getCurrentStory, storybookExtension } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
 
@@ -66,7 +67,8 @@ export const support = defineSupport()
       }
       return story;
     },
-  }));
+  }))
+  .extend(storybookExtension);
 
 declare module "@lotun/vitest-cucumber" {
   interface Register {

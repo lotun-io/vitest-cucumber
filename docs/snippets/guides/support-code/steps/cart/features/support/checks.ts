@@ -2,9 +2,9 @@
 // steps the page doesn't show, not quoted.
 import { defineSupport, Then } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
-import { Cart } from "../../src/cart.ts";
+import { createCart } from "../../src/cart.ts";
 
-export const support = defineSupport().world(() => ({ cart: new Cart() }));
+export const support = defineSupport().world(() => ({ cart: createCart() }));
 
 declare module "@lotun/vitest-cucumber" {
   interface Register {

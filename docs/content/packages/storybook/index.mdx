@@ -13,7 +13,7 @@ in static builds, and as a story test in Vitest. To set it up: [Storybook mode](
 | Import from | What it gives | Where you use it |
 | --- | --- | --- |
 | `@lotun/storybook-cucumber/config` | `cucumber()`, the addon with the plugin's options | `.storybook/main.ts` |
-| `@lotun/storybook-cucumber` | `getCurrentStory()`, the running story's context | Your support code, in the page |
+| `@lotun/storybook-cucumber` | `storybookExtension`, the Storybook steps' placeholders; `getCurrentStory()`, the running story's context | Your support code, in the page |
 | `@lotun/storybook-cucumber/blocks` | `<Features />`, a stories file's features on its docs page | Your docs page template |
 
 Your steps and hooks are written with the plugin's functions (`Given`, `defineSupport`, … from

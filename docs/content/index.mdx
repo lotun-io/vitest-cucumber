@@ -75,13 +75,13 @@ plugin's, so a project can move one file at a time:
 ```ts
 // @cucumber/cucumber
 export class CartWorld extends World {
-  cart = new Cart();
+  cart = createCart();
 }
 
 setWorldConstructor(CartWorld);
 
 // @lotun/vitest-cucumber
-export const support = defineSupport().world(() => ({ cart: new Cart() }));
+export const support = defineSupport().world(() => ({ cart: createCart() }));
 
 declare module "@lotun/vitest-cucumber" {
   interface Register {

@@ -37,10 +37,11 @@ export const pressedStory = "button-feature-button--pressed";
 
 /** The project's support (`project`'s), with the BeforeAll and AfterAll hooks too. */
 export const supportWithHooks = `
+import { storybookExtension } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 export const { Given, When, Then, Before, BeforeAll, AfterAll } =
-  defineSupport();
+  defineSupport().extend(storybookExtension);
 `;
 
 /** The module the preview config of `hooksProject` imports: its stories' `layout`. */

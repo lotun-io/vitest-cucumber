@@ -1,4 +1,4 @@
-import { getCurrentStory } from "@lotun/storybook-cucumber";
+import { getCurrentStory, storybookExtension } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
 
@@ -11,10 +11,12 @@ const currentStory = (): StoryContext => {
   return story;
 };
 
-export const support = defineSupport().world(() => ({
-  // … the rest of your World
-  /** Aborted as Vitest cancels the scenario's test, or as Storybook tears its story down. */
-  get signal(): AbortSignal {
-    return currentStory().abortSignal;
-  },
-}));
+export const support = defineSupport()
+  .world(() => ({
+    // … the rest of your World
+    /** Aborted as Vitest cancels the scenario's test, or as Storybook tears its story down. */
+    get signal(): AbortSignal {
+      return currentStory().abortSignal;
+    },
+  }))
+  .extend(storybookExtension); // the Storybook steps' placeholders

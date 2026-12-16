@@ -6,9 +6,10 @@ export default testCase({
   modes: ["storybook-ui-build", "storybook-ui-dev"],
   files: {
     "features/steps/steps.ts": `
+import { storybookExtension } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-const { Given } = defineSupport();
+const { Given } = defineSupport().extend(storybookExtension);
 
 Given("the stories of {storybook:storiesFile}", () => {});
 Given("the {storybook:story} story", () => {});

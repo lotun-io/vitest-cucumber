@@ -35,7 +35,16 @@ Feature: Pricing
 
 The steps that link a feature to its stories are your own, worded as you like, with one of the
 addon's placeholders ([the placeholders](/packages/storybook/api#the-storybook-steps-placeholders)).
-Their code does nothing: the addon reads them before anything runs.
+Their code does nothing: the addon reads them before anything runs. Your support defines the
+placeholders by the addon's `storybookExtension`, which types each one a `string`:
+
+```ts filename="features/support/world.ts"
+import { storybookExtension } from "@lotun/storybook-cucumber";
+import { defineSupport } from "@lotun/vitest-cucumber";
+
+// After your `.context()` and `.world()`, if any
+export const support = defineSupport().extend(storybookExtension);
+```
 
 ```ts filename="features/support/steps/stories.ts"
 import { Given } from "@lotun/vitest-cucumber";
@@ -53,10 +62,13 @@ Given("the unmounted {storybook:storyUnmounted} story", () => {});
   code.
 
 A link the plugin can't make (no stories file step, a story the file doesn't have, …) fails the
-feature, its error saying what to fix.
+feature, its error saying what to fix. Without `.extend(storybookExtension)`, a step with a
+placeholder is undefined, and its scenario fails with cucumber's undefined steps and
+`These parameters are missing a parameter type definition`.
 
-**Node and browser projects running the same features** don't know the placeholders. Give them the
-same wording with `{string}`, in a file only their `import` globs load:
+**Node and browser projects running the same features** link no stories. Either their support
+extends with `storybookExtension` too, the Storybook steps then matching there and doing nothing,
+or give them the same wording with `{string}`, in a file only their `import` globs load:
 
 ```ts filename="features/steps-vitest/stories.ts"
 import { Given } from "@lotun/vitest-cucumber";

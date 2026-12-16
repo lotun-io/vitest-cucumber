@@ -40,6 +40,18 @@ itself: list them only in a `definePreview` preview.
 
 What support code uses, in the page:
 
+### `storybookExtension`
+
+```ts
+const storybookExtension: { parameterTypes: { … } }
+```
+
+The [Storybook steps' placeholders](#the-storybook-steps-placeholders) as parameter types, for
+`defineSupport()`'s [`.extend()`](/packages/vitest/api#definesupport): each one Cucumber's
+`{string}` under another name, not in snippets, a step's argument a `string`. A parameter type of
+yours by one of its names is the `.extend()` call's error. How to use it:
+[Storybook steps](/guides/storybook/stories-and-steps#storybook-steps).
+
 ### `getCurrentStory()`
 
 ```ts
@@ -60,9 +72,10 @@ The running story's context, in a scenario's step or hook; `Context` is your fra
 
 ## The Storybook steps' placeholders
 
-Not exports: names in a step definition's expression, which the addon reads in your support files
-to link each feature to its stories file and each scenario to its story
-([Storybook steps](/guides/storybook/stories-and-steps#storybook-steps)).
+Names in a step definition's expression, which the addon reads in your support files to link each
+feature to its stories file and each scenario to its story
+([Storybook steps](/guides/storybook/stories-and-steps#storybook-steps)), defined by
+[`storybookExtension`](#storybookextension).
 
 | Placeholder | Names | Links |
 | --- | --- | --- |
@@ -70,15 +83,8 @@ to link each feature to its stories file and each scenario to its story
 | `{storybook:story}` | a story's export name | the scenario to that story, rendered before the steps |
 | `{storybook:storyUnmounted}` | a story's export name | the scenario to that story, not rendered: a step mounts it ([Mounting](/guides/storybook/stories-and-steps#mounting)) |
 
-```ts filename="features/support/steps/stories.ts"
-import { Given } from "@lotun/vitest-cucumber";
-
-Given("the stories of {storybook:storiesFile}", () => {});
-Given("the {storybook:story} story", () => {});
-Given("the unmounted {storybook:storyUnmounted} story", () => {});
-```
-
-Each matches as Cucumber's `{string}`: the feature writes the value in quotes.
+Each matches as Cucumber's `{string}`: the feature writes the value in quotes, the step gets it
+without them, a `string`.
 
 ## `@lotun/storybook-cucumber/blocks`
 

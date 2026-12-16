@@ -5,9 +5,11 @@ Feature: The docsPages config
     Given the config "docsPages"
     And the file "features/support/api.ts":
       """ts
+      import { storybookExtension } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      export const { Given, When, Then, Before } = defineSupport();
+      export const { Given, When, Then, Before } =
+        defineSupport().extend(storybookExtension);
       """
     And the file "features/steps/storybook.ts":
       """ts

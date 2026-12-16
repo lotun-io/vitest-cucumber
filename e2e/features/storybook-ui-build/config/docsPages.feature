@@ -7,9 +7,11 @@ Feature: The docsPages config
   Scenario: storybook: a docs page whose template has `<Features />` shows its stories file's features, in their paths' order, highlighted as the parser read them, in the project's dialect, under the block's title ("Behavior" unless given, a string a heading, an element as it is, none for a falsy one)
     Given the file "features/support/api.ts":
       """ts
+      import { storybookExtension } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      export const { Given, When, Then, Before } = defineSupport();
+      export const { Given, When, Then, Before } =
+        defineSupport().extend(storybookExtension);
       """
     And the file "features/steps/storybook.ts":
       """ts

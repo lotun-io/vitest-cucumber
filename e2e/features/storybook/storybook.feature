@@ -5,13 +5,7 @@ Feature: Storybook
   test and plays as its story, on the story, its steps reaching it through `getCurrentStory()`.
 
   Background:
-    Given the file "features/support/api.ts":
-      """ts
-      import { defineSupport } from "@lotun/vitest-cucumber";
-      
-      export const { Given, When, Then, Before } = defineSupport();
-      """
-    And the file "features/steps/storybook.ts":
+    Given the file "features/steps/storybook.ts":
       """ts
       import { Given } from "../support/api.ts";
       
@@ -57,7 +51,15 @@ Feature: Storybook
       """
 
   Scenario: an ambiguous step fails its test and its story naming each definition it matches: its source line, in a build the built asset's
-    Given the file "features/steps/ambiguous.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } =
+        defineSupport().extend(storybookExtension);
+      """
+    And the file "features/steps/ambiguous.ts":
       """ts
       import { Then } from "../support/api.ts";
       
@@ -88,7 +90,15 @@ Feature: Storybook
       """
 
   Scenario: each scenario runs on the story it names, of the stories file its feature names
-    Given the file "features/button.feature":
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } =
+        defineSupport().extend(storybookExtension);
+      """
+    And the file "features/button.feature":
       """gherkin
       Feature: Button
       
@@ -110,7 +120,15 @@ Feature: Storybook
       | Button > Secondary | passed |   10 |
 
   Scenario: an outline's examples, each on the story its row names, and a rule's scenarios are story tests
-    Given the file "features/button.feature":
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } =
+        defineSupport().extend(storybookExtension);
+      """
+    And the file "features/button.feature":
       """gherkin
       Feature: Button
       
@@ -140,7 +158,15 @@ Feature: Storybook
       | Button > Ruled > In a rule                 | passed |   17 |
 
   Scenario: each scenario plays on its story, each step a step of it, a failing step failing it and its test
-    Given the file "features/button.feature":
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } =
+        defineSupport().extend(storybookExtension);
+      """
+    And the file "features/button.feature":
       """gherkin
       Feature: Button
       
@@ -163,7 +189,15 @@ Feature: Storybook
       | Button > Failing | failed | expected 'Secondary' to be 'Nope' |   10 |
 
   Scenario: a stories file starting with "./" or "../" is from its feature's folder
-    Given the file "features/ui/button.feature":
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } =
+        defineSupport().extend(storybookExtension);
+      """
+    And the file "features/ui/button.feature":
       """gherkin
       Feature: Button
       
@@ -204,7 +238,15 @@ Feature: Storybook
       | Label > Secondary | passed |    6 |
 
   Scenario: two features on one stories file each run on its stories
-    Given the file "features/button.feature":
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } =
+        defineSupport().extend(storybookExtension);
+      """
+    And the file "features/button.feature":
       """gherkin
       Feature: Button
       
@@ -238,7 +280,15 @@ Feature: Storybook
       | Labels > Secondary | passed |   10 |
 
   Scenario: getCurrentStory() gives a step or a hook the running story's context, its args the story's
-    Given the file "features/steps/args.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } =
+        defineSupport().extend(storybookExtension);
+      """
+    And the file "features/steps/args.ts":
       """ts
       import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
@@ -273,7 +323,15 @@ Feature: Storybook
       | Button > Primary | passed |    6 |
 
   Scenario: getCurrentStory() is Storybook's own context: args a step sets are the ones the story renders and its afterEach sees
-    Given the file "src/Args.stories.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } =
+        defineSupport().extend(storybookExtension);
+      """
+    And the file "src/Args.stories.ts":
       """ts
       import { createElement } from "react";
       import { expect } from "storybook/test";
@@ -336,7 +394,15 @@ Feature: Storybook
       | Args > Set on the mounted story | passed |   12 |
 
   Scenario: a story test's tags are its meta's, its story's, then its scenario's, without Storybook's built-in ones; @tag(!test) skips it
-    Given the file "src/Tagged.stories.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } =
+        defineSupport().extend(storybookExtension);
+      """
+    And the file "src/Tagged.stories.ts":
       """ts
       import { createElement } from "react";
       import { Button } from "./Button.ts";
@@ -374,7 +440,15 @@ Feature: Storybook
       | Tagged > Not a story test | skipped |   13 | ui primary @feature      |
 
   Scenario: a support file throwing as it loads is every feature file's error, and fails every story with it before any step
-    Given the file "features/support/config.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } =
+        defineSupport().extend(storybookExtension);
+      """
+    And the file "features/support/config.ts":
       """ts
       throw new Error("no shop configured");
       """
@@ -413,7 +487,15 @@ Feature: Storybook
       """
 
   Scenario: an undefined step fails its test and its story with the summary and its snippet
-    Given the file "features/button.feature":
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } =
+        defineSupport().extend(storybookExtension);
+      """
+    And the file "features/button.feature":
       """gherkin
       Feature: Button
       
@@ -430,7 +512,15 @@ Feature: Storybook
       | Button > Undefined | failed | Undefined steps: |
 
   Scenario: an unmounted story's steps run before its render, a step mounting it
-    Given the file "features/steps/mount.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } =
+        defineSupport().extend(storybookExtension);
+      """
+    And the file "features/steps/mount.ts":
       """ts
       import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
@@ -465,3 +555,46 @@ Feature: Storybook
     Then the tests are:
       | TEST                       | STATE  | LINE |
       | Button > Mounted by a step | passed |    6 |
+
+  Scenario: support code without the addon's extension: the stories still linked, the Storybook steps undefined, the summary naming the placeholders
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, When, Then, Before } = defineSupport();
+      """
+    And the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Primary
+          Given the "Primary" story
+      """
+    When I run Vitest in storybook mode
+    Then the test "Button > Primary" fails with:
+      """
+      Given the stories of "src/Button.stories.ts"
+      
+      Undefined steps:
+        Given the stories of "src/Button.stories.ts"
+        Given the "Primary" story
+      
+      These parameters are missing a parameter type definition:
+        'storybook:storiesFile' in 'the stories of {storybook:storiesFile}'
+        'storybook:story' in 'the {storybook:story} story'
+      
+      You can implement missing steps with the snippets below:
+      
+      Given("the stories of {string}", (world, string) => {
+        // Write code here that turns the phrase above into concrete actions
+        return "pending";
+      });
+      
+      Given("the {string} story", (world, string) => {
+        // Write code here that turns the phrase above into concrete actions
+        return "pending";
+      });
+      """

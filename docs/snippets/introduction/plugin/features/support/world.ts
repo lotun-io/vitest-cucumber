@@ -1,7 +1,7 @@
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { Cart } from "../../src/cart.ts";
+import { createCart } from "../../src/cart.ts";
 
-export const support = defineSupport().world(() => ({ cart: new Cart() }));
+export const support = defineSupport().world(() => ({ cart: createCart() }));
 
 declare module "@lotun/vitest-cucumber" {
   interface Register {

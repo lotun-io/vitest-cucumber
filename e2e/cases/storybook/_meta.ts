@@ -6,14 +6,16 @@ export default meta({
   modes: ["storybook", "storybook-ui-build", "storybook-ui-dev"],
 });
 
-// The files its cases share: the support code, the Storybook steps (each does nothing: the addon
-// reads them), a button and its stories (a title of their own: Storybook's `stories` globs are the
+// The files its cases share: the support code (the Storybook steps' placeholders by the addon's
+// extension), the Storybook steps (each does nothing: the addon reads them), a button and its stories (a title of their own: Storybook's `stories` globs are the
 // feature files'). The steps' `expect` is Storybook's (`storybook/test`, awaited: the preview has
 // no Vitest), as a project's whose steps run in both.
 export const support = `
+import { storybookExtension } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-export const { Given, When, Then, Before } = defineSupport();
+export const { Given, When, Then, Before } =
+  defineSupport().extend(storybookExtension);
 `;
 
 export const storybookSteps = `

@@ -7,9 +7,11 @@ Feature: The plainCucumber config
   Scenario: storybook: a plain cucumber() in the project's Vitest config steps aside for the addon's
     Given the file "features/support/api.ts":
       """ts
+      import { storybookExtension } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      export const { Given, When, Then, Before } = defineSupport();
+      export const { Given, When, Then, Before } =
+        defineSupport().extend(storybookExtension);
       """
     And the file "features/steps/storybook.ts":
       """ts

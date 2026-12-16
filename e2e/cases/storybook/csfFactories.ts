@@ -11,9 +11,11 @@ export default testCase({
     "features/support/log.ts": logModule,
     ...project({
       "features/support/api.ts": `
+import { storybookExtension } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-export const { Given, When, Then, Before, BeforeAll, AfterAll } = defineSupport();
+export const { Given, When, Then, Before, BeforeAll, AfterAll } =
+  defineSupport().extend(storybookExtension);
 `,
       "features/support/hooks.ts": `
 import { AfterAll, BeforeAll } from "./api.ts";

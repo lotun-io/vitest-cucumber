@@ -17,9 +17,11 @@ Feature: The csfFactories config
       """
     And the file "features/support/api.ts":
       """ts
+      import { storybookExtension } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      export const { Given, When, Then, Before, BeforeAll, AfterAll } = defineSupport();
+      export const { Given, When, Then, Before, BeforeAll, AfterAll } =
+        defineSupport().extend(storybookExtension);
       """
     And the file "features/steps/storybook.ts":
       """ts

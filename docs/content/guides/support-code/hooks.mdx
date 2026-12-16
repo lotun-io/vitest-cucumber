@@ -66,7 +66,7 @@ import { type Server, startServer } from "../../src/server.ts";
 let server: Server | undefined;
 
 BeforeAll(async (context) => {
-  server = await startServer(context.baseUrl);
+  server = await startServer(context.parameters.baseUrl);
 });
 
 AfterAll(async () => {

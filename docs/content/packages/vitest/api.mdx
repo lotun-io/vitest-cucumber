@@ -140,8 +140,9 @@ many times as you like.
   `undefined`.
 - **`.extend()`**: parameter types by name, each a `regexp` and optionally a `transformer` (the
   World first, then the match's groups), `useForSnippets`, `preferForRegexpMatch`; and `steps`,
-  called with the support's functions, typed by the World and every parameter type so far. A
-  package of steps is such an object: [A package of steps](#a-package-of-steps).
+  called with the support's functions, typed by the World and every parameter type so far. An
+  extension can be a package of its own:
+  [Extension package](/guides/support-code/steps#extension-package).
 - **Each call returns** the same functions as the package's (`Given`, `When`, `Then` and the
   hooks), typed by the chain so far, with the calls that can come next.
 
@@ -223,52 +224,3 @@ them by hand: `SupportBeforeContext`, `SupportBeforeWorld`, `ExtendableSupport`,
 hooks' parameters hold (a `pickle`, a `result`, and every type under them) are named the same way,
 by the entry `@lotun/vitest-cucumber/@cucumber/messages`: the project needs no `@cucumber/messages`
 of its own.
-
-### A package of steps
-
-A package that shares steps imports types alone. It exports what `.extend()` takes, a plain object:
-its parameter types and its steps.
-
-```ts filename="cart-steps/index.ts"
-import type { ParameterTypes, Support } from "@lotun/vitest-cucumber";
-
-const parameterTypes = {
-  money: {
-    regexp: /\$\d+/,
-    transformer: (world, text) => ({ amount: Number(text.slice(1)), currency: world.currency }),
-  },
-} satisfies ParameterTypes<{ currency: string }>;
-
-export const cartSteps = {
-  parameterTypes,
-  steps: ({
-    Then,
-  }: Support<{
-    world: { currency: string; total: number };
-    parameterTypes: typeof parameterTypes;
-  }>) => {
-    Then("the total is {money}", (world, total) => {
-      if (world.total !== total.amount) throw new Error(`the total is ${world.total}`);
-    });
-  },
-};
-```
-
-The project extends its support with it:
-
-```ts filename="features/support/world.ts"
-import { defineSupport } from "@lotun/vitest-cucumber";
-import { cartSteps } from "cart-steps";
-
-export const support = defineSupport()
-  .world(() => ({ currency: "USD", total: 0 })) // what the package needs, and more
-  .extend(cartSteps);
-```
-
-- **`Support<{ … }>`** names what the steps need: the project's World has at least `world`, its
-  context at least `context`, and `parameterTypes` are the package's. Each left out needs nothing:
-  `Support` alone takes any project.
-- **Checked on `.extend()`**: a World or a context without what the package needs is a type error
-  there, as is a package whose steps use parameter types that aren't defined by then.
-- A project's own extension, in a file of its own, is written the same way, its World imported from
-  the support's file: [Extensions](/guides/support-code/steps#extensions).

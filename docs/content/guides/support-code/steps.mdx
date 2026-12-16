@@ -115,16 +115,16 @@ their transformers get the World's type.
 
 ```ts filename="features/support/world.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { Cart } from "../../src/cart.ts";
+import { type Cart, createCart } from "../../src/cart.ts";
 import { paymentExtension } from "./payment/extension.ts";
 
-export class World {
-  cart = new Cart();
-  currency = "USD";
+export interface World {
+  cart: Cart;
+  currency: string;
 }
 
 export const support = defineSupport()
-  .world(() => new World())
+  .world((): World => ({ cart: createCart(), currency: "USD" }))
   .extend({
     parameterTypes: {
       money: {
@@ -169,6 +169,12 @@ functions, typed by the World and every parameter type so far, its own included:
 import type { ParameterTypes, Support } from "@lotun/vitest-cucumber";
 import type { World } from "../world.ts";
 
+/** The support's functions the steps get: the World and the extension's parameter types. */
+type ExtensionSupport = Support<{
+  world: World;
+  parameterTypes: typeof parameterTypes;
+}>;
+
 const parameterTypes = {
   card: {
     regexp: /(Visa|Mastercard) (\d{4})/,
@@ -178,9 +184,7 @@ const parameterTypes = {
 
 export const paymentExtension = {
   parameterTypes,
-  steps: ({
-    When,
-  }: Support<{ world: World; parameterTypes: typeof parameterTypes }>) => {
+  steps: ({ When }: ExtensionSupport) => {
     When("I pay with {card}", (world, card) => {
       world.cart.pay(card);
     });
@@ -188,7 +192,7 @@ export const paymentExtension = {
 };
 ```
 
-- **Its World is yours**, imported from `world.ts`: a type declared there (a class, an interface,
+- **Its World is yours**, imported from `world.ts`: a type declared there (an interface, as above,
   or what a function written apart returns), not one read off `support`'s type, which is made of
   the extension's own (TypeScript: `'support' implicitly has type 'any'`).
 - **Checked where you extend**: a World without what the extension needs, or parameter types its
@@ -200,8 +204,64 @@ export const paymentExtension = {
   `.extend({ steps: ({ Given }) => { … } })`.
 - **Your other support files' steps** see every parameter type, through `Register`.
 
-A package of steps is such an object, from a package:
-[A package of steps](/packages/vitest/api#a-package-of-steps).
+### Extension package
+
+An extension can be a package of its own, shared between projects: the same object, its types
+alone imported.
+
+```ts filename="cart-steps/index.ts"
+import type { ParameterTypes, Support } from "@lotun/vitest-cucumber";
+
+/** What the package needs of a project's World. */
+interface World {
+  currency: string;
+  total: number;
+}
+
+/** The support's functions the steps get: the World and the package's parameter types. */
+type ExtensionSupport = Support<{
+  world: World;
+  parameterTypes: typeof parameterTypes;
+}>;
+
+const parameterTypes = {
+  money: {
+    regexp: /\$\d+/,
+    transformer: (world, text) => ({
+      amount: Number(text.slice(1)),
+      currency: world.currency,
+    }),
+  },
+} satisfies ParameterTypes<World>;
+
+export const cartExtension = {
+  parameterTypes,
+  steps: ({ Then }: ExtensionSupport) => {
+    Then("the total is {money}", (world, total) => {
+      if (world.total !== total.amount) {
+        throw new Error(`the total is ${world.total}`);
+      }
+    });
+  },
+};
+```
+
+The project extends its support with it:
+
+```ts filename="features/support/world.ts"
+import { defineSupport } from "@lotun/vitest-cucumber";
+import { cartExtension } from "cart-steps";
+
+export const support = defineSupport()
+  .world(() => ({ currency: "USD", total: 0 })) // what the package needs, and more
+  .extend(cartExtension);
+```
+
+- **`Support<{ … }>`** names what the steps need: the project's World has at least `world`, its
+  context at least `context`, and `parameterTypes` are the package's. Each left out needs nothing:
+  `Support` alone takes any project.
+- **Checked on `.extend()`**: a World or a context without what the package needs is a type error
+  there, as is a package whose steps use parameter types that aren't defined by then.
 
 ## Timeouts
 

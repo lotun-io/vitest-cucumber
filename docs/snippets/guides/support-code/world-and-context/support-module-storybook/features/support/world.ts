@@ -1,6 +1,7 @@
+import { storybookExtension } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { Cart } from "../../src/cart.ts";
+import { createCart } from "../../src/cart.ts";
 
-export const { Given, When, Then, Before, After } = defineSupport().world(
-  () => ({ cart: new Cart() }),
-);
+export const { Given, When, Then, Before, After } = defineSupport()
+  .world(() => ({ cart: createCart() }))
+  .extend(storybookExtension);

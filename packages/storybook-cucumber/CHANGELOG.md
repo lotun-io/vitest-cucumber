@@ -4,6 +4,7 @@
 
 ### Patch Changes
 
+- The Storybook steps' placeholders are defined by `defineSupport().extend(storybookExtension)`, each a `string`: Storybook's hosts no longer define them.
 - Updated dependencies [a66523e]
 - Updated dependencies [488a796]
 - Updated dependencies [a66523e]

@@ -1,14 +1,14 @@
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { Cart } from "../../src/cart.ts";
+import { type Cart, createCart } from "../../src/cart.ts";
 import { paymentExtension } from "./payment/extension.ts";
 
-export class World {
-  cart = new Cart();
-  currency = "USD";
+export interface World {
+  cart: Cart;
+  currency: string;
 }
 
 export const support = defineSupport()
-  .world(() => new World())
+  .world((): World => ({ cart: createCart(), currency: "USD" }))
   .extend({
     parameterTypes: {
       money: {

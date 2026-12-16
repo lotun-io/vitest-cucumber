@@ -1,6 +1,6 @@
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { type RunnerTestCase, type TestContext, TestRunner } from "vitest";
-import { Cart } from "../../src/cart.ts";
+import { createCart } from "../../src/cart.ts";
 
 /** The running scenario's Vitest test. */
 const currentTest = (): RunnerTestCase => {
@@ -12,7 +12,7 @@ const currentTest = (): RunnerTestCase => {
 };
 
 export const support = defineSupport().world(() => ({
-  cart: new Cart(),
+  cart: createCart(),
   /** An annotation on the scenario's test: Vitest's `annotate`. */
   get annotate(): TestContext["annotate"] {
     return currentTest().context.annotate;

@@ -1,19 +1,26 @@
 export type Money = { amount: number; currency: string };
 export type Card = { brand: string; last4: string };
 
-export class Cart {
-  lines: { product: string; price: Money }[] = [];
+export interface Cart {
+  lines: { product: string; price: Money }[];
   paidWith?: Card;
-
-  add(product: string, price: Money) {
-    this.lines.push({ product, price });
-  }
-
-  get total() {
-    return this.lines.reduce((sum, { price }) => sum + price.amount, 0);
-  }
-
-  pay(card: Card) {
-    this.paidWith = card;
-  }
+  add(product: string, price: Money): void;
+  readonly total: number;
+  pay(card: Card): void;
 }
+
+export const createCart = (): Cart => {
+  const cart: Cart = {
+    lines: [],
+    add(product, price) {
+      cart.lines.push({ product, price });
+    },
+    get total() {
+      return cart.lines.reduce((sum, { price }) => sum + price.amount, 0);
+    },
+    pay(card) {
+      cart.paidWith = card;
+    },
+  };
+  return cart;
+};

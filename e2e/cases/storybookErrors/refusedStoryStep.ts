@@ -2,7 +2,7 @@ import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { linksError, project } from "./_meta.ts";
 
-/** Cucumber's error, quoting the expression as written (its placeholder an alias of `{string}`). */
+/** Cucumber's error, quoting the expression as written (its placeholder `{string}` under another name). */
 const cucumberError = `This Cucumber Expression has a problem at column 29:
 
 the {storybook:story} story (

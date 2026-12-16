@@ -15,8 +15,8 @@ import { createCart } from "../../src/cart.ts";
 type WorldParameters = { baseUrl: string };
 
 export const support = defineSupport()
-  .context(({ parameters }) => ({ baseUrl: (parameters as WorldParameters).baseUrl }))
-  .world((context) => ({ cart: createCart(), baseUrl: context.baseUrl }));
+  .context(({ parameters }) => ({ parameters: parameters as WorldParameters }))
+  .world((context) => ({ cart: createCart(), baseUrl: context.parameters.baseUrl }));
 
 // Types the package's own `Given`, `When`, … everywhere, by what `defineSupport()` was given.
 declare module "@lotun/vitest-cucumber" {
@@ -72,10 +72,10 @@ gives that module one name every file imports it by:
 
 ```ts filename="features/support/world.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { Cart } from "../../src/cart.ts";
+import { createCart } from "../../src/cart.ts";
 
 export const { Given, When, Then, Before, After } = defineSupport().world(
-  () => ({ cart: new Cart() }),
+  () => ({ cart: createCart() }),
 );
 ```
 
@@ -93,7 +93,8 @@ When("I add {int} {string}", (world, quantity, product) => {
 - **A tsconfig `paths` alias works too**, once Vite reads it: `resolve: { tsconfigPaths: true }` in
   your Vitest config. Without it, the import fails.
 - **In a Storybook project, keep their names** (`Given`, not `Given as G`): the addon finds the
-  Storybook steps by their call, `Given(`.
+  Storybook steps by their call, `Given(`. Its chain ends with `.extend(storybookExtension)`, the
+  Storybook steps' placeholders ([Stories and steps](/guides/storybook/stories-and-steps)).
 
 ## World parameters
 
@@ -168,7 +169,7 @@ fails before its first step. Give the World the story's own abort signal instead
 `getCurrentStory()`'s `abortSignal`, which story tests and the preview both have:
 
 ```ts filename="features/support/world.ts"
-import { getCurrentStory } from "@lotun/storybook-cucumber";
+import { getCurrentStory, storybookExtension } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
 
@@ -181,13 +182,15 @@ const currentStory = (): StoryContext => {
   return story;
 };
 
-export const support = defineSupport().world(() => ({
-  // … the rest of your World
-  /** Aborted as Vitest cancels the scenario's test, or as Storybook tears its story down. */
-  get signal(): AbortSignal {
-    return currentStory().abortSignal;
-  },
-}));
+export const support = defineSupport()
+  .world(() => ({
+    // … the rest of your World
+    /** Aborted as Vitest cancels the scenario's test, or as Storybook tears its story down. */
+    get signal(): AbortSignal {
+      return currentStory().abortSignal;
+    },
+  }))
+  .extend(storybookExtension); // the Storybook steps' placeholders
 ```
 
 - Your steps and hooks stay the same in every mode: `world.signal`.
