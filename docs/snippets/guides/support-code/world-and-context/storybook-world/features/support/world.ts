@@ -2,21 +2,20 @@ import { getCurrentStory, storybookExtension } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
 
-/** The running story's context. */
-const currentStory = (): StoryContext => {
-  const story = getCurrentStory<StoryContext>();
-  if (!story) {
-    throw new Error("No story is running");
-  }
-  return story;
-};
+interface World {
+  // … the rest of your World
+  /** Aborted as Vitest cancels the scenario's test, or as Storybook tears its story down. */
+  readonly signal: AbortSignal;
+}
 
 export const support = defineSupport()
-  .world(() => ({
-    // … the rest of your World
-    /** Aborted as Vitest cancels the scenario's test, or as Storybook tears its story down. */
-    get signal(): AbortSignal {
-      return currentStory().abortSignal;
-    },
-  }))
+  .world((): World => {
+    // A World is made in its story's play: there always is one.
+    const story = getCurrentStory<StoryContext>()!;
+    return {
+      get signal() {
+        return story.abortSignal;
+      },
+    };
+  })
   .extend(storybookExtension); // the Storybook steps' placeholders

@@ -122,28 +122,28 @@ hooks its [context](https://vitest.dev/guide/test-context): its abort signal, it
 
 ```ts filename="features/support/world.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { type RunnerTestCase, TestRunner } from "vitest";
+import { TestRunner } from "vitest";
 
-/** The running scenario's Vitest test. */
-const currentTest = (): RunnerTestCase => {
-  const test = TestRunner.getCurrentTest();
-  if (!test) {
-    throw new Error("No Vitest test is running");
-  }
-  return test;
-};
-
-export const support = defineSupport().world(() => ({
+interface World {
   // … the rest of your World
   /** Aborted as Vitest cancels the scenario's test. */
-  get signal(): AbortSignal {
-    return currentTest().context.signal;
-  },
-}));
+  readonly signal: AbortSignal;
+}
+
+export const support = defineSupport().world((): World => {
+  // A World is made in its scenario's test: there always is one.
+  const test = TestRunner.getCurrentTest()!;
+  return {
+    get signal() {
+      return test.context.signal;
+    },
+  };
+});
 ```
 
-Outside a scenario's test there's none, and `currentTest()` throws: in `BeforeAll` and `AfterAll`,
-or in code that still runs after its scenario ended.
+A World is made in its scenario's test, so there always is one (`getCurrentTest()` is `undefined`
+only outside a test: in `BeforeAll` and `AfterAll`). Each retry is a new World, with its own
+signal.
 
 ### The abort signal
 
@@ -173,23 +173,22 @@ import { getCurrentStory, storybookExtension } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
 
-/** The running story's context. */
-const currentStory = (): StoryContext => {
-  const story = getCurrentStory<StoryContext>();
-  if (!story) {
-    throw new Error("No story is running");
-  }
-  return story;
-};
+interface World {
+  // … the rest of your World
+  /** Aborted as Vitest cancels the scenario's test, or as Storybook tears its story down. */
+  readonly signal: AbortSignal;
+}
 
 export const support = defineSupport()
-  .world(() => ({
-    // … the rest of your World
-    /** Aborted as Vitest cancels the scenario's test, or as Storybook tears its story down. */
-    get signal(): AbortSignal {
-      return currentStory().abortSignal;
-    },
-  }))
+  .world((): World => {
+    // A World is made in its story's play: there always is one.
+    const story = getCurrentStory<StoryContext>()!;
+    return {
+      get signal() {
+        return story.abortSignal;
+      },
+    };
+  })
   .extend(storybookExtension); // the Storybook steps' placeholders
 ```
 

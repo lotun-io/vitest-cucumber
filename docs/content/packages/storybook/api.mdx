@@ -60,7 +60,7 @@ getCurrentStory<Context = unknown>(): Context | undefined
 
 The running story's context, in a scenario's step or hook; `Context` is your framework's
 `StoryContext` (`canvas`, `userEvent`, `args`, `mount`, …). Outside one, `undefined` (as Vitest's
-`TestRunner.getCurrentTest()`). A World with a getter for it gives every step the story:
+`TestRunner.getCurrentTest()`). A World holding it gives every step the story:
 [Steps for stories](/modes/storybook/features#steps-for-stories).
 
 - **Its `abortSignal`** aborts as Storybook tears the story down (in its preview) and, in story

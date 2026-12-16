@@ -1,19 +1,18 @@
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { type RunnerTestCase, TestRunner } from "vitest";
+import { TestRunner } from "vitest";
 
-/** The running scenario's Vitest test. */
-const currentTest = (): RunnerTestCase => {
-  const test = TestRunner.getCurrentTest();
-  if (!test) {
-    throw new Error("No Vitest test is running");
-  }
-  return test;
-};
-
-export const support = defineSupport().world(() => ({
+interface World {
   // … the rest of your World
   /** Aborted as Vitest cancels the scenario's test. */
-  get signal(): AbortSignal {
-    return currentTest().context.signal;
-  },
-}));
+  readonly signal: AbortSignal;
+}
+
+export const support = defineSupport().world((): World => {
+  // A World is made in its scenario's test: there always is one.
+  const test = TestRunner.getCurrentTest()!;
+  return {
+    get signal() {
+      return test.context.signal;
+    },
+  };
+});

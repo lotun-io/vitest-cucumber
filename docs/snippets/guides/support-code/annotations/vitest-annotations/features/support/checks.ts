@@ -1,6 +1,6 @@
 // What Guides › Support code › Annotations says of `./world.ts` and `./hooks.ts`, checked: not
 // quoted.
-import { After, AfterAll, Then, When } from "@lotun/vitest-cucumber";
+import { After, Then, When } from "@lotun/vitest-cucumber";
 import { expect, TestRunner } from "vitest";
 
 When("I add {int} {string}", (world, quantity, product) => {
@@ -21,13 +21,4 @@ After(() => {
       attachment: expect.objectContaining({ contentType: "application/json" }),
     }),
   ]);
-});
-
-// "Outside a scenario's test there's none, and `currentTest()` throws": a World read in AfterAll.
-let lastWorld: { annotate: unknown } | undefined;
-After((world) => {
-  lastWorld = world;
-});
-AfterAll(() => {
-  expect(() => lastWorld?.annotate).toThrow("No Vitest test is running");
 });

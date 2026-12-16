@@ -154,10 +154,10 @@ When("I mount the story with the args:", async (world, { docString }) => {
 
 ## Steps for stories
 
-Steps reach the running story's context through a getter on your World, reading
-`getCurrentStory()` ([Writing features](/modes/storybook/features#steps-for-stories) has the code).
-Import `expect`, `fn` and `userEvent` from `storybook/test`, not from Vitest: the same steps run in
-Storybook's UI, where there is no Vitest.
+Steps reach the running story's context through your World, which holds `getCurrentStory()`
+([Writing features](/modes/storybook/features#steps-for-stories) has the code). Import `expect`,
+`fn` and `userEvent` from `storybook/test`, not from Vitest: the same steps run in Storybook's UI,
+where there is no Vitest.
 
 ## Stories files a feature can use
 

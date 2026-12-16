@@ -1,17 +1,8 @@
 import { World } from "@cucumber/cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { type RunnerTestCase, type TestContext, TestRunner } from "vitest";
+import { type TestContext, TestRunner } from "vitest";
 import { createCart } from "../../src/cart.ts";
 import type { CardDetails, pay } from "../../src/payment.ts";
-
-/** The running scenario's Vitest test. */
-const currentTest = (): RunnerTestCase => {
-  const test = TestRunner.getCurrentTest();
-  if (!test) {
-    throw new Error("No Vitest test is running");
-  }
-  return test;
-};
 
 /**
  * Each scenario's World, Cucumber's own class: its cart, its card, its payment once made, and
@@ -21,10 +12,12 @@ export class ShopWorld extends World<unknown> {
   cart = createCart();
   card: CardDetails = { name: "", number: "", expiry: "", cvc: "" };
   payment: ReturnType<typeof pay> | undefined;
+  // A World is made in its scenario's test: there always is one.
+  readonly #test = TestRunner.getCurrentTest()!;
 
   /** An annotation on the scenario's test: Vitest's `annotate`. */
   get annotate(): TestContext["annotate"] {
-    return currentTest().context.annotate;
+    return this.#test.context.annotate;
   }
 }
 
