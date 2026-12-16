@@ -278,7 +278,7 @@ export const cartSteps = ({
   });
 };
 
-export const cart = { parameterTypes: cartParameterTypes, steps: cartSteps };
+export const cartExtension = { parameterTypes: cartParameterTypes, steps: cartSteps };
 `;
 
 describe("a step package", () => {
@@ -289,11 +289,11 @@ describe("a step package", () => {
         "cart.ts": cartPackage,
         "world.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { Cart, cart } from "./cart.ts";
+import { Cart, cartExtension } from "./cart.ts";
 
 const support = defineSupport()
   .world(() => ({ cart: new Cart(), user: "ann" }))
-  .extend(cart)
+  .extend(cartExtension)
   .extend({
     parameterTypes: {
       color: {
@@ -328,20 +328,20 @@ support.Given("{money} in {color} for {sku}", (world, price, color, sku) => {
         "cart.ts": cartPackage,
         "world.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { Cart, cart } from "./cart.ts";
+import { Cart, cartExtension } from "./cart.ts";
 
 defineSupport()
   .context(() => ({ user: "ann" }))
   .world((context) => ({ cart: new Cart(), user: context.user }))
-  .extend(cart);
+  .extend(cartExtension);
 defineSupport()
   .context(async ({ parameters }) => ({ user: String(parameters) }))
   .world(async (context) => ({ cart: new Cart(), user: context.user }))
-  .extend(cart);
+  .extend(cartExtension);
 defineSupport()
   .context(() => ({ user: "ann" }))
   .world((context: { user: string }) => ({ cart: new Cart(), user: context.user }))
-  .extend(cart);
+  .extend(cartExtension);
 `,
       }),
     ).toEqual([]);
@@ -361,16 +361,16 @@ export const types = {
 `,
         "world.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { Cart, cart, cartSteps } from "./cart.ts";
+import { Cart, cartExtension, cartSteps } from "./cart.ts";
 
 // A World without a cart.
-defineSupport().world(() => ({ user: "ann" })).extend(cart);
+defineSupport().world(() => ({ user: "ann" })).extend(cartExtension);
 // Its steps without its parameter types.
 defineSupport().world(() => ({ cart: new Cart() })).extend({ steps: cartSteps });
 // No World at all.
-defineSupport().extend(cart);
+defineSupport().extend(cartExtension);
 // A parameter type of a name the support has already.
-defineSupport().world(() => ({ cart: new Cart() })).extend(cart).extend({ parameterTypes: { money: { regexp: /x/ } } });
+defineSupport().world(() => ({ cart: new Cart() })).extend(cartExtension).extend({ parameterTypes: { money: { regexp: /x/ } } });
 `,
       }),
     ).toEqual([
