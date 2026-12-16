@@ -28,17 +28,17 @@ export interface WorldRun {
 
 /**
  * A function that makes the World, as the runtime calls it per scenario (a `makeWorld` call's: the
- * plugin's `defineSupport`; a `setWorldConstructor` call's; the settings'): given the run's context
- * (`ContextFactory`'s, else `undefined`) and `WorldRun`, its promise awaited. Any value is a World:
- * nothing is checked.
+ * plugin's `defineSupport().world`; a `setWorldConstructor` call's; the settings'): given the
+ * run's context (`ContextFactory`'s, else `undefined`) and `WorldRun`, its promise awaited. Any
+ * value is a World: nothing is checked.
  */
 export type WorldFactory = (context: unknown, run: WorldRun) => unknown;
 
 /**
  * A function that makes the run's context, as the runtime calls it once per run (a `makeContext`
- * call's: the plugin's `defineSupport`; none, the context is `undefined`), given the runtime's copy
- * of the world parameters (what it changes on them, every later World's clone has), its promise
- * awaited. Its value is what every BeforeAll and AfterAll hook gets (a
+ * call's: the plugin's `defineSupport().context`; none, the context is `undefined`), given the
+ * runtime's copy of the world parameters (what it changes on them, every later World's clone
+ * has), its promise awaited. Its value is what every BeforeAll and AfterAll hook gets (a
  * `"@cucumber/cucumber"` one as `this`, a `"@lotun/vitest-cucumber"` one as its argument) and the
  * World's factory.
  */
@@ -95,7 +95,8 @@ export interface SupportCall {
   stack?: string;
   /**
    * What the user called, in the host's words, where it isn't the method (the plugin's `makeWorld`
-   * call, `defineSupport`'s world): an error that's a list of calls names each by it. Default: `method`.
+   * call, `defineSupport().world`): an error that's a list of calls names each by it. Default:
+   * `method`.
    */
   label?: string;
   /** The convention its arguments are read by and its definition's code is called by. */

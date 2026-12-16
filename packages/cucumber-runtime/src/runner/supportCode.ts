@@ -62,6 +62,8 @@ interface Call {
   method: string;
   label: SupportCall["label"];
   stack: SupportCall["stack"];
+  /** What it defines, as its refusal names it, where that isn't its method: `parameter type {price}`. */
+  defines?: string;
 }
 
 /** The user's error at `call`: `message`, its frames the call's. */
@@ -122,11 +124,16 @@ const withoutFrames = (error: unknown) => {
 };
 
 /**
- * The error for a definition cucumber refuses (`call`'s): its sentence, cucumber's error its cause
- * (its whole message: an expression's quotes it, its pointer under it), without its frames.
+ * The error for a definition cucumber refuses (`call`'s): its sentence (a parameter type by its
+ * name, whatever method defined it, else the method), cucumber's error its cause (its whole
+ * message: an expression's quotes it, its pointer under it), without its frames.
  */
 const definitionError = (call: Call, cause: unknown) =>
-  errorAt(call, `${call.method} can't be defined`, withoutFrames(cause));
+  errorAt(
+    call,
+    `${call.defines ?? call.method} can't be defined`,
+    withoutFrames(cause),
+  );
 
 /** A step hook's `tags` (`call`'s) compiled, or the error at the call. */
 const tagsOf = (tags: string, call: Call, compileTags: TagCompiler) => {
@@ -306,12 +313,14 @@ export const buildSupportCode = (
           builder.afterAllHook(hook);
         }
       } else if (method === "defineParameterType") {
-        builder.parameterType({
-          ...read("parameterType", () =>
-            parseArguments.parameterType(method, args),
-          ),
-          sourceReference,
+        const parameterType = read("parameterType", () =>
+          parseArguments.parameterType(method, args),
+        );
+        calledAt.set(sourceReference, {
+          ...call,
+          defines: `parameter type {${String(parameterType.name)}}`,
         });
+        builder.parameterType({ ...parameterType, sourceReference });
       } else if (method === "setDefinitionFunctionWrapper") {
         // Read before the calls (`wrapper`): it wraps the definitions before it too.
       } else if (method === "makeWorld" || method === "setWorldConstructor") {

@@ -208,7 +208,7 @@ test("a parameter type's name taken (the project's twice, or cucumber's own): th
   });
   expect(() => build([type("color", 2), type("color", 3)])).toThrow(
     refused(
-      "defineParameterType can't be defined",
+      "parameter type {color} can't be defined",
       3,
       expect.stringContaining(
         "There is already a parameter type with name color",
@@ -218,7 +218,7 @@ test("a parameter type's name taken (the project's twice, or cucumber's own): th
   // Cucumber's own.
   expect(() => build([type("int", 5)])).toThrow(
     refused(
-      "defineParameterType can't be defined",
+      "parameter type {int} can't be defined",
       5,
       expect.stringContaining(
         "There is already a parameter type with name int",
@@ -235,7 +235,7 @@ test("a parameter type cucumber refuses as it builds: the runtime's error at its
   });
   expect(() => build([type({ name: "color", regexp: /red/i }, 3)])).toThrow(
     refused(
-      "defineParameterType can't be defined",
+      "parameter type {color} can't be defined",
       3,
       expect.stringContaining("ParameterType Regexps can't use flag 'i'"),
     ),
@@ -247,7 +247,7 @@ test("a parameter type cucumber refuses as it builds: the runtime's error at its
     ]),
   ).toThrow(
     refused(
-      "defineParameterType can't be defined",
+      "parameter type {b} can't be defined",
       5,
       expect.stringContaining(
         "There can only be one preferential parameter type per regexp. The regexp /x/ is used for two preferential parameter types, {a} and {b}",
@@ -257,7 +257,7 @@ test("a parameter type cucumber refuses as it builds: the runtime's error at its
   // Not a string: cucumber's own TypeError, at the call.
   expect(() => build([type({ name: 5, regexp: /x/ }, 6)])).toThrow(
     refused(
-      "defineParameterType can't be defined",
+      "parameter type {5} can't be defined",
       6,
       expect.stringContaining("typeName.replace is not a function"),
     ),
@@ -265,7 +265,7 @@ test("a parameter type cucumber refuses as it builds: the runtime's error at its
   // The anonymous one is cucumber's.
   expect(() => build([type({ name: "", regexp: /x/ }, 7)])).toThrow(
     refused(
-      "defineParameterType can't be defined",
+      "parameter type {} can't be defined",
       7,
       expect.stringContaining(
         "The anonymous parameter type has already been defined",

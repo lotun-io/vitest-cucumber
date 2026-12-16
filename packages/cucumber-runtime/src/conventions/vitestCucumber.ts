@@ -10,7 +10,7 @@
 // `../types/docString.ts`: the text and its media type); a parameter type's transformer given the
 // World first; `setDefinitionFunctionWrapper`'s wrapper never applied; `tags` Vitest's tag
 // expressions (`./vitestTagExpression.ts`); a snippet a step as the plugin's API calls it; of the
-// settings calls, `makeWorld` and `makeContext` taken (`defineSupport`'s `world` and `context`),
+// settings calls, `makeWorld` and `makeContext` taken (`defineSupport().world` and `.context`),
 // cucumber's three refused (`./settingsArguments.ts`). Anywhere.
 import type { GeneratedExpression } from "@cucumber/cucumber-expressions";
 import type { PickleStep } from "@cucumber/messages";
