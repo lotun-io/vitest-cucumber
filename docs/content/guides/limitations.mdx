@@ -78,11 +78,11 @@ saying so. The same holds for Storybook's story tests, which run in a browser.
   [Requirements](/packages/storybook#requirements).
 - **A feature names one stories file**, in its Background, and **each scenario its story**:
   [Storybook steps](/guides/storybook/stories-and-steps#storybook-steps).
-- **A stories file is CSF 3 or CSF factories, in JavaScript or TypeScript**, read without running
+- **A stories file is one Storybook's indexers read**: CSF 3 or CSF factories in JavaScript or
+  TypeScript, or Svelte CSF (`.stories.svelte`). It's read as Storybook reads it, without running
   it: a story's `tags` and the meta's `title` and `tags` are written as literals.
-- **Not `.stories.svelte`, `.stories.vue` or MDX**: Svelte and Vue stories files are JavaScript only
-  once their addon compiles them, MDX files have no stories. Write the feature's stories file as
-  `X.stories.ts` with your Svelte or Vue component as `component`.
+- **Not `.stories.vue` or MDX**: Storybook has no Vue stories format, and MDX files have no stories.
+  Write the feature's stories file as `X.stories.ts` with your Vue component as `component`.
 - **With CSF factories, a scenario runs on a story**: a factory story's own tests (`Story.test(…)`)
   are left out.
 - **A stories file that no pattern of Storybook's `stories` matches** needs a `title` written in its

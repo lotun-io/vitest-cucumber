@@ -1,7 +1,10 @@
-// The e2e run's browsers (the e2e project's `globalSetup`): a browser server per Playwright engine,
-// Chromium, Firefox and WebKit, for the whole run, which every nested Vitest in browser mode
-// connects to (`../features/support/harness.ts`'s `browserOptions`), each opening its own context
-// and pages: no browser launched per Vitest. Idle, all three hold ~400 MB (PSS, measured
+// The e2e run's browsers (the e2e project's `globalSetup`): a browser server per Playwright engine
+// the run uses, for the whole run, which every nested Vitest in browser mode connects to
+// (`../features/support/harness.ts`'s `browserOptions`), each opening its own context and pages: no
+// browser launched per Vitest. Chromium always (browser mode's, story tests', Storybook's UI);
+// Firefox and WebKit only where the project's files (its `include` and `exclude`, the command
+// line's `--exclude` too, not its filters) have one of their modes' (`e2e/features/<mode>-<engine>/`:
+// CI excludes them, `notes/issues.md` 49). Idle, all three hold ~400 MB (PSS, measured
 // 2026-12-04: Chromium 119, Firefox 243, WebKit 57). Their endpoints provided to the workers
 // (`browserEndpoints`); closed as the run ends. Firefox keeps its permissions and certificates in
 // memory, not in its profile's files: a context's profile written to disk under load timed out a
@@ -13,30 +16,45 @@ import type { Engine } from "./cases.ts";
 
 declare module "vitest" {
   interface ProvidedContext {
-    /** The run's browser servers' WebSocket endpoints, by engine. */
-    browserEndpoints: Record<Engine, string>;
+    /** The run's browser servers' WebSocket endpoints, by engine: Chromium's, and those launched. */
+    browserEndpoints: Record<"chromium", string> &
+      Partial<Record<Engine, string>>;
   }
 }
 
-export default async ({ provide }: TestProject) => {
-  const servers = await Promise.all([
+/** Whether `files` have a file of one of `engine`'s modes (a folder `<mode>-<engine>`). */
+const hasModeOf = (files: string[], engine: Engine) =>
+  files.some((file) =>
+    file.split(/[\\/]/).some((segment) => segment.endsWith(`-${engine}`)),
+  );
+
+export default async (project: TestProject) => {
+  const { testFiles } = await project.globTestFiles();
+  const [chromiumServer, firefoxServer, webkitServer] = await Promise.all([
     chromium.launchServer({ headless: true }),
-    firefox.launchServer({
-      headless: true,
-      firefoxUserPrefs: {
-        "permissions.memory_only": true,
-        "security.nocertdb": true,
-      },
-    }),
-    webkit.launchServer({ headless: true }),
+    hasModeOf(testFiles, "firefox")
+      ? firefox.launchServer({
+          headless: true,
+          firefoxUserPrefs: {
+            "permissions.memory_only": true,
+            "security.nocertdb": true,
+          },
+        })
+      : undefined,
+    hasModeOf(testFiles, "webkit")
+      ? webkit.launchServer({ headless: true })
+      : undefined,
   ]);
-  const [chromiumServer, firefoxServer, webkitServer] = servers;
-  provide("browserEndpoints", {
+  project.provide("browserEndpoints", {
     chromium: chromiumServer.wsEndpoint(),
-    firefox: firefoxServer.wsEndpoint(),
-    webkit: webkitServer.wsEndpoint(),
+    ...(firefoxServer && { firefox: firefoxServer.wsEndpoint() }),
+    ...(webkitServer && { webkit: webkitServer.wsEndpoint() }),
   });
   return async () => {
-    await Promise.all(servers.map((server) => server.close()));
+    await Promise.all(
+      [chromiumServer, firefoxServer, webkitServer].map((server) =>
+        server?.close(),
+      ),
+    );
   };
 };

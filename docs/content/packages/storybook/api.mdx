@@ -55,7 +55,8 @@ The running story's context, in a scenario's step or hook; `Context` is your fra
   tests, as Vitest cancels the scenario's test (its timeout, Ctrl+C, `--bail`): a World's signal in
   every mode of a Storybook project
   ([In a Storybook project](/guides/support-code/world-and-context#in-a-storybook-project)).
-- **It's a copy of Storybook's context**: setting a property on it doesn't reach Storybook.
+- **It's Storybook's own context**, the one a story's `play` gets: a property set on it reaches
+  Storybook (an unmounted story's `args`, set before its `mount`, are the ones it renders).
 
 ## The Storybook steps' placeholders
 

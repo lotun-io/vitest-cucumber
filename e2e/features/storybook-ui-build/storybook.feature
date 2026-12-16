@@ -292,6 +292,76 @@ Feature: Storybook
       |                                |        | ✓ Given the "Primary" story                    |
       |                                |        | ✓ Then its label arg is "Primary"              |
 
+  Scenario: getCurrentStory() is Storybook's own context: args a step sets are the ones the story renders and its afterEach sees
+    Given the file "src/Args.stories.ts":
+      """ts
+      import { createElement } from "react";
+      import { expect } from "storybook/test";
+      import { Button } from "./Button.ts";
+      
+      export default {
+        title: "Args",
+        render: (args: { label: string }) => createElement(Button, args),
+      };
+      
+      export const Unmounted = { args: { label: "Own" } };
+      
+      export const Mounted = {
+        args: { label: "Own" },
+        afterEach: async ({ args }: { args: { label: string } }) => {
+          await expect(args.label).toBe("Set by a step");
+        },
+      };
+      """
+    And the file "features/steps/args.ts":
+      """ts
+      import { getCurrentStory } from "@lotun/storybook-cucumber";
+      import { When } from "../support/api.ts";
+      
+      interface Context {
+        args: { label: string };
+        mount: () => Promise<unknown>;
+      }
+      
+      When("I set its label arg to {string}", (_world, label) => {
+        const story = getCurrentStory<Context>()!;
+        story.args = { ...story.args, label };
+      });
+      When("I mount it", async () => {
+        await getCurrentStory<Context>()!.mount();
+      });
+      """
+    And the file "features/args.feature":
+      """gherkin
+      Feature: Args
+      
+        Background:
+          Given the stories of "src/Args.stories.ts"
+      
+        Scenario: Set before it mounts
+          Given the unmounted "Unmounted" story
+          When I set its label arg to "Set by a step"
+          And I mount it
+          Then the button says "Set by a step"
+      
+        Scenario: Set on the mounted story
+          Given the "Mounted" story
+          Then the button says "Own"
+          When I set its label arg to "Set by a step"
+      """
+    When I build its Storybook
+    Then its stories show:
+      | STORY                                       | STATUS | STEPS                                         |
+      | args-feature-args--set-before-it-mounts     | passed | ✓ Given the stories of "src/Args.stories.ts"  |
+      |                                             |        | ✓ Given the unmounted "Unmounted" story       |
+      |                                             |        | ✓ When I set its label arg to "Set by a step" |
+      |                                             |        | ✓ And I mount it                              |
+      |                                             |        | ✓ Then the button says "Set by a step"        |
+      | args-feature-args--set-on-the-mounted-story | passed | ✓ Given the stories of "src/Args.stories.ts"  |
+      |                                             |        | ✓ Given the "Mounted" story                   |
+      |                                             |        | ✓ Then the button says "Own"                  |
+      |                                             |        | ✓ When I set its label arg to "Set by a step" |
+
   Scenario: a story test's tags are its meta's, its story's, then its scenario's, without Storybook's built-in ones; @tag(!test) skips it
     Given the file "src/Tagged.stories.ts":
       """ts

@@ -47,6 +47,7 @@ import { sourcePattern } from "../../../vitest.utils.ts";
 import type {} from "../../utils/browsers.ts";
 import {
   type Config,
+  type Engine,
   engineOf,
   hostOf,
   isStorybookProject,
@@ -99,18 +100,26 @@ const appendLog: BrowserCommand<[line: string]> = ({ project }, line) => {
   appendFileSync(path.join(project.config.root, "log.txt"), `${line}\n`);
 };
 
+/** The run's browser server of `engine` (`../../utils/browsers.ts`: launched where its modes run). */
+const endpointOf = (engine: Engine) => {
+  const endpoint = inject("browserEndpoints")[engine];
+  if (endpoint === undefined) {
+    throw new Error(
+      `No ${engine} server in this run: e2e/utils/browsers.ts launches it only where the e2e project's files have one of its modes`,
+    );
+  }
+  return endpoint;
+};
+
 /**
  * Browser mode's options in `mode`: its engine, the run's own (`../../utils/browsers.ts`, connected
- * to), headless, no screenshot of a failure (its path in the output), the harness's command. Two
- * minutes to connect (Vitest's 60 s isn't always enough on a loaded Windows CI machine: a page's
- * session timed out there, on 2026-12-12 and 2026-12-15).
+ * to), headless, no screenshot of a failure (its path in the output), the harness's command.
  */
 const browserOptions = (mode: Mode) => ({
   enabled: true,
   headless: true,
-  connectTimeout: 120_000,
   provider: playwright({
-    connectOptions: { wsEndpoint: inject("browserEndpoints")[engineOf(mode)] },
+    connectOptions: { wsEndpoint: endpointOf(engineOf(mode)) },
   }),
   instances: [{ browser: engineOf(mode) }],
   screenshotFailures: false,
