@@ -1,5 +1,5 @@
 // A feature file as main plans it and the worker runs it. Anywhere.
-import type { GherkinDocument, Pickle } from "@cucumber/messages";
+import type { GherkinDocument, Pickle } from "./@cucumber/messages.ts";
 import type { JsonValue } from "./options.ts";
 
 /** A feature file's Gherkin: its document and pickles, as cucumber parses it. */

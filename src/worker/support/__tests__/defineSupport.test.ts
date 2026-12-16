@@ -1,5 +1,6 @@
-// The support code methods and `defineSupport` (`../defineSupport.ts`): what each call records
-// (`../recording.ts`: the list a runtime is made of) and the plugin's errors at the user's call.
+// The support code methods and `defineSupport()`'s chain (`../defineSupport.ts`): what each call
+// records (`../recording.ts`: the list a runtime is made of) and the plugin's errors at the user's
+// call.
 import { afterEach, expect, test } from "vitest";
 import {
   After,
@@ -68,25 +69,39 @@ test("each method's call is recorded in order, as the plugin's own, its stack th
   expect(supportStacks).toEqual([]);
 });
 
-test("`defineSupport`: its context, its World and each parameter type recorded, its methods the root's", () => {
+test("`defineSupport()`'s chain: its context, its World, each extension's parameter types then its steps recorded, in order; its methods the root's", () => {
   const context = () => ({ db: "up" });
   const world = () => ({ cart: [] as string[] });
   const transformer = (_world: unknown, text: string) => text.length;
+  /** What each extension's `steps` was given. */
+  const given: unknown[] = [];
 
   startRecording();
-  const support = defineSupport({
-    context,
-    world,
-    parameterTypes: {
-      color: {
-        regexp: /red|blue/,
-        transformer,
-        useForSnippets: false,
-        preferForRegexpMatch: true,
+  const support = defineSupport()
+    .context(context)
+    .world(world)
+    .extend({
+      parameterTypes: {
+        color: {
+          regexp: /red|blue/,
+          transformer,
+          useForSnippets: false,
+          preferForRegexpMatch: true,
+        },
+        size: { regexp: ["S", "M"] },
       },
-      size: { regexp: ["S", "M"] },
-    },
-  });
+      steps: (methods) => {
+        given.push(methods);
+        methods.Given("a {color} step", code);
+      },
+    })
+    .extend({
+      steps: (methods) => {
+        given.push(methods);
+        methods.After(code);
+      },
+    })
+    .extend({ parameterTypes: { n: { regexp: /\d/ } } });
   support.Given("a step", code);
   const { calls, supportStacks } = stopRecording();
 
@@ -96,9 +111,9 @@ test("`defineSupport`: its context, its World and each parameter type recorded, 
     {
       method: "makeContext",
       args: [context],
-      label: "defineSupport's context",
+      label: "defineSupport().context",
     },
-    { method: "makeWorld", args: [world], label: "defineSupport's world" },
+    { method: "makeWorld", args: [world], label: "defineSupport().world" },
     {
       method: "defineParameterType",
       args: [
@@ -110,12 +125,19 @@ test("`defineSupport`: its context, its World and each parameter type recorded, 
           preferForRegexpMatch: true,
         },
       ],
-      label: undefined,
+      label: "defineSupport().extend",
     },
     {
       method: "defineParameterType",
       args: [{ name: "size", regexp: ["S", "M"] }],
-      label: undefined,
+      label: "defineSupport().extend",
+    },
+    { method: "Given", args: ["a {color} step", code], label: undefined },
+    { method: "After", args: [code], label: undefined },
+    {
+      method: "defineParameterType",
+      args: [{ name: "n", regexp: /\d/ }],
+      label: "defineSupport().extend",
     },
     { method: "Given", args: ["a step", code], label: undefined },
   ]);
@@ -126,32 +148,136 @@ test("`defineSupport`: its context, its World and each parameter type recorded, 
   // The call itself: one per project, which its host checks by these.
   expect(supportStacks).toHaveLength(1);
   expect(firstFrame(supportStacks[0])).toContain("defineSupport.test.ts");
+  // One object for the chain, its methods the root's; each extension's `steps` given those methods
+  // alone (its type's `SupportOf`: no chain in it).
   expect(support.Given).toBe(Given);
   expect(support.AfterAll).toBe(AfterAll);
+  expect(given).toHaveLength(2);
+  for (const methods of given) {
+    expect(methods).toMatchObject({ Given, When, Then, After, AfterAll });
+    expect(methods).not.toHaveProperty("extend");
+  }
 });
 
-test("`defineSupport` without `context` and `world`: no call of theirs (the runtime's `undefined`)", () => {
+test("`defineSupport()` without `.context()` and `.world()`, an extension without either key: no call of theirs (the runtime's `undefined`)", () => {
   startRecording();
   defineSupport();
-  defineSupport({});
-  defineSupport({ context: undefined, world: undefined });
+  defineSupport().extend({});
   const { calls, supportStacks } = stopRecording();
 
   expect(calls).toEqual([]);
-  expect(supportStacks).toHaveLength(3);
+  expect(supportStacks).toHaveLength(2);
 });
 
-test.for(["context", "world"] as const)(
-  "`defineSupport`'s %s that isn't a function: the plugin's error at the call",
-  (name) => {
-    startRecording();
-    const error = thrownBy(() => defineSupport({ [name]: 42 } as never));
+test("`.extend()` after `.context()`, or alone: in order (the World `undefined`)", () => {
+  startRecording();
+  defineSupport()
+    .context(code)
+    .extend({ parameterTypes: { n: { regexp: /\d/ } } });
+  defineSupport().extend({ steps: ({ Given: step }) => step("x", code) });
 
-    expect(error.message).toBe(
-      `[@lotun/vitest-cucumber] defineSupport's ${name} should be a function`,
-    );
+  expect(stopRecording().calls.map(({ method }) => method)).toEqual([
+    "makeContext",
+    "defineParameterType",
+    "Given",
+  ]);
+});
+
+test("out of order at run time (plain JavaScript; TypeScript refuses it): recorded as it's called, the order nothing to the runtime", () => {
+  startRecording();
+  const support = defineSupport() as unknown as {
+    extend: (extension: object) => unknown;
+    world: (make: unknown) => unknown;
+    context: (make: unknown) => unknown;
+  };
+  support.extend({ parameterTypes: { n: { regexp: /\d/ } } });
+  support.world(code);
+  support.context(code);
+
+  expect(stopRecording().calls.map(({ method }) => method)).toEqual([
+    "defineParameterType",
+    "makeWorld",
+    "makeContext",
+  ]);
+});
+
+/** A chain's call the plugin refuses: what it is, the call, the error's message. */
+const refused: [what: string, call: () => unknown, message: string][] = [
+  [
+    ".context() that isn't given a function",
+    () => defineSupport().context(42 as never),
+    "defineSupport().context's argument should be a function",
+  ],
+  [
+    ".world() that isn't given a function",
+    () => defineSupport().world(undefined as never),
+    "defineSupport().world's argument should be a function",
+  ],
+  [
+    ".world() twice",
+    () =>
+      (
+        defineSupport().world(code) as unknown as {
+          world: (make: unknown) => unknown;
+        }
+      ).world(code),
+    "defineSupport().world is called twice, keep one",
+  ],
+  [
+    ".world() twice, after .extend()",
+    () =>
+      (
+        defineSupport().world(code).extend({}) as unknown as {
+          world: (make: unknown) => unknown;
+        }
+      ).world(code),
+    "defineSupport().world is called twice, keep one",
+  ],
+  [
+    ".context() twice, on the first value",
+    () => {
+      const support = defineSupport();
+      support.context(code);
+      support.context(code);
+    },
+    "defineSupport().context is called twice, keep one",
+  ],
+  [
+    ".extend() that isn't given an object",
+    () => defineSupport().extend(undefined as never),
+    "defineSupport().extend's argument should be an object (its parameterTypes and steps)",
+  ],
+  [
+    ".extend()'s parameterTypes that isn't an object",
+    () => defineSupport().extend({ parameterTypes: "n" as never }),
+    "defineSupport().extend's parameterTypes should be an object (each parameter type by its name)",
+  ],
+  [
+    ".extend()'s steps that isn't a function",
+    () => defineSupport().extend({ steps: {} as never }),
+    "defineSupport().extend's steps should be a function (given the support, defining its steps)",
+  ],
+  [
+    ".extend()'s steps returning a promise",
+    () => defineSupport().extend({ steps: async () => {} }),
+    "defineSupport().extend's steps returned a promise, define the steps as it's called (synchronously)",
+  ],
+];
+
+test.for(refused)(
+  "`defineSupport()` with %s: the plugin's error at the call",
+  ([, call, message]) => {
+    startRecording();
+    const error = thrownBy(call);
+
+    expect(error.message).toBe(`[@lotun/vitest-cucumber] ${message}`);
     expect(firstFrame(error.stack)).toContain("defineSupport.test.ts");
-    expect(stopRecording().calls).toEqual([]);
+    // Nothing of the refused call (a `.context()` before it, its own: the second's refused).
+    expect(
+      stopRecording().calls.filter(
+        ({ method }) => method !== "makeContext" && method !== "makeWorld",
+      ),
+    ).toEqual([]);
   },
 );
 
@@ -163,7 +289,6 @@ const outsideLoading: [name: string, call: () => unknown][] = [
     },
   ],
   ["defineSupport", () => defineSupport()],
-  ["defineSupport", () => defineSupport({ world: () => ({}) })],
 ];
 
 test.for(outsideLoading)(
@@ -177,3 +302,24 @@ test.for(outsideLoading)(
     expect(firstFrame(error.stack)).toContain("defineSupport.test.ts");
   },
 );
+
+test("the chain called once no support code loads: its error names the call (`.context()`, `.world()`, `.extend()`)", () => {
+  startRecording();
+  const support = defineSupport();
+  stopRecording();
+
+  for (const [name, call] of [
+    ["context", () => support.context(code)],
+    ["world", () => support.world(code)],
+    [
+      "extend",
+      () => support.extend({ parameterTypes: { n: { regexp: /\d/ } } }),
+    ],
+  ] as const) {
+    const error = thrownBy(call);
+    expect(error.message).toBe(
+      `[@lotun/vitest-cucumber] defineSupport().${name} can only be called while the support code loads (a support file's top level)`,
+    );
+    expect(firstFrame(error.stack)).toContain("defineSupport.test.ts");
+  }
+});

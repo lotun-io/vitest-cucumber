@@ -119,8 +119,8 @@ test("an undefined step: the failure names it", async () => {
 
 test("a load that fails: kept, every caller's error, the support code imported once", async () => {
   const { runner, counted } = runnerOf(() => {
-    defineSupport({});
-    defineSupport({});
+    defineSupport();
+    defineSupport();
   });
   const first = await runner.load().catch((error: unknown) => error);
   expect((first as Error).message).toContain("defineSupport is called twice");

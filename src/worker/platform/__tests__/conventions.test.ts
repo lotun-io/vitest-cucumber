@@ -45,7 +45,7 @@ test.for([
   ],
   [
     call("setWorldConstructor", [Date]),
-    "setWorldConstructor is ignored, make the World with defineSupport's world function instead",
+    "setWorldConstructor is ignored, make the World with defineSupport().world instead",
   ],
   [
     call("setParallelCanAssign", [() => true]),
@@ -87,7 +87,7 @@ test.for([
   },
 );
 
-test("an ignored call sets nothing: the World `defineSupport`'s, no default timeout", async () => {
+test("an ignored call sets nothing: the World `defineSupport().world`'s, no default timeout", async () => {
   const { gherkin } = planOf(
     "Feature: Cart\n\n  Scenario: Paying\n    Given a cart\n",
     "features/cart.feature",

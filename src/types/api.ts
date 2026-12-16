@@ -1,14 +1,14 @@
-// The types of `@lotun/vitest-cucumber`'s support code API (`defineSupport`). Strongly typed: a step's
-// arguments from its cucumber expression, the run's context from `context`'s return, the World from
-// `world`'s (each `undefined` without its function), each parameter type's from its transformer;
-// whatever can't be known is `unknown`. Anywhere.
+// The types of `@lotun/vitest-cucumber`'s support code API (`defineSupport()`'s chain). Strongly
+// typed: a step's arguments from its cucumber expression, the run's context from `.context()`'s
+// function, the World from `.world()`'s (each `undefined` without it), each parameter type's from
+// its transformer; whatever can't be known is `unknown`. Anywhere.
+import type { DataTable, DocString } from "@lotun/cucumber-runtime";
 import type {
   GherkinDocument,
   Pickle,
   PickleStep,
   TestStepResult,
-} from "@cucumber/messages";
-import type { DataTable, DocString } from "@lotun/cucumber-runtime";
+} from "./@cucumber/messages.ts";
 
 /** Cucumber expressions' built-in parameter types (`@cucumber/cucumber-expressions` 20.2.0). */
 export interface BuiltinParameterTypes {
@@ -141,7 +141,7 @@ declare const worldType: unique symbol;
 declare const parameterTypesType: unique symbol;
 
 /**
- * A project's support code methods (`defineSupport`'s): its World `W`, its parameter types `PT`
+ * A project's support code methods (`defineSupport()`'s): its World `W`, its parameter types `PT`
  * (name → argument type), its run's context `C`.
  */
 export interface SupportOf<W, PT = Record<never, never>, C = unknown> {
@@ -171,15 +171,18 @@ export type ParameterTypeDefinitions<W, PT> = {
   [Name in keyof PT]: ParameterTypeDefinition<W, PT[Name]>;
 };
 
-/** A definition without a transformer gives the match itself (inferred `unknown`: a string). */
-export type Arguments<PT> = {
+/**
+ * Parameter types' argument types, by name (exported: an inferred chain names it). A definition
+ * without a transformer gives the match itself (inferred `unknown`: a string).
+ */
+export type ParameterArguments<PT> = {
   [Name in keyof PT]: unknown extends PT[Name] ? string : PT[Name];
 };
 
 /**
  * A step package's parameter types, for the World its transformers need: the object is written
  * `{ … } satisfies ParameterTypes<{ cart: Cart }>` (its shape kept, each transformer's World
- * typed), and a project spreads it into `defineSupport`'s `parameterTypes`.
+ * typed), and given to `defineSupport().extend` as the package's `parameterTypes`.
  */
 export type ParameterTypes<W = unknown> = Record<
   string,
@@ -195,20 +198,23 @@ export type ParameterTypesOf<D> = {
     : string;
 };
 
-/** What a step package's methods need of the project's: its World, its parameter types, its run's context. */
+/**
+ * What a step package's methods need of the project's, each left out needing nothing: its World
+ * (`unknown`: any project's), its parameter types (the built-in ones alone), its run's context
+ * (`unknown`: with one or without).
+ */
 export interface SupportTypes {
-  world: unknown;
+  world?: unknown;
   parameterTypes?: Record<string, ParameterTypeDefinition<never, unknown>>;
-  /** The run's context, its `BeforeAll` and `AfterAll` hooks' (none: `unknown`). */
   context?: unknown;
 }
 
 /**
- * Support code methods, by what they need:
- * `Support<{ world: { cart: Cart }; parameterTypes: typeof types; context: { db: Db } }>`.
+ * Support code methods, by what they need: `Support<{ world: { cart: Cart }; parameterTypes:
+ * typeof types; context: { db: Db } }>`, `Support` alone for any project.
  */
-export type Support<T extends SupportTypes> = SupportOf<
-  T["world"],
+export type Support<T extends SupportTypes = Record<never, never>> = SupportOf<
+  T extends { world: infer W } ? W : unknown,
   T["parameterTypes"] extends object
     ? ParameterTypesOf<T["parameterTypes"]>
     : Record<never, never>,
@@ -216,30 +222,69 @@ export type Support<T extends SupportTypes> = SupportOf<
 >;
 
 /**
- * What `defineSupport`'s `context` is given: the run's world parameters (the `worldParameters`
- * option's), typed `WP` where `context`'s argument is annotated (`ContextOptions<{ baseUrl: string }>`):
- * nothing checks them against the option.
+ * What `defineSupport().context` is given: the run's world parameters (the `worldParameters`
+ * option's), `unknown`: the project casts them or checks them there.
  */
-export interface ContextOptions<WP = unknown> {
-  parameters: WP;
+export interface ContextOptions {
+  parameters: unknown;
 }
 
-export interface SupportOptions<WP, C, W, PT> {
+/**
+ * What `defineSupport().extend` takes, for a support of context `C`, World `W` and parameter types
+ * `PT`: parameter types `D` for that World (none of a name `PT` has), and steps, given the support
+ * they make. Both optional; a step package is such an object. `D` is inferred from
+ * `parameterTypes` alone (`NoInfer` in `steps`: steps typed for parameter types nobody defines are
+ * refused, not taken for their definitions).
+ */
+export interface Extension<C, W, PT, D> {
+  parameterTypes?: ParameterTypeDefinitions<W, D> &
+    NoInfer<{ [Name in keyof D & keyof PT]: never }>;
+  steps?: (
+    support: SupportOf<W, PT & ParameterArguments<NoInfer<D>>, C>,
+  ) => void;
+}
+
+/**
+ * `defineSupport()`'s chain, each call inferred whole before the next (one object's functions are
+ * inferred in two passes, the call checked between them: a function typed by hand, a step
+ * package's, met what wasn't inferred yet). Each stage has the methods after it, none before:
+ * `.context()`, `.world()`, `.extend()`, in that order.
+ */
+export interface ExtendableSupport<C, W, PT> extends SupportOf<W, PT, C> {
+  /** Adds parameter types and steps (a step package's, the project's own); repeatable. */
+  extend<D = Record<never, never>>(
+    extension: Extension<C, W, PT, D>,
+  ): ExtendableSupport<C, W, PT & ParameterArguments<D>>;
+}
+
+/** `defineSupport()` once its context is made (or without one): `.world()` next. */
+export interface SupportBeforeWorld<C> extends ExtendableSupport<
+  C,
+  undefined,
+  Record<never, never>
+> {
+  /** Makes each scenario's World, given the run's context. Without it, the World is `undefined`. */
+  world<W>(
+    make: (context: C) => W | Promise<W>,
+  ): ExtendableSupport<C, Awaited<W>, Record<never, never>>;
+}
+
+/** What `defineSupport()` gives: `.context()` first. */
+export interface SupportBeforeContext extends SupportBeforeWorld<undefined> {
   /**
    * Makes the run's context, once per run (a worker's, a page's), given the run's world
    * parameters: what every `BeforeAll` and `AfterAll` hook and `world` get, one object for the run.
    * Without it, the context is `undefined`.
    */
-  context?: (options: ContextOptions<WP>) => C | Promise<C>;
-  /** Makes each scenario's World, given the run's context. Without it, the World is `undefined`. */
-  world?: (context: NoInfer<Awaited<C>>) => W | Promise<W>;
-  /** The parameter types, each a transformer's result (the World from `world`). */
-  parameterTypes?: ParameterTypeDefinitions<NoInfer<Awaited<W>>, PT>;
+  context<C>(
+    make: (options: ContextOptions) => C | Promise<C>,
+  ): SupportBeforeWorld<Awaited<C>>;
 }
 
 /**
- * What a project registers, once (`declare module "@lotun/vitest-cucumber"`): `support`, the type of
- * its `defineSupport`'s result, which types the root's `Given`, `When`, … everywhere.
+ * What a project registers, once (`declare module "@lotun/vitest-cucumber"`): `support`, the type
+ * of its `defineSupport()` chain's last value, which types the root's `Given`, `When`, …
+ * everywhere.
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Register {}

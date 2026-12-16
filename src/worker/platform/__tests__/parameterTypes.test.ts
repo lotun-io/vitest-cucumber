@@ -1,5 +1,5 @@
 // A parameter type defined both ways (`../parameterTypes.ts`): cucumber's dropped where
-// `defineSupport` defines its name too, warned; cucumber's steps then given the plugin's.
+// `defineSupport().extend` defines its name too, warned; cucumber's steps then given the plugin's.
 import { createRuntime, type SupportCall } from "@lotun/cucumber-runtime";
 import { expect, test } from "vitest";
 import { planOf } from "../../../core/feature/plan.ts";
@@ -11,7 +11,7 @@ const call = (
   convention = "@cucumber/cucumber",
 ): SupportCall => ({ method, args, convention });
 
-/** `defineSupport`'s parameter type, as it records it. */
+/** `defineSupport().extend`'s parameter type, as it records it. */
 const plugin = (name: string, transformer: unknown) =>
   call(
     "defineParameterType",
@@ -31,7 +31,7 @@ const filtered = (calls: SupportCall[]) => {
   return { kept, warnings };
 };
 
-test("cucumber's of a name defineSupport has is dropped, warned; by its name alone", () => {
+test("cucumber's of a name defineSupport().extend has is dropped, warned; by its name alone", () => {
   const ours = plugin("color", () => "ours");
   const { kept, warnings } = filtered([
     cucumber({ name: "color", regexp: /green/ }),
@@ -39,7 +39,7 @@ test("cucumber's of a name defineSupport has is dropped, warned; by its name alo
   ]);
   expect(kept).toEqual([ours]);
   expect(warnings).toEqual([
-    `defineParameterType "color" is defined by defineSupport too: defineSupport's is used`,
+    `defineParameterType "color" is defined by defineSupport().extend too: that one is used`,
   ]);
 });
 

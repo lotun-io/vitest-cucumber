@@ -77,7 +77,7 @@ export const record = (
   { convention = "@lotun/vitest-cucumber", label, DataTable }: RecordedAs = {},
 ) => {
   if (!current) {
-    throw outsideLoading(method, below);
+    throw outsideLoading(label ?? method, below);
   }
   const stack = callStackBelow(below);
   current.calls.push({

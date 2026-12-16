@@ -28,6 +28,9 @@
     "./config": {
       "import": "./src/config.ts"
     },
+    "./@cucumber/messages": {
+      "types": "./src/types/@cucumber/messages.ts"
+    },
     "./internal/core": {
       "import": "./src/core/internal.ts"
     },
@@ -47,6 +50,9 @@
       "./config": {
         "types": "./dist/config.d.mts",
         "default": "./dist/config.mjs"
+      },
+      "./@cucumber/messages": {
+        "types": "./dist/types/@cucumber/messages.d.mts"
       },
       "./internal/core": {
         "types": "./dist/core/internal.d.mts",

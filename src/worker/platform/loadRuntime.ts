@@ -47,8 +47,8 @@ const warnOnce = (host: Host) => {
  * The support code, recorded as its files are imported (cucumber's calls too, with node mode's
  * `cucumberCompatibility()`: its stand-in records them), each call located, and a runtime on them,
  * the host's settings, the plugin's conventions (cucumber's settings calls the plugin doesn't take
- * ignored, warned: `./conventions.ts`; cucumber's parameter types `defineSupport` defines too
- * dropped, warned: `./parameterTypes.ts`); each call's recorded frame by its place.
+ * ignored, warned: `./conventions.ts`; cucumber's parameter types `defineSupport().extend`
+ * defines too dropped, warned: `./parameterTypes.ts`); each call's recorded frame by its place.
  */
 export const loadRuntime = async ({
   feature,

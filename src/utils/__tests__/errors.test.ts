@@ -117,11 +117,11 @@ test("a bug: its message asks to report it", () => {
 });
 
 test("a place at a call: its message what's there, its frames the call's recorded stack", () => {
-  const error = placeError({ what: "defineSupport's world", stack: callStack });
-  expect(error.message).toBe("defineSupport's world");
+  const error = placeError({ what: "defineSupport().world", stack: callStack });
+  expect(error.message).toBe("defineSupport().world");
   expect(error.stack).toBe(
     [
-      "Error: defineSupport's world",
+      "Error: defineSupport().world",
       "    at features/support/steps.ts:7:1",
       "    at features/support/index.ts:2:1",
     ].join("\n"),
@@ -153,7 +153,7 @@ test("a place at a position: its one frame parsed (`stacks`, read by Vitest as i
 
 test("a list: an AggregateError, the prefix on it alone, its members as they are, no frames of its own", () => {
   const members = [
-    placeError({ what: "defineSupport's world", stack: callStack }),
+    placeError({ what: "defineSupport().world", stack: callStack }),
     placeError({ what: "setWorldConstructor", stack: callStack }),
   ];
   const error = pluginErrors("the World has two makers, keep one", members);
