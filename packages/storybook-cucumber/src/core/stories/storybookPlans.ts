@@ -68,6 +68,7 @@ import type { PreviewTags } from "./previewTags.ts";
 import {
   readStoriesFile,
   storiesByText,
+  type StoriesIndexers,
   type StoriesOf,
 } from "./storiesFile.ts";
 import { createStoriesLinks } from "./storiesLinks.ts";
@@ -120,13 +121,19 @@ export const createStorybookPlans = ({
   plans,
   root,
   autoTitleOf,
+  indexers,
   previewTags,
   onLinkedFeaturesChanged = () => undefined,
 }: {
-  plans: Pick<FeaturePlans, "planOf" | "supportFiles" | "cache">;
+  plans: Pick<
+    FeaturePlans,
+    "uriOf" | "checkedPlanOf" | "supportFiles" | "cache"
+  >;
   root: () => string;
   /** Storybook's automatic title of a stories file (`./storiesTitle.ts`): the host knows its `stories`. */
   autoTitleOf: AutoTitleOf;
+  /** The indexers its stories files are read by (`./storiesFile.ts`): the host knows its presets. */
+  indexers: StoriesIndexers;
   /**
    * The project's preview's tags, its tests' first (`./previewTags.ts`): the host that runs the
    * tests gives them (story tests); none without.
@@ -141,7 +148,7 @@ export const createStorybookPlans = ({
 }) => {
   type StoriesFile = Awaited<ReturnType<typeof readStoriesFile>>;
   /** A feature file's plan (thrown if it fails), from its text if given, else from disk. */
-  const featurePlanOf = featurePlansOn(plans, root);
+  const featurePlanOf = featurePlansOn(plans);
   /** A feature file's plan, or what stops it. */
   const planOf = (file: string, content?: string) =>
     featurePlanOf(file, content).catch(failedPlan);
@@ -246,7 +253,7 @@ export const createStorybookPlans = ({
   const storiesOf = async (file: string): Promise<StoriesOf> =>
     (
       await stories(slash(file), () =>
-        readStoriesFile(slash(file), storiesRead),
+        readStoriesFile(slash(file), indexers, storiesRead),
       )
     ).stories;
 
@@ -447,7 +454,9 @@ export const createStorybookPlans = ({
         // A stories file a plan read: read again (deleted: another, a failure).
         if (reads.isRead(readKey.stories(id))) {
           if (
-            await stories.changed(id, () => readStoriesFile(id, storiesRead))
+            await stories.changed(id, () =>
+              readStoriesFile(id, indexers, storiesRead),
+            )
           ) {
             changed.push(readKey.stories(id));
           }

@@ -5,9 +5,10 @@
 // (`./vitest/storyTests.ts`). The preview's annotations are the package's `/preview`
 // (`../worker/preview/index.ts`), which Storybook finds by the entry's name. Storybook loads this
 // module, no one else: its imports of Storybook's are static.
-import { featureIndexer, type Indexer } from "./preset/indexer.ts";
+import { featureIndexer } from "./preset/indexer.ts";
 import { previewPlugin } from "./preset/previewPlugin.ts";
 import type { PresetOptions } from "./project.ts";
+import type { Indexer } from "./stories/indexEntries.ts";
 import { storyTestsPlugins } from "./vitest/storyTests.ts";
 
 /** Storybook's indexers, and ours for feature files first (`./preset/indexer.ts`). */

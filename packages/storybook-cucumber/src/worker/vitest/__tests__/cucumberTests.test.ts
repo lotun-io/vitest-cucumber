@@ -159,7 +159,7 @@ describe("each run of a scenario's story test", () => {
     }
   };
 
-  test("the addon's test of a copy of its story, a last `beforeEach` writing that run (made as it starts) on the story's context", () => {
+  test("the addon's test of a copy of its story, a last `beforeEach` writing that run (made as it starts) and the combined `abortSignal` on the story's context", () => {
     const { ran, testStoryOf } = recording();
     const runs: AbortSignal[] = [];
     const tests = cucumberTests(
@@ -173,7 +173,8 @@ describe("each run of a scenario's story test", () => {
     const own = () => undefined;
     const story = { args: { label: "A" }, beforeEach: own };
     const scenarioTest = tests.testStory({ story, exportName: "Plain" });
-    const first = { signal: new AbortController().signal };
+    const firstTest = new AbortController();
+    const first = { signal: firstTest.signal };
     const second = { signal: new AbortController().signal };
     scenarioTest(first);
     scenarioTest(second);
@@ -184,13 +185,30 @@ describe("each run of a scenario's story test", () => {
     expect(one).toMatchObject({ args: { label: "A" } });
     expect(one?.beforeEach).toHaveLength(2);
     expect((one?.beforeEach as unknown as unknown[])[0]).toBe(own);
-    // Each run's `beforeEach` writes its own run.
-    const contexts = [{}, {}] as Record<symbol, StoryRun | undefined>[];
+    // Each run's `beforeEach` writes its own run, and the story's `abortSignal`: Storybook's and
+    // the run's test's, combined.
+    const stories = [new AbortController(), new AbortController()];
+    const contexts = stories.map(({ signal }) => ({
+      abortSignal: signal,
+    })) as ({ abortSignal: AbortSignal } & Record<
+      symbol,
+      StoryRun | undefined
+    >)[];
     runBeforeEach(one, contexts[0] ?? {});
     runBeforeEach(two, contexts[1] ?? {});
     expect(contexts.map((context) => context[cucumberRun]?.signal)).toEqual([
       first.signal,
       second.signal,
+    ]);
+    expect(contexts.map(({ abortSignal }) => abortSignal.aborted)).toEqual([
+      false,
+      false,
+    ]);
+    firstTest.abort();
+    stories[1]?.abort();
+    expect(contexts.map(({ abortSignal }) => abortSignal.aborted)).toEqual([
+      true,
+      true,
     ]);
     // The stories module's own story is left as it is.
     expect(story.beforeEach).toBe(own);

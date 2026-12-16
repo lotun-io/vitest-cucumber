@@ -1,18 +1,15 @@
-// A feature file as the addon plans it: the plugin's plan (`plans.planOf`, cached by its text), its
-// text and its path from the root, checked (`checkedPlan`: it parses, its tags can be read), or
-// what stops it (`FailedPlan`: the plugin's error; any other under the plugin's sentence, its
-// cause). Its text is the caller's (story tests: Vite's, as the plugin's transform gets it), else
-// read from disk (another feature's label, Storybook's indexer). Main only.
+// A feature file as the addon plans it: the plugin's checked plan (`plans.checkedPlanOf`, cached by
+// its text: it parses, its tags can be read), its text and its path from the root, or what stops
+// it (`FailedPlan`: the plugin's error; any other under the plugin's sentence, its cause). Its text
+// is the caller's (story tests: Vite's, as the plugin's transform gets it), else read from disk
+// (another feature's label, Storybook's indexer). Main only.
 import {
-  checkedPlan,
   type FeatureGherkin,
   type FeaturePlans,
   type FeatureSuite,
   isPluginError,
 } from "@lotun/vitest-cucumber/internal/core";
 import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { slash } from "../../utils/slash.ts";
 import { addonError } from "../utils/errors.ts";
 import { fileErrorReason } from "../utils/fileErrorReason.ts";
 
@@ -41,12 +38,12 @@ export const failedPlan = (error: unknown): FailedPlan => ({
     : addonError("feature file can't be planned", { cause: error }),
 });
 
-/** Feature files' plans on the plugin's `plans`, for the project at `root`. */
+/** Feature files' plans on the plugin's `plans`. */
 export const featurePlansOn =
-  (plans: Pick<FeaturePlans, "planOf">, root: () => string) =>
+  (plans: Pick<FeaturePlans, "uriOf" | "checkedPlanOf">) =>
   /** Feature file `file`'s plan, from its text `content` (read from disk if not given): thrown if it fails. */
   async (file: string, content?: string): Promise<FeaturePlan> => {
-    const uri = slash(path.relative(root(), file));
+    const uri = plans.uriOf(file);
     const text =
       content ??
       (await readFile(file, "utf8").catch((error: unknown) => {
@@ -54,6 +51,6 @@ export const featurePlansOn =
           stack: "",
         });
       }));
-    const { tree, gherkin } = checkedPlan(uri, file, plans.planOf(file, text));
+    const { tree, gherkin } = plans.checkedPlanOf(file, text);
     return { uri, content: text, tree, gherkin };
   };

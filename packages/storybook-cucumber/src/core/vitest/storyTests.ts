@@ -29,6 +29,7 @@ import {
   storiesModule,
 } from "../stories/featureStoriesModule.ts";
 import { previewTagsOf } from "../stories/previewTags.ts";
+import { storiesIndexersOf } from "../stories/storiesFile.ts";
 import { autoTitleOfStorybook } from "../stories/storiesTitle.ts";
 import { createStorybookPlans } from "../stories/storybookPlans.ts";
 import { declaredTagsOf } from "../stories/storybookTags.ts";
@@ -50,6 +51,7 @@ const storyTestsExtension = (options: PresetOptions): PluginExtension => ({
       plans,
       root,
       autoTitleOf: autoTitleOfStorybook(options),
+      indexers: storiesIndexersOf(options),
       // Its tests' first tags (`../stories/storybookTags.ts`).
       previewTags: previewTagsOf(options.configDir),
     });

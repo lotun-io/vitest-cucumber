@@ -92,7 +92,7 @@ test("a scenario's play: the feature's play of its line, an unmounted one's dest
     "  play: (context) => __cucumberFeature.play(3, context),",
   );
   expect(storiesOf(source, undefined, true).code).toContain(
-    "  play: ({ mount, ...context }) => __cucumberFeature.play(3, { mount, ...context }),",
+    "  play: ({ mount, context }) => __cucumberFeature.play(3, context),",
   );
 });
 

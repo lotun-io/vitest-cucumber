@@ -8,6 +8,7 @@ import { featurePlacesOf } from "../featurePlaces.ts";
 import { linkedFeatureOf, type SameLabel } from "../linkedFeature.ts";
 import { readStoriesFile } from "../storiesFile.ts";
 import { storybookStepsOfFiles } from "../supportSteps.ts";
+import { csfIndexers } from "./csfIndexer.ts";
 import { asLines } from "./located.ts";
 
 let root: string;
@@ -87,7 +88,8 @@ const linkedOf = async (
     label: "Its label",
     sameLabel: sameLabel.map((other) => ({ ...other, column: 1 })),
     autoTitleOf: () => Promise.resolve(autoTitle),
-    storiesOf: async (file) => (await readStoriesFile(file)).stories,
+    storiesOf: async (file) =>
+      (await readStoriesFile(file, csfIndexers)).stories,
   });
   // Its errors' places as lines (`./located.ts`).
   return "errors" in linked
@@ -374,8 +376,9 @@ describe("a feature file, linked to its stories file", () => {
       ]),
     );
     expect(component).toHaveLength(1);
-    expect(component[0]?.message).toMatch(
-      /^src\/Button\.tsx can't be read as a stories file \(CSF: missing default export src\/Button\.tsx .*\)$/,
+    // No indexer of Storybook's takes a component (Storybook's CSF indexer: `*.stories.*` alone).
+    expect(component[0]?.message).toBe(
+      "src/Button.tsx can't be read as a stories file (no indexer of Storybook's takes src/Button.tsx)",
     );
     expect(component[0]?.at).toEqual(["features/component.feature:3"]);
     // No path in full: the reader's own are written from the root.

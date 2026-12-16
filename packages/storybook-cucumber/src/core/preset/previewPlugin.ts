@@ -15,26 +15,23 @@
 // - A feature that can't be made, or support files that can't be listed, are thrown: a build
 //   stops, `storybook dev` shows the error (Storybook's indexer has thrown the feature's already,
 //   `./indexer.ts`).
-// - The page's packages as browser mode's: the plugin's `browserDependencies` pre-bundled at
-//   startup, Storybook's highlighter too where addon-docs is, the plugin and the addon never (one
-//   copy of each module); the support files named to Vite's scanner (the `import` globs from the
-//   project's root, Storybook's Vite root being its own: `./rootedGlob.ts`); the plugin's and the
-//   addon's folders served.
+// - The page's packages as browser mode's (the plugin's `pagePackages`, the addon its extension):
+//   the plugin's browser packages pre-bundled at startup, Storybook's highlighter too where
+//   addon-docs is, the plugin and the addon never (one copy of each module); the support files
+//   named to Vite's scanner (the `import` globs from the project's root, Storybook's Vite root
+//   being its own: `./rootedGlob.ts`); the plugin's and the addon's folders served.
 // - In `storybook dev`, the page's support code calls located by the dev server
 //   (`./pageAnswers.ts`, the page's `../../worker/preview/devServer.ts`), and its watcher's events
 //   followed (`./devWatch.ts`), each feature's module as last served recorded for it
 //   (`./madeStories.ts`).
 // Main only.
 import {
-  browserDependencies,
-  browserExcluded,
   devServerLocate,
   isFeatureFile,
-  ownRoot as vitestCucumberRoot,
+  pagePackages,
 } from "@lotun/vitest-cucumber/internal/core";
 import type { Plugin } from "vite";
 import { packageName } from "../../utils/packageName.ts";
-import { slash } from "../../utils/slash.ts";
 import { type PresetOptions, projectOf } from "../project.ts";
 import { inPreview } from "../stories/featureRuntimeModule.ts";
 import type { StorybookPlan } from "../stories/storybookPlans.ts";
@@ -70,6 +67,8 @@ const docsBlocks = "@storybook/addon-docs/blocks";
 /** The preview's Vite plugin, for the Storybook project of `options`. */
 export const previewPlugin = (options: PresetOptions): Plugin => {
   const project = projectOf(options);
+  /** The page's packages: the plugin's, the addon's its extension's. */
+  const page = pagePackages({ packageName, folder: ownRoot });
   const {
     root,
     configuration,
@@ -110,10 +109,10 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
       return {
         optimizeDeps: {
           include: [
-            ...browserDependencies,
+            ...page.include,
             ...(addonsInclude.includes(docsBlocks) ? [highlighterModule] : []),
           ],
-          exclude: [...browserExcluded, packageName],
+          exclude: page.exclude,
           entries: configuration.import.map((glob) => rootedGlob(root, glob)),
         },
       };
@@ -121,7 +120,7 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
     configResolved: (config) => {
       building = config.command === "build";
       // The plugin's and the addon's folders served (their page modules loaded by path).
-      for (const folder of [slash(vitestCucumberRoot), slash(ownRoot)]) {
+      for (const folder of page.folders) {
         if (!config.server.fs.allow.includes(folder)) {
           config.server.fs.allow.push(folder);
         }

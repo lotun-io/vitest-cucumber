@@ -46,6 +46,12 @@ test("a project's declared tags: every tag a test may have, so without the `!` f
   expect(declaredTagsOf(tags)).toEqual(["@smoke", "smoke", "slow"]);
 });
 
+test("Svelte CSF's own tags (`svelte-csf-v5`, a story of a `.stories.svelte` file has it) are built-in too: not a test's, not declared", () => {
+  const tags = ["meta", "svelte-csf-v5", "own", "!svelte-csf-v4"];
+  expect(testTagsOf(tags)).toEqual(["meta", "own"]);
+  expect(declaredTagsOf(tags)).toEqual(["meta", "own"]);
+});
+
 test("a scenario's tags as written, combined as Storybook combines them (`combineTags`), are its pickle's (the plugin's own rule)", () => {
   const { gherkin } = planOf(
     [

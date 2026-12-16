@@ -20,7 +20,8 @@ export interface StoryContextLike {
   mount?: StoryMount;
   /**
    * Storybook's abort of the play (the story torn down, remounted, or hot updated while it plays);
-   * in story tests, the test's abort too (`./feature.ts`). Storybook gives one in every host.
+   * in story tests, the test's abort too (the run's `beforeEach` writes it,
+   * `./vitest/cucumberTests.ts`). Storybook gives one in every host.
    */
   abortSignal: AbortSignal;
   /** The story's id. */

@@ -4,8 +4,10 @@
 // scenario runs on, its meta), CSF 3 and CSF factories alike. A scenario runs as the running story
 // (`./story.ts`): in story tests by the run its test wrote on the story's context (`cucumberRun`:
 // `./vitest/cucumberTests.ts`), in that run's test, and nothing once that test is over; in
-// Storybook's preview by the host's `runAt` (its own runtime's, `./preview/feature.ts`). In story
-// tests the story's `abortSignal` aborts with the run's test too (`notes/issues.md` 46).
+// Storybook's preview by the host's `runAt` (its own runtime's, `./preview/feature.ts`). The
+// scenario gets Storybook's own context, as the play does (what a step writes on it, `args`, is
+// Storybook's), whose `abortSignal` in story tests is the run's `beforeEach`'s: it aborts with the
+// run's test too (`./vitest/cucumberTests.ts`, `notes/issues.md` 46).
 //
 // A scenario plays only its steps: the story's own `play` (and the meta's) is the story's own test.
 // Storybook renders a story before its `play` unless the play uses `mount` (destructures it), which
@@ -113,9 +115,7 @@ const runOf = (context: StoryContextLike) =>
  * The scenario, or Outline row, at `line`, played in the story playing it (`context`): by the run a
  * story test wrote on the context, in that run's test (nothing once it's over: a story that loaded
  * after its test timed out plays in no other test), else by the host's `runAt` (none: nothing).
- * The scenario gets a copy of the context, its `abortSignal` aborting with the run's test too
- * (Storybook's own never does in story tests: `notes/issues.md` 46): Storybook's own context is
- * never written on.
+ * The scenario gets the context itself, Storybook's own.
  */
 const playScenario = async (
   line: number,
@@ -127,11 +127,7 @@ const playScenario = async (
   if (!runner || run?.signal.aborted) {
     return;
   }
-  const abortSignal = run
-    ? AbortSignal.any([context.abortSignal, run.signal])
-    : context.abortSignal;
-  const played = { ...context, abortSignal };
-  await runStory(played, (aroundStep) => runner(line, played, aroundStep));
+  await runStory(context, (aroundStep) => runner(line, context, aroundStep));
 };
 
 /**

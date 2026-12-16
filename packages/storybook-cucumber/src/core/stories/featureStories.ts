@@ -9,8 +9,10 @@
 // tags, its `play` the scenario's steps (`../../worker/feature.ts`' `play`), written here in the
 // form Storybook reads from its text (`getUsedProps`): an unmounted scenario's destructures `mount`
 // in its parameter, so Storybook doesn't render the story before it, the form a minified build
-// keeps (`({mount:e,...t})`; a body's `const { mount } = context` loses its parameter's
-// parentheses, `e=>`, and Storybook finds none). In Storybook's preview the module's
+// keeps (`({mount:e,context:t})`; a body's `const { mount } = context` loses its parameter's
+// parentheses, `e=>`, and Storybook finds none). Every play gives the steps Storybook's own context
+// (an unmounted one's its `context`: Storybook's, `context.context = context`), never a copy: what
+// a step writes on it (`args`) is Storybook's. In Storybook's preview the module's
 // `__cucumberFeature` import is the feature itself (`../preset/previewPlugin.ts`).
 // The stories file is never transformed: its stories are ordinary stories, listed and tested
 // there.
@@ -103,8 +105,10 @@ interface ScenarioStory extends ScenarioLink {
    * Its tags: the story's own, the pickle's (`@tag(<name>)` as `<name>`, Storybook's own among
    * them: `./storybookTags.ts`), then `!autodocs` and `!manifest` (the meta's come with
    * the meta). Last, so they hold whatever the story it runs on is tagged: a scenario's story has
-   * no docs page, and Storybook's manifests read a manifest entry's file as a stories file, which a
-   * feature file isn't (a failure there loses every component's manifest).
+   * no docs page, and Storybook's component manifests list the entries tagged `manifest` by their
+   * title's component, where a feature would be a component of its own, with no props and no
+   * stories (Storybook 10 read its file as a stories file and failed, losing every component's
+   * manifest; 11 lists it empty).
    */
   storyTags: string[];
 }
@@ -204,7 +208,7 @@ export const featureStoriesOf = ({
           `  name: ${json(name)},`,
           `  tags: ${json(storyTags)},`,
           unmounted
-            ? `  play: ({ mount, ...context }) => __cucumberFeature.play(${String(line)}, { mount, ...context }),`
+            ? `  play: ({ mount, context }) => __cucumberFeature.play(${String(line)}, context),`
             : `  play: (context) => __cucumberFeature.play(${String(line)}, context),`,
           "};",
         ].join("\n"),

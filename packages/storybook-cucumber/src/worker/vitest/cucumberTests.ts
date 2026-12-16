@@ -48,6 +48,9 @@ export type TestStory = (options: {
   exportName?: string;
 }) => TestFunction;
 
+/** A story's context, as the run's `beforeEach` writes on it. */
+type RunContext = { abortSignal: AbortSignal } & Record<symbol, unknown>;
+
 /** A scenario's run for one run of its test (`test`, that run's context). */
 export type RunIn = (test: TestContext) => StoryRun;
 
@@ -100,7 +103,8 @@ export const cucumberTests = (
         return testStory(options);
       }
       // A scenario's story is its stories module's own object: copied with a `beforeEach` writing
-      // the run, made as the run starts, on the story's context.
+      // the run, made as the run starts, on the story's context, and its `abortSignal`: the
+      // story's and the run's test's, combined.
       const run: TestFunction = (context, ...rest) => {
         const storyRun = runIn(context as TestContext);
         return testStory({
@@ -109,8 +113,12 @@ export const cucumberTests = (
             ...(story as object),
             beforeEach: [
               ...beforeEachOf(story),
-              (storyContext: Record<symbol, unknown>) => {
+              (storyContext: RunContext) => {
                 storyContext[cucumberRun] = storyRun;
+                storyContext.abortSignal = AbortSignal.any([
+                  storyContext.abortSignal,
+                  storyRun.signal,
+                ]);
               },
             ],
           },

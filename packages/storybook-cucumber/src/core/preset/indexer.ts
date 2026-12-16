@@ -8,18 +8,9 @@
 import { featureFilePattern } from "@lotun/vitest-cucumber/internal/core";
 import { type PresetOptions, projectOf } from "../project.ts";
 import { brokenFeatureStories } from "../stories/featureStories.ts";
-import type { IndexInput, MakeTitle } from "../stories/indexEntries.ts";
+import type { Indexer } from "../stories/indexEntries.ts";
 import { loadCsf } from "../storybook.ts";
 import { indexingError } from "./indexingError.ts";
-
-/** A Storybook indexer, as a preset's `experimental_indexers` gets and gives them. */
-export interface Indexer {
-  test: RegExp;
-  createIndex: (
-    fileName: string,
-    options: { makeTitle: MakeTitle },
-  ) => Promise<IndexInput[]>;
-}
 
 /**
  * Our indexer for feature files (`.feature`, `.feature.md`, listed in Storybook's `stories`): a

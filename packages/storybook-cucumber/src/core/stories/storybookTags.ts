@@ -7,20 +7,31 @@
 // them in order (`combineTags`: a later `!x` takes `x` off, a later `x` puts it back).
 // Its test has what its story ends with, as the addon's own filter sees it (the preview's tags
 // first: `./previewTags.ts`), but Storybook's built-in tags (its `Tag`: `dev`, `test`, `autodocs`,
-// `manifest`, `play-fn`, …), which say what a story is in Storybook, not what a test is. The addon
+// `manifest`, `play-fn`, …) and Svelte CSF's (its indexer's `svelte-csf-v5`, on every
+// `.stories.svelte` entry and so on a scenario's story there: `./storiesFile.ts`; Svelte reads a
+// tag starting `svelte-csf` as its own), which say what a story is in Storybook, not what a test
+// is. The addon
 // reads no Vitest tag: its `tags` option filters stories by theirs (`vitestTransform`'s
 // `isValidTest`, `testStory`'s `skip`). `autodocs` and
 // `manifest` are always taken off a scenario's story after its tags (`./featureStories.ts`).
 // Storybook's tags are its own constants, `Tag` (`storybook/preview-api`, public API), never
-// written here.
+// written here; Svelte's are its prefix (no constant of Storybook's).
 import { combineTags, Tag } from "../storybook.ts";
 
 /** Storybook tag `tag`, taken off (`!dev`). */
 export const without = (tag: string) => `!${tag}`;
 
-/** Whether `tag`, or its `!` form, is one of Storybook's built-in tags (`Tag`). */
-const isBuiltIn = (tag: string) =>
-  (Object.values(Tag) as string[]).includes(tag.replace(/^!/, ""));
+/** The start of Svelte CSF's own tags (`svelte-csf-v5`), as Svelte's renderer tells them. */
+const svelteCsf = "svelte-csf";
+
+/** Whether `tag`, or its `!` form, is one of Storybook's built-in tags (`Tag`), or Svelte CSF's. */
+const isBuiltIn = (tag: string) => {
+  const name = tag.replace(/^!/, "");
+  return (
+    (Object.values(Tag) as string[]).includes(name) ||
+    name.startsWith(svelteCsf)
+  );
+};
 
 /**
  * A story's `tags` in order (the preview's, its meta's, its own, its scenario's: `@tag(<name>)` as

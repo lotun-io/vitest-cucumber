@@ -1,7 +1,7 @@
 // Storybook: a feature file, linked to its stories file (`notes/packages.md`, "The feature file as
 // the CSF module"): its scenarios linked (`./featureLinks.ts`, by the support files' Storybook
 // steps: `./supportSteps.ts`), each linked story checked here against the stories file's stories
-// as Storybook reads them (`./storiesFile.ts`: CSF 3 and CSF factories), and
+// as Storybook reads them (`./storiesFile.ts`: by the project's indexers, CSF, Svelte CSF, …), and
 // its stories file's title taken: the one written in it, else Storybook's automatic one
 // (`./storiesTitle.ts`); neither (no title written, no `stories` pattern matching the file), the
 // feature has no title to be listed under. A feature file a Storybook project lists as stories
@@ -121,13 +121,13 @@ export const linkedFeatureOf = async ({
   /** Where the feature names its stories file: its stories file step's. */
   const at = positionOf(linked.storiesLine ?? featureLine);
   // A file that isn't a stories file (a step naming a component, a folder), or a broken one: the
-  // feature's error, not the reader's own (Storybook's parser's, Node's: no feature named).
+  // feature's error, not the reader's own (an indexer's, Node's: no feature named).
   let stories;
   try {
-    // With `/`: a reader writes the path it's given into its error (Storybook's parser, Node).
+    // With `/`: a reader writes the path it's given into its error (an indexer, Node).
     stories = await storiesOf(slash(storiesFile));
   } catch (error) {
-    // Its first line, its paths from the root (Storybook's parser and Node write them in full).
+    // Its first line, its paths from the root (an indexer and Node write them in full).
     const [reason = ""] = (
       error instanceof Error ? error.message : String(error)
     )

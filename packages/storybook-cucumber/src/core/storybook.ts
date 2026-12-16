@@ -8,8 +8,11 @@
 // Main only.
 
 // A file's path and title as Storybook makes them: the preview's file (`previewTags.ts`), a
-// stories file's automatic title (`storiesTitle.ts`), a story's import path (`devWatch.ts`).
+// stories file's automatic title (`storiesTitle.ts`), a story's import path (`devWatch.ts`); the
+// files Storybook's CSF indexer reads (the tests' stand-in for it,
+// `stories/__tests__/csfIndexer.ts`).
 export {
+  STORY_FILE_TEST_REGEXP,
   getInterpretedFile,
   getStoryTitle,
   normalizeStoryPath,
@@ -24,8 +27,9 @@ export {
   storyNameFromExport,
   toId,
 } from "storybook/internal/csf";
-// A CSF module read as Storybook's indexer reads it (`storiesFile.ts`, `indexEntries.ts`,
-// `indexer.ts`), a preview's static fields (`previewTags.ts`).
+// A CSF module read as Storybook's indexer reads it: a feature's own (`indexEntries.ts`,
+// `indexer.ts`; a stories file is read by the project's indexers, `storiesFile.ts`, the tests'
+// stand-in for Storybook's CSF indexer this one); a preview's static fields (`previewTags.ts`).
 export { loadCsf, readConfig } from "storybook/internal/csf-tools";
 // Storybook's built-in tags, public API (`featureStories.ts`, `storiesFile.ts`,
 // `storybookTags.ts`).

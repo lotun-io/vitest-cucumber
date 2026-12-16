@@ -95,36 +95,37 @@ describe("a feature's play of a scenario, or Outline row, at its line", () => {
   });
 });
 
-describe("a story test's play: the story's `abortSignal` aborts with its test's", () => {
-  test.for(["story", "test"] as const)(
-    "the signal Storybook gave and the run's, %s's aborting it, on a copy of Storybook's context",
+describe("the scenario's story: Storybook's own context, never a copy", () => {
+  test.for(["the host's run", "a story test's run"] as const)(
+    "%s: the context the play got, what a step writes on it (`args`) Storybook's",
     async (which) => {
-      const story = new AbortController();
-      const testController = new AbortController();
-      const seen: (AbortSignal | undefined)[] = [];
-      const context = withRun(
-        { abortSignal: story.signal },
-        async () => {
-          seen.push(currentStory()?.abortSignal);
-        },
-        testController.signal,
-      );
-      await createFeature().play(3, context);
-      const [signal] = seen;
-      expect(context.abortSignal).toBe(story.signal);
-      expect(signal?.aborted).toBe(false);
-      (which === "story" ? story : testController).abort();
-      expect(signal?.aborted).toBe(true);
+      const story = { ...storyContext(), args: { label: "A" } };
+      const seen: unknown[] = [];
+      const runAt: RunAt = async () => {
+        const current = currentStory() as typeof story;
+        seen.push(current);
+        current.args = { label: "B" };
+      };
+      const context =
+        which === "the host's run"
+          ? story
+          : withRun(story, runAt, new AbortController().signal);
+      await createFeature(runAt).play(3, context);
+      expect(seen).toEqual([context]);
+      expect(seen[0]).toBe(context);
+      expect(context.args).toEqual({ label: "B" });
     },
   );
 
-  test("without a story test's run (Storybook's preview), the story's own, untouched", async () => {
+  test("its `abortSignal` as it is: a story test's run writes its own (`./vitest/cucumberTests.ts`)", async () => {
     const story = new AbortController();
-    const context = { abortSignal: story.signal };
-    const { runs, runAt } = recorded();
-    await createFeature(runAt).play(3, context);
+    const context = withRun(
+      { abortSignal: story.signal },
+      async () => undefined,
+      new AbortController().signal,
+    );
+    await createFeature().play(3, context);
     expect(context.abortSignal).toBe(story.signal);
-    expect(runs).toEqual([{ line: 3, story: context }]);
   });
 });
 

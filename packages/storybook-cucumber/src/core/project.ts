@@ -2,10 +2,10 @@
 // folder, its presets) and the addon entry's (`./config.ts`: the plugin's options); and, in
 // Storybook's own process (and the Vitest addon's, which loads presets too), its feature files'
 // plans, by its config folder: the plugin's (`createFeaturePlans`) and Storybook's on them
-// (`./stories/storybookPlans.ts`), with Storybook's automatic titles; and the preview's features
-// map (`./preset/featuresModule.ts`), from the plans' links. Main only.
+// (`./stories/storybookPlans.ts`), with Storybook's automatic titles and its indexers (a stories
+// file read as Storybook reads it); and the preview's features map
+// (`./preset/featuresModule.ts`), from the plans' links. Main only.
 import {
-  configurationOf,
   createFeaturePlans,
   type CucumberOptions,
 } from "@lotun/vitest-cucumber/internal/core";
@@ -16,6 +16,7 @@ import { addonOptionsKey, type AddonOptions } from "./config.ts";
 import { createFeaturesMap } from "./preset/featuresModule.ts";
 import { createMadeStories } from "./preset/madeStories.ts";
 import { gherkinSpans } from "./stories/gherkinTokens.ts";
+import { storiesIndexersOf } from "./stories/storiesFile.ts";
 import { autoTitleOfStorybook } from "./stories/storiesTitle.ts";
 import { createStorybookPlans } from "./stories/storybookPlans.ts";
 import type { Options } from "./storybook.ts";
@@ -30,8 +31,8 @@ export type PresetOptions = Pick<Options, "configDir" | "presets"> &
  * Storybook's Vitest addon gives story tests too). The entry writes them from the config folder,
  * as Storybook reads `stories` (`normalizeStoriesEntry`: resolved from the config folder, then
  * relative to its working folder), so `main.ts` has one rule; not with Storybook's function, which
- * adds its stories pattern to a glob without wildcards. Anything else as written (`configurationOf`
- * checks it).
+ * adds its stories pattern to a glob without wildcards. Anything else as written (the plugin's
+ * plans check it: `createFeaturePlans`).
  */
 export const cucumberOptionsOf = (options: PresetOptions): CucumberOptions => {
   const cucumber = options[addonOptionsKey] ?? ({} as CucumberOptions);
@@ -57,14 +58,18 @@ const createProject = (options: PresetOptions) => {
   // The Storybook project's folder, where its config folder is (`storybook dev` runs there; the
   // addon's Vitest, which loads presets too, may run elsewhere: the workspace's root).
   const root = path.dirname(path.resolve(options.configDir));
-  const configuration = configurationOf(cucumberOptionsOf(options));
-  const plans = createFeaturePlans({ root: () => root, configuration });
+  const plans = createFeaturePlans({
+    root: () => root,
+    options: cucumberOptionsOf(options),
+  });
+  const { configuration } = plans;
   /** `storybook dev`: who follows the linked features' changes (the features map: `./preset/devWatch.ts`). */
   let linkedFeaturesChanged: (() => void) | undefined;
   const storybookPlans = createStorybookPlans({
     plans,
     root: () => root,
     autoTitleOf: autoTitleOfStorybook(options),
+    indexers: storiesIndexersOf(options),
     onLinkedFeaturesChanged: () => {
       linkedFeaturesChanged?.();
     },

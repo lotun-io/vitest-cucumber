@@ -1,5 +1,4 @@
 import {
-  configurationOf,
   createFeaturePlans,
   type FileChange,
   isFeatureFile,
@@ -18,6 +17,7 @@ import { slash } from "../../../utils/slash.ts";
 import { indexingError } from "../../preset/indexingError.ts";
 import type { PreviewTags } from "../previewTags.ts";
 import { createStorybookPlans } from "../storybookPlans.ts";
+import { csfIndexers } from "./csfIndexer.ts";
 
 const root = mkdtempSync(path.join(tmpdir(), "storybook-plans-"));
 afterAll(() => {
@@ -69,8 +69,10 @@ const project = ({
   previewTags,
   unlisted = [],
 }: { previewTags?: PreviewTags; unlisted?: string[] } = {}) => {
-  const configuration = configurationOf({ import: ["support"] });
-  const plans = createFeaturePlans({ root: () => root, configuration });
+  const plans = createFeaturePlans({
+    root: () => root,
+    options: { import: ["support"] },
+  });
   const counted = { linkedChanges: 0 };
   const storybook = createStorybookPlans({
     plans,
@@ -83,6 +85,7 @@ const project = ({
           ? "Listed"
           : undefined,
       ),
+    indexers: csfIndexers,
     ...(previewTags && { previewTags }),
     onLinkedFeaturesChanged: () => {
       counted.linkedChanges += 1;
@@ -792,7 +795,7 @@ test("Storybook's automatic title failing to be read: the feature's plan fails, 
   let asked = 0;
   const plans = createFeaturePlans({
     root: () => root,
-    configuration: configurationOf({ import: ["support"] }),
+    options: { import: ["support"] },
   });
   const storybook = createStorybookPlans({
     plans,
@@ -803,6 +806,7 @@ test("Storybook's automatic title failing to be read: the feature's plan fails, 
         ? Promise.reject(new Error("main.ts's stories failed"))
         : Promise.resolve("Plain");
     },
+    indexers: csfIndexers,
   });
   expect(await storybook.storybookPlanOf(id)).toMatchObject({
     error: {
