@@ -1,5 +1,15 @@
 # @lotun/storybook-cucumber
 
+## 1.0.0-beta.16
+
+### Patch Changes
+
+- Updated dependencies [a66523e]
+- Updated dependencies [488a796]
+- Updated dependencies [a66523e]
+- Updated dependencies [a66523e]
+  - @lotun/vitest-cucumber@1.0.0-beta.16
+
 ## 1.0.0-beta.15
 
 ### Patch Changes

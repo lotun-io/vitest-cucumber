@@ -1,5 +1,11 @@
 # @lotun/cucumber-runtime
 
+## 0.1.0-beta.3
+
+### Patch Changes
+
+- 488a796: A parameter type cucumber refuses is named by its name, `parameter type {price} can't be defined`, no longer `defineParameterType can't be defined`.
+
 ## 0.1.0-beta.2
 
 ### Patch Changes
