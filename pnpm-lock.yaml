@@ -317,8 +317,8 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       amaro:
-        specifier: ^1.3.0
-        version: 1.3.0
+        specifier: ^2.0.1
+        version: 2.0.1
       eslint:
         specifier: ^10.17.0
         version: 10.17.0(jiti@2.7.0)(supports-color@11.0.0)
@@ -2687,8 +2687,8 @@ packages:
   ajv@6.15.0:
     resolution: {integrity: sha512-fgFx7Hfoq60ytK2c7DhnF8jIvzYgOMxfugjLOSMHjLIPgenqa7S7oaagATUq99mV6IYvN2tRmC0wnTYX6iPbMw==}
 
-  amaro@1.3.0:
-    resolution: {integrity: sha512-AuQra8VNxiToMaXpQWLEeDZZqo13unyNvKq81VhdtIh0cO9ZE+fElw+rpwrdVwjzomaqB40bin8ycHmoLlhvoQ==}
+  amaro@2.0.1:
+    resolution: {integrity: sha512-S9M5pDRGgw4RZ23Rcbt7Sy7Q6agtoP1sQZ6X//kkupk5GcAN4Ajm3bAvWtwAqKVMxkUo7TepVuRntbPGVXL6YA==}
     engines: {node: '>=22'}
 
   ansi-regex@5.0.1:
@@ -6825,7 +6825,7 @@ snapshots:
       json-schema-traverse: 0.4.1
       uri-js: 4.4.1
 
-  amaro@1.3.0: {}
+  amaro@2.0.1: {}
 
   ansi-regex@5.0.1: {}
 
