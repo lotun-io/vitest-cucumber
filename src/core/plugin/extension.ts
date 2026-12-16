@@ -6,18 +6,18 @@
 // and its frames internal, its name never pre-bundled (one copy of its browser modules and the
 // plugin's). `@lotun/vitest-cucumber/internal/core`'s, for that plugin alone. Main only.
 import type { Plugin } from "vitest/config";
-import type { Feature, FeatureGherkin } from "../../types/feature.ts";
-import type { Configuration } from "../../types/options.ts";
-import type { Plan } from "../feature/plan.ts";
+import type { Feature } from "../../types/feature.ts";
+import type { CheckedPlan } from "../feature/checkedPlan.ts";
 import type { FeaturePlans, FileChange } from "../feature/plans.ts";
 
 /** What the plugin gives its extension, as it's made. */
 export interface PluginCore {
   /** The project's root (Vite's, once resolved). */
   root: () => string;
-  /** The user's options, cucumber's defaults for the rest. */
-  configuration: Configuration;
-  /** What the plugin knows of the feature files (`../feature/plans.ts`): its cache the extension's too. */
+  /**
+   * What the plugin knows of the feature files (`../feature/plans.ts`): its cache the extension's
+   * too, the user's options (`configuration`).
+   */
   plans: FeaturePlans;
 }
 
@@ -28,7 +28,7 @@ export interface FeatureModuleSource {
   /** The feature file, from the root, with `/`. */
   uri: string;
   content: string;
-  plan: Plan & { gherkin: FeatureGherkin };
+  plan: CheckedPlan;
   /** What the plugin's own module gives its feature runtime: the root, its Gherkin, the run's options. */
   feature: Feature;
   /** The support files, absolute, in order. */

@@ -7,7 +7,6 @@
 // Browser-safe (ESLint's browser rule), not Vitest-free: a page with no Vitest (Storybook's
 // preview) uses `/internal/platform` alone (`./platform/internal.ts`).
 export type { Feature } from "../types/feature.ts";
-export { pluginError } from "../utils/errors.ts";
 export { browserHost } from "./browser/host.ts";
 export type { Host } from "./platform/host.ts";
-export { featureRuntime, type ScenarioRunOptions } from "./vitest/feature.ts";
+export { featureRuntime } from "./vitest/feature.ts";

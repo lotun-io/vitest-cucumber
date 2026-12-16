@@ -18,7 +18,6 @@
 // test module itself, and what it reads beyond the file's text: its file events, its tests' tags.
 // One instance runs a project (`./instances.ts`): a plain one steps aside for an extension's there,
 // its hooks doing nothing from `configResolved` on.
-import path from "node:path";
 import {
   mergeConfig,
   type Plugin,
@@ -28,10 +27,9 @@ import type { TestProject } from "vitest/node";
 import type { Configuration, CucumberOptions } from "../../types/options.ts";
 import type {} from "../../types/providedContext.ts";
 import { isPluginError, pluginError } from "../../utils/errors.ts";
-import { slash } from "../../utils/slash.ts";
 import { browserMode } from "../browserMode.ts";
 import { failingSuiteCode } from "../feature/failingModule.ts";
-import { checkedPlan, featureModule } from "../feature/featureModule.ts";
+import { featureModule } from "../feature/featureModule.ts";
 import { addedTagsOf } from "../feature/gherkinTags.ts";
 import { createFeaturePlans, type FileChange } from "../feature/plans.ts";
 import { nodeMode } from "../nodeMode.ts";
@@ -41,7 +39,6 @@ import type { PluginExtension } from "./extension.ts";
 import { handling } from "./fileEvents.ts";
 import { frameFilterOf } from "./frames.ts";
 import { type InstanceMark, markedApi, runsProject } from "./instances.ts";
-import { configurationOf } from "./options.ts";
 import { runStartReporter } from "./runStart.ts";
 import { declareProjectTags, declareTagNames, type TagsOf } from "./tags.ts";
 import { createVitestState } from "./vitestState.ts";
@@ -54,10 +51,16 @@ export interface PluginMode {
   runtime: string;
   /** The plugin's setup file in the mode, first in the project's `setupFiles`. */
   setupFile: string;
-  /** The mode's own config, beyond every mode's. */
-  config?: (configuration: Configuration) => UserConfig;
-  /** What the mode does with the resolved config (its part of it). */
-  configResolved?: (config: { server: { fs: { allow: string[] } } }) => void;
+  /** The mode's own config, beyond every mode's (`extension`'s too, if the plugin has one). */
+  config?: (
+    configuration: Configuration,
+    extension?: PluginExtension,
+  ) => UserConfig;
+  /** What the mode does with the resolved config (its part of it; `extension`'s too). */
+  configResolved?: (
+    config: { server: { fs: { allow: string[] } } },
+    extension?: PluginExtension,
+  ) => void;
 }
 
 /**
@@ -68,7 +71,10 @@ export const createPlugin = (
   options: CucumberOptions,
   extension?: PluginExtension,
 ): Plugin[] => {
-  const configuration = configurationOf(options);
+  let root = process.cwd();
+  /** What the plugin knows of the feature files (`../feature/plans.ts`): a wrong option throws. */
+  const plans = createFeaturePlans({ root: () => root, options });
+  const { configuration } = plans;
   /** The project's mode, read in the `config` hook. */
   let mode = nodeMode;
   const mark: InstanceMark = {
@@ -78,14 +84,7 @@ export const createPlugin = (
   /** Whether this instance runs its project (`./instances.ts`), read in `configResolved`. */
   let runs = true;
   const { backtrace, dryRun, strict, worldParameters } = configuration;
-  let root = process.cwd();
-  /** What the plugin knows of the feature files (`../feature/plans.ts`). */
-  const plans = createFeaturePlans({ root: () => root, configuration });
-  const extended = extension?.setUp({
-    root: () => root,
-    configuration,
-    plans,
-  });
+  const extended = extension?.setUp({ root: () => root, plans });
   /** Every tag a feature file's tests may have: its Gherkin tags, and the extension's. */
   const tagsOf: TagsOf = (file, content) => {
     const tags = plans.tagsOf(file, content);
@@ -134,25 +133,20 @@ export const createPlugin = (
     config: (userConfig) => {
       mode = userConfig.test?.browser?.enabled ? browserMode : nodeMode;
       return mergeConfig(
-        mergeConfig(
-          {
-            test: {
-              includeTaskLocation: true,
-              // The internal frames left out of a test's error, unless `backtrace`
-              // (`./frames.ts`): the extension's too.
-              onStackTrace: frameFilterOf({
-                onStackTrace: userConfig.test?.onStackTrace,
-                backtrace,
-                ownFolders: extension ? [extension.folder] : [],
-              }),
-            },
+        {
+          test: {
+            includeTaskLocation: true,
+            // The internal frames left out of a test's error, unless `backtrace`
+            // (`./frames.ts`): the extension's too.
+            onStackTrace: frameFilterOf({
+              onStackTrace: userConfig.test?.onStackTrace,
+              backtrace,
+              ownFolders: extension ? [extension.folder] : [],
+            }),
           },
-          mode.config?.(configuration) ?? {},
-        ),
-        // The extension's browser modules, loaded by path, never pre-bundled (one copy of each).
-        extension && mode === browserMode
-          ? { optimizeDeps: { exclude: [extension.packageName] } }
-          : {},
+        },
+        // The mode's: in browser mode, the extension's browser modules never pre-bundled.
+        mode.config?.(configuration, extension) ?? {},
       );
     },
     configResolved: (config) => {
@@ -163,12 +157,8 @@ export const createPlugin = (
         return;
       }
       root = config.root;
-      mode.configResolved?.(config);
-      // The extension's folder served to a page too.
-      const folder = extension && slash(extension.folder);
-      if (folder && !config.server.fs.allow.includes(folder)) {
-        config.server.fs.allow.push(folder);
-      }
+      // The mode's: in browser mode, the extension's folder served to a page too.
+      mode.configResolved?.(config, extension);
     },
     configureVitest: async ({ vitest, project, defineCacheKeyGenerator }) => {
       if (!runs) {
@@ -198,7 +188,7 @@ export const createPlugin = (
       if (!runs || !isFeatureFile(file)) {
         return null;
       }
-      const uri = slash(path.relative(root, file));
+      const uri = plans.uriOf(file);
       try {
         const plan = plans.planOf(file, content);
         // Its tags, before anything reads its tests (a list starts no run: `./tags.ts`).
@@ -215,7 +205,7 @@ export const createPlugin = (
           });
         const options = { dryRun, strict, worldParameters };
         if (extended) {
-          const checked = checkedPlan(uri, file, plan);
+          const checked = plans.checkedPlanOf(file, content);
           const { code, map, tags } = await extended.featureModule({
             file,
             uri,
@@ -235,7 +225,7 @@ export const createPlugin = (
           file,
           uri,
           content,
-          plan,
+          plan: plans.checkedPlanOf(file, content),
           options,
           supportFiles,
         });

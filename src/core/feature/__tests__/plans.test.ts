@@ -21,7 +21,7 @@ const file = (name: string, content = "") => {
 const plans = () =>
   createFeaturePlans({
     root: () => root,
-    configuration: { language: "en", import: ["support"] },
+    options: { language: "en", import: ["support"] },
   });
 
 const tagged = "@smoke\nFeature: A\n  @one\n  Scenario: s\n    Given a step\n";

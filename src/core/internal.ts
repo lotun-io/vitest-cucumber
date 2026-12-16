@@ -22,18 +22,12 @@ export {
   placeError,
   pluginError,
   pluginErrors,
-  type ErrorPlace,
   type Position,
 } from "../utils/errors.ts";
-export {
-  browserDependencies,
-  browserExcluded,
-} from "./browser/browserPackages.ts";
-export { devServerLocate, type DevServer } from "./browser/devServerLocate.ts";
-export { checkedPlan } from "./feature/featureModule.ts";
+export { devServerLocate } from "./browser/devServerLocate.ts";
+export { pagePackages } from "./browser/pagePackages.ts";
 export { exampleName } from "./feature/featureTree.ts";
 export { readTagsOf } from "./feature/gherkinTags.ts";
-export type { Plan } from "./feature/plan.ts";
 export {
   createFeaturePlans,
   type FeaturePlans,
@@ -41,16 +35,9 @@ export {
 } from "./feature/plans.ts";
 export { treeCalls } from "./feature/treeCalls.ts";
 export { createPlugin } from "./plugin/createPlugin.ts";
-export type {
-  ExtensionHooks,
-  FeatureModuleSource,
-  PluginCore,
-  PluginExtension,
-} from "./plugin/extension.ts";
-export { configurationOf } from "./plugin/options.ts";
+export type { PluginExtension } from "./plugin/extension.ts";
 export { importSupportCode } from "./support/importSupportCode.ts";
 export { featureFilePattern, isFeatureFile } from "./utils/featureFile.ts";
 export { fileCache } from "./utils/fileCache.ts";
-export { ownRoot } from "./utils/ownModule.ts";
 export { stringify } from "./utils/stringify.ts";
 export { withoutQuery } from "./utils/withoutQuery.ts";

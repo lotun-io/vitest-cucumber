@@ -2,8 +2,11 @@
 // - `tagsOf`: a feature file's Gherkin tags (every feature file of a project: `../plugin/tags.ts`),
 //   read from its document alone (a quarter of what its whole plan costs);
 // - `planOf`: its plan (`./plan.ts`: its test tree, parse errors, Gherkin document and pickles),
-//   its test module's (`../plugin/createPlugin.ts`'s transform);
+//   its test module's (`../plugin/createPlugin.ts`'s transform); `checkedPlanOf`, the plan a test
+//   module can be made of, or its error (`./checkedPlan.ts`);
 // - `supportFiles`: the `import` option's files, every feature module's.
+// Made of the user's options, cucumber's defaults for the rest (`configuration`: a wrong one
+// throws as the plans are made, `../plugin/options.ts`).
 // A feature file's text is its caller's (node mode reads none: Vite reads a module's file, the
 // tags' declaration reads the files it declares). Each is cached by the text it's made from
 // (`../utils/fileCache.ts`: never wrong), the support files' list once per run.
@@ -16,11 +19,13 @@
 //   dropped, and the support files are listed again as a file is added or removed; what it
 //   gives back is what's left for the host to do (`../plugin/watchReruns.ts`).
 import path from "node:path";
-import type { Configuration } from "../../types/options.ts";
+import type { CucumberOptions } from "../../types/options.ts";
 import { slash } from "../../utils/slash.ts";
+import { configurationOf } from "../plugin/options.ts";
 import { supportFilesOf } from "../support/supportFiles.ts";
 import { isFeatureFile } from "../utils/featureFile.ts";
 import { fileCache } from "../utils/fileCache.ts";
+import { checkedPlan } from "./checkedPlan.ts";
 import { tagsOf } from "./featureTags.ts";
 import { planOf, type Plan } from "./plan.ts";
 import { createPlanCache } from "./planCache.ts";
@@ -28,14 +33,16 @@ import { createPlanCache } from "./planCache.ts";
 /** How a file changed, as a watcher names it. */
 export type FileChange = "add" | "change" | "unlink";
 
-/** The feature plans of the project at `root`, with the user's `configuration`. */
+/** The feature plans of the project at `root`, with the user's `options` (a wrong one throws). */
 export const createFeaturePlans = ({
   root,
-  configuration: { language, import: imports },
+  options,
 }: {
   root: () => string;
-  configuration: Pick<Configuration, "language" | "import">;
+  options: CucumberOptions;
 }) => {
+  const configuration = configurationOf(options);
+  const { language, import: imports } = configuration;
   const cache = createPlanCache();
   // What a feature file's text alone decides: kept across runs.
   const tagsByText = cache.keep(fileCache<string[]>());
@@ -49,17 +56,30 @@ export const createFeaturePlans = ({
   /** `file`'s path from the root, with `/`. */
   const uriOf = (file: string) => slash(path.relative(root(), file));
 
+  /** Feature file `file`'s plan, from its text `content`. */
+  const planOfFile = (file: string, content: string) =>
+    plansByText(slash(file), content, () =>
+      planOf(content, uriOf(file), language),
+    );
+
   return {
+    /** The user's options, cucumber's defaults for the rest. */
+    configuration,
+    /** Feature file `file`'s path from the root, with `/` (its `uri`). */
+    uriOf,
     /** Feature file `file`'s Gherkin tags, from its text `content`. */
     tagsOf: (file: string, content: string) =>
       tagsByText(slash(file), content, () =>
         tagsOf(content, uriOf(file), language),
       ),
     /** Feature file `file`'s plan, from its text `content`. */
-    planOf: (file: string, content: string) =>
-      plansByText(slash(file), content, () =>
-        planOf(content, uriOf(file), language),
-      ),
+    planOf: planOfFile,
+    /**
+     * Feature file `file`'s plan, from its text `content`, if a test module can be made of it
+     * (`./checkedPlan.ts`): thrown, the plugin's error, if not.
+     */
+    checkedPlanOf: (file: string, content: string) =>
+      checkedPlan(uriOf(file), file, planOfFile(file, content)),
     /** The support files, absolute, in order. */
     supportFiles,
     /**
