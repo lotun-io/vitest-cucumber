@@ -57,8 +57,8 @@ import { getCurrentStory } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
 
-export const support = defineSupport({
-  world: () => ({
+export const support = defineSupport()
+  .world(() => ({
     get story(): StoryContext {
       const story = getCurrentStory<StoryContext>();
       if (!story) {
@@ -66,8 +66,7 @@ export const support = defineSupport({
       }
       return story;
     },
-  }),
-});
+  }));
 
 declare module "@lotun/vitest-cucumber" {
   interface Register {

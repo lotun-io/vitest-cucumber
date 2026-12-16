@@ -6,32 +6,33 @@ import { api } from "./_meta.ts";
 export default testCase({
   name: "parameter types: a transformer gets the World first; without one, the match itself; several regular expressions; the one a regular expression's group prefers",
   files: {
-    "features/support/api.ts": api(`{
-  world: () => ({ shop: "fruit" }),
-  parameterTypes: {
-    color: {
-      regexp: /red|green/,
-      transformer: (world, name) => \`\${world.shop}:\${name}\`,
+    "features/support/api.ts": api(`
+  .world(() => ({ shop: "fruit" }))
+  .extend({
+    parameterTypes: {
+      color: {
+        regexp: /red|green/,
+        transformer: (world, name) => \`\${world.shop}:\${name}\`,
+      },
+      // No transformer: the match itself.
+      size: { regexp: /small|large/ },
+      // Several regular expressions: any of them matches.
+      fruit: {
+        regexp: [/apples?/, /pears?/],
+        transformer: (_world, name) => name.replace(/s$/, ""),
+      },
+      // Two types of one regular expression: a regular expression step's group is the preferred one's.
+      currency: {
+        regexp: /[A-Z]{3}/,
+        transformer: (_world, code) => ({ currency: code }),
+        preferForRegexpMatch: true,
+      },
+      airport: {
+        regexp: /[A-Z]{3}/,
+        transformer: (_world, code) => ({ airport: code }),
+      },
     },
-    // No transformer: the match itself.
-    size: { regexp: /small|large/ },
-    // Several regular expressions: any of them matches.
-    fruit: {
-      regexp: [/apples?/, /pears?/],
-      transformer: (_world, name) => name.replace(/s$/, ""),
-    },
-    // Two types of one regular expression: a regular expression step's group is the preferred one's.
-    currency: {
-      regexp: /[A-Z]{3}/,
-      transformer: (_world, code) => ({ currency: code }),
-      preferForRegexpMatch: true,
-    },
-    airport: {
-      regexp: /[A-Z]{3}/,
-      transformer: (_world, code) => ({ airport: code }),
-    },
-  },
-}`),
+  })`),
     "features/support/expect.ts": expectModule,
     "features/steps/steps.ts": `
 import { expect } from "../support/expect.ts";

@@ -9,10 +9,9 @@ Feature: The forks config
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      export const { Given, Then } = defineSupport({
-        context: ({ parameters }) => ({ parameters }),
-        world: () => ({ items: [] as string[] }),
-      });
+      export const { Given, Then } = defineSupport()
+        .context(({ parameters }) => ({ parameters }))
+        .world(() => ({ items: [] as string[] }));
       """
     And the file "features/steps/plugin.ts":
       """ts

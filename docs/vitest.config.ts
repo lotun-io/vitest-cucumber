@@ -86,6 +86,9 @@ const snippets: Record<string, readonly Mode[]> = {
   ],
   // Guides › Support code › Steps, "A step's data".
   "guides/support-code/steps/cart": ["node", "browser"],
+  // Guides › Support code › Steps, "Parameter types" and "Extensions": `.extend()`, an extension in
+  // a file of its own, its World imported from the support's file.
+  "guides/support-code/steps/shop": ["node", "browser"],
   // Guides › Support code › Steps, "Timeouts": a tag's `timeout`, the tagged scenario's limit.
   "guides/support-code/steps/slow": ["node", "browser"],
   // Guides › Support code › Annotations, "Your World's annotate".

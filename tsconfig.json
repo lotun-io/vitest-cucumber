@@ -22,5 +22,7 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["src", "e2e", "features", "*.ts"]
+  "include": ["src", "e2e", "features", "*.ts"],
+  // The declarations `e2e/declarations/` writes, and its install (both a local run's).
+  "exclude": ["**/node_modules", "e2e/declarations/dist"]
 }

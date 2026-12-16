@@ -3,7 +3,7 @@ import { expect } from "../../utils/expect/index.ts";
 import { expectModule } from "../expectModule.ts";
 
 export default testCase({
-  name: "without defineSupport's world and context, a scenario's World and the run's context are undefined",
+  name: "without defineSupport().world and .context, a scenario's World and the run's context are undefined",
   files: {
     "features/support/api.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";

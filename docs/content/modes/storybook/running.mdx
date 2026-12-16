@@ -1,3 +1,7 @@
+import { Callout } from "nextra/components";
+import { Link } from "nextra-theme-docs";
+import { storybookUrl } from "../../../components/storybook-url";
+
 # Running
 
 ## In Vitest
@@ -32,6 +36,12 @@ Open a scenario's story: its scenario plays, each Gherkin step a step in the Int
 Each feature is a group of its own in the sidebar, under its stories file. The testing widget at
 the bottom of the sidebar runs the scenarios' story tests ("Run tests"), and again as you save
 (the eye). A static build (`storybook build`) plays them too, with no server.
+
+<Callout>
+  **See it running:** <Link href={storybookUrl}>the Storybook
+  example</Link>, published with these docs: a cart and a card payment on Chakra UI, every scenario a
+  story.
+</Callout>
 
 ## Tags
 

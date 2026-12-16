@@ -37,10 +37,9 @@ const attachments = {
   link: () => undefined,
 };
 
-export const support = defineSupport({
-  context: ({ parameters }) => ({ parameters }),
-  world: ({ parameters }) => new World({ parameters: structuredClone(parameters), ...attachments }),
-});
+export const support = defineSupport()
+  .context(({ parameters }) => ({ parameters }))
+  .world(({ parameters }) => new World({ parameters: structuredClone(parameters), ...attachments }));
 ```
 
 To keep what they attach, make them call Vitest's `annotate` instead, which puts it on the
@@ -76,12 +75,12 @@ scenario's test: [Annotations](/guides/support-code/annotations).
   `setParallelCanAssign` are checked as Cucumber checks them, then set nothing, each with a
   warning in the feature file's output, once per worker (`[@lotun/vitest-cucumber]
   setDefaultTimeout is ignored, set Vitest's testTimeout and hookTimeout instead`). Timeouts stay
-  Vitest's, the World `defineSupport`'s, and Vitest picks the worker of each feature file: code
-  written for Cucumber runs unchanged.
-- **A parameter type both define**: a Cucumber `defineParameterType` whose name `defineSupport`'s
-  `parameterTypes` also has is dropped, with a warning
-  (`defineParameterType "color" is defined by defineSupport too: defineSupport's is used`).
-  Cucumber's steps then get `defineSupport`'s, its transformer given the World first.
+  Vitest's, the World `defineSupport().world`'s, and Vitest picks the worker of each feature
+  file: code written for Cucumber runs unchanged.
+- **A parameter type both define**: a Cucumber `defineParameterType` whose name a
+  `defineSupport().extend` also defines is dropped, with a warning
+  (`defineParameterType "color" is defined by defineSupport().extend too: that one is used`).
+  Cucumber's steps then get the plugin's, its transformer given the World first.
 - **A wrong call** (a pattern that isn't a string or a regular expression, a step without its
   function, an unknown option) fails with Cucumber's check, as the plugin's error at the call. A
   step taking more arguments than its expression gives fails its scenario as it runs, with

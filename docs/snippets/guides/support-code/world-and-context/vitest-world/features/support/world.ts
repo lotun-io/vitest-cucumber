@@ -10,12 +10,10 @@ const currentTest = (): RunnerTestCase => {
   return test;
 };
 
-export const support = defineSupport({
-  world: (context) => ({
-    // … the rest of your World
-    /** Aborted as Vitest cancels the scenario's test. */
-    get signal(): AbortSignal {
-      return currentTest().context.signal;
-    },
-  }),
-});
+export const support = defineSupport().world(() => ({
+  // … the rest of your World
+  /** Aborted as Vitest cancels the scenario's test. */
+  get signal(): AbortSignal {
+    return currentTest().context.signal;
+  },
+}));

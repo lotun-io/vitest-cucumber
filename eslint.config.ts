@@ -93,8 +93,15 @@ const vitestPatterns = [
 
 export default defineConfig(
   // Build output: Storybook's static builds (`storybook/`, `example/`), the docs site's (`docs/`);
-  // the fixtures, spikes and e2e scenarios' projects (`tmp/`).
-  globalIgnores(["**/storybook-static/", "docs/.next/", "docs/out/", "tmp/"]),
+  // the fixtures, spikes and e2e scenarios' projects (`tmp/`); `e2e/declarations/`, a workspace of
+  // its own installing the packed plugin (as `example/`, outside ESLint: `tsc` is its check).
+  globalIgnores([
+    "**/storybook-static/",
+    "docs/.next/",
+    "docs/out/",
+    "e2e/declarations/",
+    "tmp/",
+  ]),
   {
     // The plugin, and the harness that runs it: the e2e scenarios, the compatibility kit; the
     // workspace's packages (`packages/`).
@@ -149,6 +156,28 @@ export default defineConfig(
             "CallExpression[callee.type=/^(ArrowFunctionExpression|FunctionExpression)$/]",
           message:
             "No anonymous function called where it's written: chain a promise, `Promise.resolve(whatItFirstAwaited).then(async () => …)`.",
+        },
+      ],
+    },
+  },
+  {
+    // The public entries' types name cucumber's message types by the plugin's own entry
+    // (`src/types/@cucumber/messages.ts`): a project that emits declarations names them there.
+    // ESLint's own rule, beside typescript-eslint's (one rule's options replace another block's).
+    // Not `src/index.ts`: its `Status` is cucumber's own, re-exported (see there).
+    files: ["src/config.ts", "src/types/**/*.ts"],
+    ignores: ["src/types/@cucumber/**", "src/**/__tests__/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@cucumber/messages",
+              message:
+                "Through `src/types/@cucumber/messages.ts` (the entry `/@cucumber/messages`): a project that emits declarations names cucumber's types by it.",
+            },
+          ],
         },
       ],
     },

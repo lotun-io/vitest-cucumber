@@ -1,0 +1,19 @@
+{
+  // A project that emits declarations (`declaration`, `composite` projects): what it exports
+  // (`src/`) has its inferred types written, each named by the package's own entries. The packed
+  // package's declarations checked too (`skipLibCheck` off). ES modules: a CommonJS file's
+  // declarations name a type the package doesn't export by a path into it, without an error.
+  "compilerOptions": {
+    "strict": true,
+    "target": "es2024",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "outDir": "dist",
+    "rootDir": "src",
+    "skipLibCheck": false,
+    "types": ["node"]
+  },
+  "include": ["src"]
+}

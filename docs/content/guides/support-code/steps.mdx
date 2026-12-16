@@ -110,23 +110,46 @@ Given("a cart(:)", (world, { dataTable, docString }) => {
 
 ## Parameter types
 
-Your own parameter types are `defineSupport`'s `parameterTypes`, by name:
+Your own parameter types are given to `defineSupport()`'s `.extend()`, by name, after `.world()`:
+their transformers get the World's type.
 
 ```ts filename="features/support/world.ts"
-export const support = defineSupport({
-  world: () => ({ currency: "USD" }),
-  parameterTypes: {
-    money: {
-      regexp: /\$\d+(?:\.\d{2})?/,
-      transformer: (world, text) => ({ amount: Number(text.slice(1)), currency: world.currency }),
+import { defineSupport } from "@lotun/vitest-cucumber";
+import { Cart } from "../../src/cart.ts";
+import { paymentExtension } from "./payment/extension.ts";
+
+export class World {
+  cart = new Cart();
+  currency = "USD";
+}
+
+export const support = defineSupport()
+  .world(() => new World())
+  .extend({
+    parameterTypes: {
+      money: {
+        regexp: /\$\d+(?:\.\d{2})?/,
+        transformer: (world, text) => ({
+          amount: Number(text.slice(1)),
+          currency: world.currency,
+        }),
+      },
     },
-  },
-});
+  })
+  // Steps with parameter types of their own: Extensions, below.
+  .extend(paymentExtension);
+
+declare module "@lotun/vitest-cucumber" {
+  interface Register {
+    support: typeof support;
+  }
+}
 ```
 
 ```ts
 Then("the total is {money}", (world, total) => {
   // total: { amount: number; currency: string }
+  expect(world.cart.total).toBe(total.amount);
 });
 ```
 
@@ -134,8 +157,50 @@ Then("the total is {money}", (world, total) => {
   expression has none); it may return a promise. Without one, the argument is the matched text.
 - **`regexp`** can be several (an array); `useForSnippets` and `preferForRegexpMatch` work as in
   Cucumber.
+- **A name defined again**, in a later `.extend()`, is a type error.
 
-A package of steps shares its parameter types as a plain object the project spreads into its own:
+## Extensions
+
+`.extend()` takes `parameterTypes` and `steps`, each optional, as many times as you like: parameter
+types kept with the steps that use them, in a file of their own. `steps` gets the support's
+functions, typed by the World and every parameter type so far, its own included:
+
+```ts filename="features/support/payment/extension.ts"
+import type { ParameterTypes, Support } from "@lotun/vitest-cucumber";
+import type { World } from "../world.ts";
+
+const parameterTypes = {
+  card: {
+    regexp: /(Visa|Mastercard) (\d{4})/,
+    transformer: (_world, brand, last4) => ({ brand, last4 }),
+  },
+} satisfies ParameterTypes<World>;
+
+export const paymentExtension = {
+  parameterTypes,
+  steps: ({
+    When,
+  }: Support<{ world: World; parameterTypes: typeof parameterTypes }>) => {
+    When("I pay with {card}", (world, card) => {
+      world.cart.pay(card);
+    });
+  },
+};
+```
+
+- **Its World is yours**, imported from `world.ts`: a type declared there (a class, an interface,
+  or what a function written apart returns), not one read off `support`'s type, which is made of
+  the extension's own (TypeScript: `'support' implicitly has type 'any'`).
+- **Checked where you extend**: a World without what the extension needs, or parameter types its
+  steps use that aren't defined by then, are a type error on `.extend()`.
+- **Earlier parameter types**: each `.extend()` sees those of the ones before it. An extension in a
+  file of its own lists the ones it uses in its `Support`
+  (`parameterTypes: typeof parameterTypes & typeof money`, with `money` exported from a file of
+  its own); written inline, its `steps` is typed with no `Support`:
+  `.extend({ steps: ({ Given }) => { … } })`.
+- **Your other support files' steps** see every parameter type, through `Register`.
+
+A package of steps is such an object, from a package:
 [A package of steps](/packages/vitest/api#a-package-of-steps).
 
 ## Timeouts

@@ -8,6 +8,8 @@ CLAUDE.md
 
 # `pnpm pack`'s tarball (the examples install it, as CI does)
 *.tgz
+# `e2e/declarations/` installs the tarballs: no lockfile of its own (CI's has their paths).
+e2e/declarations/pnpm-lock.yaml
 
 
 # Vitest's attachments (a failed browser test's screenshots), wherever a project runs

@@ -40,11 +40,15 @@ const attachments = {
 
 // The run's context and each scenario's World, for Cucumber's steps (`this`) and the plugin's
 // (their first argument) alike. No `setWorldConstructor`: `world` makes it.
-export const support = defineSupport({
-  context: ({ parameters }) => ({ parameters }),
-  world: ({ parameters }) =>
-    new ShopWorld({ parameters: structuredClone(parameters), ...attachments }),
-});
+export const support = defineSupport()
+  .context(({ parameters }) => ({ parameters }))
+  .world(
+    ({ parameters }) =>
+      new ShopWorld({
+        parameters: structuredClone(parameters),
+        ...attachments,
+      }),
+  );
 
 // The World's type for the plugin's steps and hooks, imported from `@lotun/vitest-cucumber`.
 declare module "@lotun/vitest-cucumber" {

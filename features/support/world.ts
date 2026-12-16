@@ -29,23 +29,24 @@ export class Point {
 }
 
 export const { Given, When, Then, Before, After, BeforeAll, AfterAll } =
-  defineSupport({
-    world: newWorld,
-    parameterTypes: {
-      point: {
-        regexp: /(\d+),(\d+)/,
-        transformer: (_world, x, y) => new Point(Number(x), Number(y)),
+  defineSupport()
+    .world(newWorld)
+    .extend({
+      parameterTypes: {
+        point: {
+          regexp: /(\d+),(\d+)/,
+          transformer: (_world, x, y) => new Point(Number(x), Number(y)),
+        },
+        color: {
+          regexp: "red|green|blue",
+          useForSnippets: false,
+          preferForRegexpMatch: true,
+          transformer: (_world, value) => (value ?? "").toUpperCase(),
+        },
+        fruit: { regexp: [/apple/, /banana/] },
+        scaled: {
+          regexp: /\d+/,
+          transformer: (world, value) => Number(value) * world.value,
+        },
       },
-      color: {
-        regexp: "red|green|blue",
-        useForSnippets: false,
-        preferForRegexpMatch: true,
-        transformer: (_world, value) => (value ?? "").toUpperCase(),
-      },
-      fruit: { regexp: [/apple/, /banana/] },
-      scaled: {
-        regexp: /\d+/,
-        transformer: (world, value) => Number(value) * world.value,
-      },
-    },
-  });
+    });

@@ -9,9 +9,8 @@ export default testCase({
     "features/steps/steps.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-const { Given, Before, BeforeAll } = defineSupport({
-  world: () => ({ greeting: "" }),
-});
+const { Given, Before, BeforeAll } = defineSupport()
+  .world(() => ({ greeting: "" }));
 
 let ready = false;
 BeforeAll(() => {

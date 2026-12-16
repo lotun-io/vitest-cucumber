@@ -3,7 +3,7 @@ import { expect } from "../../utils/expect/index.ts";
 import { expectModule } from "../expectModule.ts";
 
 export default testCase({
-  name: "a step package: its parameter types spread into the project's, its steps defined by the project's functions, each usable in the other's steps",
+  name: "a step package: one object, its parameter types and its steps, that the project's defineSupport().extend takes, its parameter types usable in the project's steps",
   files: {
     // The package: types of the plugin alone, no function of it (the project gives its own).
     "packages/cart-steps/index.ts": `
@@ -14,7 +14,7 @@ export interface Cart {
   items: { sku: string; price: number }[];
 }
 
-export const cartParameterTypes = {
+const parameterTypes = {
   money: {
     regexp: /\\$\\d+/,
     transformer: (world, text) => ({
@@ -25,43 +25,44 @@ export const cartParameterTypes = {
   sku: { regexp: /[A-Z]{3}-\\d+/ },
 } satisfies ParameterTypes<{ cart: Cart }>;
 
-export const cartSteps = ({
-  Given,
-  Then,
-}: Support<{
-  world: { cart: Cart };
-  parameterTypes: typeof cartParameterTypes;
-}>) => {
-  Given("the item {sku} costing {money}", (world, sku, price) => {
-    world.cart.items.push({ sku, price: price.amount });
-  });
-  Then("the cart's total is {money}", (world, total) => {
-    const sum = world.cart.items.reduce((all, item) => all + item.price, 0);
-    if (sum !== total.amount) {
-      throw new Error(
-        "the cart's total is $" + String(sum) + ", not $" + String(total.amount),
-      );
-    }
-  });
+export const cartSteps = {
+  parameterTypes,
+  steps: ({
+    Given,
+    Then,
+  }: Support<{
+    world: { cart: Cart };
+    parameterTypes: typeof parameterTypes;
+  }>) => {
+    Given("the item {sku} costing {money}", (world, sku, price) => {
+      world.cart.items.push({ sku, price: price.amount });
+    });
+    Then("the cart's total is {money}", (world, total) => {
+      const sum = world.cart.items.reduce((all, item) => all + item.price, 0);
+      if (sum !== total.amount) {
+        throw new Error(
+          "the cart's total is $" + String(sum) + ", not $" + String(total.amount),
+        );
+      }
+    });
+  },
 };
 `,
     "features/support/api.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { type Cart, cartParameterTypes, cartSteps } from "../../packages/cart-steps/index.ts";
+import { type Cart, cartSteps } from "../../packages/cart-steps/index.ts";
 
-const support = defineSupport({
-  world: () => ({ cart: { currency: "USD", items: [] } as Cart, coupon: 0 }),
-  parameterTypes: {
-    ...cartParameterTypes,
-    percent: {
-      regexp: /\\d+%/,
-      transformer: (_world, text) => Number(text.slice(0, -1)),
+export const { Given, Then } = defineSupport()
+  .world(() => ({ cart: { currency: "USD", items: [] } as Cart, coupon: 0 }))
+  .extend(cartSteps)
+  .extend({
+    parameterTypes: {
+      percent: {
+        regexp: /\\d+%/,
+        transformer: (_world, text) => Number(text.slice(0, -1)),
+      },
     },
-  },
-});
-cartSteps(support);
-
-export const { Given, Then } = support;
+  });
 `,
     "features/support/expect.ts": expectModule,
     "features/steps/steps.ts": `

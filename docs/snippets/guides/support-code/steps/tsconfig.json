@@ -3,5 +3,6 @@
   // (`Register`), which in `../../../tsconfig.json`'s program would be every snippet's.
   "extends": "../../../tsconfig.json",
   "include": ["**/*"],
-  "exclude": []
+  // A program of its own: it registers its `support` too.
+  "exclude": ["shop"]
 }

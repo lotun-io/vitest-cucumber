@@ -11,7 +11,7 @@ error or warning saying what to use instead; an unsupported option is ignored.
 | What | What happens | Use instead |
 | --- | --- | --- |
 | Hooks once per whole run (Cucumber's `BeforeAll`/`AfterAll` with `on: "COORDINATOR"`) | The plugin's `BeforeAll`/`AfterAll` run once per worker; Cucumber's with `on: "COORDINATOR"` fails where it's defined: `BeforeAll({ on: "COORDINATOR" }) isn't supported` | Vitest's [`globalSetup`](https://vitest.dev/config/globalsetup) |
-| Cucumber's `setDefaultTimeout`, `setWorldConstructor` and `setParallelCanAssign` | Ignored, each with a warning naming what to use | Vitest's `testTimeout` and `hookTimeout`, `defineSupport`'s `world`; Vitest decides which worker runs which feature file. The plugin's own API has none of them: they reach a run only through [Cucumber compatibility](/guides/support-code/cucumber-compatibility) |
+| Cucumber's `setDefaultTimeout`, `setWorldConstructor` and `setParallelCanAssign` | Ignored, each with a warning naming what to use | Vitest's `testTimeout` and `hookTimeout`, `defineSupport().world`; Vitest decides which worker runs which feature file. The plugin's own API has none of them: they reach a run only through [Cucumber compatibility](/guides/support-code/cucumber-compatibility) |
 | A step's or hook's own limit or name | The plugin's steps and hooks take no `timeout` or `name` option (a hook's errors name its kind and its place) | Vitest's timeouts, a tag with a `timeout` on its scenarios, or a signal of its own for one call: [Timeouts](/guides/support-code/steps#timeouts) |
 | Cucumber's formatters, plugins and publishing | The options are ignored | Vitest's [reporters](https://vitest.dev/guide/reporters) |
 | Cucumber's configuration files and profiles | They aren't read | Your Vitest config: [Options](/packages/vitest/options#cucumbers-options) |
@@ -51,7 +51,7 @@ are checked as Cucumber checks them, then ignored, each with a warning in the fe
 
 | Call | Warning | Instead |
 | --- | --- | --- |
-| `setWorldConstructor` | `setWorldConstructor is ignored, make the World with defineSupport's world function instead` | `defineSupport`'s `world` |
+| `setWorldConstructor` | `setWorldConstructor is ignored, make the World with defineSupport().world instead` | `defineSupport().world` |
 | `setDefaultTimeout` | `setDefaultTimeout is ignored, set Vitest's testTimeout and hookTimeout instead` | Vitest's `testTimeout` and `hookTimeout` |
 | `setParallelCanAssign` | `setParallelCanAssign is ignored, Vitest decides which worker runs each feature file` | Nothing: Vitest schedules the feature files |
 

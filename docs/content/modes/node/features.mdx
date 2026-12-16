@@ -87,15 +87,13 @@ const currentTest = (): RunnerTestCase => {
 };
 
 /** Each scenario's World: its cart, and Vitest's `annotate` for its test. */
-export const support = defineSupport({
-  world: () => ({
-    cart: createCart(),
-    /** An annotation on the scenario's test: Vitest's `annotate`. */
-    get annotate(): TestContext["annotate"] {
-      return currentTest().context.annotate;
-    },
-  }),
-});
+export const support = defineSupport().world(() => ({
+  cart: createCart(),
+  /** An annotation on the scenario's test: Vitest's `annotate`. */
+  get annotate(): TestContext["annotate"] {
+    return currentTest().context.annotate;
+  },
+}));
 
 // The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
 declare module "@lotun/vitest-cucumber" {

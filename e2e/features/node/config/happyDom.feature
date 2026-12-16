@@ -9,9 +9,8 @@ Feature: The happyDom config
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      export const { Before, Given, When, Then } = defineSupport({
-        world: () => ({ items: 0, clicks: 0 }),
-      });
+      export const { Before, Given, When, Then } = defineSupport()
+        .world(() => ({ items: 0, clicks: 0 }));
       """
     And the file "features/steps/cart.ts":
       """ts

@@ -81,9 +81,7 @@ export class CartWorld extends World {
 setWorldConstructor(CartWorld);
 
 // @lotun/vitest-cucumber
-export const support = defineSupport({
-  world: () => ({ cart: new Cart() }),
-});
+export const support = defineSupport().world(() => ({ cart: new Cart() }));
 
 declare module "@lotun/vitest-cucumber" {
   interface Register {

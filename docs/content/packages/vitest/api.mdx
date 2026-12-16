@@ -115,44 +115,48 @@ AfterAll(code: (context: Context) => void | Promise<void>): void
 
 Runs once in each Vitest worker or page, before its first scenario or after its last
 ([BeforeAll and AfterAll](/guides/support-code/hooks#beforeall-and-afterall)). No World: they're no
-scenario's. `context` is what `defineSupport`'s `context` returned. They take no
-options.
+scenario's. `context` is what `defineSupport().context` returned. They take no options.
 
 ### `defineSupport()`
 
 ```ts
-defineSupport(options?: {
-  context?: (options: ContextOptions) => Context | Promise<Context>;
-  world?: (context: Context) => World | Promise<World>;
-  parameterTypes?: { [name: string]: ParameterTypeDefinition };
-}): Support
+defineSupport()
+  .context(make: (options: { parameters: unknown }) => Context | Promise<Context>)
+  .world(make: (context: Context) => World | Promise<World>)
+  .extend(extension: {
+    parameterTypes?: { [name: string]: ParameterType };
+    steps?: (support: Support) => void;
+  })
 ```
 
-What your steps and hooks share, defined at most once per project, in a support file.
+What your steps and hooks share, defined at most once per project, in a support file. Its calls
+are chained, each optional, in this order; `.context()` and `.world()` once each, `.extend()` as
+many times as you like.
 
-- **`context`** makes the run's context, once per run (a worker's, a page's), given the
-  [`worldParameters`](/packages/vitest/options#worldparameters) option's value as `parameters`
-  (`unknown`, or what you type it with: `({ parameters }: ContextOptions<{ baseUrl: string }>)`;
-  nothing checks it against the option). Without it, the context is `undefined`.
-- **`world`** makes each scenario's World, given the run's context. Without it, the World is
+- **`.context()`** makes the run's context, once per run (a worker's, a page's), given the
+  [`worldParameters`](/packages/vitest/options#worldparameters) option's value as `parameters`,
+  `unknown`: cast it or check it there. Without it, the context is `undefined`.
+- **`.world()`** makes each scenario's World, given the run's context. Without it, the World is
   `undefined`.
-- **`parameterTypes`**: your own parameter types by name, each a `ParameterTypeDefinition`:
-  `regexp`, and optionally `transformer` (the World first, then the match's groups),
-  `useForSnippets`, `preferForRegexpMatch`.
-- **It returns** the same functions as the package's (`Given`, `When`, `Then` and the hooks), typed
-  by what you defined.
+- **`.extend()`**: parameter types by name, each a `regexp` and optionally a `transformer` (the
+  World first, then the match's groups), `useForSnippets`, `preferForRegexpMatch`; and `steps`,
+  called with the support's functions, typed by the World and every parameter type so far. A
+  package of steps is such an object: [A package of steps](#a-package-of-steps).
+- **Each call returns** the same functions as the package's (`Given`, `When`, `Then` and the
+  hooks), typed by the chain so far, with the calls that can come next.
 
 To type the package's own `Given`, `When`, … everywhere, register what it returned:
 
 ```ts filename="features/support/world.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-export const support = defineSupport({
-  world: () => ({ items: [] as string[] }),
-  parameterTypes: {
-    money: { regexp: /\$\d+/, transformer: (world, text) => Number(text.slice(1)) },
-  },
-});
+export const support = defineSupport()
+  .world(() => ({ items: [] as string[] }))
+  .extend({
+    parameterTypes: {
+      money: { regexp: /\$\d+/, transformer: (world, text) => Number(text.slice(1)) },
+    },
+  });
 
 declare module "@lotun/vitest-cucumber" {
   interface Register {
@@ -203,56 +207,68 @@ A step result's statuses, as an `After` hook's `result.status` has them: `Status
 | Type | |
 | --- | --- |
 | `Register` | The interface a project extends with its `support` (above) |
-| `Support<{ world; parameterTypes?; context? }>` | The functions `defineSupport` returns, for a World, parameter types and a context: what a package of steps asks for |
+| `Support<{ world?; parameterTypes?; context? }>` | The support's functions, for what a package's `steps` needs: a World, parameter types, a context (each left out: any World, the built-in parameter types alone, any context) |
 | `ParameterTypes<World>` | A package's parameter types, for the World their transformers need |
-| `SupportTypes` | What `Support` takes |
-| `SupportOptions` | `defineSupport`'s options |
-| `ContextOptions<WorldParameters>` | What `defineSupport`'s `context` gets: `{ parameters }` |
-| `ParameterTypeDefinition<World, T>` | One parameter type |
-| `StepPattern` | `string \| RegExp` |
 | `StepData` | A step's `{ dataTable, docString }` |
 | `DocString` | A step's doc string: `{ content, mediaType }` |
 | `Outcome` | What a step or hook returns: nothing, `"pending"` or `"skipped"` |
 | `BeforeParameter`, `AfterParameter` | What a `Before` or `After` hook gets after the World |
 | `BeforeStepParameter`, `AfterStepParameter` | What a `BeforeStep` or `AfterStep` hook gets after the World |
 
+The types `defineSupport()`'s chain and its functions are inferred as are exported too, so that a
+project that emits declarations (`declaration`, `composite`) can export its `support`, or `Given`
+and the others taken from it: TypeScript names them in the declarations it writes. Nobody writes
+them by hand: `SupportBeforeContext`, `SupportBeforeWorld`, `ExtendableSupport`,
+`ParameterArguments`, `DefineStep`, `DefineHook`, `DefineRunHook`. Cucumber's message types the
+hooks' parameters hold (a `pickle`, a `result`, and every type under them) are named the same way,
+by the entry `@lotun/vitest-cucumber/@cucumber/messages`: the project needs no `@cucumber/messages`
+of its own.
+
 ### A package of steps
 
-A package that shares steps imports types alone. Its parameter types are a plain object, its steps
-a function that takes the project's own functions:
+A package that shares steps imports types alone. It exports what `.extend()` takes, a plain object:
+its parameter types and its steps.
 
 ```ts filename="cart-steps/index.ts"
 import type { ParameterTypes, Support } from "@lotun/vitest-cucumber";
 
-export const cartParameterTypes = {
+const parameterTypes = {
   money: {
     regexp: /\$\d+/,
     transformer: (world, text) => ({ amount: Number(text.slice(1)), currency: world.currency }),
   },
 } satisfies ParameterTypes<{ currency: string }>;
 
-export const cartSteps = ({
-  Then,
-}: Support<{
-  world: { currency: string; total: number };
-  parameterTypes: typeof cartParameterTypes;
-}>) => {
-  Then("the total is {money}", (world, total) => {
-    if (world.total !== total.amount) throw new Error(`the total is ${world.total}`);
-  });
+export const cartSteps = {
+  parameterTypes,
+  steps: ({
+    Then,
+  }: Support<{
+    world: { currency: string; total: number };
+    parameterTypes: typeof parameterTypes;
+  }>) => {
+    Then("the total is {money}", (world, total) => {
+      if (world.total !== total.amount) throw new Error(`the total is ${world.total}`);
+    });
+  },
 };
 ```
 
-The project spreads the parameter types into its own and calls the function with what
-`defineSupport` returned:
+The project extends its support with it:
 
 ```ts filename="features/support/world.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { cartParameterTypes, cartSteps } from "cart-steps";
+import { cartSteps } from "cart-steps";
 
-export const support = defineSupport({
-  world: () => ({ currency: "USD", total: 0 }),
-  parameterTypes: { ...cartParameterTypes },
-});
-cartSteps(support);
+export const support = defineSupport()
+  .world(() => ({ currency: "USD", total: 0 })) // what the package needs, and more
+  .extend(cartSteps);
 ```
+
+- **`Support<{ … }>`** names what the steps need: the project's World has at least `world`, its
+  context at least `context`, and `parameterTypes` are the package's. Each left out needs nothing:
+  `Support` alone takes any project.
+- **Checked on `.extend()`**: a World or a context without what the package needs is a type error
+  there, as is a package whose steps use parameter types that aren't defined by then.
+- A project's own extension, in a file of its own, is written the same way, its World imported from
+  the support's file: [Extensions](/guides/support-code/steps#extensions).

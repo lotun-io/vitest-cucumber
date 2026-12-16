@@ -139,13 +139,11 @@ const currentStory = (): StoryContext => {
 };
 
 /** Each scenario's World: its `story` is the running story's context. */
-export const support = defineSupport({
-  world: () => ({
-    get story(): StoryContext {
-      return currentStory();
-    },
-  }),
-});
+export const support = defineSupport().world(() => ({
+  get story(): StoryContext {
+    return currentStory();
+  },
+}));
 
 // The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
 declare module "@lotun/vitest-cucumber" {

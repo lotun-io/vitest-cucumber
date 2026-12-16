@@ -3,12 +3,12 @@ import { expect } from "../../utils/expect/index.ts";
 import { expectModule } from "../expectModule.ts";
 
 export default testCase({
-  name: "the root's steps and hooks share the World defineSupport's function makes (its type registered once)",
+  name: "the root's steps and hooks share the World defineSupport().world makes (its type registered once)",
   files: {
     "features/support/world.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-export const support = defineSupport({ world: () => ({ items: [] as string[] }) });
+export const support = defineSupport().world(() => ({ items: [] as string[] }));
 
 declare module "@lotun/vitest-cucumber" {
   interface Register {

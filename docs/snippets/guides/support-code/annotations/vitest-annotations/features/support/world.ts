@@ -11,15 +11,13 @@ const currentTest = (): RunnerTestCase => {
   return test;
 };
 
-export const support = defineSupport({
-  world: () => ({
-    cart: new Cart(),
-    /** An annotation on the scenario's test: Vitest's `annotate`. */
-    get annotate(): TestContext["annotate"] {
-      return currentTest().context.annotate;
-    },
-  }),
-});
+export const support = defineSupport().world(() => ({
+  cart: new Cart(),
+  /** An annotation on the scenario's test: Vitest's `annotate`. */
+  get annotate(): TestContext["annotate"] {
+    return currentTest().context.annotate;
+  },
+}));
 
 declare module "@lotun/vitest-cucumber" {
   interface Register {

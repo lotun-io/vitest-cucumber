@@ -11,12 +11,10 @@ const currentStory = (): StoryContext => {
   return story;
 };
 
-export const support = defineSupport({
-  world: () => ({
-    // … the rest of your World
-    /** Aborted as Vitest cancels the scenario's test, or as Storybook tears its story down. */
-    get signal(): AbortSignal {
-      return currentStory().abortSignal;
-    },
-  }),
-});
+export const support = defineSupport().world(() => ({
+  // … the rest of your World
+  /** Aborted as Vitest cancels the scenario's test, or as Storybook tears its story down. */
+  get signal(): AbortSignal {
+    return currentStory().abortSignal;
+  },
+}));

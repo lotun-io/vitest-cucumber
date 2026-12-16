@@ -46,10 +46,9 @@ Feature: The compatibleNotIsolated config
       
       const attachments = { attach: () => undefined, log: () => undefined, link: () => undefined };
       
-      defineSupport({
-        context: ({ parameters }) => ({ parameters }),
-        world: ({ parameters }) => new World({ parameters: structuredClone(parameters), ...attachments }),
-      });
+      defineSupport()
+        .context(({ parameters }) => ({ parameters }))
+        .world(({ parameters }) => new World({ parameters: structuredClone(parameters), ...attachments }));
       """
     And the file "features/steps/world.ts":
       """ts

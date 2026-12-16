@@ -11,16 +11,16 @@ const currentTest = (): RunnerTestCase => {
   return test;
 };
 
-export const support = defineSupport({
+export const support = defineSupport()
   // The run's context: one browser for the worker's scenarios, and the shop's address
   // (`app/serve.ts`).
-  context: async () => ({
+  .context(async () => ({
     browser: await chromium.launch({ headless: true }),
     appUrl: inject("appUrl"),
-  }),
+  }))
   // Each scenario's World: a browser context and page of its own, in that browser, and Vitest's
   // `annotate` for its test.
-  world: async ({ browser, appUrl }) => {
+  .world(async ({ browser, appUrl }) => {
     const context = await browser.newContext({ baseURL: appUrl });
     return {
       context,
@@ -30,8 +30,7 @@ export const support = defineSupport({
         return currentTest().context.annotate;
       },
     };
-  },
-});
+  });
 
 // The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
 declare module "@lotun/vitest-cucumber" {
