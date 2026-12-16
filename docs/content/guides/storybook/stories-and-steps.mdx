@@ -1,3 +1,7 @@
+import { Callout } from "nextra/components";
+import { Link } from "nextra-theme-docs";
+import { storybookUrl } from "../../../components/storybook-url";
+
 # Stories and steps
 
 How a feature file becomes stories. A first feature, step by step:
@@ -20,6 +24,12 @@ Feature: Pricing
     Given the "WithItems" story
     Then the subtotal is $79.97
 ```
+
+<Callout>
+  **See it running:** <Link href={storybookUrl}>the Storybook
+  example</Link>, published with these docs: a cart and a card payment on Chakra UI, every scenario a
+  story.
+</Callout>
 
 ## Storybook steps
 

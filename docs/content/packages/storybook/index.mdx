@@ -1,4 +1,6 @@
 import { Callout } from "nextra/components";
+import { Link } from "nextra-theme-docs";
+import { storybookUrl } from "../../../components/storybook-url";
 
 # @lotun/storybook-cucumber
 
@@ -17,6 +19,12 @@ in static builds, and as a story test in Vitest. To set it up: [Storybook mode](
 Your steps and hooks are written with the plugin's functions (`Given`, `defineSupport`, … from
 `@lotun/vitest-cucumber`), as in every mode. Every function of the addon's:
 [API](/packages/storybook/api).
+
+<Callout>
+  **See it running:** <Link href={storybookUrl}>the Storybook
+  example</Link>, published with these docs: a cart and a card payment on Chakra UI, every scenario a
+  story.
+</Callout>
 
 ## Requirements
 
