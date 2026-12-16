@@ -3,8 +3,8 @@
 // code's steps use them as any built-in type, and its own `defineParameterType` can't take their
 // names. Each one is `@cucumber/core`'s `NewParameterType` without a `sourceReference` (it has no
 // place in the support code; core's defaults: `useForSnippets` `true`, `preferForRegexpMatch`
-// `false`). Another name for a built-in type is its options (`builtInParameterType`), renamed:
-// Storybook's hosts' placeholders are `{string}`'s. A host's own mistake (a name cucumber refuses,
+// `false`). Another name for a built-in type is its options (`builtInParameterType`), renamed
+// (the Storybook addon's scan of the support code: its placeholders, `{string}`'s). A host's own mistake (a name cucumber refuses,
 // a built-in type cucumber hasn't) is a bug: a `RuntimeError`. Anywhere.
 import {
   ParameterType,

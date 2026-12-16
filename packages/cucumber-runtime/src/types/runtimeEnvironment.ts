@@ -67,8 +67,8 @@ export interface RuntimeEnvironment {
    */
   timers?: Timers;
   /**
-   * The host's own parameter types, as built-in as cucumber's (`../runner/parameterTypes.ts`;
-   * Storybook's hosts: `{storybook:story}`, an alias of `{string}`). Default: none.
+   * The host's own parameter types, as built-in as cucumber's (`../runner/parameterTypes.ts`: an
+   * alias of `{string}` under another name, say). Default: none.
    */
   parameterTypes?: readonly HostParameterType[];
   /**
