@@ -6,7 +6,7 @@ scenario's test. The convention: [Support code](/#support-code).
 ## `defineSupport()`
 
 What your steps and hooks share, at most once per project, in a support file: the run's context,
-the World, and your parameter types and steps. Its calls are chained, in that order:
+the World and your parameter types. It's given a function, called at once with its builder, `sb`:
 
 ```ts filename="features/support/world.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
@@ -14,9 +14,15 @@ import { createCart } from "../../src/cart.ts";
 
 type WorldParameters = { baseUrl: string };
 
-export const support = defineSupport()
-  .context(({ parameters }) => ({ parameters: parameters as WorldParameters }))
-  .world((context) => ({ cart: createCart(), baseUrl: context.parameters.baseUrl }));
+export const support = defineSupport((sb) =>
+  sb({
+    context: ({ parameters }) => ({ parameters: parameters as WorldParameters }),
+    world: (context) => ({
+      cart: createCart(),
+      baseUrl: context.parameters.baseUrl,
+    }),
+  }),
+);
 
 // Types the package's own `Given`, `When`, … everywhere, by what `defineSupport()` was given.
 declare module "@lotun/vitest-cucumber" {
@@ -26,79 +32,41 @@ declare module "@lotun/vitest-cucumber" {
 }
 ```
 
-- **`.context()`** makes the run's context, once per run (a Vitest worker, a page), given
-  `{ parameters }`: the [`worldParameters`](#world-parameters) option's value, `unknown` to
-  TypeScript. Cast it, as above, or check it there (a schema's `parse`): the context's type is what
-  the function returns. Without it, the context is `undefined`. A `.context()` that throws fails
-  its feature files as a failing `BeforeAll` does.
-- **`.world()`** makes each scenario's World, given the run's context; a promise it returns is
-  awaited. Without it, the World is `undefined`. A `.world()` that throws fails its scenario.
-- **`.extend()`** adds parameter types and steps, as many times as you like:
-  [Parameter types](/guides/support-code/steps#parameter-types),
-  [Extensions](/guides/support-code/steps#extensions).
-- **In that order**, each optional, `.context()` and `.world()` once each: TypeScript offers only
-  the calls that can come next. A second `.context()` or `.world()` also fails as the support code
-  loads (`[@lotun/vitest-cucumber] defineSupport().world is called twice, keep one`).
+- **`sb({ context, world })`** comes first or not at all, once, each maker optional:
+  - **`context`** makes the run's context, once per run (a Vitest worker, a page), given
+    `{ parameters }`: the [`worldParameters`](#world-parameters) option's value, `unknown` to
+    TypeScript. Cast it, as above, or check it there (a schema's `parse`): the context's type is
+    what the function returns. Without it, the context is `undefined`. A `context` that throws
+    fails its feature files as a failing `BeforeAll` does.
+  - **`world`** makes each scenario's World, given the run's context (typed by what `context`
+    returns); a promise it returns is awaited. Without it, the World is `undefined`. A `world` that
+    throws fails its scenario.
+- **`.parameterType()`** adds a parameter type and **`.extend()`** an extension, as many times as
+  you like: [Parameter types](/guides/support-code/steps#parameter-types),
+  [Extensions](/guides/support-code/extensions).
+- **In that order**: TypeScript offers only the calls that can come next. A second `sb()` also
+  fails as the support code loads
+  (`[@lotun/vitest-cucumber] defineSupport's builder is given its makers twice, keep one call`).
 - **It returns** the same functions the package exports (`Given`, `When`, `Then` and the hooks),
-  typed by the chain. With the `Register` declaration above, the package's own are typed the same,
-  so any file can import them from `@lotun/vitest-cucumber`; or import them from your own module:
-  [Typing your steps](#typing-your-steps).
+  typed by the builder. With the `Register` declaration above, the package's own are typed the
+  same: [Typing your steps](#typing-your-steps).
 - **Once per project**: a second call fails with
   `[@lotun/vitest-cucumber] defineSupport is called twice, keep one`, naming both calls.
 
 ## Typing your steps
 
-Your steps get the World's type, and their arguments the expression's, in one of two ways.
+Your steps get the World's type, and their arguments the expression's, in one of two ways:
 
-### By `Register`
-
-The `declare module` block [above](#definesupport) types the package's own `Given`, `When`, …, so
-every file imports them from `@lotun/vitest-cucumber`.
-
-### From your own module
-
-`defineSupport()` returns the same functions, typed by its chain: export them from your
-support file and import them from there, with no `declare module`. An
-[`imports`](https://nodejs.org/api/packages.html#subpath-imports) entry in your `package.json`
-gives that module one name every file imports it by:
-
-```json filename="package.json"
-{
-  "imports": {
-    "#cucumber": "./features/support/world.ts"
-  }
-}
-```
-
-```ts filename="features/support/world.ts"
-import { defineSupport } from "@lotun/vitest-cucumber";
-import { createCart } from "../../src/cart.ts";
-
-export const { Given, When, Then, Before, After } = defineSupport().world(
-  () => ({ cart: createCart() }),
-);
-```
-
-```ts filename="features/support/steps/cart.ts"
-import { When } from "#cucumber";
-
-// world: { cart: Cart }, quantity: number and product: string are typed
-When("I add {int} {string}", (world, quantity, product) => {
-  world.cart.add(product, quantity);
-});
-```
-
-- **`#cucumber` works in every mode**: Vite and TypeScript resolve `imports` (TypeScript with its
-  `moduleResolution` `bundler`, `node16` or `nodenext`), in node mode, browser mode and Storybook.
-- **A tsconfig `paths` alias works too**, once Vite reads it: `resolve: { tsconfigPaths: true }` in
-  your Vitest config. Without it, the import fails.
-- **In a Storybook project, keep their names** (`Given`, not `Given as G`): the addon finds the
-  Storybook steps by their call, `Given(`. Its chain ends with `.extend(storybookExtension)`, the
-  Storybook steps' placeholders ([Stories and steps](/guides/storybook/stories-and-steps)).
+- **By `Register`**: the `declare module` block [above](#definesupport) types the package's own
+  `Given`, `When`, …, so your step files import them from `@lotun/vitest-cucumber`, and see every
+  parameter type the support has.
+- **As extensions**, without `Register`: each step file an extension the support adds with
+  `.extend()`, typed by the World it names and the parameter types it has:
+  [Extensions](/guides/support-code/extensions).
 
 ## World parameters
 
-The plugin's `worldParameters` option is what `.context()` gets as `parameters`:
+The plugin's `worldParameters` option is what the `context` maker gets as `parameters`:
 
 ```ts filename="vitest.config.ts"
 cucumber({
@@ -111,7 +79,7 @@ They go through JSON: a value JSON can't hold stops Vitest or Storybook as it st
 cycle), and one it changes arrives changed (a `Date` as a string, a `Map` as `{}`).
 
 The run's context is one object for every scenario of the run, so a `BeforeAll` that changes it
-changes it for each `.world()` after. Give each World its own copy of what its steps change
+changes it for each World made after. Give each World its own copy of what its steps change
 (`structuredClone(context.parameters)`).
 
 ## Vitest's test context
@@ -130,13 +98,17 @@ interface World {
   readonly signal: AbortSignal;
 }
 
-export const support = defineSupport().world((): World => {
-  // A World is made in its scenario's test: there always is one.
-  const test = TestRunner.getCurrentTest()!;
-  return {
-    signal: test.context.signal,
-  };
-});
+export const support = defineSupport((sb) =>
+  sb({
+    world: (): World => {
+      // A World is made in its scenario's test: there always is one.
+      const test = TestRunner.getCurrentTest()!;
+      return {
+        signal: test.context.signal,
+      };
+    },
+  }),
+);
 ```
 
 A World is made in its scenario's test, so there always is one (`getCurrentTest()` is `undefined`
@@ -157,38 +129,5 @@ When("the report is ready", async (world) => {
 });
 ```
 
-It's the scenario's signal, not the step's.
-
-### In a Storybook project
-
-The same support code also runs in Storybook's own preview (`storybook dev`, a static build), where
-there's no Vitest: a support file that imports `vitest` fails to load there, and every scenario
-fails before its first step. Give the World the story's own abort signal instead,
-`getCurrentStory()`'s `abortSignal`, which story tests and the preview both have:
-
-```ts filename="features/support/world.ts"
-import { getCurrentStory, storybookExtension } from "@lotun/storybook-cucumber";
-import { defineSupport } from "@lotun/vitest-cucumber";
-import type { StoryContext } from "@storybook/react-vite";
-
-interface World {
-  // … the rest of your World
-  /** Aborted as Vitest cancels the scenario's test, or as Storybook tears its story down. */
-  readonly signal: AbortSignal;
-}
-
-export const support = defineSupport()
-  .world((): World => {
-    // A World is made in its story's play: there always is one.
-    const story = getCurrentStory<StoryContext>()!;
-    return {
-      signal: story.abortSignal,
-    };
-  })
-  .extend(storybookExtension); // the Storybook steps' placeholders
-```
-
-- Your steps and hooks stay the same in every mode: `world.signal`.
-- In story tests, the story's signal aborts as Vitest cancels the scenario's test (its timeout,
-  Ctrl+C, `--bail`); in Storybook's preview, as Storybook tears the story down (another story
-  chosen, a remount, a hot update while it plays).
+It's the scenario's signal, not the step's. In a Storybook project, the World takes the story's
+signal instead: [The abort signal](/guides/storybook/stories-and-steps#the-abort-signal).

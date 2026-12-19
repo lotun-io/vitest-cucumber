@@ -42,8 +42,8 @@ placeholders by the addon's `storybookExtension`, which types each one a `string
 import { storybookExtension } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-// After your `.context()` and `.world()`, if any
-export const support = defineSupport().extend(storybookExtension);
+// After your `sb({ context, world })`, if any
+export const support = defineSupport((sb) => sb.extend(storybookExtension));
 ```
 
 ```ts filename="features/support/steps/stories.ts"
@@ -83,27 +83,115 @@ Given("the {string} story", () => {});
   meta's, the scenario as its `play`: the story's own `play` and the meta's are left out.
 - **It's listed under the stories file's title, then the feature**: `Shop/Cart/Feature: Pricing`,
   then the scenario's name. Give each scenario of a feature its own name (an Outline's rows a
-  `<placeholder>` in its name).
+  `<placeholder>` in its name). The title is the one Storybook lists the stories file under, the
+  `titlePrefix` of its `stories` entry included; one on the feature files' own entry is ignored.
 - **Its tags** are the story's and the scenario's Gherkin tags:
   [Storybook tags](/guides/storybook/tags). Scenarios stay out of autodocs pages.
 - **It's always a story**, never the meta alone: for the meta's defaults, name a story that adds
   nothing (`export const Basic = meta.story();` with CSF factories, `export const Basic: Story =
   {};` in CSF 3). Storybook lists, documents and tests no stories file without a story either.
 
-With a `titlePrefix` on your stories files' entry, give the feature files' entry the same one, so
-each feature is listed under its stories file:
+## Storybook's story context
 
-```ts filename=".storybook/main.ts"
-stories: [
-  { directory: "../src", files: "**/*.stories.@(ts|tsx)", titlePrefix: "App" },
-  { directory: "../features", files: "**/*.feature", titlePrefix: "App" },
-],
+Each scenario runs as its story's `play`, and `getCurrentStory()` gives your steps and hooks
+Storybook's own context of that story: its `canvas`, `userEvent`, `args`, `mount`, `abortSignal`, …
+Give your World what your steps use of it:
+
+```ts filename="features/support/world.ts"
+import { getCurrentStory, storybookExtension } from "@lotun/storybook-cucumber";
+import { defineSupport } from "@lotun/vitest-cucumber";
+import type { StoryContext } from "@storybook/react-vite";
+
+/** Each scenario's World: its story. */
+interface World {
+  /** The running story's context: its `canvas`, `userEvent`, `args`, … */
+  story: StoryContext;
+}
+
+export const support = defineSupport((sb) =>
+  sb({
+    world: (): World => {
+      // A World is made in its story's play: there always is one.
+      const story = getCurrentStory<StoryContext>()!;
+      return {
+        story,
+      };
+    },
+  })
+    // The Storybook steps' placeholders.
+    .extend(storybookExtension),
+);
+
+// The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
+declare module "@lotun/vitest-cucumber" {
+  interface Register {
+    support: typeof support;
+  }
+}
 ```
+
+```ts filename="features/support/steps/pay.ts"
+import { When } from "@lotun/vitest-cucumber";
+
+When("I pay", async (world) => {
+  const { canvas, userEvent } = world.story;
+  await userEvent.click(canvas.getByRole("button", { name: "Pay" }));
+});
+```
+
+- **A World is made in its story's play**, so there always is one (`getCurrentStory()` is
+  `undefined` only outside a scenario's steps and hooks).
+- **It's Storybook's own context**, not a copy: `args` set on it before `mount` are the ones
+  Storybook renders ([With args of the scenario's own](#with-args-of-the-scenarios-own)).
+- **Import `expect`, `fn` and `userEvent` from `storybook/test`**, not from Vitest: the same steps
+  run in Storybook's UI, where there is no Vitest.
+- **A shop's steps** on Chakra UI's components:
+  [Writing features](/modes/storybook/features#steps-for-stories).
+
+### The abort signal
+
+Vitest gives a scenario's test an abort signal
+([The abort signal](/guides/support-code/world-and-context#the-abort-signal)), but Storybook's own
+preview (`storybook dev`, a static build) has no Vitest: a support file that imports `vitest` fails
+to load there, and every scenario fails before its first step. Give the World the story's own abort
+signal instead, `getCurrentStory()`'s `abortSignal`, which story tests and the preview both have:
+
+```ts filename="features/support/world.ts"
+import { getCurrentStory, storybookExtension } from "@lotun/storybook-cucumber";
+import { defineSupport } from "@lotun/vitest-cucumber";
+import type { StoryContext } from "@storybook/react-vite";
+
+interface World {
+  // … the rest of your World
+  /** Aborted as Vitest cancels the scenario's test, or as Storybook tears its story down. */
+  readonly signal: AbortSignal;
+}
+
+export const support = defineSupport((sb) =>
+  sb({
+    world: (): World => {
+      // A World is made in its story's play: there always is one.
+      const story = getCurrentStory<StoryContext>()!;
+      return {
+        signal: story.abortSignal,
+      };
+    },
+  })
+    // The Storybook steps' placeholders.
+    .extend(storybookExtension),
+);
+```
+
+- Your steps and hooks stay the same in every mode: `world.signal`.
+- In story tests, the story's signal aborts as Vitest cancels the scenario's test (its timeout,
+  Ctrl+C, `--bail`); in Storybook's preview, as Storybook tears the story down (another story
+  chosen, a remount, a hot update while it plays).
 
 ## Mounting
 
 A scenario's story is rendered before its steps, as Storybook renders a story before its `play`. On
-an unmounted story, a step of yours mounts it, after any setup:
+an unmounted story, a step of yours mounts it, after any setup, by the story's `mount`
+([Storybook's story context](#storybooks-story-context)):
 
 ```gherkin
 Scenario: An error from the API
@@ -152,15 +240,16 @@ When("I mount the story with the args:", async (world, { docString }) => {
 });
 ```
 
-## Steps for stories
-
-Steps reach the running story's context through your World, which holds `getCurrentStory()`
-([Writing features](/modes/storybook/features#steps-for-stories) has the code). Import `expect`,
-`fn` and `userEvent` from `storybook/test`, not from Vitest: the same steps run in Storybook's UI,
-where there is no Vitest.
-
 ## Stories files a feature can use
 
 Any stories file Storybook's indexers read, read as they read it: CSF 3 or CSF factories in
 JavaScript or TypeScript, and Svelte CSF (`.stories.svelte`) in the Svelte frameworks. Vue and MDX
 stories files aren't: [Limitations](/guides/limitations#storybook).
+
+It must be one of Storybook's stories, a pattern in `stories` matching it, as your features test
+your stories: listed, tested and on its docs page with its features. One that isn't fails the
+feature: [Troubleshooting](/guides/troubleshooting#a-stories-file-isnt-one-of-storybooks-stories).
+To keep a stories file whose stories only serve your features out of the story tests, leave it out
+with Vitest's `exclude` in the story tests' project (`exclude: ["src/fixtures/**"]`); not with a
+`!test` tag, which a scenario's story takes from its story and the meta, leaving the scenario out
+too.

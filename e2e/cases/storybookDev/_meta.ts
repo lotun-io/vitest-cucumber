@@ -41,7 +41,7 @@ import { storybookExtension } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 export const { Given, When, Then, Before, BeforeAll, AfterAll } =
-  defineSupport().extend(storybookExtension);
+  defineSupport((sb) => sb.extend(storybookExtension));
 `;
 
 /** The module the preview config of `hooksProject` imports: its stories' `layout`. */

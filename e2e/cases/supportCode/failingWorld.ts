@@ -8,10 +8,13 @@ export default testCase({
     "features/support/api.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-export const { Given, Before, After, BeforeAll } = defineSupport()
-  .world((): { cart: string[] } => {
-    throw new Error("no World");
-  });
+export const { Given, Before, After, BeforeAll } = defineSupport((sb) =>
+  sb({
+    world: (): { cart: string[] } => {
+      throw new Error("no World");
+    },
+  }),
+);
 `,
     "features/support/log.ts": logModule,
     "features/steps/steps.ts": `

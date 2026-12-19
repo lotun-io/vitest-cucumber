@@ -4,20 +4,20 @@ import { linksError, project } from "./_meta.ts";
 
 /** The error features/noMeta.feature fails with. */
 const error = `${linksError}
-  - src/NoMeta.stories.ts can't be read as a stories file (CSF: missing default export src/NoMeta.stories.ts (line 1, col 0))
+  - lib/NoMeta.stories.ts can't be read as a stories file (CSF: missing default export lib/NoMeta.stories.ts (line 1, col 0))
     features/noMeta.feature:4:5`;
 
 export default testCase({
-  name: "a stories file Storybook can't read as one fails its feature at the stories file step",
+  name: "a stories file Storybook can't read as one fails its feature at the stories file step (outside Storybook's stories globs: Storybook would refuse it itself)",
   files: project({
-    "src/NoMeta.stories.ts": `
+    "lib/NoMeta.stories.ts": `
 export const Primary = { args: { label: "Primary" } };
 `,
     "features/noMeta.feature": `
 Feature: No meta
 
   Background:
-    Given the stories of "src/NoMeta.stories.ts"
+    Given the stories of "lib/NoMeta.stories.ts"
 
   Scenario: Primary
     Given the "Primary" story
@@ -26,7 +26,7 @@ Feature: No meta
   expect: [
     expect.vitest(
       expect.fileError("features/noMeta.feature", linksError),
-      expect.output(`Error: src/NoMeta.stories.ts can't be read as a stories file (CSF: missing default export src/NoMeta.stories.ts (line 1, col 0))
+      expect.output(`Error: lib/NoMeta.stories.ts can't be read as a stories file (CSF: missing default export lib/NoMeta.stories.ts (line 1, col 0))
  ❯ features/noMeta.feature:4:5
 `),
     ),

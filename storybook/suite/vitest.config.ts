@@ -26,10 +26,15 @@ export default defineConfig({
   ],
   test: {
     name: "storybook",
+    // The empty stories every feature is linked to (`.storybook/main.ts`): one of Storybook's
+    // stories, never a test file (its story isn't a test; the feature modules import it).
     // `features/fail/` fails on purpose (the failures to look at): left out unless the command
     // names it (`pnpm test features/fail/`). A feature file's BeforeAll runs for every file, even
     // one whose stories its tags skip: its hooks would fail the run.
-    exclude: failFeaturesSkipped ? ["../../features/fail/**"] : undefined,
+    exclude: [
+      "Empty.stories.ts",
+      ...(failFeaturesSkipped ? ["../../features/fail/**"] : []),
+    ],
     // Storybook's addon disables file writing for its project unless set (Vitest allows it on
     // localhost): without it, Vitest drops every annotation's attachment (`this.attach`'s data,
     // its content type), keeping its message. Allowed, as node and browser mode have them.

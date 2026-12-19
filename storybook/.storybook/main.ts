@@ -10,11 +10,16 @@ import {
 // ones it uses). Its stories in `src/`, their features in `features/` (the support code in
 // `features/support/`). A feature without Storybook steps is linked to the suite's empty stories,
 // `../suite/Empty.stories.ts` (its story `Basic`), by the repository's own links transform (not a
-// user's: imported by path); a feature with them keeps its own links.
+// user's: imported by path), listed in `stories` (a feature's stories file is one of Storybook's)
+// and never a test file (`../vite.config.ts`' `exclude`); a feature with them keeps its own links.
 setLinksTransform(defaultLinks("suite/Empty.stories.ts", "Basic"));
 
 const config: StorybookConfig = {
-  stories: ["../src/**/*.stories.@(ts|tsx)", "../features/**/*.feature"],
+  stories: [
+    "../src/**/*.stories.@(ts|tsx)",
+    "../features/**/*.feature",
+    "../suite/Empty.stories.ts",
+  ],
   addons: [
     "@storybook/addon-vitest",
     "@storybook/addon-docs",

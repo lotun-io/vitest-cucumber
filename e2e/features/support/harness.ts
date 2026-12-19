@@ -65,6 +65,13 @@ const storybookWorkspace = path.join(repository, "storybook");
 const emptyStories = "src/Empty.stories.ts";
 const emptyStory = "Basic";
 
+/**
+ * The stories files of a Storybook project (a feature's stories file is one of Storybook's): the
+ * cases' (in `src/`, or next to their features) and the empty stories, which it always matches
+ * (Storybook warns of a glob no file matches).
+ */
+const casesStories = "{src,features}/**/*.stories.ts";
+
 /** The repository's links transform module (a build's `main.ts` imports it: `storybookFiles`). */
 const linksTransformModule = path.join(
   repository,
@@ -168,8 +175,14 @@ const vitestOptions = (
       ? { ...config?.vitest, include: undefined }
       : config?.vitest),
     // Storybook's addon disables file writing unless set: an annotation's attachment kept, as in
-    // node and browser mode (`storybook/suite/vitest.config.ts`).
-    ...(isStorybookVitestProject(mode) && { api: { allowWrite: true } }),
+    // node and browser mode (`storybook/suite/vitest.config.ts`). The stories files, Storybook's
+    // stories (`storybookFiles`), never test files (a case checks its features' tests; a case's
+    // stories serve its scenarios, as a slow one: `../../cases/storybook/lateStory.ts`), as a
+    // project leaves them out: Vitest's `--exclude`, added to the addon's own.
+    ...(isStorybookVitestProject(mode) && {
+      api: { allowWrite: true },
+      cliExclude: ["**/*.stories.ts"],
+    }),
     // The harness's browser, a config's own browser options over it (its instances, …).
     ...(config?.configFile === undefined &&
       hostOf(mode) === "browser" && {
@@ -240,12 +253,13 @@ const pluginsOf = (
 
 /**
  * A Storybook mode's project files with `config`: its `.storybook/` (the addon with the plugin's
- * options, then the config's own addons; its stories the test files' globs and its `import` the
- * support code's, both from `.storybook/`),
- * the empty stories (one story, rendering nothing).
- * Its default stories are the feature files alone, not the base `include`'s Markdown ones:
- * Storybook warns of every glob no file matches ("No story files found"), and no Storybook case has
- * one (a case's config naming `.feature.md` in its `include` gets them). `linksModule`: the
+ * options, then the config's own addons; its stories the test files' globs and the stories files,
+ * `casesStories`, or the config's own, and its `import` the support code's, all from
+ * `.storybook/`), the empty stories (one story, rendering nothing). No stories file is a test file
+ * (`vitestOptions`). Its default test files' globs are the feature files alone, not the base
+ * `include`'s Markdown ones: Storybook warns of every glob no file matches ("No story files
+ * found"), and no Storybook case has one (a case's config naming `.feature.md` in its `include`
+ * gets them). `linksModule`: the
  * repository's links transform module, from `.storybook/`, which its `main.ts` then sets to the
  * default links (a build's: Storybook's own process, where the e2e process's setting never is; as
  * `storybook/suite/.storybook/main.ts` sets them; story tests set them in this process, per run).
@@ -285,7 +299,7 @@ setLinksTransform(defaultLinks(${JSON.stringify(emptyStories)}, ${JSON.stringify
 `
 }
 export default {
-  stories: ${JSON.stringify(include.map((glob) => `../${glob}`))},
+  stories: ${JSON.stringify(config?.stories ?? [...include, casesStories].map((glob) => `../${glob}`))},
   addons: ["@storybook/addon-vitest", cucumber(${JSON.stringify(options)})${(
     config?.addons ?? []
   )

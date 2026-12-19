@@ -30,7 +30,7 @@ import {
   startWatching,
 } from "../watch.ts";
 
-const support = defineSupport().world(newWorld);
+const support = defineSupport((sb) => sb({ world: newWorld }));
 const { Given, When, Before, After, AfterAll } = support;
 
 /** A mode by its name. */

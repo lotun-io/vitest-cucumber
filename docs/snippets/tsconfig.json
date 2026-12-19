@@ -19,8 +19,10 @@
   // Programs of their own: their `Register` would be every snippet's here.
   "exclude": [
     "introduction",
+    "guides/storybook/stories-and-steps/story-context",
     "guides/support-code/annotations",
     "guides/support-code/cucumber-compatibility",
+    "guides/support-code/extensions",
     "guides/support-code/steps"
   ]
 }

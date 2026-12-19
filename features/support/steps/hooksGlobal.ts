@@ -2,8 +2,8 @@
 // before its first scenario. And a failing BeforeAll and AfterAll hook, in the workers of
 // `../fail/beforeAll.feature` and `../fail/afterAll.feature`: by their feature file (a BeforeAll
 // runs before any step).
+import { AfterAll, BeforeAll } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
-import { AfterAll, BeforeAll } from "../world.ts";
 
 /** Whether this worker runs `../fail/<name>`. */
 const runs = (name: string) =>

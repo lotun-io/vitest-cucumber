@@ -46,7 +46,7 @@ export const newWorld = (): World => ({
 });
 
 /** The e2e steps' API. */
-export type E2ESupport = Support<{ world: World }>;
+export type E2ESupport = Support<World>;
 
 /** The run, or the error of a check before it or of a Vitest that didn't start. */
 export const runOf = ({ run, startError }: World) => {

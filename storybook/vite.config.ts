@@ -30,6 +30,9 @@ export default defineConfig({
         ],
         test: {
           name: "storybook",
+          // The suite's empty stories (`.storybook/main.ts`' links): one of Storybook's stories,
+          // never a test file.
+          exclude: ["suite/Empty.stories.ts"],
           // Storybook's addon turns file writing off unless set: without it, Vitest drops the data
           // of a step's attachments (`world.attach`), keeping their names.
           api: { allowWrite: true },

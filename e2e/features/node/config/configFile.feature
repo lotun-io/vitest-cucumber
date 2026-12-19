@@ -9,9 +9,12 @@ Feature: The configFile config
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      const { Then } = defineSupport()
-        .context(({ parameters }) => ({ parameters: parameters as { greeting: string } }))
-        .world((context) => context);
+      const { Then } = defineSupport((sb) =>
+        sb({
+          context: ({ parameters }) => ({ parameters: parameters as { greeting: string } }),
+          world: (context) => context,
+        }),
+      );
       
       Then("the greeting is hello", (world) => {
         if (world.parameters.greeting !== "hello") {
@@ -52,9 +55,12 @@ Feature: The configFile config
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      const { Then } = defineSupport()
-        .context(({ parameters }) => ({ parameters: parameters as { greeting: string } }))
-        .world((context) => context);
+      const { Then } = defineSupport((sb) =>
+        sb({
+          context: ({ parameters }) => ({ parameters: parameters as { greeting: string } }),
+          world: (context) => context,
+        }),
+      );
       
       Then("the greeting is hello", (world) => {
         if (world.parameters.greeting === "hello") {

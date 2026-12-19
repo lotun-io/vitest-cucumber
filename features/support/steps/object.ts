@@ -1,5 +1,5 @@
+import { Given, Then } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
-import { Given, Then } from "../world.ts";
 
 Given("object is:", (world, { docString }) => {
   world.object = JSON.parse(docString?.content ?? "");

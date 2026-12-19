@@ -11,7 +11,7 @@ Feature: Storybook errors
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -205,8 +205,8 @@ Feature: Storybook errors
        ❯ features/broken.feature:6:3
       """
 
-  Scenario: a stories file Storybook can't read as one fails its feature at the stories file step
-    Given the file "src/NoMeta.stories.ts":
+  Scenario: a stories file Storybook can't read as one fails its feature at the stories file step (outside Storybook's stories globs: Storybook would refuse it itself)
+    Given the file "lib/NoMeta.stories.ts":
       """ts
       export const Primary = { args: { label: "Primary" } };
       """
@@ -215,7 +215,7 @@ Feature: Storybook errors
       Feature: No meta
       
         Background:
-          Given the stories of "src/NoMeta.stories.ts"
+          Given the stories of "lib/NoMeta.stories.ts"
       
         Scenario: Primary
           Given the "Primary" story
@@ -227,7 +227,7 @@ Feature: Storybook errors
       """
     And the output has:
       """
-      Error: src/NoMeta.stories.ts can't be read as a stories file (CSF: missing default export src/NoMeta.stories.ts (line 1, col 0))
+      Error: lib/NoMeta.stories.ts can't be read as a stories file (CSF: missing default export lib/NoMeta.stories.ts (line 1, col 0))
        ❯ features/noMeta.feature:4:5
       """
 
@@ -381,6 +381,40 @@ Feature: Storybook errors
        ❯ features/typo.feature:7:5
       """
 
+  Scenario: a stories file Storybook's stories globs don't match fails its feature at the stories file step, a title of its own or not
+    Given the file "lib/Unlisted.stories.ts":
+      """ts
+      import { createElement } from "react";
+      import { Button } from "../src/Button.ts";
+      
+      export default {
+        title: "Unlisted",
+        render: (args: { label: string }) => createElement(Button, args),
+      };
+      
+      export const Primary = { args: { label: "Primary" } };
+      """
+    And the file "features/unlisted.feature":
+      """gherkin
+      Feature: Unlisted
+      
+        Background:
+          Given the stories of "lib/Unlisted.stories.ts"
+      
+        Scenario: Primary
+          Given the "Primary" story
+      """
+    When I run Vitest in storybook mode
+    Then the file "features/unlisted.feature" fails with:
+      """
+      [@lotun/storybook-cucumber] feature file can't be linked to stories
+      """
+    And the output has:
+      """
+      Error: lib/Unlisted.stories.ts isn't one of Storybook's stories, match it with a pattern in Storybook's "stories"
+       ❯ features/unlisted.feature:4:5
+      """
+
   Scenario: a support file the addon can't parse fails every feature at the file
     Given the file "features/steps/broken.ts":
       """ts
@@ -407,37 +441,4 @@ Feature: Storybook errors
       """
       Error: the support file can't be parsed (Expected `}` but found `EOF`)
        ❯ features/steps/broken.ts:4:1
-      """
-
-  Scenario: a stories file without a title Storybook's stories globs don't match fails its feature at the stories file step
-    Given the file "src/Untitled.stories.ts":
-      """ts
-      import { createElement } from "react";
-      import { Button } from "./Button.ts";
-      
-      export default {
-        render: (args: { label: string }) => createElement(Button, args),
-      };
-      
-      export const Primary = { args: { label: "Primary" } };
-      """
-    And the file "features/untitled.feature":
-      """gherkin
-      Feature: Untitled
-      
-        Background:
-          Given the stories of "src/Untitled.stories.ts"
-      
-        Scenario: Primary
-          Given the "Primary" story
-      """
-    When I run Vitest in storybook mode
-    Then the file "features/untitled.feature" fails with:
-      """
-      [@lotun/storybook-cucumber] feature file can't be linked to stories
-      """
-    And the output has:
-      """
-      Error: src/Untitled.stories.ts has no title, give its meta a "title" or match the file with a pattern in Storybook's "stories"
-       ❯ features/untitled.feature:4:5
       """

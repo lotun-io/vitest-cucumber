@@ -57,7 +57,7 @@ Feature: Storybook
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/steps/ambiguous.ts":
       """ts
@@ -96,7 +96,7 @@ Feature: Storybook
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/button.feature":
       """gherkin
@@ -126,7 +126,7 @@ Feature: Storybook
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/button.feature":
       """gherkin
@@ -164,7 +164,7 @@ Feature: Storybook
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/button.feature":
       """gherkin
@@ -195,7 +195,7 @@ Feature: Storybook
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/ui/button.feature":
       """gherkin
@@ -244,7 +244,7 @@ Feature: Storybook
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/button.feature":
       """gherkin
@@ -286,7 +286,7 @@ Feature: Storybook
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/steps/args.ts":
       """ts
@@ -329,7 +329,7 @@ Feature: Storybook
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "src/Args.stories.ts":
       """ts
@@ -400,7 +400,7 @@ Feature: Storybook
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "src/Tagged.stories.ts":
       """ts
@@ -446,7 +446,7 @@ Feature: Storybook
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/support/config.ts":
       """ts
@@ -493,7 +493,7 @@ Feature: Storybook
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/button.feature":
       """gherkin
@@ -518,7 +518,7 @@ Feature: Storybook
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/steps/mount.ts":
       """ts

@@ -43,13 +43,18 @@ What support code uses, in the page:
 ### `storybookExtension`
 
 ```ts
-const storybookExtension: { parameterTypes: { … } }
+const storybookExtension: Extension<unknown, {
+  "storybook:story": string;
+  "storybook:storyUnmounted": string;
+  "storybook:storiesFile": string;
+}>
 ```
 
-The [Storybook steps' placeholders](#the-storybook-steps-placeholders) as parameter types, for
-`defineSupport()`'s [`.extend()`](/packages/vitest/api#definesupport): each one Cucumber's
-`{string}` under another name, not in snippets, a step's argument a `string`. A parameter type of
-yours by one of its names is the `.extend()` call's error. How to use it:
+The [Storybook steps' placeholders](#the-storybook-steps-placeholders) as parameter types, an
+extension ([`createExtension()`](/packages/vitest/api#createextension)'s) for your support's
+`.extend()`, with any World: each one Cucumber's `{string}` under another name, not in snippets, a
+step's argument a `string`. A parameter type of yours by one of its names is a type error on its
+`.parameterType()`, and fails as the support code loads. How to use it:
 [Storybook steps](/guides/storybook/stories-and-steps#storybook-steps).
 
 ### `getCurrentStory()`
@@ -61,12 +66,12 @@ getCurrentStory<Context = unknown>(): Context | undefined
 The running story's context, in a scenario's step or hook; `Context` is your framework's
 `StoryContext` (`canvas`, `userEvent`, `args`, `mount`, …). Outside one, `undefined` (as Vitest's
 `TestRunner.getCurrentTest()`). A World holding it gives every step the story:
-[Steps for stories](/modes/storybook/features#steps-for-stories).
+[Storybook's story context](/guides/storybook/stories-and-steps#storybooks-story-context).
 
 - **Its `abortSignal`** aborts as Storybook tears the story down (in its preview) and, in story
   tests, as Vitest cancels the scenario's test (its timeout, Ctrl+C, `--bail`): a World's signal in
   every mode of a Storybook project
-  ([In a Storybook project](/guides/support-code/world-and-context#in-a-storybook-project)).
+  ([The abort signal](/guides/storybook/stories-and-steps#the-abort-signal)).
 - **It's Storybook's own context**, the one a story's `play` gets: a property set on it reaches
   Storybook (an unmounted story's `args`, set before its `mount`, are the ones it renders).
 
@@ -94,10 +99,16 @@ They need Storybook's docs addon, `@storybook/addon-docs`.
 ### `<Features />`
 
 ```ts
-Features(props?: FeaturesProps): ReactElement | null
+Features(props: FeaturesProps): ReactElement | null
 
 interface FeaturesProps {
   title?: ReactElement | string | false;
+  children?: (feature: DocsFeature, sourceProps: SourceProps) => ReactNode;
+}
+
+interface DocsFeature {
+  uri: string; // its path, from the project's root
+  source: string; // its Gherkin, as written
 }
 ```
 
@@ -116,4 +127,13 @@ it, `"Behavior"`.
 <Features title="Specification" />
 <Features title={<h3>Specification</h3>} />
 <Features title={false} />
+```
+
+`children`, a function, draws each feature instead of the block's own addon-docs `<Source>`: it's
+given the feature and the props the block would give `<Source>` (the Gherkin as `code`, the
+`lotun-gherkin` language, `format: false`, `SourceProps` from `@storybook/addon-docs/blocks`),
+which keep it highlighted when spread on `<Source>`. Its type is exported as `FeatureRender`.
+
+```tsx
+<Features>{(feature, sourceProps) => <Source {...sourceProps} dark />}</Features>
 ```

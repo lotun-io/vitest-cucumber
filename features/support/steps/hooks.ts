@@ -1,3 +1,3 @@
-import { Given } from "../world.ts";
+import { Given } from "@lotun/vitest-cucumber";
 
 Given("a skipped step", () => "skipped");

@@ -90,6 +90,25 @@ scenario, or leave the file out of `test.include` until it has one. To have such
 test: { passWithNoTests: true },
 ```
 
+## Support code
+
+### An extension is undefined, or Given is not a function
+
+```text
+[@lotun/vitest-cucumber] .extend's argument should be an extension (createExtension's)
+```
+
+```text
+TypeError: Given is not a function
+```
+
+Either one, as the support code loads: an extension imports a value from the file that calls
+`defineSupport()` (its functions, `support.Given`), which imports the extension. Whichever file
+loads first, the other isn't made yet: the support's `.extend()` gets `undefined`, or the
+extension's `Given` is. Import the World's type alone from there (`import type { World }`), and
+define the extension's steps with `.define()`'s functions:
+[How the files import each other](/guides/support-code/extensions#how-the-files-import-each-other).
+
 ## Cucumber's own code
 
 ### You're calling functions on an instance of Cucumber that isn't running
@@ -148,8 +167,18 @@ These parameters are missing a parameter type definition:
 ```
 
 Cucumber's undefined steps, in a story's test or its Interactions panel: your support code doesn't
-define the Storybook steps' placeholders. End its `defineSupport()` chain with
-`.extend(storybookExtension)`: [Storybook steps](/guides/storybook/stories-and-steps#storybook-steps).
+define the Storybook steps' placeholders. Add `.extend(storybookExtension)` to its
+`defineSupport()`: [Storybook steps](/guides/storybook/stories-and-steps#storybook-steps).
+
+### A stories file isn't one of Storybook's stories
+
+```text
+src/fixtures/Cart.stories.ts isn't one of Storybook's stories, match it with a pattern in Storybook's "stories"
+```
+
+The feature's error, at its stories file step: no pattern in Storybook's `stories` matches the
+stories file it names, so Storybook neither lists, tests nor documents it. Add a pattern that
+matches it: [Stories files a feature can use](/guides/storybook/stories-and-steps#stories-files-a-feature-can-use).
 
 ## A bug in the plugin
 

@@ -106,7 +106,13 @@ interface World {
   lines: { product: string; price: number; quantity: number }[];
 }
 
-export const support = defineSupport().world((): World => ({ lines: [] }));
+export const support = defineSupport((sb) =>
+  sb({
+    world: (): World => ({
+      lines: [],
+    }),
+  }),
+);
 
 // The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
 declare module "@lotun/vitest-cucumber" {
@@ -135,7 +141,7 @@ Then("the cart has {int} item(s)", (world, count) => {
 ```
 
 Each scenario gets a new [World](/guides/support-code/world-and-context#definesupport), what
-`defineSupport().world` returns: the place to keep state between steps. Every step and hook gets
+`defineSupport()`'s `world` maker returns: the place to keep state between steps. Every step and hook gets
 it as its first argument, then the step's own arguments, typed by `Register`. What differs from
 `@cucumber/cucumber`: [Support code](/#support-code). Code written for it runs too, in node mode:
 [Cucumber compatibility](/guides/support-code/cucumber-compatibility).

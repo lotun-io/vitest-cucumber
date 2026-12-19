@@ -1,19 +1,28 @@
-# A workspace of its own (not the repository's): the packed packages' declarations, checked by a
-# project that emits its own (`./package.json`'s `check`). CI writes the tarballs it packs
-# (`tmp/packs/`) over the catalog's `@lotun/*` entries, then installs; the published versions
-# otherwise (raise them after each release, as `example/`'s).
+# A workspace of its own (not the repository's): the packed packages' declarations (the plugin's
+# and the addon's), checked by a project that emits its own (`./package.json`'s `check`). CI writes
+# the tarballs it packs (`tmp/packs/`) over the catalog's `@lotun/*` entries, then installs; the
+# published versions otherwise (raise them after each release, as `example/`'s).
 packages: []
 
 catalog:
-  "@lotun/vitest-cucumber": 1.0.0-beta.15
-  "@lotun/cucumber-runtime": 0.1.0-beta.2
+  "@lotun/vitest-cucumber": 1.0.0-beta.16
+  "@lotun/cucumber-runtime": 0.1.0-beta.3
+  "@lotun/storybook-cucumber": 1.0.0-beta.16
+  "@storybook/addon-docs": ^11.0.6
   "@types/node": ^26.6.12
+  "@types/react": ^19.3.4
+  storybook: ^11.0.6
   typescript: ~7.0.2
   vitest: ^5.1.2
 
 # The runtime, which only the plugin asks for, by the catalog's: CI's tarball.
 overrides:
   "@lotun/cucumber-runtime": "catalog:"
+
+# Storybook's esbuild (the docs block's types name addon-docs', which needs Storybook): its build
+# script never run, the project only checks types.
+allowBuilds:
+  esbuild: false
 
 minimumReleaseAgeExclude:
   - "@lotun/*"

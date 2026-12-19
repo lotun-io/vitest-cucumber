@@ -8,7 +8,7 @@
     "postbuild": "pagefind --site .next/server/app --output-path out/_pagefind",
     "test": "vitest run",
     "lint": "pnpm lint:tsc && pnpm lint:prettier",
-    "lint:tsc": "tsc --noEmit && tsc --noEmit -p snippets && tsc --noEmit -p snippets/introduction && tsc --noEmit -p snippets/guides/support-code/annotations && tsc --noEmit -p snippets/guides/support-code/cucumber-compatibility && tsc --noEmit -p snippets/guides/support-code/steps && tsc --noEmit -p snippets/guides/support-code/steps/shop",
+    "lint:tsc": "tsc --noEmit && tsc --noEmit -p snippets && tsc --noEmit -p snippets/introduction && tsc --noEmit -p snippets/guides/storybook/stories-and-steps/story-context && tsc --noEmit -p snippets/guides/support-code/annotations && tsc --noEmit -p snippets/guides/support-code/cucumber-compatibility && tsc --noEmit -p snippets/guides/support-code/steps && tsc --noEmit -p snippets/guides/support-code/steps/money && tsc --noEmit -p snippets/guides/support-code/extensions",
     "lint:prettier": "prettier --check snippets vitest.config.ts --ignore-path ../.gitignore --ignore-path ../.prettierignore",
     "format": "prettier --write snippets vitest.config.ts --ignore-path ../.gitignore --ignore-path ../.prettierignore"
   },

@@ -19,7 +19,7 @@ export default meta({
 export const support = `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-export const { Given, When, Then } = defineSupport().world(() => ({ total: 0 }));
+export const { Given, When, Then } = defineSupport((sb) => sb({ world: () => ({ total: 0 }) }));
 `;
 
 export const steps = `

@@ -15,9 +15,9 @@ export class Cart {
   items: string[] = [];
 }
 
-export const { Given } = defineSupport()
-  .context(({ parameters }) => ({ parameters }))
-  .world(() => new Cart());
+export const { Given } = defineSupport((sb) =>
+  sb({ context: ({ parameters }) => ({ parameters }), world: () => new Cart() }),
+);
 `,
     "features/support/hooks.ts": `
 import { AfterAll, Before, BeforeAll, context, world } from "@cucumber/cucumber";

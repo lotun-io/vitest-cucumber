@@ -30,7 +30,7 @@ import { defineSupport } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
 import { calculate, type Operator } from "../../src/calculator.ts";
 
-const { Given, Then } = defineSupport().world(() => ({ result: 0 }));
+const { Given, Then } = defineSupport((sb) => sb({ world: () => ({ result: 0 }) }));
 
 Given("I calculate {int} {word} {int}", (world, left, operator, right) => {
   world.result = calculate(left, operator as Operator, right);

@@ -3,13 +3,13 @@ import { expect } from "../../utils/expect/index.ts";
 import { compatible } from "../configs.ts";
 
 export default testCase({
-  name: "cucumber's settings calls are ignored, each warned of in the feature file's output: the World defineSupport().world's, no default timeout",
+  name: "cucumber's settings calls are ignored, each warned of in the feature file's output: the World defineSupport's world maker's, no default timeout",
   config: compatible,
   files: {
     "features/support/world.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-defineSupport().world(() => ({ kind: "defineSupport's" }));
+defineSupport((sb) => sb({ world: () => ({ kind: "defineSupport's" }) }));
 `,
     "features/steps/cart.ts": `
 import { Given, setDefaultTimeout, setParallelCanAssign, setWorldConstructor } from "@cucumber/cucumber";
@@ -42,7 +42,7 @@ Feature: Cart
       expect.output(
         `stderr | features/cart.feature
 [@lotun/vitest-cucumber] setDefaultTimeout is ignored, set Vitest's testTimeout and hookTimeout instead
-[@lotun/vitest-cucumber] setWorldConstructor is ignored, make the World with defineSupport().world instead
+[@lotun/vitest-cucumber] setWorldConstructor is ignored, make the World with defineSupport's world maker instead
 [@lotun/vitest-cucumber] setParallelCanAssign is ignored, Vitest decides which worker runs each feature file
 `,
       ),

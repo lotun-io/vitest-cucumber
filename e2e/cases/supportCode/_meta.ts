@@ -12,9 +12,17 @@ export default meta({
   ],
 });
 
-/** The project's API file: `defineSupport()` exported, its chain's calls as written (`.world(…)`). */
-export const api = (chain = "") => `
+/**
+ * The project's API file: `defineSupport()`'s functions exported, its builder's calls as written
+ * after `sb` (`({ world: … })`, `.parameterType(…)`); none, no builder.
+ */
+export const api = (builder = "") => `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-export const { Given, When, Then, Before } = defineSupport()${chain};
+export const { Given, When, Then, Before } = defineSupport(${
+  builder &&
+  `(sb) =>
+  sb${builder},
+`
+});
 `;

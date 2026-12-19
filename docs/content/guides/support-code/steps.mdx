@@ -110,34 +110,32 @@ Given("a cart(:)", (world, { dataTable, docString }) => {
 
 ## Parameter types
 
-Your own parameter types are given to `defineSupport()`'s `.extend()`, by name, after `.world()`:
-their transformers get the World's type.
+Your own parameter types are given to `defineSupport()`'s builder, one `.parameterType()` each,
+after the World: their transformers get the World's type.
 
 ```ts filename="features/support/world.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { type Cart, createCart } from "../../src/cart.ts";
-import { paymentExtension } from "./payment/extension.ts";
 
 export interface World {
   cart: Cart;
   currency: string;
 }
 
-export const support = defineSupport()
-  .world((): World => ({ cart: createCart(), currency: "USD" }))
-  .extend({
-    parameterTypes: {
-      money: {
-        regexp: /\$\d+(?:\.\d{2})?/,
-        transformer: (world, text) => ({
-          amount: Number(text.slice(1)),
-          currency: world.currency,
-        }),
-      },
-    },
-  })
-  // Steps with parameter types of their own: Extensions, below.
-  .extend(paymentExtension);
+export const support = defineSupport((sb) =>
+  sb({
+    world: (): World => ({
+      cart: createCart(),
+      currency: "USD",
+    }),
+  }).parameterType("money", {
+    regexp: /\$\d+(?:\.\d{2})?/,
+    transformer: (world, text) => ({
+      amount: Number(text.slice(1)),
+      currency: world.currency,
+    }),
+  }),
+);
 
 declare module "@lotun/vitest-cucumber" {
   interface Register {
@@ -157,111 +155,10 @@ Then("the total is {money}", (world, total) => {
   expression has none); it may return a promise. Without one, the argument is the matched text.
 - **`regexp`** can be several (an array); `useForSnippets` and `preferForRegexpMatch` work as in
   Cucumber.
-- **A name defined again**, in a later `.extend()`, is a type error.
+- **A name defined again**, or one of Cucumber's own (`{int}`, `{word}`, …), is a type error.
 
-## Extensions
-
-`.extend()` takes `parameterTypes` and `steps`, each optional, as many times as you like: parameter
-types kept with the steps that use them, in a file of their own. `steps` gets the support's
-functions, typed by the World and every parameter type so far, its own included:
-
-```ts filename="features/support/payment/extension.ts"
-import type { ParameterTypes, Support } from "@lotun/vitest-cucumber";
-import type { World } from "../world.ts";
-
-/** The support's functions the steps get: the World and the extension's parameter types. */
-type ExtensionSupport = Support<{
-  world: World;
-  parameterTypes: typeof parameterTypes;
-}>;
-
-const parameterTypes = {
-  card: {
-    regexp: /(Visa|Mastercard) (\d{4})/,
-    transformer: (_world, brand, last4) => ({ brand, last4 }),
-  },
-} satisfies ParameterTypes<World>;
-
-export const paymentExtension = {
-  parameterTypes,
-  steps: ({ When }: ExtensionSupport) => {
-    When("I pay with {card}", (world, card) => {
-      world.cart.pay(card);
-    });
-  },
-};
-```
-
-- **Its World is yours**, imported from `world.ts`: a type declared there (an interface, as above,
-  or what a function written apart returns), not one read off `support`'s type, which is made of
-  the extension's own (TypeScript: `'support' implicitly has type 'any'`).
-- **Checked where you extend**: a World without what the extension needs, or parameter types its
-  steps use that aren't defined by then, are a type error on `.extend()`.
-- **Earlier parameter types**: each `.extend()` sees those of the ones before it. An extension in a
-  file of its own lists the ones it uses in its `Support`
-  (`parameterTypes: typeof parameterTypes & typeof money`, with `money` exported from a file of
-  its own); written inline, its `steps` is typed with no `Support`:
-  `.extend({ steps: ({ Given }) => { … } })`.
-- **Your other support files' steps** see every parameter type, through `Register`.
-
-### Extension package
-
-An extension can be a package of its own, shared between projects: the same object, its types
-alone imported.
-
-```ts filename="cart-steps/index.ts"
-import type { ParameterTypes, Support } from "@lotun/vitest-cucumber";
-
-/** What the package needs of a project's World. */
-interface World {
-  currency: string;
-  total: number;
-}
-
-/** The support's functions the steps get: the World and the package's parameter types. */
-type ExtensionSupport = Support<{
-  world: World;
-  parameterTypes: typeof parameterTypes;
-}>;
-
-const parameterTypes = {
-  money: {
-    regexp: /\$\d+/,
-    transformer: (world, text) => ({
-      amount: Number(text.slice(1)),
-      currency: world.currency,
-    }),
-  },
-} satisfies ParameterTypes<World>;
-
-export const cartExtension = {
-  parameterTypes,
-  steps: ({ Then }: ExtensionSupport) => {
-    Then("the total is {money}", (world, total) => {
-      if (world.total !== total.amount) {
-        throw new Error(`the total is ${world.total}`);
-      }
-    });
-  },
-};
-```
-
-The project extends its support with it:
-
-```ts filename="features/support/world.ts"
-import { defineSupport } from "@lotun/vitest-cucumber";
-import { cartExtension } from "cart-steps";
-
-export const support = defineSupport()
-  .world(() => ({ currency: "USD", total: 0 })) // what the package needs, and more
-  .extend(cartExtension);
-```
-
-- **`Support<{ … }>`** names what the steps need: the project's World has at least `world`, its
-  context at least `context`, and `parameterTypes` are the package's. Each left out needs nothing:
-  `Support` alone takes any project.
-- **Checked on `.extend()`**: a World or a context without what the package needs is a type error
-  there, as is a package whose steps use parameter types that aren't defined by then.
+Parameter types in a file of their own, with the steps that use them, or in a package:
+[Extensions](/guides/support-code/extensions).
 
 ## Timeouts
 
@@ -269,12 +166,27 @@ A scenario is one Vitest test, so Vitest's timeouts apply: `testTimeout` to the 
 whole (its hooks and steps together), `hookTimeout` to `BeforeAll` and `AfterAll` (Vitest's
 defaults: 5 and 10 seconds in Node.js, 15 and 30 in browser mode; `0` for none). `BeforeAll`'s
 limit covers loading your support code too, and the `BeforeAll` hooks share it, as the `AfterAll`
-hooks share theirs. With `isolate: false`, `AfterAll` has no limit:
+hooks share theirs. `hookTimeout` is read from the project's config: a `vi.setConfig()` in a setup
+file doesn't change it. With `isolate: false`, `AfterAll` has no limit:
 [Limitations](/guides/limitations#different-from-cucumbers-cli).
 
 A scenario that times out is reported at what was running: the step's line in the feature file,
-then its definition, or the hook's definition. A `BeforeAll` or `AfterAll` that times out is
-reported at its definition.
+then its definition, or the hook's definition. A parameter type's transformer that times out is
+reported at its step's line, then its own `.parameterType()` call, and the World's maker at
+`sb()`'s call. A `BeforeAll` or `AfterAll` that times out is reported at its definition, and the
+context's maker, made as the first `BeforeAll` runs, at `sb()`'s call. Vitest's message stays as
+it is, and the error's cause names the kind of definition that was still running (`Step`,
+`Before`, `After`, `BeforeStep`, `AfterStep`, `ParameterType`, `World`, `BeforeAll`, `AfterAll`,
+`Context`):
+
+```text
+TestTimeoutError: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ features/cart.feature:4:5
+ ❯ features/support/world.ts:10:6
+
+Caused by: Error: [@lotun/vitest-cucumber] ParameterType definition was still running
+```
 
 A step or hook has no limit of its own, only its scenario's. For scenarios that need longer, tag
 them and give the tag a `timeout` in Vitest's config ([Tag options](/guides/running#tag-options)):
@@ -307,8 +219,8 @@ When("the report is ready", async (world) => {
 });
 ```
 
-- In Storybook's UI (`storybook dev` and static builds) there's no Vitest, and Storybook has no
-  timeout for a play function: a scenario has none either.
+- Timeouts in story tests and in Storybook's UI:
+  [What differs](/guides/storybook/story-tests#what-differs).
 - Cucumber's own steps and hooks, with
   [Cucumber compatibility](/guides/support-code/cucumber-compatibility), keep their `timeout`
   option.

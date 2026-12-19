@@ -33,7 +33,9 @@ const browser = () => ({
  * one's entry in that folder, as if installed (`tsconfig.json`'s `paths` say the same).
  */
 const installed: Record<string, Record<string, string>> = {
-  "guides/support-code/steps/package": { "cart-steps": "cart-steps/index.ts" },
+  "guides/support-code/extensions/package": {
+    "cart-steps": "cart-steps/index.ts",
+  },
 };
 
 /**
@@ -93,29 +95,31 @@ const snippets: Record<string, readonly Mode[]> = {
   "getting-started/cart": ["node"],
   // Guides › Support code › World and context, "Vitest's test context".
   "guides/support-code/world-and-context/vitest-world": ["node", "browser"],
-  // Guides › Support code › World and context, "In a Storybook project".
-  "guides/support-code/world-and-context/storybook-world": ["storybook"],
-  // Guides › Support code › World and context, "Typing your steps": `#support`.
-  "guides/support-code/world-and-context/support-module": ["node", "browser"],
-  "guides/support-code/world-and-context/support-module-storybook": [
-    "storybook",
-  ],
   // Guides › Support code › Steps, "A step's data".
   "guides/support-code/steps/cart": ["node", "browser"],
-  // Guides › Support code › Steps, "Parameter types" and "Extensions": `.extend()`, an extension in
-  // a file of its own, its World imported from the support's file.
-  "guides/support-code/steps/shop": ["node", "browser"],
-  // Guides › Support code › Steps, "Extension package": a package's extension, the project's
-  // World with what it needs.
-  "guides/support-code/steps/package": ["node", "browser"],
+  // Guides › Support code › Steps, "Parameter types": `.parameterType()`, typed through `Register`.
+  "guides/support-code/steps/money": ["node", "browser"],
   // Guides › Support code › Steps, "Timeouts": a tag's `timeout`, the tagged scenario's limit.
   "guides/support-code/steps/slow": ["node", "browser"],
+  // Guides › Support code › Extensions, "createExtension()": an extension in a file of its own,
+  // its World's type imported from the support's file.
+  "guides/support-code/extensions/shop": ["node", "browser"],
+  // Guides › Support code › Extensions, "Shared parameter types": an extension of the types two
+  // groups extend, no `Register`.
+  "guides/support-code/extensions/groups": ["node", "browser"],
+  // Guides › Support code › Extensions, "Extension package": a package's extension, the project's
+  // World with what it needs.
+  "guides/support-code/extensions/package": ["node", "browser"],
   // Guides › Support code › Cucumber compatibility: steps written for Cucumber next to the
   // plugin's, one World (its own `vitest.config.ts`, the page's).
   "guides/support-code/cucumber-compatibility/shop": ["node"],
   // Guides › Support code › Annotations, "Your World's annotate".
   "guides/support-code/annotations/vitest-annotations": ["node", "browser"],
-  // Guides › Support code › Annotations, "In a Storybook project".
+  // Guides › Storybook › Stories and steps, "Storybook's story context": the World holding the
+  // story, a step reading its `canvas`, the story's spy called.
+  "guides/storybook/stories-and-steps/story-context": ["storybook"],
+  // Guides › Storybook › Stories and steps, "The abort signal".
+  "guides/storybook/stories-and-steps/abort-signal": ["storybook"],
   // Introduction, "Support code" and "Feature files": the plugin's side of each pair, and
   // Cucumber's, run by cucumber-js on the same feature file.
   "introduction/plugin": ["node", "browser"],

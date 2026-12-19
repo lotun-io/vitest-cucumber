@@ -506,7 +506,7 @@ Feature: Errors
       import { storybookExtension } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      const { Given } = defineSupport().extend(storybookExtension);
+      const { Given } = defineSupport((sb) => sb.extend(storybookExtension));
       
       Given("the stories of {storybook:storiesFile}", () => {});
       Given("the {storybook:story} story", () => {});

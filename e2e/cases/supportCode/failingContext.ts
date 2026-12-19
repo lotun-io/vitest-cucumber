@@ -7,11 +7,14 @@ export default testCase({
     "features/support/api.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-export const { Given, BeforeAll, AfterAll } = defineSupport()
-  .context((): { db: string } => {
-    throw new Error("no database");
-  })
-  .world((context) => ({ db: context.db }));
+export const { Given, BeforeAll, AfterAll } = defineSupport((sb) =>
+  sb({
+    context: (): { db: string } => {
+      throw new Error("no database");
+    },
+    world: (context) => ({ db: context.db }),
+  }),
+);
 `,
     "features/steps/steps.ts": `
 import { AfterAll, BeforeAll, Given } from "../support/api.ts";

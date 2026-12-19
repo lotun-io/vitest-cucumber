@@ -3,17 +3,6 @@ Feature: The shortHookTimeout config
 
   Background:
     Given the config "shortHookTimeout"
-    And the file "features/support/api.ts":
-      """ts
-      import { defineSupport } from "@lotun/vitest-cucumber";
-      
-      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
-        defineSupport()
-          .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
-          .world(() => ({ name: "" }));
-      
-      export { log } from "./log.ts";
-      """
     And the file "features/support/log.ts":
       """ts
       import { appendFileSync } from "node:fs";
@@ -44,8 +33,22 @@ Feature: The shortHookTimeout config
           Given step a
       """
 
-  Scenario: hooks: an AfterAll hook that times out is reported at its definition
-    Given the file "features/support/hooks.ts":
+  Scenario: hooks: an AfterAll hook that times out is reported at its definition, its cause the AfterAll definition
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport((sb) =>
+          sb({
+            context: ({ parameters }) => ({ parameters, opened: [] as string[] }),
+            world: () => ({ name: "" }),
+          }),
+        );
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/hooks.ts":
       """ts
       import { AfterAll } from "./api.ts";
       
@@ -63,13 +66,31 @@ Feature: The shortHookTimeout config
       """
       /❯ features\/support\/hooks\.ts:3:1\n(?: +\d*\|.*\n)*? +3\| AfterAll\(/
       """
+    And the output matches:
+      """
+      /Caused by: Error: \[@lotun\/vitest-cucumber\] AfterAll definition was still running\n/
+      """
     And the output doesn't have:
       """
       worker/vitest/workerFixture.ts
       """
 
-  Scenario: hooks: a BeforeAll hook that times out is reported at its definition
-    Given the file "features/support/hooks.ts":
+  Scenario: hooks: a BeforeAll hook that times out is reported at its definition, its cause the BeforeAll definition
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport((sb) =>
+          sb({
+            context: ({ parameters }) => ({ parameters, opened: [] as string[] }),
+            world: () => ({ name: "" }),
+          }),
+        );
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/hooks.ts":
       """ts
       import { BeforeAll } from "./api.ts";
       
@@ -86,6 +107,49 @@ Feature: The shortHookTimeout config
     And the output matches:
       """
       /❯ features\/support\/hooks\.ts:3:1\n(?: +\d*\|.*\n)*? +3\| BeforeAll\(/
+      """
+    And the output matches:
+      """
+      /Caused by: Error: \[@lotun\/vitest-cucumber\] BeforeAll definition was still running\n/
+      """
+    And the output doesn't have:
+      """
+      worker/vitest/workerFixture.ts
+      """
+
+  Scenario: hooks: a context definition that times out is reported at sb()'s call, its cause the Context definition
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport((sb) =>
+          sb({
+            context: () => new Promise<object>(() => {}),
+          }),
+        );
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/hooks.ts":
+      """ts
+      import "./api.ts";
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST      | STATE   |
+      | Run > One | skipped |
+    And the file "features/run.feature" fails with an error matching:
+      """
+      /^Hook timed out in 2000ms\./
+      """
+    And the output matches:
+      """
+      /❯ features\/support\/api\.ts:5:\d+\n(?: +\d*\|.*\n)*? +5\| +sb\(\{/
+      """
+    And the output matches:
+      """
+      /Caused by: Error: \[@lotun\/vitest-cucumber\] Context definition was still running\n/
       """
     And the output doesn't have:
       """

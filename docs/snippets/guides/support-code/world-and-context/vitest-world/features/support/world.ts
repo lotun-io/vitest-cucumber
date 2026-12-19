@@ -7,10 +7,14 @@ interface World {
   readonly signal: AbortSignal;
 }
 
-export const support = defineSupport().world((): World => {
-  // A World is made in its scenario's test: there always is one.
-  const test = TestRunner.getCurrentTest()!;
-  return {
-    signal: test.context.signal,
-  };
-});
+export const support = defineSupport((sb) =>
+  sb({
+    world: (): World => {
+      // A World is made in its scenario's test: there always is one.
+      const test = TestRunner.getCurrentTest()!;
+      return {
+        signal: test.context.signal,
+      };
+    },
+  }),
+);

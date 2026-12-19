@@ -10,8 +10,9 @@ export default meta({
 export const support = `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-export const { Before, Given, When, Then } = defineSupport()
-  .world(() => ({ items: 0, clicks: 0 }));
+export const { Before, Given, When, Then } = defineSupport((sb) =>
+  sb({ world: () => ({ items: 0, clicks: 0 }) }),
+);
 `;
 
 export const steps = `

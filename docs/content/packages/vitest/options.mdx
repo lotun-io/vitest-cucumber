@@ -19,7 +19,7 @@ cucumber(options: CucumberOptions)
 | `dryRun`          | `boolean`  | `false` | Match steps without running anything |
 | `backtrace`       | `boolean`  | `false` | Keep Cucumber's and the plugin's frames in errors |
 | `language`        | `string`   | `"en"`  | The default Gherkin language (`# language:` in a file wins) |
-| `worldParameters` | `object`   | `{}`    | The run's `parameters`, which `defineSupport().context` gets; taken through JSON |
+| `worldParameters` | `object`   | `{}`    | The run's `parameters`, which `defineSupport()`'s `context` maker gets; taken through JSON |
 
 ## Where the options go
 
@@ -82,8 +82,8 @@ Errors hide frames from Cucumber and the plugin. `backtrace: true` keeps every f
 
 ## worldParameters
 
-The run's parameters: `defineSupport().context` gets them as `{ parameters }`, and makes the
-run's context of them, which each scenario's `.world()` gets in turn. They're taken through JSON, as
+The run's parameters: `defineSupport()`'s `context` maker gets them as `{ parameters }`, and
+makes the run's context of them, which each scenario's `world` maker gets in turn. They're taken through JSON, as
 Cucumber takes them: a value JSON can't hold doesn't reach your code as it was written.
 [World parameters](/guides/support-code/world-and-context#world-parameters).
 

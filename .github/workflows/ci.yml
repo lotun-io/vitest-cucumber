@@ -105,16 +105,18 @@ jobs:
       - name: Empty the repository's node_modules
         run: pnpm clean -y
       # A project that emits declarations (`e2e/declarations/`, a workspace of its own) against the
-      # packed plugin: each type its exports are inferred as is named by the package's entries (no
-      # TS2883, nothing named by a path into the package or lost to `any`: tsdown's declarations,
-      # notes/issues.md 50), the package's own declarations checked too (`skipLibCheck` off). Its
-      # catalog's `@lotun/*` entries written as this commit's tarballs, as the examples' are.
-      - name: Emit declarations against the packed plugin
+      # packed plugin and addon: each type its exports are inferred as is named by the packages'
+      # public entries (no TS2883, nothing named by a path into a package, by an `/internal/…`
+      # entry or lost to `any`: tsdown's declarations, notes/issues.md 50), the packages' own
+      # declarations checked too (`skipLibCheck` off). Its catalog's `@lotun/*` entries written as
+      # this commit's tarballs, as the examples' are.
+      - name: Emit declarations against the packed plugin and addon
         working-directory: e2e/declarations
         run: |
           version() { node -p "require('$GITHUB_WORKSPACE/$1/package.json').version"; }
           pnpm config set --location project 'catalog["@lotun/vitest-cucumber"]' "file:../../tmp/packs/lotun-vitest-cucumber-$(version .).tgz"
           pnpm config set --location project 'catalog["@lotun/cucumber-runtime"]' "file:../../tmp/packs/lotun-cucumber-runtime-$(version packages/cucumber-runtime).tgz"
+          pnpm config set --location project 'catalog["@lotun/storybook-cucumber"]' "file:../../tmp/packs/lotun-storybook-cucumber-$(version packages/storybook-cucumber).tgz"
           pnpm install --no-frozen-lockfile
           pnpm check
       # The examples name the three by their catalog (`example/pnpm-workspace.yaml`; the runtime,

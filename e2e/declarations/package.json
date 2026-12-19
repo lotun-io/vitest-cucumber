@@ -7,8 +7,12 @@
     "check": "tsc -p . && node checkOutput.ts"
   },
   "devDependencies": {
+    "@lotun/storybook-cucumber": "catalog:",
     "@lotun/vitest-cucumber": "catalog:",
+    "@storybook/addon-docs": "catalog:",
     "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "storybook": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

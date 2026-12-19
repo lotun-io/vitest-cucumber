@@ -15,7 +15,7 @@ import { storybookExtension } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 export const { Given, When, Then, Before } =
-  defineSupport().extend(storybookExtension);
+  defineSupport((sb) => sb.extend(storybookExtension));
 `;
 
 export const storybookSteps = `

@@ -1,5 +1,0 @@
-{
-  "imports": {
-    "#cucumber": "./features/support/world.ts"
-  }
-}

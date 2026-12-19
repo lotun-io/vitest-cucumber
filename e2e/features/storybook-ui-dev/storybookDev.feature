@@ -52,7 +52,7 @@ Feature: Storybook dev
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -128,7 +128,7 @@ Feature: Storybook dev
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -189,7 +189,7 @@ Feature: Storybook dev
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before, BeforeAll, AfterAll } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -256,7 +256,7 @@ Feature: Storybook dev
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before, BeforeAll, AfterAll } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -326,7 +326,7 @@ Feature: Storybook dev
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -437,7 +437,7 @@ Feature: Storybook dev
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before, BeforeAll, AfterAll } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -543,7 +543,7 @@ Feature: Storybook dev
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -615,7 +615,7 @@ Feature: Storybook dev
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -673,7 +673,7 @@ Feature: Storybook dev
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -742,7 +742,7 @@ Feature: Storybook dev
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -796,7 +796,7 @@ Feature: Storybook dev
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -857,7 +857,7 @@ Feature: Storybook dev
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -911,7 +911,7 @@ Feature: Storybook dev
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, When, Then, Before } =
-        defineSupport().extend(storybookExtension);
+        defineSupport((sb) => sb.extend(storybookExtension));
       """
     And the file "features/steps/storybook.ts":
       """ts

@@ -60,6 +60,23 @@ shown: its error is Storybook's, as it indexes the stories.
 
 A stories file's own template can set it for its page alone (its meta's `parameters.docs.page`).
 
+## Your own code blocks
+
+Each feature is drawn by addon-docs' `<Source>`, unless `<Features>` has a function as its
+children: it's called for each feature with the feature (its `uri` and its Gherkin, `source`) and
+the props the block gives `<Source>` (the Gherkin as `code`, the `lotun-gherkin` language,
+`format: false`), and draws it instead. Spread on `<Source>`, those props keep the feature
+highlighted; anything else you pass goes with them.
+
+```tsx
+import { Source } from "@storybook/addon-docs/blocks";
+import { Features } from "@lotun/storybook-cucumber/blocks";
+
+<Features>
+  {(feature, sourceProps) => <Source {...sourceProps} dark copyable={false} />}
+</Features>
+```
+
 ## Highlighting
 
 The block colors Gherkin as Cucumber's editor support does (the Cucumber extension for VS Code and

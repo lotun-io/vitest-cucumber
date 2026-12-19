@@ -1,0 +1,11 @@
+{
+  // Guides › Support code › Extensions' examples as a program of their own: `./shop/` registers its
+  // `support` (`Register`), which in `../../../tsconfig.json`'s program would be every snippet's.
+  "extends": "../../../tsconfig.json",
+  // `./package/`'s project has the package `cart-steps` installed: its folder there.
+  "compilerOptions": {
+    "paths": { "cart-steps": ["./package/cart-steps/index.ts"] }
+  },
+  "include": ["**/*"],
+  "exclude": []
+}

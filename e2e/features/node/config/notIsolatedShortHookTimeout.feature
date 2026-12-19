@@ -4,15 +4,18 @@ Feature: The notIsolatedShortHookTimeout config
   Background:
     Given the config "notIsolatedShortHookTimeout"
 
-  Scenario: hooks: without isolate, a BeforeAll hook that times out is reported at its definition
+  Scenario: hooks: without isolate, a BeforeAll hook that times out is reported at its definition, its cause the BeforeAll definition
     Given the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
-        defineSupport()
-          .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
-          .world(() => ({ name: "" }));
+        defineSupport((sb) =>
+          sb({
+            context: ({ parameters }) => ({ parameters, opened: [] as string[] }),
+            world: () => ({ name: "" }),
+          }),
+        );
       
       export { log } from "./log.ts";
       """
@@ -62,6 +65,10 @@ Feature: The notIsolatedShortHookTimeout config
     And the output matches:
       """
       /❯ features\/support\/hooks\.ts:3:1\n(?: +\d*\|.*\n)*? +3\| BeforeAll\(/
+      """
+    And the output matches:
+      """
+      /Caused by: Error: \[@lotun\/vitest-cucumber\] BeforeAll definition was still running\n/
       """
     And the output doesn't have:
       """

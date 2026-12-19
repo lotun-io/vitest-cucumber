@@ -4,15 +4,19 @@ Feature: The shortTimeout config
   Background:
     Given the config "shortTimeout"
 
-  Scenario: errors: a timed-out step's error starts at the step's line, then its definition's; a hook's at its definition
+  Scenario: errors: a timed-out step's error starts at the step's line, then its definition's; a hook's at its definition; a parameter type's at its step's line, then its call; each with its kind as the cause
     Given the file "features/steps/timeouts.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      const { Given, Before } = defineSupport();
+      const { Given, Before } = defineSupport((sb) => sb.parameterType("hanging", {
+        regexp: /hanging/,
+        transformer: () => new Promise<string>(() => {}),
+      }));
       
       Given("a step that never ends", () => new Promise(() => {}));
       Before({ tags: "@hangingHook" }, () => new Promise(() => {}));
+      Given("a {hanging} argument", () => {});
       """
     And the file "features/timedOut.feature":
       """gherkin
@@ -24,23 +28,86 @@ Feature: The shortTimeout config
         @hangingHook
         Scenario: A hook
           Given a step that never ends
+      
+        Scenario: A parameter type
+          Given a hanging argument
       """
     When I run Vitest in storybook mode
     Then the tests are:
-      | TEST               | STATE  | ERROR                    |
-      | Timed out > A step | failed | Test timed out in 2000ms |
-      | Timed out > A hook | failed | Test timed out in 2000ms |
+      | TEST                         | STATE  | ERROR                    |
+      | Timed out > A step           | failed | Test timed out in 2000ms |
+      | Timed out > A hook           | failed | Test timed out in 2000ms |
+      | Timed out > A parameter type | failed | Test timed out in 2000ms |
     And the output matches:
       """
-      /❯ features\/timedOut\.feature:4:5\n(?: +\d*\|.*\n)*? +4\| +Given a step that never ends\n(?: +\d*\|.*\n)+ ❯ .*features\/steps\/timeouts\.ts:5:\d+\n/
+      /❯ features\/timedOut\.feature:4:5\n(?: +\d*\|.*\n)*? +4\| +Given a step that never ends\n(?: +\d*\|.*\n)+ ❯ .*features\/steps\/timeouts\.ts:8:\d+\n/
       """
     And the output matches:
       """
-      /❯ .*features\/steps\/timeouts\.ts:6:\d+\n(?: +\d*\|.*\n)*? +6\| +Before\(/
+      /❯ .*features\/steps\/timeouts\.ts:9:\d+\n(?: +\d*\|.*\n)*? +9\| +Before\(/
+      """
+    And the output matches:
+      """
+      /❯ features\/timedOut\.feature:11:5\n(?: +\d*\|.*\n)*? +11\| +Given a hanging argument\n(?: +\d*\|.*\n)+ ❯ .*features\/steps\/timeouts\.ts:3:\d+\n/
+      """
+    And the output matches:
+      """
+      /Caused by: Error: \[@lotun\/vitest-cucumber\] Step definition was still running\n/
+      """
+    And the output matches:
+      """
+      /Caused by: Error: \[@lotun\/vitest-cucumber\] Before definition was still running\n/
+      """
+    And the output matches:
+      """
+      /Caused by: Error: \[@lotun\/vitest-cucumber\] ParameterType definition was still running\n/
       """
     And the output doesn't have:
       """
       worker/vitest/feature.ts
+      """
+    And the output doesn't have:
+      """
+      worker/vitest/timeoutCause.ts
+      """
+
+  Scenario: errors: a World definition that times out is reported at sb()'s call, its cause the World definition
+    Given the file "features/support/world.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      const { Given } = defineSupport((sb) => sb({
+        world: () => new Promise<object>(() => {}),
+      }));
+      
+      Given("a step", () => {});
+      """
+    And the file "features/world.feature":
+      """gherkin
+      Feature: World
+      
+        Scenario: A scenario
+          Given a step
+      """
+    When I run Vitest in storybook mode
+    Then the tests are:
+      | TEST               | STATE  | ERROR                    |
+      | World > A scenario | failed | Test timed out in 2000ms |
+    And the output matches:
+      """
+      /❯ .*features\/support\/world\.ts:3:\d+\n(?: +\d*\|.*\n)*? +3\| const \{ Given \} = defineSupport\(\(sb\) => sb\(\{/
+      """
+    And the output matches:
+      """
+      /Caused by: Error: \[@lotun\/vitest-cucumber\] World definition was still running\n/
+      """
+    And the output doesn't have:
+      """
+      worker/vitest/feature.ts
+      """
+    And the output doesn't have:
+      """
+      worker/vitest/timeoutCause.ts
       """
 
   Scenario: hooks: Vitest's timeout aborts the running step: the later steps skipped, AfterStep and After hooks run with Vitest's error
@@ -49,9 +116,12 @@ Feature: The shortTimeout config
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
-        defineSupport()
-          .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
-          .world(() => ({ name: "" }));
+        defineSupport((sb) =>
+          sb({
+            context: ({ parameters }) => ({ parameters, opened: [] as string[] }),
+            world: () => ({ name: "" }),
+          }),
+        );
       
       export { log } from "./log.ts";
       """

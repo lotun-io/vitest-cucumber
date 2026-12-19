@@ -19,15 +19,18 @@ export class ShopWorld extends World<WorldParameters> {
   cart = createCart();
 }
 
-export const support = defineSupport()
-  .context(({ parameters }) => ({ parameters: parameters as WorldParameters }))
-  .world(
-    ({ parameters }) =>
+export const support = defineSupport((sb) =>
+  sb({
+    context: ({ parameters }) => ({
+      parameters: parameters as WorldParameters,
+    }),
+    world: ({ parameters }) =>
       new ShopWorld({
         parameters: structuredClone(parameters),
         ...attachments,
       }),
-  );
+  }),
+);
 
 // Types the package's own `Given`, `When`, … everywhere, by what `defineSupport()` was given.
 declare module "@lotun/vitest-cucumber" {

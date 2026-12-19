@@ -58,17 +58,22 @@ import { getCurrentStory, storybookExtension } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
 
-export const support = defineSupport()
-  .world(() => ({
-    get story(): StoryContext {
-      const story = getCurrentStory<StoryContext>();
-      if (!story) {
-        throw new Error("No story is running");
-      }
-      return story;
+/** Each scenario's World: its story. */
+interface World {
+  /** The running story's context: its `canvas`, `userEvent`, `args`, … */
+  story: StoryContext;
+}
+
+// The Storybook steps' placeholders (`{storybook:story}`, …) are the addon's extension's.
+export const support = defineSupport((sb) =>
+  sb({
+    world: (): World => {
+      // A World is made in its story's play: there always is one.
+      const story = getCurrentStory<StoryContext>()!;
+      return { story };
     },
-  }))
-  .extend(storybookExtension);
+  }).extend(storybookExtension),
+);
 
 declare module "@lotun/vitest-cucumber" {
   interface Register {

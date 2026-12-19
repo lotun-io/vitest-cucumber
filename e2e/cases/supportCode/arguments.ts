@@ -6,7 +6,7 @@ import { api } from "./_meta.ts";
 export default testCase({
   name: "a step gets the World, then its expression's arguments as their types, a regular expression's groups by the parameter types they match",
   files: {
-    "features/support/api.ts": api(`.world(() => ({ cart: "mine" }))`),
+    "features/support/api.ts": api(`({ world: () => ({ cart: "mine" }) })`),
     "features/support/expect.ts": expectModule,
     "features/steps/steps.ts": `
 import { expect } from "../support/expect.ts";

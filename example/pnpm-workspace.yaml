@@ -11,9 +11,9 @@ catalog:
   "@cucumber/cucumber": ^13.3.0
   # The plugin, its runtime and the addon as published. CI's smoke job and the docs' workflow write
   # the tarballs they pack (`tmp/packs/`) here instead, then install.
-  "@lotun/cucumber-runtime": 0.1.0-beta.2
-  "@lotun/storybook-cucumber": 1.0.0-beta.15
-  "@lotun/vitest-cucumber": 1.0.0-beta.15
+  "@lotun/cucumber-runtime": 0.1.0-beta.3
+  "@lotun/storybook-cucumber": 1.0.0-beta.16
+  "@lotun/vitest-cucumber": 1.0.0-beta.16
   "@tsconfig/node26": ^26.0.2
   "@types/node": ^26.6.12
   "@vitest/browser": ^5.1.2

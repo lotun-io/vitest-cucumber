@@ -3,19 +3,18 @@ import { expect } from "../../utils/expect/index.ts";
 import { compatible } from "../configs.ts";
 
 export default testCase({
-  name: "a parameter type defineSupport().extend and cucumber both define: the plugin's, cucumber's steps too, cucumber's warned of in the feature file's output",
+  name: "a parameter type .parameterType and cucumber both define: the plugin's, cucumber's steps too, cucumber's warned of in the feature file's output",
   config: compatible,
   files: {
     "features/support/world.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-defineSupport()
-  .world(() => ({ shop: "the shop" }))
-  .extend({
-    parameterTypes: {
-      color: { regexp: /red|blue/, transformer: (world, color) => \`\${world.shop}'s \${color}\` },
-    },
-  });
+defineSupport((sb) =>
+  sb({ world: () => ({ shop: "the shop" }) }).parameterType("color", {
+    regexp: /red|blue/,
+    transformer: (world, color) => \`\${world.shop}'s \${color}\`,
+  }),
+);
 `,
     "features/steps/cart.ts": `
 import { defineParameterType, Given } from "@cucumber/cucumber";
@@ -40,7 +39,7 @@ Feature: Cart
       expect.tests({ "Cart > Color": "passed" }),
       expect.output(
         `stderr | features/cart.feature
-[@lotun/vitest-cucumber] defineParameterType "color" is defined by defineSupport().extend too: that one is used
+[@lotun/vitest-cucumber] defineParameterType "color" is defined by .parameterType too: that one is used
 `,
       ),
     ),

@@ -8,7 +8,7 @@ Feature: Statuses
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      export const { Given, When, Then } = defineSupport().world(() => ({ total: 0 }));
+      export const { Given, When, Then } = defineSupport((sb) => sb({ world: () => ({ total: 0 }) }));
       """
     And the file "features/support/expect.ts":
       """ts

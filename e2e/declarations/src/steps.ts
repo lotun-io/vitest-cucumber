@@ -1,20 +1,16 @@
-// A step package: a plain object, what `.extend()` takes, its types alone the package's.
-import type { ParameterTypes, Support } from "@lotun/vitest-cucumber";
+// A step package: an extension (`createExtension`'s), its parameter types and steps the package's
+// own, its World the type it names.
+import { createExtension } from "@lotun/vitest-cucumber";
 
-export const parameterTypes = {
-  n: { regexp: /\d+/, transformer: (_world, s) => Number(s) },
-} satisfies ParameterTypes<{ count: number }>;
-
-export const steps = {
-  parameterTypes,
-  steps: ({
-    Given,
-  }: Support<{
-    world: { count: number };
-    parameterTypes: typeof parameterTypes;
-  }>) => {
-    Given("{n} more", (world, n) => {
-      world.count += n;
-    });
-  },
-};
+export const steps = createExtension((eb) =>
+  eb<{ count: number }>()
+    .parameterType("n", {
+      regexp: /\d+/,
+      transformer: (_world, s) => Number(s),
+    })
+    .define(({ Given }) => {
+      Given("{n} more", (world, n) => {
+        world.count += n;
+      });
+    }),
+);

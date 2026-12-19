@@ -14,15 +14,19 @@ interface World {
   readonly annotate: TestContext["annotate"];
 }
 
-export const support = defineSupport().world((): World => {
-  // A World is made in its scenario's test: there always is one.
-  const test = TestRunner.getCurrentTest()!;
-  return {
-    cart: createCart(),
-    card: { name: "", number: "", expiry: "", cvc: "" },
-    annotate: test.context.annotate,
-  };
-});
+export const support = defineSupport((sb) =>
+  sb({
+    world: (): World => {
+      // A World is made in its scenario's test: there always is one.
+      const test = TestRunner.getCurrentTest()!;
+      return {
+        cart: createCart(),
+        card: { name: "", number: "", expiry: "", cvc: "" },
+        annotate: test.context.annotate,
+      };
+    },
+  }),
+);
 
 // The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
 declare module "@lotun/vitest-cucumber" {

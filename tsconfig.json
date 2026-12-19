@@ -23,6 +23,11 @@
     "erasableSyntaxOnly": true
   },
   "include": ["src", "e2e", "features", "*.ts"],
-  // The declarations `e2e/declarations/` writes, and its install (both a local run's).
-  "exclude": ["**/node_modules", "e2e/declarations/dist"]
+  // The declarations `e2e/declarations/` writes, and its install (both a local run's); its addon
+  // case, which the root can't resolve (`src/types/__tests__/declarations.test.ts` compiles it).
+  "exclude": [
+    "**/node_modules",
+    "e2e/declarations/dist",
+    "e2e/declarations/src/storybook.ts"
+  ]
 }

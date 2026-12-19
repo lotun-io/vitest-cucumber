@@ -52,15 +52,18 @@ export class ShopWorld extends World<WorldParameters> {
   cart = createCart();
 }
 
-export const support = defineSupport()
-  .context(({ parameters }) => ({ parameters: parameters as WorldParameters }))
-  .world(
-    ({ parameters }) =>
+export const support = defineSupport((sb) =>
+  sb({
+    context: ({ parameters }) => ({
+      parameters: parameters as WorldParameters,
+    }),
+    world: ({ parameters }) =>
       new ShopWorld({
         parameters: structuredClone(parameters),
         ...attachments,
       }),
-  );
+  }),
+);
 
 // Types the package's own `Given`, `When`, … everywhere, by what `defineSupport()` was given.
 declare module "@lotun/vitest-cucumber" {
@@ -118,7 +121,7 @@ Feature: Cart
   callbacks, `timeout` and a hook's `name`; `defineStep` works. A wrong call fails with Cucumber's
   check.
 - **Its settings calls are ignored**, with a warning: `setDefaultTimeout`, `setWorldConstructor`,
-  `setParallelCanAssign`. Timeouts are Vitest's, the World `.world()`'s.
+  `setParallelCanAssign`. Timeouts are Vitest's, the World `defineSupport()`'s `world` maker's.
 - **A parameter type both define** is the plugin's, with a warning.
 - **Cucumber's worker variables** are set: `CUCUMBER_PARALLEL`, `CUCUMBER_WORKER_ID`,
   `CUCUMBER_TOTAL_WORKERS`.

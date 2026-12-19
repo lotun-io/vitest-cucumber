@@ -10,11 +10,13 @@ import {
 // `node` and `browser` projects load it (the plugin's options, written from this folder as
 // `stories` is). The features write no Storybook steps: the repository's own links transform (not a
 // user's: imported by path; a stories file from the project's root, `suite/`) links each to
-// `../Empty.stories.ts`'s story `Basic` (one for all, rendering nothing).
+// `../Empty.stories.ts`'s story `Basic` (one for all, rendering nothing), listed in `stories` (a
+// feature's stories file is one of Storybook's), never a test file of its own
+// (`../vitest.config.ts`' `exclude`).
 setLinksTransform(defaultLinks("Empty.stories.ts", "Basic"));
 
 const config: StorybookConfig = {
-  stories: ["../../../features/**/*.feature"],
+  stories: ["../../../features/**/*.feature", "../Empty.stories.ts"],
   addons: [
     "@storybook/addon-vitest",
     cucumber({

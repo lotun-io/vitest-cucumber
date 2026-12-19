@@ -13,9 +13,12 @@ import { defineSupport } from "@lotun/vitest-cucumber";
 
 const attachments = { attach: () => undefined, log: () => undefined, link: () => undefined };
 
-defineSupport()
-  .context(({ parameters }) => ({ parameters }))
-  .world(({ parameters }) => new World({ parameters: structuredClone(parameters), ...attachments }));
+defineSupport((sb) =>
+  sb({
+    context: ({ parameters }) => ({ parameters }),
+    world: ({ parameters }) => new World({ parameters: structuredClone(parameters), ...attachments }),
+  }),
+);
 `;
 
 // A log of what ran (`log.txt`, at the project's root).

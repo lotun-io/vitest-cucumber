@@ -1,0 +1,7 @@
+{
+  // Guides › Support code › Steps' parameter types as a program of their own: it registers its
+  // `support` (`Register`), as `../cart/` does in `../tsconfig.json`'s program.
+  "extends": "../../../../tsconfig.json",
+  "include": ["**/*"],
+  "exclude": []
+}

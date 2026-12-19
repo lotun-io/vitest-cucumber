@@ -1,6 +1,5 @@
-import { DataTable } from "@lotun/vitest-cucumber";
+import { DataTable, Given, Then, When } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
-import { Given, Then, When } from "../world.ts";
 
 Given("a value of {int}", (world, n) => {
   world.value = n;

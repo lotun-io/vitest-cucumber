@@ -20,14 +20,18 @@ interface World {
   readonly annotate: TestContext["annotate"];
 }
 
-export const support = defineSupport().world((): World => {
-  // A World is made in its scenario's test: there always is one.
-  const test = TestRunner.getCurrentTest()!;
-  return {
-    cart: createCart(),
-    annotate: test.context.annotate,
-  };
-});
+export const support = defineSupport((sb) =>
+  sb({
+    world: (): World => {
+      // A World is made in its scenario's test: there always is one.
+      const test = TestRunner.getCurrentTest()!;
+      return {
+        cart: createCart(),
+        annotate: test.context.annotate,
+      };
+    },
+  }),
+);
 
 declare module "@lotun/vitest-cucumber" {
   interface Register {
@@ -71,5 +75,5 @@ that failed: [Results and failures](/guides/results#attachments)):
 
 ## In a Storybook project
 
-Story tests annotate as Vitest does anywhere; Storybook's own preview has no Vitest, so no
-annotations there: [What differs in story tests](/guides/storybook/story-tests#what-differs).
+Annotations in story tests and in Storybook's UI:
+[What differs](/guides/storybook/story-tests#what-differs).

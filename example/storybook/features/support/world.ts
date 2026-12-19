@@ -9,13 +9,15 @@ interface World {
 }
 
 // The Storybook steps' placeholders (`{storybook:story}`, …) are the addon's extension's.
-export const support = defineSupport()
-  .world((): World => {
-    // A World is made in its story's play: there always is one.
-    const story = getCurrentStory<StoryContext>()!;
-    return { story };
-  })
-  .extend(storybookExtension);
+export const support = defineSupport((sb) =>
+  sb({
+    world: (): World => {
+      // A World is made in its story's play: there always is one.
+      const story = getCurrentStory<StoryContext>()!;
+      return { story };
+    },
+  }).extend(storybookExtension),
+);
 
 // The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
 declare module "@lotun/vitest-cucumber" {

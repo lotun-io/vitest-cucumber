@@ -4,13 +4,14 @@ import { expectModule } from "../expectModule.ts";
 import { api } from "./_meta.ts";
 
 export default testCase({
-  name: "defineSupport().world makes each scenario's World, its promise awaited, given the run's context",
+  name: "defineSupport's world maker makes each scenario's World, its promise awaited, given the run's context",
   files: {
-    "features/support/api.ts": api(`
-  .context(({ parameters }) => ({ parameters }))
-  .world(async (context) => {
-    await Promise.resolve();
-    return { items: [] as string[], context };
+    "features/support/api.ts": api(`({
+    context: ({ parameters }) => ({ parameters }),
+    world: async (context) => {
+      await Promise.resolve();
+      return { items: [] as string[], context };
+    },
   })`),
     "features/support/expect.ts": expectModule,
     "features/steps/steps.ts": `

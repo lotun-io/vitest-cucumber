@@ -4,7 +4,8 @@ A convention is how a support code call is read and how its code is called: wher
 what a hook's `tags` are written in, which settings calls it takes. Each
 [`SupportCall`](/packages/runtime/api#supportcall) names its own (`convention`), so one run can mix
 them: a project's own code in the plugin's, and code written for `@cucumber/cucumber` in
-Cucumber's. The runtime has two; a host changes either one, or adds its own.
+Cucumber's. The runtime has two, as presets; a host gives them as they are or changed, or its
+own.
 
 ## The two conventions
 
@@ -18,69 +19,89 @@ Cucumber's. The runtime has two; a host changes either one, or adds its own.
 | Callbacks (`done`) and the arity check | None: a promise is awaited | Cucumber's |
 | How a call is written | A step `(pattern, code)`; a hook `(code)` or `({ tags }, code)`, no other option read; `BeforeAll` and `AfterAll` `(code)`, on each worker. Any other form is the call's error | Cucumber's: a step's options, a hook's tags as a string, its `name`, `timeout` (`0` times out at once, `-1` is no limit), a run hook's `on` |
 
-## A host's conventions
+## Presets
 
-A convention is one object of rules, `ConventionRules`. `createRuntime` takes a host's
-conventions two ways, by name:
-
-- **`conventionOverrides`** changes the runtime's two. The host gives only the members it
-  changes; the others stay the convention's own (`parseArguments` and `settings` are merged key by
-  key, and a member given `undefined` stays the convention's own too).
-- **`conventions`** adds conventions of the host's own, which its calls then name
-  (`convention: "my-host"`). Each is complete (every member given) and taken as given. A name
-  of the runtime's own there is an error.
+`createPreset(name)` gives one of the runtime's two as `{ convention, settings }`: its
+convention's rules (`ConventionRules`) and the settings a run in its style starts with
+(`Settings`), `"@cucumber/cucumber"`'s or `"@lotun/vitest-cucumber"`'s. Each call makes them
+afresh, so what one host changes of them reaches no other. The runtime has no convention or
+setting of its own: `createRuntime` takes both from its caller, as given, merging nothing.
 
 ```ts
-import { createRuntime } from "@lotun/cucumber-runtime";
+import { createPreset, createRuntime } from "@lotun/cucumber-runtime";
+
+const cucumber = createPreset("@cucumber/cucumber");
+const plugin = createPreset("@lotun/vitest-cucumber");
 
 createRuntime({
   calls,
-  conventionOverrides: {
-    "@cucumber/cucumber": { compileTags: myTagParser },
-  },
   conventions: {
-    // A `ConventionRules` object, every member given.
-    "my-host": myConvention,
+    "@cucumber/cucumber": cucumber.convention,
+    "@lotun/vitest-cucumber": plugin.convention,
   },
+  settings: plugin.settings,
 });
 ```
 
-An override's reader (a member of its `parseArguments`) gets a third argument, `parse`: the
-reader it replaces, the convention's own. `parse()` checks the call as the convention does and
-returns what it says, so a reader can refuse a call without calling it, or call it and change what
-it returns. Every reader returns the runtime's
-form of a call, whatever the convention: a convention decides how a call is read, not what the
-runner gets.
+## A host's conventions
+
+`conventions` names every convention the calls name (`SupportCall["convention"]`), each one
+complete: a call naming none of them is `createRuntime`'s error, `no convention "<name>"`. A
+host changes a preset's with a spread, or gives one of its own, under a name of its own
+(`convention: "my-host"`):
 
 ```ts
 createRuntime({
   calls,
-  conventionOverrides: {
+  conventions: {
+    "@cucumber/cucumber": { ...cucumber.convention, compileTags: myTagParser },
+    // A `ConventionRules` object, every member given.
+    "my-host": myConvention,
+  },
+  settings: plugin.settings,
+});
+```
+
+A reader (a member of `parseArguments`) is a function of `(method, args)`. A host's own can call
+the preset's: it checks the call as the convention does and returns what it says, so a reader can
+refuse a call without calling it, or call it and change what it returns. Every reader returns the
+runtime's form of a call, whatever the convention: a convention decides how a call is read, not
+what the runner gets.
+
+```ts
+const readers = cucumber.convention.parseArguments;
+
+createRuntime({
+  calls,
+  conventions: {
+    "@lotun/vitest-cucumber": plugin.convention,
     "@cucumber/cucumber": {
+      ...cucumber.convention,
       parseArguments: {
+        ...readers,
         // Checked as Cucumber checks it, then taken as no default timeout.
-        defaultTimeouts: (method, args, parse) => {
-          parse();
+        defaultTimeouts: (method, args) => {
+          readers.defaultTimeouts(method, args);
           return { defaultTimeouts: { test: -1, hook: -1 } };
         },
       },
     },
   },
+  settings: plugin.settings,
 });
 ```
 
 | Member | |
 | --- | --- |
-| `parseArguments.step`, `.scenarioHook`, `.stepHook`, `.runHook` | `(method, args)`: what a call's arguments say (its code, its `timeout` in milliseconds with a negative one for none, a hook's `tags` and `name`, a run hook's `on`). `parseArguments` is merged member by member |
+| `parseArguments.step`, `.scenarioHook`, `.stepHook`, `.runHook` | `(method, args)`: what a call's arguments say (its code, its `timeout` in milliseconds with a negative one for none, a hook's `tags` and `name`, a run hook's `on`) |
 | `parseArguments.parameterType` | `(method, args)`: a parameter type as Cucumber takes one, its transformer called with `this` the World |
 | `parseArguments.makeWorld`, `.makeContext`, `.defaultTimeouts`, `.parallelCanAssign` | `(method, args)`: a settings call's value, `{ makeWorld }`, `{ makeContext }`, `{ defaultTimeouts: { test, hook } }` (negative, none) or `{ parallelCanAssign }`; `{}` sets nothing (the call ignored). `makeWorld` reads `makeWorld` and `setWorldConstructor` |
 | `call` | `(code, { parameters, lengths }, world)`: the `args` and `thisArg` a step's or hook's code is called with, or `invalid`, why it can't be |
 | `runHookCall` | `(context)`: the same for a `BeforeAll` or `AfterAll` hook |
-| `stepData` | `(stepArguments, Table)`: what a step's code gets after its expression's arguments |
+| `stepData` | `(stepArguments)`: what a step's code gets after its expression's arguments, of its data table and doc string. The presets make a table the runtime's `DataTable`; a host's own gives its own (the plugin gives Cucumber's steps the installed `@cucumber/cucumber`'s, so their `instanceof` holds) |
 | `callback` | Whether the code may take Cucumber's callback |
 | `wrapped` | Whether `setDefinitionFunctionWrapper`'s wrapper applies |
 | `compileTags` | `(expression)`: a hook's `tags`, compiled |
-| `settings` | What a run starts with, where `environment.settingsFrom` names this convention (below). Merged key by key |
 
 A reader throws `runtimeUserError(message, { cause })` for a wrong call, or for a call its
 convention doesn't take; the error gets the call's frames. Anything else a reader throws is a bug
@@ -91,10 +112,10 @@ Each refuses the others: `<method> isn't supported`.
 
 ## What a run starts with
 
-A run starts with the `settings` of the convention `environment.settingsFrom` names. A settings
-call replaces one of them, whatever its convention; the last call wins. A convention has every
-setting but `makeWorld` and `makeContext`, whose absence means no World or no context
-(`undefined`, no code run to make it); a host's own convention gives them too.
+A run starts with `createRuntime`'s `settings`: a preset's, changed or not, or the host's own.
+A settings call replaces one of them, whatever its convention; the last call wins. Every setting
+is required but `makeWorld` and `makeContext`, whose absence means no World or no context
+(`undefined`, no code run to make it). Each preset's:
 
 | Setting | Changed by | Cucumber's | The plugin's |
 | --- | --- | --- | --- |
@@ -109,19 +130,17 @@ setting but `makeWorld` and `makeContext`, whose absence means no World or no co
 one is yes, `undefined` no, and it always returns a boolean.
 
 A default timeout is in milliseconds, negative for none; `test` is a scenario's steps' and hooks',
-`hook` `BeforeAll`'s and `AfterAll`'s. A host that wants another starting value overrides the
-`settings` of the convention it picks:
+`hook` `BeforeAll`'s and `AfterAll`'s. A host that wants another starting value spreads the
+preset's settings:
 
 ```ts
 createRuntime({
   calls,
-  environment: { settingsFrom: "@cucumber/cucumber" },
-  conventionOverrides: {
-    "@cucumber/cucumber": { settings: { defaultTimeouts: { test: 10_000, hook: 10_000 } } },
-  },
+  conventions: { "@cucumber/cucumber": cucumber.convention },
+  settings: { ...cucumber.settings, defaultTimeouts: { test: 10_000, hook: 10_000 } },
 });
 ```
 
-A host that wants a setting the user can't change refuses its call: an override of its reader
-that throws. One that lets the call through but not its value calls `parse()`, so a wrong call is
-still the convention's error, and returns its own value.
+A host that wants a setting the user can't change refuses its call: a reader of its own that
+throws. One that lets the call through but not its value calls the preset's reader, so a wrong
+call is still the convention's error, and returns its own value.

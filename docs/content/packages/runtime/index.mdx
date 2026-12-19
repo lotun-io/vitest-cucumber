@@ -29,21 +29,21 @@ pages and in Storybook's preview.
   with cucumber-js's own.
 - **Calls a definition either way**: the plugin's (the World is the first argument, no `this`) or
   Cucumber's (`this` is the World), per definition
-  ([Conventions](/packages/runtime/conventions)). A host can change either one, or add a
-  convention of its own.
+  ([Conventions](/packages/runtime/conventions)). Both are presets a host takes as they are or
+  changed, next to conventions of its own.
 
 ## What it leaves to the host
 
 - **Feature files**: parsing them (`@cucumber/gherkin`) and choosing their scenarios.
 - **Retries and reports**: a run says whether Cucumber would retry it; no formatter, no summary.
 - **The World's `attach`, `log` and `link`**: whoever makes the World gives it those, on the
-  runtime's `attach`. Cucumber's `World`, which the runtime makes where a run starts with
-  Cucumber's settings, has Cucumber's own.
+  runtime's `attach`. Cucumber's `World`, which Cucumber's preset's settings make, has
+  Cucumber's own.
 - **The environment**: timers, how an uncaught error is heard of, where the running World is kept.
   Each has a default ([`RuntimeEnvironment`](/packages/runtime/api#runtimeenvironment)).
 
-A run starts with one convention's settings (`environment.settingsFrom`), and the support code's
-settings calls change them, each its convention's to take or refuse:
+A run starts with the host's settings (a preset's, or its own), and the support code's settings
+calls change them, each its convention's to take or refuse:
 [What a run starts with](/packages/runtime/conventions#what-a-run-starts-with).
 
 ## Requirements
@@ -57,12 +57,11 @@ current browsers. It imports `@cucumber/core`, `@cucumber/cucumber-expressions`,
 - **In development (0.x)**: its API can change in any release, without a major version.
 - **Its own version line**, apart from the plugin's and the addon's. The plugin names the exact
   version it's built on.
-- **Written for the plugin.** One of its two conventions is the plugin's
-  (`"@lotun/vitest-cucumber"`: Vitest's tag expressions, snippets in the plugin's API), and a run
-  starts with its settings unless the host names Cucumber's.
+- **Written for the plugin.** One of its two presets is the plugin's
+  (`"@lotun/vitest-cucumber"`: Vitest's tag expressions, snippets in the plugin's API).
 
 ## In this section
 
-- [Conventions](/packages/runtime/conventions): the runtime's two, a host's overrides and its own,
-  what a run starts with.
+- [Conventions](/packages/runtime/conventions): the runtime's two, its presets, a host's own, what
+  a run starts with.
 - [API](/packages/runtime/api): its functions and types.

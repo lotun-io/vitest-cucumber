@@ -9,7 +9,7 @@ A host records its users' support code as calls, parses its feature files, then 
 ```ts filename="example.ts"
 import { generateMessages } from "@cucumber/gherkin";
 import { IdGenerator, SourceMediaType } from "@cucumber/messages";
-import { createRuntime, type SupportCall } from "@lotun/cucumber-runtime";
+import { createPreset, createRuntime, type SupportCall } from "@lotun/cucumber-runtime";
 
 const feature = `Feature: Cart
   Scenario: Adding
@@ -54,7 +54,9 @@ const calls: SupportCall[] = [
   },
 ];
 
-const runtime = createRuntime({ calls });
+// The plugin's preset: its convention, which every call names, and its settings.
+const { convention: rules, settings } = createPreset(convention);
+const runtime = createRuntime({ calls, conventions: { [convention]: rules }, settings });
 
 // The feature file as cucumber parses it: its document and a pickle per scenario.
 const envelopes = generateMessages(
@@ -91,10 +93,10 @@ createRuntime(options: RuntimeOptions): Runtime
 
 interface RuntimeOptions {
   calls: readonly SupportCall[];
+  conventions: Conventions;
+  settings: Settings;
   options?: { strict?: boolean; dryRun?: boolean; worldParameters?: unknown };
   environment?: RuntimeEnvironment;
-  conventionOverrides?: ConventionOverridesByName;
-  conventions?: Conventions;
   newId?: () => string;
 }
 ```
@@ -103,16 +105,31 @@ Builds the support code from `calls` and returns its runtime. A call Cucumber re
 without its function, an option of the wrong type, an unsupported method) throws here, an error
 whose frames are the call's recorded `stack`.
 
+- **`conventions`**: the rules of every convention the calls name, by name; **`settings`**: what
+  a run starts with. Both the host's, taken as given: a preset's, changed or not, or its own
+  ([Conventions](/packages/runtime/conventions)).
 - **`options`**: Cucumber's `strict` (default `true`: a pending step fails its scenario), `dryRun`
   (default `false`) and `worldParameters` (default `{}`), exported as `defaultRunOptions`.
 - **`environment`**: the host's settings, each with a default
   ([`RuntimeEnvironment`](#runtimeenvironment)).
-- **`conventionOverrides`**: what the host changes of the runtime's two conventions;
-  **`conventions`**: conventions of its own, each complete
-  ([A host's conventions](/packages/runtime/conventions#a-hosts-conventions)).
 - **`newId`**: the messages' ids. Default: random UUIDs.
 
 A runtime has no state but its own: a host can make several.
+
+## `createPreset()`
+
+```ts
+createPreset(name: "@cucumber/cucumber" | "@lotun/vitest-cucumber"): Preset
+
+interface Preset {
+  convention: ConventionRules;
+  settings: Settings;
+}
+```
+
+One of the runtime's two conventions and the settings a run in its style starts with, made afresh
+on each call, for the host to give `createRuntime` as they are or changed
+([Presets](/packages/runtime/conventions#presets)). Another name is a `RuntimeError`.
 
 ## `Runtime`
 
@@ -123,7 +140,7 @@ A runtime has no state but its own: a host can make several.
 | `runScenario(document, pickle, options?)` | `Promise<ScenarioRun>` | Runs one attempt of a scenario |
 | `afterAll(predicate?, options?)`, `afterAll(options)` | `Promise<Run>` | Runs the `AfterAll` hooks `predicate` takes, in reverse, every one without |
 | `attach(attachment)` | | Adds an attachment to the running step or hook; throws when none is running |
-| `currentDefinition()` | `CurrentDefinition \| undefined` | The step or hook whose code is running, as its [around](#arounds) is told it, from its start until its outcome settles; else `undefined`. For a host's own timeout or abort: where its run was |
+| `currentDefinition()` | `CurrentDefinition \| undefined` | The code running, from its start until its outcome settles: a step or hook, as its [around](#arounds) is told it, a parameter type's transformer or a World's or context's maker; else `undefined`. For a host's own timeout or abort: where its run was |
 | `parallelCanAssign(pickle, inProgress)` | `boolean` | Whether a scenario may start while others run: the support code's `setParallelCanAssign` function's answer (truthy: `true`; `undefined`: `false`, as Cucumber's coordinator reads it), else `true`. For a host's scheduler: the runtime never asks it |
 
 A predicate is given each hook as `RunHookInfo`, `{ kind, name, on, hook }`: `"BeforeAll"` or
@@ -194,9 +211,19 @@ The around itself isn't timed: the code's timeout bounds `run`. What the runtime
 skipped after a failure, an undefined or ambiguous step, a dry run's code) reaches no around.
 
 `currentDefinition()` gives the same info for the code running now, whether the host gave an around
-or not: `CurrentDefinition`, any of the four, told apart by `kind`. A host that reacts to its own
-timeout, as its abort signal fires, reads it there: the code is still running, its failure not yet
-read.
+or not, and for the code no around wraps: `CurrentDefinition`, any of the six, told apart by `kind`.
+A host that reacts to its own timeout, as its abort signal fires, reads it there: the code is still
+running, its failure not yet read. Every call into the support code or the settings' makers is one
+of them, so a host's timeout always finds what it waited for:
+
+| Running | `CurrentDefinition` |
+| --- | --- |
+| A step, a hook | Its around's info |
+| A parameter type's transformer, making a step's argument | `ParameterTypeInfo`: `kind` (`"ParameterType"`), `name`, `text` (what it transforms), `sourceReference` (none for a built-in or a host's own), `step` (its `StepInfo`) |
+| The World's or the run's context's maker | `SettingInfo`: `kind` (`"World"`, `"Context"`), `sourceReference` (its settings call's; none for the run's settings' own) |
+
+A step's transformers start together, as Cucumber's do; the one running is the first not settled
+yet, then the step again, before its own code.
 
 ### `Run`, `ScenarioRun`
 
@@ -224,7 +251,6 @@ interface SupportCall {
   stack?: string;
   label?: string;
   convention: "@lotun/vitest-cucumber" | "@cucumber/cucumber" | (string & {});
-  DataTable?: new (table: PickleTable) => unknown;
 }
 ```
 
@@ -241,9 +267,8 @@ One call of the user's support code, as the host recorded it.
   error.
 - **`label`**: what the user called, where it isn't `method`.
 - **`convention`**: the convention the call was made in: how its arguments are read and its
-  code is called. One of the runtime's two, or one of the host's own. No default: a host names
-  it on every call. Each convention's rules: [Conventions](/packages/runtime/conventions).
-- **`DataTable`**: the class a step's data table is made with. Default: the runtime's `DataTable`.
+  code is called: a name of `createRuntime`'s `conventions`. No default: a host names it on
+  every call. Each convention's rules: [Conventions](/packages/runtime/conventions).
 
 ## `RuntimeEnvironment`
 
@@ -255,7 +280,6 @@ Every setting is optional.
 | `uncaught` | How an uncaught error is heard of while an async definition runs | `detectedUncaught`: a window's or worker's `error` event, `process`' `uncaughtException` |
 | `timers` | `setTimeout`, `clearTimeout`, `now`, `performanceNow` | `currentTimers()`: the globals as the runtime is created |
 | `parameterTypes` | The host's own parameter types, as built-in as Cucumber's | None |
-| `settingsFrom` | The name of the convention whose `settings` a run starts with ([What a run starts with](/packages/runtime/conventions#what-a-run-starts-with)) | `"@lotun/vitest-cucumber"` |
 
 For a host building its own: `variableScope`, `asyncScope`, `currentTimers`, `detectedUncaught`,
 `builtInParameterType(name)` (one of Cucumber's built-in types, to define again under another
@@ -305,14 +329,13 @@ plugin exports as its own: [`DataTable`](/packages/vitest/api#datatable).
 ## Types
 
 `Runtime`, `RuntimeOptions`, `RuntimeEnvironment`, `Run`, `RunOptions`, `ScenarioRun`, `Query`,
-`Finished`, `SupportCall`, `Convention`, `ConventionName`, `DefinitionLocation`, `TableClass`,
-`DocString`, `Scope`, `Timers`, `Uncaught`, `HostParameterType`, `AttachmentBody`,
-`RecordAttachment`, `RuntimeErrorKind`; an around's: `Around`, `StepInfo`, `CaseHookInfo`,
-`StepHookInfo`, `RunHookInfo` (a run hook as `beforeAll`'s and `afterAll`'s predicate sees it too),
-`CurrentDefinition`, `RunHooks`, `RunHooksOptions`; a convention's: `Conventions`,
-`ConventionRules`, `ConventionOverrides`, `ConventionOverridesByName`, `ParseOverrides` (an
-override's readers, each given `parse`), `TagCompiler`, `StepArguments`, `ScenarioHookArguments`,
-`StepHookArguments`, `RunHookArguments`, `RunHookTarget`, `ParameterTypeArguments`, `Invocation`,
-`CodeCall`, `Code`, `WorldFactory`, `WorldRun`, `ContextFactory`, `DefaultTimeouts`,
-`ParallelCanAssign`; and what a run starts with: `Settings`, `ConventionSettings` (a convention's
-`settings`: every one but `makeWorld` and `makeContext`), `MakeSnippet`.
+`Finished`, `SupportCall`, `ConventionName`, `DefinitionLocation`, `DocString`, `Scope`, `Timers`,
+`Uncaught`, `HostParameterType`, `AttachmentBody`, `RecordAttachment`, `RuntimeErrorKind`; an
+around's: `Around`, `StepInfo`, `CaseHookInfo`, `StepHookInfo`, `RunHookInfo` (a run hook as
+`beforeAll`'s and `afterAll`'s predicate sees it too), `CurrentDefinition` (with
+`ParameterTypeInfo`, `SettingInfo`), `RunHooks`,
+`RunHooksOptions`; a preset's: `Preset`, `PresetName`; a convention's: `Conventions`,
+`ConventionRules`, `TagCompiler`, `StepArguments`, `ScenarioHookArguments`, `StepHookArguments`,
+`RunHookArguments`, `RunHookTarget`, `ParameterTypeArguments`, `Invocation`, `CodeCall`, `Code`;
+and what a run starts with: `Settings`, `WorldFactory`, `WorldRun`, `ContextFactory`,
+`DefaultTimeouts`, `ParallelCanAssign`, `MakeSnippet`.

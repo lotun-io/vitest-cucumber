@@ -23,7 +23,7 @@ Feature: The compatible config
       | TEST         | STATE  | ERROR                                                                                                          |
       | Cart > Arity | failed | function has 3 arguments, should have 1 (if synchronous or returning a promise) or 2 (if accepting a callback) |
 
-  Scenario: compatibility: cucumber's `attach`, `log` and `link`: the project's own, given to cucumber's World by defineSupport().world
+  Scenario: compatibility: cucumber's `attach`, `log` and `link`: the project's own, given to cucumber's World by defineSupport's world maker
     Given the file "features/support/log.ts":
       """ts
       import { appendFileSync } from "node:fs";
@@ -47,8 +47,7 @@ Feature: The compatible config
         link: (...urls: string[]) => log(`link ${urls.join(" ")}`),
       };
       
-      defineSupport()
-        .world(() => new World({ parameters: {}, ...attachments }));
+      defineSupport((sb) => sb({ world: () => new World({ parameters: {}, ...attachments }) }));
       """
     And the file "features/steps/cart.ts":
       """ts
@@ -161,12 +160,12 @@ Feature: The compatible config
              | ^
       """
 
-  Scenario: compatibility: cucumber's settings calls are ignored, each warned of in the feature file's output: the World defineSupport().world's, no default timeout
+  Scenario: compatibility: cucumber's settings calls are ignored, each warned of in the feature file's output: the World defineSupport's world maker's, no default timeout
     Given the file "features/support/world.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      defineSupport().world(() => ({ kind: "defineSupport's" }));
+      defineSupport((sb) => sb({ world: () => ({ kind: "defineSupport's" }) }));
       """
     And the file "features/steps/cart.ts":
       """ts
@@ -202,7 +201,7 @@ Feature: The compatible config
       """
       stderr | features/cart.feature
       [@lotun/vitest-cucumber] setDefaultTimeout is ignored, set Vitest's testTimeout and hookTimeout instead
-      [@lotun/vitest-cucumber] setWorldConstructor is ignored, make the World with defineSupport().world instead
+      [@lotun/vitest-cucumber] setWorldConstructor is ignored, make the World with defineSupport's world maker instead
       [@lotun/vitest-cucumber] setParallelCanAssign is ignored, Vitest decides which worker runs each feature file
       """
 
@@ -225,9 +224,12 @@ Feature: The compatible config
       
       const attachments = { attach: () => undefined, log: () => undefined, link: () => undefined };
       
-      defineSupport()
-        .context(({ parameters }) => ({ parameters }))
-        .world(({ parameters }) => new World({ parameters: structuredClone(parameters), ...attachments }));
+      defineSupport((sb) =>
+        sb({
+          context: ({ parameters }) => ({ parameters }),
+          world: ({ parameters }) => new World({ parameters: structuredClone(parameters), ...attachments }),
+        }),
+      );
       """
     And the file "features/cart.feature":
       """gherkin
@@ -242,7 +244,7 @@ Feature: The compatible config
       | TEST         | STATE  |
       | Cart > Items | passed |
 
-  Scenario: compatibility: cucumber's steps (`defineStep`'s too), hooks (a step's too) and parameter types run with the plugin's, the hooks in the order they're defined across both, `this` defineSupport().world's World
+  Scenario: compatibility: cucumber's steps (`defineStep`'s too), hooks (a step's too) and parameter types run with the plugin's, the hooks in the order they're defined across both, `this` defineSupport's world maker's World
     Given the file "features/support/log.ts":
       """ts
       import { appendFileSync } from "node:fs";
@@ -262,8 +264,7 @@ Feature: The compatible config
         items: string[] = [];
       }
       
-      export const { Before, After } = defineSupport()
-        .world(() => new Cart());
+      export const { Before, After } = defineSupport((sb) => sb({ world: () => new Cart() }));
       """
     And the file "features/support/hooks.ts":
       """ts
@@ -354,7 +355,7 @@ Feature: The compatible config
       cucumber After
       """
 
-  Scenario: compatibility: without defineSupport().world, a cucumber step's `this` is undefined: a step that doesn't use it passes
+  Scenario: compatibility: without defineSupport's world maker, a cucumber step's `this` is undefined: a step that doesn't use it passes
     Given the file "features/steps/cart.ts":
       """ts
       import { Given } from "@cucumber/cucumber";
@@ -417,18 +418,17 @@ Feature: The compatible config
       | Timeout > No limit     | passed |                                                                         |
       | Timeout > A hook's     | failed | function timed out, ensure the promise resolves within 100 milliseconds |
 
-  Scenario: compatibility: a parameter type defineSupport().extend and cucumber both define: the plugin's, cucumber's steps too, cucumber's warned of in the feature file's output
+  Scenario: compatibility: a parameter type .parameterType and cucumber both define: the plugin's, cucumber's steps too, cucumber's warned of in the feature file's output
     Given the file "features/support/world.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      defineSupport()
-        .world(() => ({ shop: "the shop" }))
-        .extend({
-          parameterTypes: {
-            color: { regexp: /red|blue/, transformer: (world, color) => `${world.shop}'s ${color}` },
-          },
-        });
+      defineSupport((sb) =>
+        sb({ world: () => ({ shop: "the shop" }) }).parameterType("color", {
+          regexp: /red|blue/,
+          transformer: (world, color) => `${world.shop}'s ${color}`,
+        }),
+      );
       """
     And the file "features/steps/cart.ts":
       """ts
@@ -456,7 +456,7 @@ Feature: The compatible config
     And the output has:
       """
       stderr | features/cart.feature
-      [@lotun/vitest-cucumber] defineParameterType "color" is defined by defineSupport().extend too: that one is used
+      [@lotun/vitest-cucumber] defineParameterType "color" is defined by .parameterType too: that one is used
       """
 
   Scenario Outline: compatibility: a cucumber call the plugin doesn't support, or a settings call cucumber's checks refuse, is its feature file's error, its frames the call's (none of cucumber's): <call>
@@ -498,7 +498,7 @@ Feature: The compatible config
       | setDefaultTimeout("1s");                          | setDefaultTimeout's first argument should be a number of milliseconds |
       | setWorldConstructor({});                          | setWorldConstructor's first argument should be a function             |
 
-  Scenario: compatibility: cucumber's BeforeAll and AfterAll: defineSupport().context's context as `this`, the plugin's hooks' too, its parameters the world parameters, which a BeforeAll's update reaches the scenarios' World with
+  Scenario: compatibility: cucumber's BeforeAll and AfterAll: defineSupport's context maker's context as `this`, the plugin's hooks' too, its parameters the world parameters, which a BeforeAll's update reaches the scenarios' World with
     Given the file "features/support/log.ts":
       """ts
       import { appendFileSync } from "node:fs";
@@ -514,9 +514,12 @@ Feature: The compatible config
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      export const { AfterAll } = defineSupport()
-        .context(({ parameters }) => ({ parameters }))
-        .world((context) => ({ parameters: structuredClone(context.parameters) }));
+      export const { AfterAll } = defineSupport((sb) =>
+        sb({
+          context: ({ parameters }) => ({ parameters }),
+          world: (context) => ({ parameters: structuredClone(context.parameters) }),
+        }),
+      );
       """
     And the file "features/support/hooks.ts":
       """ts
@@ -585,9 +588,9 @@ Feature: The compatible config
         items: string[] = [];
       }
       
-      export const { Given } = defineSupport()
-        .context(({ parameters }) => ({ parameters }))
-        .world(() => new Cart());
+      export const { Given } = defineSupport((sb) =>
+        sb({ context: ({ parameters }) => ({ parameters }), world: () => new Cart() }),
+      );
       """
     And the file "features/support/hooks.ts":
       """ts

@@ -498,7 +498,7 @@ export const plainCucumber = config("plainCucumber", {
  * Storybook's docs pages with the addon's block (`@lotun/storybook-cucumber/blocks`' `<Features />`)
  * in the project's own template, after Storybook's own page, as the docs give it (without JSX:
  * the e2e projects have none), every stories file's page made (`autodocs`, the preview's tags; the
- * stories files among Storybook's `stories`, the project's test files' globs).
+ * stories files among Storybook's `stories`, as every Storybook project's).
  * Its own preset (`.storybook/devJsx.ts`, listed as an addon) has Vite pre-bundle
  * `react/jsx-dev-runtime` (Storybook's `optimizeViteDeps`): the repository serves the block from
  * `src/`, its TSX compiled by Vite's dev JSX, and nothing else here names that runtime (the cases'
@@ -506,8 +506,7 @@ export const plainCucumber = config("plainCucumber", {
  * `storybook dev` found it as the first docs page loaded and reloaded the page. The built block
  * imports `react/jsx-runtime`: a user's project needs none of this.
  */
-export const docsPages = config("docsPages", {
-  vitest: { include: ["features/**/*.feature", "src/**/*.stories.ts"] },
+const docsPagesDefinition = {
   addons: ["@storybook/addon-docs", "./devJsx.ts"],
   files: {
     ".storybook/devJsx.ts": `
@@ -529,6 +528,21 @@ export default {
 };
 `,
   },
+};
+
+export const docsPages = config("docsPages", docsPagesDefinition);
+
+/**
+ * Storybook's `stories` under a `titlePrefix`, an entry each: the stories files' (`App`), the
+ * feature files' (`Feat`, which never applies: a feature's stories are listed under its stories
+ * file's full title), with `docsPages`' block (a docs page finds its stories file's features).
+ */
+export const titlePrefix = config("titlePrefix", {
+  ...docsPagesDefinition,
+  stories: [
+    { directory: "../src", files: "**/*.stories.ts", titlePrefix: "App" },
+    { directory: "../features", files: "**/*.feature", titlePrefix: "Feat" },
+  ],
 });
 
 /**

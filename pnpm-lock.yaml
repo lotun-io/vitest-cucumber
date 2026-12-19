@@ -471,9 +471,6 @@ importers:
       '@cucumber/cucumber-expressions':
         specifier: 'catalog:'
         version: 20.2.0
-      '@cucumber/messages':
-        specifier: 'catalog:'
-        version: 35.0.0
       magic-string:
         specifier: 'catalog:'
         version: 1.5.0

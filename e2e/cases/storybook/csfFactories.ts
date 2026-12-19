@@ -15,7 +15,7 @@ import { storybookExtension } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 export const { Given, When, Then, Before, BeforeAll, AfterAll } =
-  defineSupport().extend(storybookExtension);
+  defineSupport((sb) => sb.extend(storybookExtension));
 `,
       "features/support/hooks.ts": `
 import { AfterAll, BeforeAll } from "./api.ts";

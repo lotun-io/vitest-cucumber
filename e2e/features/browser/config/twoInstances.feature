@@ -9,8 +9,7 @@ Feature: The twoInstances config
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      const { Given, Before, BeforeAll } = defineSupport()
-        .world(() => ({ greeting: "" }));
+      const { Given, Before, BeforeAll } = defineSupport((sb) => sb({ world: () => ({ greeting: "" }) }));
       
       let ready = false;
       BeforeAll(() => {

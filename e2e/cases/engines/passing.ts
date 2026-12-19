@@ -11,8 +11,9 @@ import { defineSupport } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
 import { log } from "../support/log.ts";
 
-const { Given, When, Then, Before, After, BeforeAll, AfterAll } = defineSupport()
-  .world(() => ({ items: [] as string[] }));
+const { Given, When, Then, Before, After, BeforeAll, AfterAll } = defineSupport((sb) =>
+  sb({ world: () => ({ items: [] as string[] }) }),
+);
 
 BeforeAll(() => {
   log("BeforeAll");

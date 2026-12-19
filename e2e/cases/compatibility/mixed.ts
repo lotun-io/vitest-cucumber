@@ -4,7 +4,7 @@ import { compatible } from "../configs.ts";
 import { feature, log } from "./_meta.ts";
 
 export default testCase({
-  name: "cucumber's steps (`defineStep`'s too), hooks (a step's too) and parameter types run with the plugin's, the hooks in the order they're defined across both, `this` defineSupport().world's World",
+  name: "cucumber's steps (`defineStep`'s too), hooks (a step's too) and parameter types run with the plugin's, the hooks in the order they're defined across both, `this` defineSupport's world maker's World",
   config: compatible,
   files: {
     "features/support/log.ts": log,
@@ -15,8 +15,7 @@ export class Cart {
   items: string[] = [];
 }
 
-export const { Before, After } = defineSupport()
-  .world(() => new Cart());
+export const { Before, After } = defineSupport((sb) => sb({ world: () => new Cart() }));
 `,
     "features/support/hooks.ts": `
 import * as cucumber from "@cucumber/cucumber";

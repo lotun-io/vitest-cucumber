@@ -35,7 +35,9 @@ Feature: Support code
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      export const { Given, When, Then, Before } = defineSupport().world(() => ({ cart: "mine" }));
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb({ world: () => ({ cart: "mine" }) }),
+      );
       """
     And the file "features/support/expect.ts":
       """ts
@@ -116,11 +118,14 @@ Feature: Support code
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      export const { Given, BeforeAll, AfterAll } = defineSupport()
-        .context((): { db: string } => {
-          throw new Error("no database");
-        })
-        .world((context) => ({ db: context.db }));
+      export const { Given, BeforeAll, AfterAll } = defineSupport((sb) =>
+        sb({
+          context: (): { db: string } => {
+            throw new Error("no database");
+          },
+          world: (context) => ({ db: context.db }),
+        }),
+      );
       """
     And the file "features/steps/steps.ts":
       """ts
@@ -161,10 +166,13 @@ Feature: Support code
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      export const { Given, Before, After, BeforeAll } = defineSupport()
-        .world((): { cart: string[] } => {
-          throw new Error("no World");
-        });
+      export const { Given, Before, After, BeforeAll } = defineSupport((sb) =>
+        sb({
+          world: (): { cart: string[] } => {
+            throw new Error("no World");
+          },
+        }),
+      );
       """
     And the file "features/support/log.ts":
       """ts
@@ -205,7 +213,7 @@ Feature: Support code
       BeforeAll
       """
 
-  Scenario: without defineSupport().world and .context, a scenario's World and the run's context are undefined
+  Scenario: without defineSupport's world and context makers, a scenario's World and the run's context are undefined
     Given the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
@@ -278,33 +286,30 @@ Feature: Support code
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      export const { Given, When, Then, Before } = defineSupport()
-        .world(() => ({ shop: "fruit" }))
-        .extend({
-          parameterTypes: {
-            color: {
-              regexp: /red|green/,
-              transformer: (world, name) => `${world.shop}:${name}`,
-            },
-            // No transformer: the match itself.
-            size: { regexp: /small|large/ },
-            // Several regular expressions: any of them matches.
-            fruit: {
-              regexp: [/apples?/, /pears?/],
-              transformer: (_world, name) => name.replace(/s$/, ""),
-            },
-            // Two types of one regular expression: a regular expression step's group is the preferred one's.
-            currency: {
-              regexp: /[A-Z]{3}/,
-              transformer: (_world, code) => ({ currency: code }),
-              preferForRegexpMatch: true,
-            },
-            airport: {
-              regexp: /[A-Z]{3}/,
-              transformer: (_world, code) => ({ airport: code }),
-            },
-          },
-        });
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb({ world: () => ({ shop: "fruit" }) })
+          .parameterType("color", {
+            regexp: /red|green/,
+            transformer: (world, name) => `${world.shop}:${name}`,
+          })
+          // No transformer: the match itself.
+          .parameterType("size", { regexp: /small|large/ })
+          // Several regular expressions: any of them matches.
+          .parameterType("fruit", {
+            regexp: [/apples?/, /pears?/],
+            transformer: (_world, name) => name.replace(/s$/, ""),
+          })
+          // Two types of one regular expression: a regular expression step's group is the preferred one's.
+          .parameterType("currency", {
+            regexp: /[A-Z]{3}/,
+            transformer: (_world, code) => ({ currency: code }),
+            preferForRegexpMatch: true,
+          })
+          .parameterType("airport", {
+            regexp: /[A-Z]{3}/,
+            transformer: (_world, code) => ({ airport: code }),
+          }),
+      );
       """
     And the file "features/support/expect.ts":
       """ts
@@ -440,12 +445,12 @@ Feature: Support code
       cucumber-expressions/dist
       """
 
-  Scenario: the root's steps and hooks share the World defineSupport().world makes (its type registered once)
+  Scenario: the root's steps and hooks share the World defineSupport's world maker makes (its type registered once)
     Given the file "features/support/world.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      export const support = defineSupport().world(() => ({ items: [] as string[] }));
+      export const support = defineSupport((sb) => sb({ world: () => ({ items: [] as string[] }) }));
       
       declare module "@lotun/vitest-cucumber" {
         interface Register {
@@ -557,66 +562,54 @@ Feature: Support code
       | Data > A media type | passed |
       | Data > Neither      | passed |
 
-  Scenario: a step package: one object, its parameter types and its steps, that the project's defineSupport().extend takes, its parameter types usable in the project's steps
+  Scenario: a step package: an extension, its parameter types and its steps, that the project's support extends, its parameter types usable in the project's steps
     Given the file "packages/cart-steps/index.ts":
       """ts
-      import type { ParameterTypes, Support } from "@lotun/vitest-cucumber";
+      import { createExtension } from "@lotun/vitest-cucumber";
       
       export interface Cart {
         currency: string;
         items: { sku: string; price: number }[];
       }
       
-      const parameterTypes = {
-        money: {
-          regexp: /\$\d+/,
-          transformer: (world, text) => ({
-            amount: Number(text.slice(1)),
-            currency: world.cart.currency,
+      export const cartExtension = createExtension((eb) =>
+        eb<{ cart: Cart }>()
+          .parameterType("money", {
+            regexp: /\$\d+/,
+            transformer: (world, text) => ({
+              amount: Number(text.slice(1)),
+              currency: world.cart.currency,
+            }),
+          })
+          .parameterType("sku", { regexp: /[A-Z]{3}-\d+/ })
+          .define(({ Given, Then }) => {
+            Given("the item {sku} costing {money}", (world, sku, price) => {
+              world.cart.items.push({ sku, price: price.amount });
+            });
+            Then("the cart's total is {money}", (world, total) => {
+              const sum = world.cart.items.reduce((all, item) => all + item.price, 0);
+              if (sum !== total.amount) {
+                throw new Error(
+                  "the cart's total is $" + String(sum) + ", not $" + String(total.amount),
+                );
+              }
+            });
           }),
-        },
-        sku: { regexp: /[A-Z]{3}-\d+/ },
-      } satisfies ParameterTypes<{ cart: Cart }>;
-      
-      export const cartExtension = {
-        parameterTypes,
-        steps: ({
-          Given,
-          Then,
-        }: Support<{
-          world: { cart: Cart };
-          parameterTypes: typeof parameterTypes;
-        }>) => {
-          Given("the item {sku} costing {money}", (world, sku, price) => {
-            world.cart.items.push({ sku, price: price.amount });
-          });
-          Then("the cart's total is {money}", (world, total) => {
-            const sum = world.cart.items.reduce((all, item) => all + item.price, 0);
-            if (sum !== total.amount) {
-              throw new Error(
-                "the cart's total is $" + String(sum) + ", not $" + String(total.amount),
-              );
-            }
-          });
-        },
-      };
+      );
       """
     And the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       import { type Cart, cartExtension } from "../../packages/cart-steps/index.ts";
       
-      export const { Given, Then } = defineSupport()
-        .world(() => ({ cart: { currency: "USD", items: [] } as Cart, coupon: 0 }))
-        .extend(cartExtension)
-        .extend({
-          parameterTypes: {
-            percent: {
-              regexp: /\d+%/,
-              transformer: (_world, text) => Number(text.slice(0, -1)),
-            },
-          },
-        });
+      export const { Given, Then } = defineSupport((sb) =>
+        sb({ world: () => ({ cart: { currency: "USD", items: [] } as Cart, coupon: 0 }) })
+          .extend(cartExtension)
+          .parameterType("percent", {
+            regexp: /\d+%/,
+            transformer: (_world, text) => Number(text.slice(0, -1)),
+          }),
+      );
       """
     And the file "features/support/expect.ts":
       """ts
@@ -755,17 +748,20 @@ Feature: Support code
       | TEST               | STATE  |
       | Plain > No support | passed |
 
-  Scenario: defineSupport().world makes each scenario's World, its promise awaited, given the run's context
+  Scenario: defineSupport's world maker makes each scenario's World, its promise awaited, given the run's context
     Given the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      export const { Given, When, Then, Before } = defineSupport()
-        .context(({ parameters }) => ({ parameters }))
-        .world(async (context) => {
-          await Promise.resolve();
-          return { items: [] as string[], context };
-        });
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb({
+          context: ({ parameters }) => ({ parameters }),
+          world: async (context) => {
+            await Promise.resolve();
+            return { items: [] as string[], context };
+          },
+        }),
+      );
       """
     And the file "features/support/expect.ts":
       """ts

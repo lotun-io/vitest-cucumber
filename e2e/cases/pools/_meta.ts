@@ -16,9 +16,9 @@ export const pooledCase = (config: Config) =>
       "features/support/api.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-export const { Given, Then } = defineSupport()
-  .context(({ parameters }) => ({ parameters }))
-  .world(() => ({ items: [] as string[] }));
+export const { Given, Then } = defineSupport((sb) =>
+  sb({ context: ({ parameters }) => ({ parameters }), world: () => ({ items: [] as string[] }) }),
+);
 `,
       "features/steps/plugin.ts": `
 import { expect, vi } from "vitest";

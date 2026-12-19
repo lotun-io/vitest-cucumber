@@ -154,6 +154,14 @@ export interface Config {
    */
   addons?: readonly string[];
   /**
+   * Storybook's `stories` (a Storybook project's `.storybook/main.ts`), as written there (from
+   * `.storybook/`), in place of the test files' globs (`vitest.include`, the base one's): an
+   * entry's `titlePrefix`.
+   */
+  stories?: readonly (
+    string | { directory: string; files?: string; titlePrefix?: string }
+  )[];
+  /**
    * The project's own Vitest config file, by path from its root (one of `files`): Vitest loads it,
    * and nothing of the base config is given (its `include`, its `cucumber()`): the file has its own.
    */

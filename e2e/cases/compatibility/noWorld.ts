@@ -3,7 +3,7 @@ import { expect } from "../../utils/expect/index.ts";
 import { compatible } from "../configs.ts";
 
 export default testCase({
-  name: "without defineSupport().world, a cucumber step's `this` is undefined: a step that doesn't use it passes",
+  name: "without defineSupport's world maker, a cucumber step's `this` is undefined: a step that doesn't use it passes",
   config: compatible,
   files: {
     "features/steps/cart.ts": `

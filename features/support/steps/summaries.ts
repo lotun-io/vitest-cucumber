@@ -1,6 +1,6 @@
 // The definitions `../summaries.feature` needs: an ambiguous step, pending steps, steps whose
 // parameter types aren't defined, and failing hooks (tagged: that feature's only).
-import { After, Before, Given } from "../world.ts";
+import { After, Before, Given } from "@lotun/vitest-cucumber";
 
 Given(/^an ambiguous summary step$/, () => {});
 Given(/^an ambiguous (summary) step$/, () => {});
