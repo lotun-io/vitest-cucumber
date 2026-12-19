@@ -1,16 +1,16 @@
-// A sample run by the runtime, as cucumber runs it (with its `--retry`):
-// its feature files parsed as cucumber parses them, its support code loaded through the kit's
-// `@cucumber/fake-cucumber` stand-in (`./fakeCucumber.ts`) and built, then the BeforeAll hooks,
-// every scenario (each attempt, a retry its previous attempt's test case) and the AfterAll hooks.
-// Its stream is cucumber's messages, in the runtime's own order (`./compare.ts` allows for where it
-// isn't cucumber's): each feature file's source, document and pickles, the support code's messages,
-// `testRunStarted`, each run's messages as it ends, `testRunFinished`. Its run starts with
-// cucumber's settings (`settingsFrom`), in either convention, so its samples get what cucumber
-// gives them, the runtime's alone: the run's context `{ parameters }`, cucumber's World (the
-// runtime's port: its parameters a clone, its `attach`, `log` and `link` cucumber's attachment
+// A sample run by the runtime, as cucumber runs it (with its `--retry`): its feature files parsed
+// as cucumber parses them, its support code loaded through the kit's `@cucumber/fake-cucumber`
+// stand-in (`./fakeCucumber.ts`) and built, then the BeforeAll hooks, every scenario (each attempt,
+// a retry its previous attempt's test case) and the AfterAll hooks. Its stream is cucumber's
+// messages, in the runtime's own order (`./compare.ts` allows for where it isn't cucumber's): each
+// feature file's source, document and pickles, the support code's messages, `testRunStarted`, each
+// run's messages as it ends, `testRunFinished`. Its runtime has both presets' conventions, and its
+// run starts with cucumber's preset's settings, in either convention, so its samples get what
+// cucumber gives them, the runtime's alone: the run's context `{ parameters }`, cucumber's World
+// (the runtime's port: its parameters a clone, its `attach`, `log` and `link` cucumber's attachment
 // manager), its snippets, its 5000 ms default timeout; the `DataTable` their
-// `@cucumber/fake-cucumber` gives (`./fakeCucumber.ts`: the runtime's, so a sample's
-// `new DataTable(…)` is a step's, whatever its convention).
+// `@cucumber/fake-cucumber` gives (`./fakeCucumber.ts`: the runtime's, so a sample's `new
+// DataTable(…)` is a step's, whatever its convention).
 import { generateMessages, makeSourceEnvelope } from "@cucumber/gherkin";
 import {
   IdGenerator,
@@ -19,8 +19,9 @@ import {
   type GherkinDocument,
   type Pickle,
 } from "@cucumber/messages";
+import { createPreset } from "../src/presets/presets.ts";
 import { createRuntime } from "../src/runner/runner.ts";
-import type { Convention } from "../src/types/supportCode.ts";
+import type { PresetName } from "../src/types/convention.ts";
 import { recordSupport } from "./fakeCucumber.ts";
 import { filesOf, retryOf } from "./samples.ts";
 
@@ -48,7 +49,7 @@ const featuresOf = (sample: string, newId: IdGenerator.NewId) =>
  */
 export const runSample = async (
   sample: string,
-  convention: Convention = "@cucumber/cucumber",
+  convention: PresetName = "@cucumber/cucumber",
 ) => {
   const newId = IdGenerator.uuid();
   const { support: supportFiles } = filesOf(sample);
@@ -74,11 +75,17 @@ export const runSample = async (
       );
     }
   }, convention);
+  const cucumber = createPreset("@cucumber/cucumber");
   const runtime = createRuntime({
     calls,
     newId,
     options: { strict: true },
-    environment: { settingsFrom: "@cucumber/cucumber" },
+    conventions: {
+      "@cucumber/cucumber": cucumber.convention,
+      "@lotun/vitest-cucumber": createPreset("@lotun/vitest-cucumber")
+        .convention,
+    },
+    settings: cucumber.settings,
   });
 
   const messages: Envelope[] = [

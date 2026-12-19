@@ -3,7 +3,6 @@
 // `../environment/resolve.ts`). The runtime is the same in every JavaScript environment: what differs
 // between hosts is here. Anywhere.
 import type { NewParameterType } from "@cucumber/core";
-import type { ConventionName } from "./supportCode.ts";
 
 /** The timers and clock the runtime uses (`../environment/timers.ts`). */
 export interface Timers {
@@ -71,16 +70,6 @@ export interface RuntimeEnvironment {
    * alias of `{string}` under another name, say). Default: none.
    */
   parameterTypes?: readonly HostParameterType[];
-  /**
-   * The convention whose settings a run starts with (`ConventionRules["settings"]`: the World,
-   * the context, the default timeouts, an undefined step's snippet, a coordinator; each but the
-   * snippet and the coordinator changed by a settings call, the last one's):
-   * `@lotun/vitest-cucumber`'s (no World, no context, no default timeout, no coordinator),
-   * cucumber's (its `World`, `{ parameters }`, 5000 ms, a coordinator), or one of the host's. A
-   * name that's no convention is the runtime's error as it's made. Default: the default convention,
-   * `"@lotun/vitest-cucumber"`.
-   */
-  settingsFrom?: ConventionName;
 }
 
 /** What the runtime runs with: the host's settings, the defaults for the rest. */

@@ -1,10 +1,15 @@
 // The support code as the runtime runs it, built from its calls (a host's support code made them:
 // `SupportCall`, `createRuntime`'s `calls`, built by `../runner/supportCode.ts`). Anywhere.
 import type { SupportCodeLibrary } from "@cucumber/core";
-import type { Pickle, PickleTable, SourceReference } from "@cucumber/messages";
+import type { Pickle, SourceReference } from "@cucumber/messages";
 import type { Node } from "@cucumber/tag-expressions";
 import type { RecordAttachment } from "./attachments.ts";
-import type { ConventionRules, RunHookTarget, Settings } from "./convention.ts";
+import type {
+  ConventionRules,
+  PresetName,
+  RunHookTarget,
+  Settings,
+} from "./convention.ts";
 import type { SupportQuery } from "./query.ts";
 
 /**
@@ -28,7 +33,7 @@ export interface WorldRun {
 
 /**
  * A function that makes the World, as the runtime calls it per scenario (a `makeWorld` call's: the
- * plugin's `defineSupport().world`; a `setWorldConstructor` call's; the settings'): given the
+ * plugin's `defineSupport` world maker; a `setWorldConstructor` call's; the settings'): given the
  * run's context (`ContextFactory`'s, else `undefined`) and `WorldRun`, its promise awaited. Any
  * value is a World: nothing is checked.
  */
@@ -36,7 +41,7 @@ export type WorldFactory = (context: unknown, run: WorldRun) => unknown;
 
 /**
  * A function that makes the run's context, as the runtime calls it once per run (a `makeContext`
- * call's: the plugin's `defineSupport().context`; none, the context is `undefined`), given the
+ * call's: the plugin's `defineSupport` context maker; none, the context is `undefined`), given the
  * runtime's copy of the world parameters (what it changes on them, every later World's clone
  * has), its promise awaited. Its value is what every BeforeAll and AfterAll hook gets (a
  * `"@cucumber/cucumber"` one as `this`, a `"@lotun/vitest-cucumber"` one as its argument) and the
@@ -71,20 +76,10 @@ export interface DefinitionLocation {
 }
 
 /**
- * How a definition's code is called. `"@cucumber/cucumber"`: cucumber's call, what cucumber gives (the World,
- * a BeforeAll or AfterAll hook's context: the run's) as `this`, its arguments, its arity check, its
- * callback form. `"@lotun/vitest-cucumber"`: no `this`; the first argument is the World
- * (`(world, count) => …`) or, a BeforeAll or AfterAll hook's, the run's context; no arity check,
- * no callback (a promise awaited); a step's `{ dataTable, docString }` always passed
- * after the expression's arguments (each `undefined` when the step has none; its doc string a
- * `DocString`, `./docString.ts`, where cucumber's is the text); a parameter type's
- * transformer given the World first (`(world, ...match) => …`). Each one's rules, all of them:
- * `./convention.ts`, `../conventions/`.
+ * A convention's name, one of the caller's (`createRuntime`'s `conventions`): a preset's
+ * (`PresetName`) or any other.
  */
-export type Convention = "@cucumber/cucumber" | "@lotun/vitest-cucumber";
-
-/** A convention's name: one of the runtime's own, or one of the host's (`createRuntime`'s `conventions`). */
-export type ConventionName = Convention | (string & {});
+export type ConventionName = PresetName | (string & {});
 
 /** A support code call, and where it was made. */
 export interface SupportCall {
@@ -95,21 +90,13 @@ export interface SupportCall {
   stack?: string;
   /**
    * What the user called, in the host's words, where it isn't the method (the plugin's `makeWorld`
-   * call, `defineSupport().world`): an error that's a list of calls names each by it. Default:
+   * call, `defineSupport's world`): an error that's a list of calls names each by it. Default:
    * `method`.
    */
   label?: string;
   /** The convention its arguments are read by and its definition's code is called by. */
   convention: ConventionName;
-  /**
-   * A step's data table class (a `"@cucumber/cucumber"` step's: the `DataTable` of the cucumber its call was
-   * made on, so its code's `instanceof` holds). Default: the runtime's `DataTable`.
-   */
-  DataTable?: TableClass;
 }
-
-/** A data table's class, made from the step's Gherkin table. */
-export type TableClass = new (table: PickleTable) => unknown;
 
 /** A step's or hook's code (wrapped, if there's a wrapper), with what the runner needs of it. */
 export interface Definition {
@@ -118,8 +105,6 @@ export interface Definition {
   timeout?: number;
   /** How its code is called (its call's convention's rules). */
   rules: ConventionRules;
-  /** A step's data table class (its call's `DataTable`), if not the runtime's. */
-  DataTable?: TableClass;
   /** A BeforeAll or AfterAll hook's target (`RunHookArguments["on"]`). */
   on?: RunHookTarget;
 }
@@ -152,7 +137,21 @@ export interface SupportCode {
    * The settings calls' (`../runner/supportCode.ts`), each the last one's, if one was made: the
    * World's maker (`makeWorld`, `setWorldConstructor`), the run's context's (`makeContext`), the
    * default timeouts (`setDefaultTimeout`), `setParallelCanAssign`'s function. Each replaces what
-   * the run starts with (`Settings`).
+   * the run starts with (`Settings`, `createRuntime`'s `settings`).
    */
-  settings: Omit<Settings, "makeSnippet" | "coordinator">;
+  settings: Partial<
+    Pick<
+      Settings,
+      "makeWorld" | "makeContext" | "defaultTimeouts" | "parallelCanAssign"
+    >
+  >;
+  /**
+   * Where what may run as no definition was defined (`currentDefinition`'s `sourceReference`):
+   * `settings`' makers, the last call's, if one was made; each parameter type, by its name.
+   */
+  places: {
+    makeWorld?: SourceReference;
+    makeContext?: SourceReference;
+    parameterTypes: ReadonlyMap<string, SourceReference>;
+  };
 }

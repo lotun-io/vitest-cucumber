@@ -1,6 +1,6 @@
 // Cucumber's World (13.3.0's `lib/support_code_library_builder/world.ts`), and a World's maker of
-// a class taking cucumber's World options (`worldMaker`): cucumber's convention's settings make
-// its `World`, a `setWorldConstructor` call the user's class (`../conventions/`). As cucumber's
+// a class taking cucumber's World options (`worldMaker`): cucumber's preset's settings make its
+// `World`, a `setWorldConstructor` call the user's class (`../presets/`). As cucumber's
 // test case runner makes one: `attach`, `log` and `link` cucumber's attachment manager on the
 // runtime's `attach` (`./attachmentManager.ts`), `parameters` a clone of the run's world
 // parameters, per scenario. Anywhere.

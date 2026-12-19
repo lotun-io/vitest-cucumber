@@ -7,10 +7,11 @@
 //   `./statuses.ts`: a dry run never fails, `PENDING` only with `strict`; a hook run, every hook
 //   passed), its messages (the support code's, the feature's, the run's), each failure's real
 //   error on the query's record of its result (`./runQuery.ts`: never on the message).
-// - Its settings (`Settings`): the convention's `environment.settingsFrom` names, each replaced by
-//   its settings call's, the last one's (`SupportCode["settings"]`): a convention has each but the
-//   World's and the context's makers (`ConventionSettings`), so the runner has no default of its
-//   own.
+// - Its conventions and its settings are the caller's (`conventions`, `settings`: a preset's,
+//   `createPreset`, as they are or changed), taken as given: the runtime has no convention, no
+//   setting and no default of its own, and merges nothing. A call is read and its code called by
+//   the rules of the convention it names (`./conventions.ts`); a run starts with `settings`, each
+//   replaced by its settings call's, the last one's (`SupportCode["settings"]`).
 // - The run's context: the settings' `makeContext`'s (one per run, shared as the World is), given
 //   the runtime's copy of the world parameters (what it changes on them, as a cucumber BeforeAll
 //   changes `this.parameters`, every later World's own clone has),
@@ -32,9 +33,12 @@
 //   (an attempt each: `parallelCanAssign` answers for the support code's `setParallelCanAssign`);
 //   what it may set is `environment` (`../types/runtimeEnvironment.ts`), each setting with a
 //   default.
-// - What's running is the host's to ask (`currentDefinition`: the step or hook whose code runs, as
-//   its around is told it, from its start until its outcome settles), for a host reacting to its
-//   own timeout or abort. One run at a time, as `attach` reads the one running test case.
+// - What's running is the host's to ask (`currentDefinition`, from its start until its outcome
+//   settles: a step or hook, as its around is told it; a parameter type's transformer making a
+//   step's argument; the settings' World or context maker, with its settings call's place), for a
+//   host reacting to its own timeout or abort. Every call into code of the support's or the
+//   settings' marks itself (`running`), so a host's timeout finds what it waited for. One run at a
+//   time, as `attach` reads the one running test case.
 // No state but each runtime's own. Anywhere.
 import {
   makeTestPlan,
@@ -48,21 +52,19 @@ import {
   type Pickle,
   type TestStepResult,
 } from "@cucumber/messages";
-import { conventionRules } from "../conventions/conventions.ts";
+
 import { resolveEnvironment } from "../environment/resolve.ts";
 import type {
   Around,
   CaseHookInfo,
   CurrentDefinition,
   RunHookInfo,
+  SettingInfo,
   StepHookInfo,
   StepInfo,
 } from "../types/around.ts";
 import type { AttachmentBody, RecordAttachment } from "../types/attachments.ts";
-import type {
-  ConventionOverridesByName,
-  Conventions,
-} from "../types/convention.ts";
+import type { Conventions, Settings } from "../types/convention.ts";
 import type {
   Run,
   RunHooks,
@@ -76,6 +78,7 @@ import { RuntimeError } from "../utils/errors.ts";
 import { defaultRunOptions } from "../utils/runOptions.ts";
 import { runAround } from "./around.ts";
 import { createClock, noDuration } from "./clock.ts";
+import { conventionRules } from "./conventions.ts";
 import { formatSimpleError } from "./formatError.ts";
 import { createRunQuery, type RunQuery } from "./runQuery.ts";
 import { shouldCauseFailure } from "./statuses.ts";
@@ -88,7 +91,10 @@ import {
   type UserCodeOutcome,
 } from "./userCode.ts";
 
-/** What a runtime is made of: its support code's calls, and what may be left to the defaults. */
+/**
+ * What a runtime is made of: its support code's calls, the conventions they're read and called by,
+ * the settings a run starts with, and what may be left to the defaults.
+ */
 export interface RuntimeOptions {
   /**
    * The support code's calls (`Given`, `Before`, … as plain data), built into its library as the
@@ -100,14 +106,16 @@ export interface RuntimeOptions {
   /** The host's settings (`RuntimeEnvironment`). Default: each one's own. */
   environment?: RuntimeEnvironment;
   /**
-   * The host's changes of the runtime's conventions, by name: the members it gives, the rest the
-   * convention's own (`ConventionOverrides`). Default: none.
+   * The conventions the calls are read and called by, by name (`ConventionRules`): every name a
+   * call gives (`SupportCall["convention"]`; one that's none, the runtime's error as it's made). A
+   * preset's (`createPreset(name).convention`), changed by a spread or not, or the caller's own.
    */
-  conventionOverrides?: ConventionOverridesByName;
+  conventions: Conventions;
   /**
-   * The host's own conventions, by name, each complete (`ConventionRules`). Default: none.
+   * What a run starts with (`Settings`): a preset's (`createPreset(name).settings`), changed by a
+   * spread or not, each replaced by its settings call's, the last one's.
    */
-  conventions?: Conventions;
+  settings: Settings;
   /** The messages' ids. Default: random UUIDs. */
   newId?: () => string;
 }
@@ -116,15 +124,12 @@ export const createRuntime = ({
   calls,
   options,
   environment: host,
-  conventionOverrides,
   conventions,
+  settings: startsWith,
   newId = IdGenerator.uuid(),
 }: RuntimeOptions) => {
   const environment = resolveEnvironment(host);
-  const rulesOf = conventionRules(conventions, conventionOverrides);
-  // What the run starts with: the settings of the convention `settingsFrom` names (a name that's
-  // none, the error as the runtime is made).
-  const startsWith = rulesOf(environment.settingsFrom).settings;
+  const rulesOf = conventionRules(conventions);
   const { makeSnippet } = startsWith;
   const support = buildSupportCode(calls, {
     newId,
@@ -147,8 +152,22 @@ export const createRuntime = ({
   const worldParameters: unknown = structuredClone(run.worldParameters);
   /** The running test case's attachment recorder (its `record`), while one runs. */
   let attaching: RecordAttachment | undefined;
-  /** The step or hook whose code is running (`currentDefinition`), while one runs. */
+  /** The code running (`currentDefinition`), while some runs. */
   let current: CurrentDefinition | undefined;
+  /**
+   * Tells which code runs, from its start, `undefined` once its outcome settled: every call into
+   * code of the support's or the settings' (a step's, a hook's, a transformer's, a maker's) marks
+   * itself so.
+   */
+  const running = (definition: CurrentDefinition | undefined) => {
+    current = definition;
+  };
+  /** A settings maker as it runs: its settings call's place, if a call made it. */
+  const settingInfo = (kind: SettingInfo["kind"]): SettingInfo => {
+    const sourceReference =
+      support.places[kind === "World" ? "makeWorld" : "makeContext"];
+    return { kind, ...(sourceReference && { sourceReference }) };
+  };
 
   /**
    * Adds an attachment of the running test case's step or hook to its messages (its ids and time
@@ -161,30 +180,51 @@ export const createRuntime = ({
     }
     attaching(attachment);
   };
-  /** The World's maker, given the run's context: the settings', with the world parameters and `attach`. */
+  /**
+   * The World's maker, given the run's context: the settings', with the world parameters and
+   * `attach`, running (`SettingInfo`) until the World is made.
+   */
   const { makeWorld: worldOf } = settings;
   const makeWorld = worldOf
-    ? (context: unknown) =>
-        worldOf(context, { parameters: worldParameters, attach })
+    ? async (context: unknown) => {
+        running(settingInfo("World"));
+        try {
+          return await worldOf(context, {
+            parameters: worldParameters,
+            attach,
+          });
+        } finally {
+          running(undefined);
+        }
+      }
     : undefined;
 
   /** The run's context, made once (`makeContext`'s, else `undefined`), or its failure. */
   let runContext: Promise<UserCodeOutcome> | undefined;
   /** Whether a run's messages have the context's failure (the next runs' hooks then don't run). */
   let contextFailureShown = false;
+  /** The settings' context maker run, running (`SettingInfo`) until its outcome settles. */
+  const makeRunContext = (
+    makeContext: NonNullable<Settings["makeContext"]>,
+  ) => {
+    running(settingInfo("Context"));
+    return runUserCode({
+      args: [],
+      thisArg: undefined,
+      fn: () => makeContext({ parameters: worldParameters }),
+      timeout: defaultTimeout,
+      uncaught: environment.uncaught,
+      timers: environment.timers,
+      callback: false,
+    }).finally(() => {
+      running(undefined);
+    });
+  };
   const contextOfRun = () => {
     const { makeContext } = settings;
     runContext ??=
       makeContext && !dryRun
-        ? runUserCode({
-            args: [],
-            thisArg: undefined,
-            fn: () => makeContext({ parameters: worldParameters }),
-            timeout: defaultTimeout,
-            uncaught: environment.uncaught,
-            timers: environment.timers,
-            callback: false,
-          })
+        ? makeRunContext(makeContext)
         : Promise.resolve({ result: undefined });
     return runContext;
   };
@@ -248,7 +288,7 @@ export const createRuntime = ({
             return outcome;
           });
       };
-      current = runHook;
+      running(runHook);
       let ran: UserCodeOutcome;
       try {
         ran = await runAround<RunHookInfo, UserCodeOutcome>(
@@ -257,7 +297,7 @@ export const createRuntime = ({
           failed,
         );
       } finally {
-        current = undefined;
+        running(undefined);
       }
       if (ran.failure) {
         result = {
@@ -390,10 +430,11 @@ export const createRuntime = ({
      */
     attach,
     /**
-     * The step or hook whose code is running, as its around is told it (its `kind`, its
-     * definition's message, a step's or step hook's pickle step), from its start until its outcome
-     * settles (a timed-out one's too, until its timeout's failure is read); else `undefined`. For
-     * a host's own timeout or abort: where its scenario or hook run was.
+     * The code running, from its start until its outcome settles (a timed-out one's too, until its
+     * timeout's failure is read); else `undefined`: a step or hook, as its around is told it (its
+     * `kind`, its definition's message, a step's or step hook's pickle step); a parameter type's
+     * transformer making a step's argument (`ParameterTypeInfo`); the World's or the context's
+     * maker (`SettingInfo`). For a host's own timeout or abort: where its scenario or hook run was.
      */
     currentDefinition: (): CurrentDefinition | undefined => current,
     /**
@@ -504,9 +545,7 @@ export const createRuntime = ({
           attaching: (record) => {
             attaching = record;
           },
-          running: (definition) => {
-            current = definition;
-          },
+          running,
         });
       } catch (crash) {
         crashed(query, { error: errorOf(crash), failure: crash });

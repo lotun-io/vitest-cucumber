@@ -9,24 +9,44 @@ import {
   type FeatureGherkin,
   gherkinOf as gherkinAt,
 } from "../../__tests__/gherkinOf.ts";
-import { cucumberConvention } from "../../conventions/cucumber.ts";
-import { vitestCucumberConvention } from "../../conventions/vitestCucumber.ts";
+import {
+  conventionsWith,
+  pluginSettings,
+  presetConventions,
+} from "../../__tests__/presets.ts";
 import { managerOf } from "../../cucumber/attachmentManager.ts";
 import { DataTable } from "../../cucumber/dataTable.ts";
 import { World as RuntimeWorld } from "../../cucumber/world.ts";
 import { variableScope } from "../../environment/scope.ts";
 import { currentTimers } from "../../environment/timers.ts";
+import { createPreset } from "../../presets/presets.ts";
 import type { Around, CurrentDefinition } from "../../types/around.ts";
-import type { ConventionOverridesByName } from "../../types/convention.ts";
 import type { DocString } from "../../types/docString.ts";
 import type { Query } from "../../types/query.ts";
 import type { RunOptions } from "../../types/run.ts";
 import type { RuntimeEnvironment } from "../../types/runtimeEnvironment.ts";
 import type { Code, SupportCall } from "../../types/supportCode.ts";
 import { runtimeErrorKind, runtimeUserError } from "../../utils/errors.ts";
-import { createRuntime, type Runtime } from "../runner.ts";
+import {
+  createRuntime as newRuntime,
+  type Runtime,
+  type RuntimeOptions,
+} from "../runner.ts";
 
 const uri = "features/a.feature";
+
+/** What a test may give of a runtime's conventions and settings (each else the default below). */
+type Setup = Partial<Pick<RuntimeOptions, "conventions" | "settings">>;
+/**
+ * A runtime, as `createRuntime` makes it: both presets' conventions and the plugin's preset's
+ * settings, unless given.
+ */
+const createRuntime = (options: Omit<RuntimeOptions, keyof Setup> & Setup) =>
+  newRuntime({
+    conventions: presetConventions(),
+    settings: pluginSettings(),
+    ...options,
+  });
 
 const gherkinOf = (source: string): FeatureGherkin => gherkinAt(source, uri);
 
@@ -48,13 +68,13 @@ const lotun = (method: string, ...args: unknown[]): SupportCall => ({
  * A runtime of `calls`, first a `makeContext` and a `makeWorld` call as a project's `defineSupport` makes
  * cucumber's (unless `calls` has its own): the context `{ parameters }`, the World cucumber's
  * `World` (its parameters a clone of the context's), its attachments cucumber's attachment manager
- * on the runtime's `attach`; with a host's `conventionOverrides`, if any.
+ * on the runtime's `attach`; with a test's conventions and settings, if any (`Setup`).
  */
 const runnerOf = (
   calls: SupportCall[],
   options: Partial<RunOptions> = {},
   environment: RuntimeEnvironment = {},
-  conventionOverrides?: ConventionOverridesByName,
+  setup: Setup = {},
 ) => {
   const has = (method: string) => calls.some((made) => made.method === method);
   const runtime: Runtime = createRuntime({
@@ -83,7 +103,7 @@ const runnerOf = (
     newId: IdGenerator.incrementing(),
     options,
     environment,
-    ...(conventionOverrides && { conventionOverrides }),
+    ...setup,
   });
   return runtime;
 };
@@ -539,16 +559,13 @@ describe("user code", () => {
   });
 
   /**
-   * A host's default timeouts of `milliseconds`: its override of the plugin's convention's settings
-   * (what the run starts with).
+   * A host's default timeouts of `milliseconds`: the plugin's preset's settings with them (what the
+   * run starts with).
    */
-  const defaultTimeoutsOf = (
-    milliseconds: number,
-  ): ConventionOverridesByName => ({
-    "@lotun/vitest-cucumber": {
-      settings: {
-        defaultTimeouts: { test: milliseconds, hook: milliseconds },
-      },
+  const defaultTimeoutsOf = (milliseconds: number): Setup => ({
+    settings: {
+      ...pluginSettings(),
+      defaultTimeouts: { test: milliseconds, hook: milliseconds },
     },
   });
   /** The settings' default timeouts, 5 ms. */
@@ -609,17 +626,17 @@ describe("user code", () => {
     ).toBe("PASSED");
   });
 
-  test("a definition without its own timeout: none by default (the plugin's convention's settings), the settings' default timeout in both conventions (a run hook's and the context's maker's too), a negative one none", async () => {
+  test("a definition without its own timeout: none by default (the plugin's preset's settings), the settings' default timeout in both conventions (a run hook's and the context's maker's too), a negative one none", async () => {
     const slow = () => new Promise((resolve) => setTimeout(resolve, 20));
-    /** Whether a slow BeforeAll hook, then a slow step, pass with `conventions`, in each convention. */
-    const passing = async (conventions?: ConventionOverridesByName) => {
+    /** Whether a slow BeforeAll hook, then a slow step, pass with `setup`, in each convention. */
+    const passing = async (setup?: Setup) => {
       const passed: boolean[] = [];
       for (const made of [lotun, call]) {
         const runtime = runnerOf(
           [made("BeforeAll", slow), made("Given", "a step", slow)],
           {},
           {},
-          conventions,
+          setup,
         );
         passed.push(
           (await settled(runtime.beforeAll())).success,
@@ -651,17 +668,14 @@ describe("user code", () => {
   test("a `setDefaultTimeout` call: its default over the settings', for both conventions' definitions (a run hook's too), the last call's", async () => {
     const slow = () => new Promise((resolve) => setTimeout(resolve, 20));
     /** Whether a slow BeforeAll hook, then a slow step, pass after `settings`, in each convention. */
-    const passing = async (
-      settings: SupportCall[],
-      conventions?: ConventionOverridesByName,
-    ) => {
+    const passing = async (settings: SupportCall[], setup?: Setup) => {
       const passed: boolean[] = [];
       for (const made of [lotun, call]) {
         const runtime = runnerOf(
           [...settings, made("BeforeAll", slow), made("Given", "a step", slow)],
           {},
           {},
-          conventions,
+          setup,
         );
         passed.push(
           (await settled(runtime.beforeAll())).success,
@@ -712,47 +726,72 @@ describe("user code", () => {
   });
 });
 
-test("a step's data table: its call's class (a `\"@cucumber/cucumber\"` step's cucumber's, `SupportCall[\"DataTable\"]`), else the runtime's `DataTable`", async () => {
-  class CucumberTable {
-    readonly table: unknown;
-    constructor(table: unknown) {
-      this.table = table;
-    }
-  }
-  const tables: unknown[] = [];
-  const runner = runnerOf([
-    {
-      ...call(
-        "Given",
-        "cucumber's",
-        (table: unknown) => void tables.push(table),
-      ),
-      DataTable: CucumberTable,
-    },
-    lotun(
-      "Given",
-      "the plugin's",
-      (_world: unknown, { dataTable }: { dataTable: unknown }) =>
-        void tables.push(dataTable),
-    ),
-  ]);
-  const { query } = await runner.runScenario(
-    ...scenario(
-      gherkinOf(
-        "Feature: A\n  Scenario: one\n    Given cucumber's\n      | a |\n    Given the plugin's\n      | b |\n",
-      ),
-    ),
+describe("a step's data table and doc string: its convention's `stepData`", () => {
+  const feature = gherkinOf(
+    'Feature: A\n  Scenario: one\n    Given cucumber\'s\n      | a |\n    Given the doc string\n      """\n      text\n      """\n    Given the plugin\'s\n      | b |\n',
   );
-  expect(statusesOf(query)).toEqual([
-    "cucumber's: PASSED",
-    "the plugin's: PASSED",
-  ]);
-  expect(tables[0]).toBeInstanceOf(CucumberTable);
-  expect((tables[0] as CucumberTable).table).toMatchObject({
-    rows: [{ cells: [{ value: "a" }] }],
+  const runnerWith = (got: unknown[], setup?: Setup) =>
+    runnerOf(
+      [
+        call("Given", "cucumber's", (table: unknown) => void got.push(table)),
+        call("Given", "the doc string", (text: unknown) => void got.push(text)),
+        lotun(
+          "Given",
+          "the plugin's",
+          (_world: unknown, { dataTable }: { dataTable: unknown }) =>
+            void got.push(dataTable),
+        ),
+      ],
+      {},
+      {},
+      setup,
+    );
+
+  test("the presets' conventions: a table the runtime's `DataTable`, cucumber's doc string its text", async () => {
+    const got: unknown[] = [];
+    const { query } = await runnerWith(got).runScenario(...scenario(feature));
+    expect(statusesOf(query)).toEqual([
+      "cucumber's: PASSED",
+      "the doc string: PASSED",
+      "the plugin's: PASSED",
+    ]);
+    expect(got[0]).toBeInstanceOf(DataTable);
+    expect((got[0] as DataTable).raw()).toEqual([["a"]]);
+    expect(got[1]).toBe("text");
+    expect(got[2]).toBeInstanceOf(DataTable);
+    expect((got[2] as DataTable).raw()).toEqual([["b"]]);
   });
-  expect(tables[1]).toBeInstanceOf(DataTable);
-  expect((tables[1] as DataTable).raw()).toEqual([["b"]]);
+
+  test("a host's `stepData` for cucumber's convention (the plugin's: the installed cucumber's `DataTable`): its steps alone", async () => {
+    class HostTable {
+      readonly table: unknown;
+      constructor(table: unknown) {
+        this.table = table;
+      }
+    }
+    const got: unknown[] = [];
+    const { query } = await runnerWith(got, {
+      conventions: conventionsWith("@cucumber/cucumber", (own) => ({
+        ...own,
+        stepData: (stepArguments) =>
+          stepArguments.map((argument) =>
+            "rows" in argument ? new HostTable(argument) : argument.content,
+          ),
+      })),
+    }).runScenario(...scenario(feature));
+    expect(statusesOf(query)).toEqual([
+      "cucumber's: PASSED",
+      "the doc string: PASSED",
+      "the plugin's: PASSED",
+    ]);
+    expect(got[0]).toBeInstanceOf(HostTable);
+    expect((got[0] as HostTable).table).toMatchObject({
+      rows: [{ cells: [{ value: "a" }] }],
+    });
+    expect(got[1]).toBe("text");
+    // The plugin's convention keeps the runtime's.
+    expect(got[2]).toBeInstanceOf(DataTable);
+  });
 });
 
 describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
@@ -1588,7 +1627,7 @@ test("BeforeAll and AfterAll: the run's context as `this` (here cucumber's `{ pa
 });
 
 describe("a run hook's `on`: the worker's or the coordinator's", () => {
-  test("no coordinator by the plugin's convention's settings (the default `settingsFrom`): a coordinator's hook refused as the runtime is made (cucumber's: the plugin's convention reads no `on`)", () => {
+  test("no coordinator by the plugin's preset's settings: a coordinator's hook refused as the runtime is made (cucumber's: the plugin's convention reads no `on`)", () => {
     for (const made of [call]) {
       for (const method of ["BeforeAll", "AfterAll"]) {
         expect(() =>
@@ -1600,17 +1639,19 @@ describe("a run hook's `on`: the worker's or the coordinator's", () => {
     }
   });
 
-  test("no coordinator by a host's own convention's settings (here the plugin's convention's): a coordinator's hook refused as the runtime is made", () => {
+  test("no coordinator by the host's settings (here cucumber's preset's, changed): a coordinator's hook refused as the runtime is made", () => {
     expect(() =>
       createRuntime({
         calls: [call("BeforeAll", { on: "COORDINATOR" }, () => undefined)],
-        environment: { settingsFrom: "mine" },
-        conventions: { mine: vitestCucumberConvention },
+        settings: {
+          ...createPreset("@cucumber/cucumber").settings,
+          coordinator: false,
+        },
       }),
     ).toThrow(`BeforeAll({ on: "COORDINATOR" }) isn't supported`);
   });
 
-  test("cucumber's settings take them; `beforeAll` and `afterAll` run the hooks their predicate takes (each one's name and target, cucumber's default the worker), every one without", async () => {
+  test("cucumber's preset's settings take them; `beforeAll` and `afterAll` run the hooks their predicate takes (each one's name and target, cucumber's default the worker), every one without", async () => {
     const order: string[] = [];
     const hook = (method: string, name: string, on?: string) =>
       call(method, { name, ...(on && { on }) }, () => void order.push(name));
@@ -1622,8 +1663,8 @@ describe("a run hook's `on`: the worker's or the coordinator's", () => {
       hook("AfterAll", "second"),
       hook("AfterAll", "third", "COORDINATOR"),
     ];
-    const environment = { settingsFrom: "@cucumber/cucumber" } as const;
-    const coordinator = createRuntime({ calls, environment });
+    const { settings } = createPreset("@cucumber/cucumber");
+    const coordinator = createRuntime({ calls, settings });
     const seen: unknown[] = [];
     await coordinator.beforeAll((taken) => {
       seen.push(taken);
@@ -1657,7 +1698,7 @@ describe("a run hook's `on`: the worker's or the coordinator's", () => {
     expect(hookOf("default")).toBeDefined();
     expect(order).toEqual(["coordinator's", "third", "first"]);
     order.length = 0;
-    const worker = createRuntime({ calls, environment });
+    const worker = createRuntime({ calls, settings });
     await worker.beforeAll(({ on }) => on === "WORKER");
     await worker.afterAll(({ name }) => name !== "third");
     await worker.beforeAll();
@@ -1755,6 +1796,212 @@ describe("the definition running (`currentDefinition`)", () => {
       stepDefinition: { sourceReference: { uri: at.uri } },
     });
     expect(runtime.currentDefinition()).toBeUndefined();
+  });
+
+  test("a settings maker while it runs: its kind and its settings call's place; none once it's made", async () => {
+    const feature = gherkinOf(`Feature: A
+  Scenario: one
+    Given a step
+`);
+    const seen: unknown[] = [];
+    const runtime = runnerOf([
+      lotun("makeContext", () => {
+        seen.push(runtime.currentDefinition());
+        return {};
+      }),
+      lotun("makeWorld", async () => {
+        await Promise.resolve();
+        seen.push(runtime.currentDefinition());
+        return {};
+      }),
+      lotun("Given", "a step", () => undefined),
+    ]);
+    await runtime.beforeAll();
+    seen.push(runtime.currentDefinition());
+    const run = await runtime.runScenario(...scenario(feature));
+    expect(run.success).toBe(true);
+    const place = { uri: at.uri, location: { line: at.line } };
+    expect(seen).toEqual([
+      { kind: "Context", sourceReference: place },
+      undefined,
+      { kind: "World", sourceReference: place },
+    ]);
+    expect(runtime.currentDefinition()).toBeUndefined();
+  });
+
+  test("a maker of the run's settings' own (a preset's, a host's) has no place", async () => {
+    const feature = gherkinOf(`Feature: A
+  Scenario: one
+    Given a step
+`);
+    const seen: unknown[] = [];
+    const runtime: Runtime = createRuntime({
+      calls: [lotun("Given", "a step", () => undefined)],
+      settings: {
+        ...pluginSettings(),
+        makeContext: () => {
+          seen.push(runtime.currentDefinition());
+          return {};
+        },
+        makeWorld: () => {
+          seen.push(runtime.currentDefinition());
+          return {};
+        },
+      },
+    });
+    await runtime.runScenario(...scenario(feature));
+    expect(seen).toEqual([{ kind: "Context" }, { kind: "World" }]);
+  });
+
+  test("a step's parameter types' transformers: the first not settled yet, its name, text, place and step; the step again before its code", async () => {
+    const feature = gherkinOf(`Feature: A
+  Scenario: one
+    Given a red small ball
+`);
+    const seen: unknown[] = [];
+    const { promise: colorWaits, resolve: release } =
+      Promise.withResolvers<undefined>();
+    const runtime = runnerOf([
+      lotun("defineParameterType", {
+        name: "color",
+        regexp: /red|blue/,
+        transformer: async (_world: unknown, text: string) => {
+          await colorWaits;
+          return text;
+        },
+      }),
+      lotun("defineParameterType", {
+        name: "size",
+        regexp: /small|big/,
+        transformer: (_world: unknown, text: string) => {
+          seen.push(runtime.currentDefinition());
+          return text;
+        },
+      }),
+      lotun("Given", "a {color} {size} ball", () => {
+        seen.push(runtime.currentDefinition());
+      }),
+    ]);
+    const running = runtime.runScenario(...scenario(feature));
+    await vi.waitFor(() => {
+      expect(runtime.currentDefinition()?.kind).toBe("ParameterType");
+    });
+    const step = expect.objectContaining({
+      kind: "Step",
+      text: "Given a red small ball",
+    });
+    const place = { uri: at.uri, location: { line: at.line } };
+    // The size settled at once: the color's waited for.
+    expect(runtime.currentDefinition()).toEqual({
+      kind: "ParameterType",
+      name: "color",
+      text: "red",
+      sourceReference: place,
+      step,
+    });
+    release(undefined);
+    const run = await running;
+    expect(run.success).toBe(true);
+    expect(seen).toEqual([
+      {
+        kind: "ParameterType",
+        name: "size",
+        text: "small",
+        sourceReference: place,
+        step,
+      },
+      step,
+    ]);
+    expect(runtime.currentDefinition()).toBeUndefined();
+  });
+
+  test("a host's own parameter type has no place; a transformer settling after its step failed changes nothing", async () => {
+    const feature = gherkinOf(`Feature: A
+  Scenario: one
+    Given 2x and 3
+`);
+    const { promise: slotWaits, resolve: release } =
+      Promise.withResolvers<undefined>();
+    const runtime = runnerOf(
+      [
+        lotun("defineParameterType", {
+          name: "failing",
+          regexp: /3/,
+          transformer: () => {
+            throw new Error("can't");
+          },
+        }),
+        lotun("Given", "{slot} and {failing}", () => undefined),
+      ],
+      {},
+      {
+        parameterTypes: [
+          {
+            name: "slot",
+            regexp: /\d+x/,
+            transformer: async (text: string) => {
+              await slotWaits;
+              return text;
+            },
+            useForSnippets: false,
+            preferForRegexpMatch: false,
+          },
+        ],
+      },
+    );
+    let heard: CurrentDefinition | undefined;
+    const run = await runtime.runScenario(...scenario(feature), {
+      aroundStep: async (_info, runStep) => {
+        // The failing transformer threw as it was called: the slot's still waits.
+        await runStep().catch(() => undefined);
+        heard = runtime.currentDefinition();
+      },
+    });
+    expect(run.success).toBe(false);
+    // Its step's code never ran: the step is what runs until its outcome settles.
+    expect(heard).toMatchObject({ kind: "Step" });
+    release(undefined);
+    await slotWaits;
+    await Promise.resolve();
+    expect(runtime.currentDefinition()).toBeUndefined();
+  });
+
+  test("a host's own parameter type, while it's waited for, has no place", async () => {
+    const feature = gherkinOf(`Feature: A
+  Scenario: one
+    Given 2x
+`);
+    const { promise: slotWaits, resolve: release } =
+      Promise.withResolvers<undefined>();
+    const runtime = runnerOf(
+      [lotun("Given", "{slot}", () => undefined)],
+      {},
+      {
+        parameterTypes: [
+          {
+            name: "slot",
+            regexp: /\d+x/,
+            transformer: async (text: string) => {
+              await slotWaits;
+              return text;
+            },
+            useForSnippets: false,
+            preferForRegexpMatch: false,
+          },
+        ],
+      },
+    );
+    const running = runtime.runScenario(...scenario(feature));
+    await vi.waitFor(() => {
+      expect(runtime.currentDefinition()?.kind).toBe("ParameterType");
+    });
+    expect(runtime.currentDefinition()).not.toHaveProperty("sourceReference");
+    expect(runtime.currentDefinition()).toMatchObject({
+      name: "slot",
+      text: "2x",
+    });
+    release(undefined);
+    expect((await running).success).toBe(true);
   });
 });
 
@@ -2048,7 +2295,7 @@ describe("a hook's tags compiled by its call's convention (its rules' `compileTa
     };
   };
 
-  test("a `\"@lotun/vitest-cucumber\"` hook's by the host's override of it, a cucumber hook's by cucumber's", async () => {
+  test("a `\"@lotun/vitest-cucumber\"` hook's by the host's change of its preset's convention, a cucumber hook's by cucumber's", async () => {
     const order: string[] = [];
     const runtime = createRuntime({
       calls: [
@@ -2074,7 +2321,10 @@ describe("a hook's tags compiled by its call's convention (its rules' `compileTa
         ),
         call("Given", "a step", () => void order.push("step")),
       ],
-      conventionOverrides: { "@lotun/vitest-cucumber": { compileTags: allOf } },
+      conventions: conventionsWith("@lotun/vitest-cucumber", (own) => ({
+        ...own,
+        compileTags: allOf,
+      })),
     });
     await runtime.runScenario(...scenario(feature));
     expect(order).toEqual([
@@ -2085,7 +2335,7 @@ describe("a hook's tags compiled by its call's convention (its rules' `compileTa
     ]);
   });
 
-  test("without a host's override, each by its convention's own: a `\"@lotun/vitest-cucumber\"` hook's Vitest's tag expressions, a cucumber hook's cucumber's", async () => {
+  test("the presets' conventions as they are, each by its own: a `\"@lotun/vitest-cucumber\"` hook's Vitest's tag expressions, a cucumber hook's cucumber's", async () => {
     const order: string[] = [];
     const runtime = createRuntime({
       calls: [
@@ -2131,9 +2381,10 @@ describe("a hook's tags compiled by its call's convention (its rules' `compileTa
     const build = (method: string) =>
       createRuntime({
         calls: [lotun(method, { tags: "@a and @b" }, () => undefined)],
-        conventionOverrides: {
-          "@lotun/vitest-cucumber": { compileTags: allOf },
-        },
+        conventions: conventionsWith("@lotun/vitest-cucumber", (own) => ({
+          ...own,
+          compileTags: allOf,
+        })),
       });
     for (const method of ["BeforeStep", "Before"]) {
       expect(() => build(method)).toThrow(
@@ -2148,7 +2399,7 @@ describe("a hook's tags compiled by its call's convention (its rules' `compileTa
   });
 });
 
-describe("a host's conventions (`createRuntime`'s `conventionOverrides` and `conventions`)", () => {
+describe("a host's conventions and settings (`createRuntime`'s `conventions` and `settings`): the caller's, as given", () => {
   const feature = gherkinOf(`Feature: A
   Scenario: one
     Given a step
@@ -2161,72 +2412,59 @@ describe("a host's conventions (`createRuntime`'s `conventionOverrides` and `con
         suggestion ? suggestion.snippets.map(({ code }) => code) : [],
       );
 
-  test("an override of one of the runtime's own: the members it gives, the convention's others kept (`parseArguments` member by member)", async () => {
+  test("a preset's convention changed by a spread: the members given, the preset's others kept", async () => {
     const seen: unknown[] = [];
     const world = { name: "the World" };
-    const runtime = createRuntime({
+    const conventions = conventionsWith("@lotun/vitest-cucumber", (own) => ({
+      ...own,
+      parseArguments: {
+        ...own.parseArguments,
+        runHook: () => {
+          throw runtimeUserError("no run hooks in this host");
+        },
+      },
+    }));
+    await createRuntime({
       calls: [
         lotun("makeWorld", () => world),
         lotun("Given", "a step", (first: unknown) => void seen.push(first)),
       ],
-      conventionOverrides: {
-        "@lotun/vitest-cucumber": {
-          settings: {
-            makeSnippet: (functionName) =>
-              `${functionName}: the host's snippet`,
-          },
-          parseArguments: {
-            runHook: () => {
-              throw runtimeUserError("no run hooks in this host");
-            },
-          },
-        },
-      },
-    });
-    const run = await runtime.runScenario(...scenario(feature));
+      conventions,
+    }).runScenario(...scenario(feature));
     // Its own `call` and `parseArguments.step` still: the World first.
     expect(seen).toEqual([world]);
-    expect(snippetsOf(run.query)).toEqual(["Given: the host's snippet"]);
     expect(() =>
       createRuntime({
         calls: [lotun("BeforeAll", () => undefined)],
-        conventionOverrides: {
-          "@lotun/vitest-cucumber": {
-            parseArguments: {
-              runHook: () => {
-                throw runtimeUserError("no run hooks in this host");
-              },
-            },
-          },
-        },
+        conventions,
       }),
     ).toThrow(
       expect.objectContaining({ message: "no run hooks in this host" }),
     );
   });
 
-  test("a host's reader is given the one it replaces as `parse`: its checks, then what the host makes of what it read", async () => {
+  test("a host's reader calling a preset's own: its checks, then what the host makes of what it read", async () => {
     const slow = () => new Promise((resolve) => setTimeout(resolve, 20));
     /** Cucumber's `setDefaultTimeout` checked by cucumber's reader, then taken as none. */
-    const conventions: ConventionOverridesByName = {
-      "@cucumber/cucumber": {
-        parseArguments: {
-          defaultTimeouts: (_method, _args, parse) => {
-            parse();
-            return { defaultTimeouts: { test: -1, hook: -1 } };
-          },
+    const conventions = conventionsWith("@cucumber/cucumber", (own) => ({
+      ...own,
+      parseArguments: {
+        ...own.parseArguments,
+        defaultTimeouts: (method, args) => {
+          own.parseArguments.defaultTimeouts(method, args);
+          return { defaultTimeouts: { test: -1, hook: -1 } };
         },
       },
-    };
+    }));
     const run = await createRuntime({
       calls: [call("setDefaultTimeout", 5), call("Given", "a step", slow)],
-      conventionOverrides: conventions,
+      conventions,
     }).runScenario(...scenario(feature));
     expect(run.query.results()[0]?.result.status).toBe("PASSED");
     expect(() =>
       createRuntime({
         calls: [call("setDefaultTimeout", "5s")],
-        conventionOverrides: conventions,
+        conventions,
       }),
     ).toThrow(
       expect.objectContaining({
@@ -2234,7 +2472,7 @@ describe("a host's conventions (`createRuntime`'s `conventionOverrides` and `con
           "setDefaultTimeout's first argument should be a number of milliseconds",
       }),
     );
-    // Our convention's: `parse` its own reader (its code the World first).
+    // Our preset's reader (its code the World first).
     const seen: unknown[] = [];
     const world = { name: "the World" };
     const parsed: unknown[] = [];
@@ -2243,26 +2481,27 @@ describe("a host's conventions (`createRuntime`'s `conventionOverrides` and `con
         lotun("makeWorld", () => world),
         lotun("Given", "a", (first: unknown) => void seen.push(first)),
       ],
-      conventionOverrides: {
-        "@lotun/vitest-cucumber": {
-          parseArguments: {
-            step: (_method, _args, parse) => {
-              const read = parse();
-              parsed.push(read.pattern);
-              return { ...read, pattern: `${String(read.pattern)} step` };
-            },
+      conventions: conventionsWith("@lotun/vitest-cucumber", (lotunRules) => ({
+        ...lotunRules,
+        parseArguments: {
+          ...lotunRules.parseArguments,
+          step: (method, args) => {
+            const read = lotunRules.parseArguments.step(method, args);
+            parsed.push(read.pattern);
+            return { ...read, pattern: `${String(read.pattern)} step` };
           },
         },
-      },
+      })),
     }).runScenario(...scenario(feature));
     expect(parsed).toEqual(["a"]);
     expect(own.query.results()[0]?.result.status).toBe("PASSED");
     expect(seen).toEqual([world]);
   });
 
-  test("a convention of the host's own: its calls read and called by its rules, an undefined step's snippet too", async () => {
+  test("a convention of the host's own, next to the presets': its calls read and called by its rules", async () => {
     const seen: unknown[][] = [];
     const world = { name: "the World" };
+    const cucumber = createPreset("@cucumber/cucumber");
     const runtime = createRuntime({
       calls: [
         { ...call("makeWorld", () => world), convention: "world-last" },
@@ -2276,10 +2515,11 @@ describe("a host's conventions (`createRuntime`'s `conventionOverrides` and `con
         },
       ],
       conventions: {
+        ...presetConventions(),
         "world-last": {
-          ...cucumberConvention,
+          ...cucumber.convention,
           parseArguments: {
-            ...cucumberConvention.parseArguments,
+            ...cucumber.convention.parseArguments,
             makeWorld: (_method, [makeWorld]) => ({
               makeWorld: makeWorld as () => unknown,
             }),
@@ -2290,20 +2530,44 @@ describe("a host's conventions (`createRuntime`'s `conventionOverrides` and `con
           }),
           stepData: () => [],
           callback: false,
-          settings: {
-            ...cucumberConvention.settings,
-            makeSnippet: (functionName) => `${functionName}: world last`,
-          },
         },
       },
-      environment: { settingsFrom: "world-last" },
+      settings: {
+        ...cucumber.settings,
+        makeSnippet: (functionName) => `${functionName}: world last`,
+      },
     });
     const run = await runtime.runScenario(...scenario(feature));
     expect(seen).toEqual([[world]]);
     expect(snippetsOf(run.query)).toEqual(["Given: world last"]);
   });
 
-  describe("what a run starts with: the settings of the convention `environment.settingsFrom` names", () => {
+  test("a convention of the host's own: its rules as given (here the plugin's preset's convention, spread)", async () => {
+    const seen: unknown[][] = [];
+    const world = { name: "the World" };
+    await createRuntime({
+      calls: [
+        { ...call("makeWorld", () => world), convention: "mine" },
+        {
+          ...call(
+            "Given",
+            "a step",
+            (...args: unknown[]) => void seen.push(args),
+          ),
+          convention: "mine",
+        },
+      ],
+      conventions: {
+        mine: { ...createPreset("@lotun/vitest-cucumber").convention },
+      },
+    }).runScenario(...scenario(feature));
+    // The plugin's: the World first, `{ dataTable, docString }` last.
+    expect(seen).toEqual([
+      [world, { dataTable: undefined, docString: undefined }],
+    ]);
+  });
+
+  describe("what a run starts with: `settings`, a preset's as they are or changed", () => {
     const settingsFeature = gherkinOf(`Feature: A
   Scenario: one
     Given a step
@@ -2312,7 +2576,7 @@ describe("a host's conventions (`createRuntime`'s `conventionOverrides` and `con
     /** A World as cucumber's convention's code has it. */
     type Seen = { parameters: unknown; log(text: string): void };
 
-    test("cucumber's: its `World` (cucumber's attachment manager, a clone of the world parameters), a context of `{ parameters }`, 5000 ms, its snippets", async () => {
+    test("cucumber's preset's: its `World` (cucumber's attachment manager, a clone of the world parameters), a context of `{ parameters }`, 5000 ms, its snippets", async () => {
       const delays: number[] = [];
       const timers = {
         ...currentTimers(),
@@ -2336,7 +2600,8 @@ describe("a host's conventions (`createRuntime`'s `conventionOverrides` and `con
           }),
         ],
         options: { worldParameters },
-        environment: { settingsFrom: "@cucumber/cucumber", timers },
+        settings: createPreset("@cucumber/cucumber").settings,
+        environment: { timers },
       });
       expect((await runtime.beforeAll()).success).toBe(true);
       const run = await runtime.runScenario(...scenario(settingsFeature));
@@ -2371,7 +2636,7 @@ describe("a host's conventions (`createRuntime`'s `conventionOverrides` and `con
         await createRuntime({
           calls: [...calls, step],
           options: { worldParameters: { answer: 42 } },
-          environment: { settingsFrom: "@cucumber/cucumber" },
+          settings: createPreset("@cucumber/cucumber").settings,
         }).runScenario(...scenario(settingsFeature));
         return seen[0];
       };
@@ -2391,7 +2656,7 @@ describe("a host's conventions (`createRuntime`'s `conventionOverrides` and `con
       ).toBe("made");
     });
 
-    test("the plugin's (the default): no World, no context, no default timeout", async () => {
+    test("the plugin's preset's: no World, no context, no default timeout", async () => {
       const seen: unknown[] = [];
       const runtime = createRuntime({
         calls: [
@@ -2402,13 +2667,14 @@ describe("a host's conventions (`createRuntime`'s `conventionOverrides` and `con
             seen.push(this);
           }),
         ],
+        settings: createPreset("@lotun/vitest-cucumber").settings,
       });
       await runtime.beforeAll();
       await runtime.runScenario(...scenario(settingsFeature));
       expect(seen).toEqual([undefined, undefined]);
     });
 
-    test("a host's override of the settings, key by key (the rest the convention's); another convention's settings unused", async () => {
+    test("a preset's settings changed by a spread: the keys given, the preset's others kept", async () => {
       const seen: unknown[] = [];
       const run = await createRuntime({
         calls: [
@@ -2416,128 +2682,49 @@ describe("a host's conventions (`createRuntime`'s `conventionOverrides` and `con
             seen.push(this);
           }),
         ],
-        conventionOverrides: {
-          "@cucumber/cucumber": {
-            settings: {
-              makeSnippet: (functionName) => `${functionName}: mine`,
-            },
-          },
-          "@lotun/vitest-cucumber": {
-            settings: { makeSnippet: () => "unused" },
-          },
+        settings: {
+          ...createPreset("@cucumber/cucumber").settings,
+          makeSnippet: (functionName) => `${functionName}: mine`,
         },
-        environment: { settingsFrom: "@cucumber/cucumber" },
       }).runScenario(...scenario(settingsFeature));
       expect(seen[0]).toBeInstanceOf(RuntimeWorld);
       expect(snippetsOf(run.query)).toEqual(["Given: mine"]);
     });
   });
 
-  test("a convention of the host's own: its rules as given (here the plugin's convention's, spread)", async () => {
-    const seen: unknown[][] = [];
-    const world = { name: "the World" };
-    await createRuntime({
-      calls: [
-        { ...call("makeWorld", () => world), convention: "mine" },
-        {
-          ...call(
-            "Given",
-            "a step",
-            (...args: unknown[]) => void seen.push(args),
-          ),
-          convention: "mine",
-        },
-      ],
-      conventions: { mine: { ...vitestCucumberConvention } },
-    }).runScenario(...scenario(feature));
-    // The plugin's: the World first, `{ dataTable, docString }` last.
-    expect(seen).toEqual([
-      [world, { dataTable: undefined, docString: undefined }],
-    ]);
-  });
-
-  test("a member given `undefined`: the convention's own (at the top, in `parseArguments`, in `settings`)", async () => {
-    const seen: unknown[][] = [];
-    const world = { name: "the World" };
-    const conventions: ConventionOverridesByName = {
-      "@lotun/vitest-cucumber": {
-        call: undefined,
-        parseArguments: { step: undefined },
-        settings: { makeSnippet: undefined, coordinator: undefined },
-      },
-      "@cucumber/cucumber": { settings: { coordinator: undefined } },
-    };
-    const calls = [
-      lotun("makeWorld", () => world),
-      lotun("Given", "a step", (...args: unknown[]) => void seen.push(args)),
-    ];
-    const overridden = await createRuntime({
-      calls,
-      conventionOverrides: conventions,
-    }).runScenario(...scenario(feature));
-    const byDefault = await createRuntime({ calls }).runScenario(
-      ...scenario(feature),
-    );
-    expect(seen).toEqual([
-      [world, { dataTable: undefined, docString: undefined }],
-      [world, { dataTable: undefined, docString: undefined }],
-    ]);
-    expect(snippetsOf(overridden.query)).toEqual(snippetsOf(byDefault.query));
-    expect(() =>
-      createRuntime({
-        calls: [call("BeforeAll", { on: "COORDINATOR" }, () => undefined)],
-        conventionOverrides: conventions,
-      }),
-    ).toThrow(`BeforeAll({ on: "COORDINATOR" }) isn't supported`);
-    expect(() =>
-      createRuntime({
-        calls: [call("BeforeAll", { on: "COORDINATOR" }, () => undefined)],
-        conventionOverrides: conventions,
-        environment: { settingsFrom: "@cucumber/cucumber" },
-      }),
-    ).not.toThrow();
-  });
-
-  test("a name that's no convention: the runtime's error", () => {
-    const thrownBy = (
-      options: Partial<Parameters<typeof createRuntime>[0]>,
-    ) => {
+  test("a name the caller gave no convention: the runtime's error as it's made, a preset's name too", () => {
+    const thrownBy = (options: Parameters<typeof newRuntime>[0]) => {
       try {
-        createRuntime({ calls: [], ...options });
+        newRuntime(options);
       } catch (error) {
         return error;
       }
       return undefined;
     };
-    for (const noConvention of [
-      thrownBy({
-        calls: [
-          { ...call("Given", "a step", () => undefined), convention: "other" },
-        ],
-      }),
-      thrownBy({ environment: { settingsFrom: "other" } }),
-    ]) {
+    const step = call("Given", "a step", () => undefined);
+    for (const [noConvention, name] of [
+      [
+        thrownBy({
+          calls: [{ ...step, convention: "other" }],
+          conventions: presetConventions(),
+          settings: pluginSettings(),
+        }),
+        "other",
+      ],
+      [
+        thrownBy({
+          calls: [step],
+          conventions: {
+            "@lotun/vitest-cucumber": createPreset("@lotun/vitest-cucumber")
+              .convention,
+          },
+          settings: pluginSettings(),
+        }),
+        "@cucumber/cucumber",
+      ],
+    ] as const) {
       expect(runtimeErrorKind(noConvention)).toBe("internal");
-      expect((noConvention as Error).message).toBe('no convention "other"');
+      expect((noConvention as Error).message).toBe(`no convention "${name}"`);
     }
-    // A host's convention under a runtime's name; an override of none of them (written untyped).
-    expect(
-      (
-        thrownBy({
-          conventions: { "@cucumber/cucumber": cucumberConvention },
-        }) as Error
-      ).message,
-    ).toBe(
-      'the convention "@cucumber/cucumber" is the runtime\'s: change it by conventionOverrides',
-    );
-    expect(
-      (
-        thrownBy({
-          conventionOverrides: { other: {} } as ConventionOverridesByName,
-        }) as Error
-      ).message,
-    ).toBe(
-      'conventionOverrides change the runtime\'s conventions, "other" is none of them',
-    );
   });
 });

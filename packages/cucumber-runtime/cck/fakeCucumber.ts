@@ -7,16 +7,16 @@
 // for cucumber, check the runtime's `"@lotun/vitest-cucumber"` convention too. One sample's support code loads at a
 // time (`recordSupport`).
 import { DataTable } from "../src/cucumber/dataTable.ts";
+import type { PresetName } from "../src/types/convention.ts";
 import type { DocString } from "../src/types/docString.ts";
 import type {
   Code,
-  Convention,
   DefinitionLocation,
   SupportCall,
 } from "../src/types/supportCode.ts";
 
 /** The calls of the support code loading, if one is, and the convention they're recorded in. */
-let recording: { calls: SupportCall[]; convention: Convention } | undefined;
+let recording: { calls: SupportCall[]; convention: PresetName } | undefined;
 
 /**
  * A sample's hook or transformer code (cucumber's: `this` the World, a test run hook's context) as a
@@ -76,7 +76,7 @@ const tagsOf = ([first]: unknown[]): unknown =>
  * `(pattern, code)`, a run hook's `(code)`, another hook's `(code)` or `({ tags }, code)` (what
  * else the sample gives, a hook's name, an empty options object, isn't that API's).
  */
-const argsIn = (method: string, args: unknown[], convention: Convention) => {
+const argsIn = (method: string, args: unknown[], convention: PresetName) => {
   if (convention === "@cucumber/cucumber") {
     return args;
   }
@@ -135,7 +135,7 @@ const record =
 /** Records the calls `load` makes (a sample's support code as it's imported), in `convention`. */
 export const recordSupport = async (
   load: () => Promise<unknown>,
-  convention: Convention = "@cucumber/cucumber",
+  convention: PresetName = "@cucumber/cucumber",
 ) => {
   recording = { calls: [], convention };
   try {

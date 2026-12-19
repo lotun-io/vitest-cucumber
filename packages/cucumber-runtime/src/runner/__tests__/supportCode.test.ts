@@ -1,6 +1,6 @@
 import { IdGenerator } from "@cucumber/messages";
 import { describe, expect, test } from "vitest";
-import { conventionRules } from "../../conventions/conventions.ts";
+import { conventionsWith, presetConventions } from "../../__tests__/presets.ts";
 import type { HostParameterType } from "../../types/runtimeEnvironment.ts";
 import type { Code, SupportCall } from "../../types/supportCode.ts";
 import {
@@ -8,8 +8,12 @@ import {
   runtimeErrorKind,
   runtimeUserError,
 } from "../../utils/errors.ts";
+import { conventionRules } from "../conventions.ts";
 import { builtInParameterType } from "../parameterTypes.ts";
 import { buildSupportCode } from "../supportCode.ts";
+
+/** Both presets' conventions' rules, as a host gives them. */
+const rulesOf = conventionRules(presetConventions());
 
 const at = (line: number) => ({ uri: "features/steps.ts", line, column: 1 });
 /** A call's recorded stack, as a V8 host records it: its first frame the call (`line`). */
@@ -47,7 +51,12 @@ const build = (
       ...(call.location && { stack: recordedAt(call.location.line) }),
       ...call,
     })),
-    { newId: IdGenerator.incrementing(), coordinator: false, ...options },
+    {
+      newId: IdGenerator.incrementing(),
+      coordinator: false,
+      rulesOf,
+      ...options,
+    },
   );
 
 describe("steps", () => {
@@ -299,7 +308,12 @@ describe("a host's own parameter types, as built-in as cucumber's", () => {
         convention: "@lotun/vitest-cucumber" as const,
         ...call,
       })),
-      { newId: IdGenerator.incrementing(), parameterTypes, coordinator: false },
+      {
+        newId: IdGenerator.incrementing(),
+        parameterTypes,
+        coordinator: false,
+        rulesOf,
+      },
     );
 
   test("a built-in type renamed: its match and value, the step's expression as written, no parameter type message", () => {
@@ -682,6 +696,32 @@ test("the definition function wrapper (the last call's) wraps every cucumber def
   ]);
 });
 
+test("a wrapper's one function for every definition: each definition its own length, the function untouched, called with the definition's `this`", () => {
+  // As cucumber's `arity`: a function of each definition's own, calling the wrapper's.
+  const shared = function (this: unknown, ...args: unknown[]) {
+    return [this, ...args];
+  };
+  const support = build([
+    {
+      method: "setDefinitionFunctionWrapper",
+      args: [() => shared],
+      location: at(1),
+    },
+    { method: "Given", args: ["none", () => undefined], location: at(2) },
+    {
+      method: "Given",
+      args: ["one", (value: unknown) => value],
+      location: at(3),
+    },
+  ]);
+  const codeOf = (text: string) =>
+    support.definitionOf(support.library.findAllStepsBy(text)[0]?.def.fn)?.code;
+  expect(codeOf("none")?.length).toBe(0);
+  expect(codeOf("one")?.length).toBe(1);
+  expect(shared.length).toBe(0);
+  expect(codeOf("one")?.call("world", "a")).toEqual(["world", "a"]);
+});
+
 test('the definition function wrapper leaves the plugin\'s own definitions (`"@lotun/vitest-cucumber"`) as they are', () => {
   const code = () => "step";
   const support = build([
@@ -701,20 +741,6 @@ test('the definition function wrapper leaves the plugin\'s own definitions (`"@l
     support.definitionOf(support.library.findAllStepsBy("plain")[0]?.def.fn)
       ?.code,
   ).toBe(code);
-});
-
-test("a step's data table class: its call's (a `\"@cucumber/cucumber\"` step's cucumber's), else none (the runtime's)", () => {
-  class Table {
-    readonly cucumber = true;
-  }
-  const support = build([
-    { method: "Given", args: ["with", () => undefined], DataTable: Table },
-    { method: "Given", args: ["without", () => undefined] },
-  ]);
-  const definitionAt = (text: string) =>
-    support.definitionOf(support.library.findAllStepsBy(text)[0]?.def.fn);
-  expect(definitionAt("with").DataTable).toBe(Table);
-  expect(definitionAt("without")).not.toHaveProperty("DataTable");
 });
 
 test("the settings calls: each the last one's, whatever its convention", () => {
@@ -769,7 +795,7 @@ test("a hook on the coordinator where the run has none (`coordinator: false`): r
               convention,
             },
           ],
-          { coordinator: false },
+          { coordinator: false, rulesOf },
         ),
       ).toThrow(refused(`${method}({ on: "COORDINATOR" }) isn't supported`, 4));
     }
@@ -852,7 +878,7 @@ test("a refused call's error: the user's, its frames the call's recorded stack (
           stack,
         },
       ],
-      { coordinator: false },
+      { coordinator: false, rulesOf },
     );
   } catch (error) {
     thrown = error;
@@ -870,7 +896,7 @@ test("a refused call's error: the user's, its frames the call's recorded stack (
           convention: "@lotun/vitest-cucumber",
         },
       ],
-      { coordinator: false },
+      { coordinator: false, rulesOf },
     ),
   ).toThrow(expect.objectContaining({ stack: "" }));
 });
@@ -898,7 +924,7 @@ test("anything else thrown at a call (not the runtime's: the user's wrapper's, a
             stack,
           },
         ],
-        { newId: IdGenerator.incrementing(), coordinator: false },
+        { newId: IdGenerator.incrementing(), coordinator: false, rulesOf },
       );
     } catch (error) {
       return error as Error;
@@ -949,8 +975,10 @@ describe("what a convention's reader throws", () => {
           newId: IdGenerator.incrementing(),
           coordinator: false,
           rulesOf: conventionRules(
-            {},
-            { "@lotun/vitest-cucumber": { parseArguments: { runHook } } },
+            conventionsWith("@lotun/vitest-cucumber", (own) => ({
+              ...own,
+              parseArguments: { ...own.parseArguments, runHook },
+            })),
           ),
         },
       );

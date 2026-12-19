@@ -1,10 +1,11 @@
 // `@lotun/cucumber-runtime`: cucumber's runtime (a port of cucumber 13.3.0's `lib/runtime/`, on
 // `@cucumber/core`), in any JavaScript environment. A host makes a runtime of its support code's
-// calls (`createRuntime`: `Given`, `Before`, … as plain data, the functions users call the host's;
-// every other setting optional) and runs the
-// BeforeAll hooks, the scenarios it chooses (a pickle each, an attempt at a time), then the
-// AfterAll hooks. No `node:*` module, no dependency on `@cucumber/cucumber`, no state but each
-// runtime's own. Anywhere.
+// calls (`createRuntime`: `Given`, `Before`, … as plain data, the functions users call the host's),
+// the conventions they're read and called by and the settings a run starts with (a preset's,
+// `createPreset`: cucumber's or the plugin's, as they are or changed; every other setting
+// optional), and runs the BeforeAll hooks, the scenarios it chooses (a pickle each, an attempt at a
+// time), then the AfterAll hooks. No `node:*` module, no dependency on `@cucumber/cucumber`, no
+// state but each runtime's own. Anywhere.
 
 // The runtime.
 export {
@@ -24,6 +25,9 @@ export {
 } from "./utils/errors.ts";
 export { defaultRunOptions } from "./utils/runOptions.ts";
 
+// The runtime's presets: a convention's rules and its settings, cucumber's or the plugin's.
+export { createPreset } from "./presets/presets.ts";
+
 // A host's settings: their defaults' pieces, to build its own on.
 export { asyncScope, variableScope } from "./environment/scope.ts";
 export { currentTimers } from "./environment/timers.ts";
@@ -36,22 +40,22 @@ export type {
   Around,
   CaseHookInfo,
   CurrentDefinition,
+  ParameterTypeInfo,
   RunHookInfo,
+  SettingInfo,
   StepHookInfo,
   StepInfo,
 } from "./types/around.ts";
 export type { AttachmentBody, RecordAttachment } from "./types/attachments.ts";
 export type {
   CodeCall,
-  ConventionOverrides,
-  ConventionOverridesByName,
   ConventionRules,
-  ConventionSettings,
   Conventions,
   Invocation,
   MakeSnippet,
   ParameterTypeArguments,
-  ParseOverrides,
+  Preset,
+  PresetName,
   RunHookArguments,
   RunHookTarget,
   ScenarioHookArguments,
@@ -78,13 +82,11 @@ export type {
 export type {
   Code,
   ContextFactory,
-  Convention,
   ConventionName,
   DefaultTimeouts,
   DefinitionLocation,
   ParallelCanAssign,
   SupportCall,
-  TableClass,
   TagCompiler,
   WorldFactory,
   WorldRun,

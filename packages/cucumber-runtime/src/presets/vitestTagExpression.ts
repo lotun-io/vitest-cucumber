@@ -1,7 +1,9 @@
 // A Vitest tag expression, parsed as Vitest parses `--tags-filter` (a port of Vitest 5.1.2's
 // `parseTagsExpression`, `dist/chunks/run.*.js`: not public API): `and`/`&&`, `or`/`||`,
 // `not `/`!`, parentheses, `*` wildcards, Vitest's syntax errors; a single `&` or `|` part of a tag's
-// name (`@x&y`: where Vitest's own loops forever). But a tag (or a wildcard) no test
+// name (`@x&y`: where Vitest's own loops forever). Any whitespace separates (a newline, a carriage
+// return too: a `tags` written over lines), where Vitest's skips a space or a tab alone and reads
+// the others into a tag's name (no Gherkin tag has one). But a tag (or a wildcard) no test
 // has isn't an error, as Vitest's filter has it: it matches nothing, as in cucumber (support code
 // is shared by projects whose features differ). A `"@lotun/vitest-cucumber"` hook's `tags`
 // (`./vitestCucumber.ts`; a `"@cucumber/cucumber"` one's keep cucumber's). Anywhere.
@@ -33,7 +35,7 @@ const tokenize = (expression: string): Token[] => {
   while (i < expression.length) {
     const rest = expression.slice(i);
     const char = expression[i];
-    if (char === " " || char === "\t") {
+    if (/\s/.test(char)) {
       i++;
     } else if (char === "(") {
       tokens.push({ type: "LPAREN" });

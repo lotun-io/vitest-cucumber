@@ -13,8 +13,7 @@
 // - A definition's arguments: cucumber's parameters (a step: its arguments' values, then its data
 //   table and doc string; a hook: its hook parameter), given to its code as its call's convention
 //   has it (`ConventionRules`: its arguments, its `this`, whether its arity is checked, a step's
-//   data, the callback form). A data table is its call's class (`SupportCall["DataTable"]`), else
-//   the runtime's `DataTable`.
+//   data, the callback form; its data table and doc string by its `stepData`).
 // - The World: the run's settings' (`./runner.ts`: a `makeWorld` or `setWorldConstructor` call's,
 //   else the settings it starts with), given the run's context (awaited, not in a dry run:
 //   `undefined` there), else none, `undefined`. Its attachments: the test case's `record`, which
@@ -30,8 +29,13 @@
 // - The host's arounds (`runScenario`'s `aroundStep`, `aroundCaseHook`, `aroundStepHook`): each
 //   definition's code of its kind runs inside it, told what it runs (`../types/around.ts`), the
 //   code's outcome the result whatever the around does (`./around.ts`).
+// - What runs is the runtime's to tell (`TestCaseRun["running"]`, `currentDefinition`): each
+//   definition from its start until its outcome settles; while a step's arguments are made, the
+//   first of its parameter types' transformers not settled yet (`ParameterTypeInfo`), then the
+//   step again, before its own code.
 // Anywhere.
 import type { AssembledTestCase, AssembledTestStep } from "@cucumber/core";
+import type { Argument } from "@cucumber/cucumber-expressions";
 import {
   getWorstTestStepResult,
   TestStepResultStatus,
@@ -41,11 +45,11 @@ import {
   type PickleStep,
   type TestStepResult,
 } from "@cucumber/messages";
-import { DataTable } from "../cucumber/dataTable.ts";
 import type {
   Around,
   CaseHookInfo,
   CurrentDefinition,
+  ParameterTypeInfo,
   StepHookInfo,
   StepInfo,
 } from "../types/around.ts";
@@ -103,7 +107,7 @@ interface TestCaseRun {
   aroundStepHook: Around<StepHookInfo> | undefined;
   /** The host's settings, with the defaults (`../types/runtimeEnvironment.ts`). */
   environment: ResolvedEnvironment;
-  /** An undefined step's snippet (the run's settings': `RuntimeEnvironment["settingsFrom"]`). */
+  /** An undefined step's snippet (the run's settings': `createRuntime`'s `settings`). */
   makeSnippet: MakeSnippet;
   /** A step's or case hook's timeout without its own (the run's settings', negative none). */
   defaultTimeout: number;
@@ -113,7 +117,7 @@ interface TestCaseRun {
   runContext: unknown;
   /** Makes `record` the runtime's `attach` while this test case runs (`./runner.ts`). */
   attaching(record: RecordAttachment): void;
-  /** Tells the runtime which definition's code runs, `undefined` once its outcome settled (`./runner.ts`). */
+  /** Tells the runtime which code runs, `undefined` once its outcome settled (`./runner.ts`). */
   running(definition: CurrentDefinition | undefined): void;
 }
 
@@ -411,6 +415,54 @@ export const runTestCase = async (
     return results;
   };
 
+  /**
+   * A step's arguments, its parameter types' transformers' values, all started at once, as
+   * cucumber makes them (`Promise.all`; each given the World as `this`). The first not settled yet
+   * runs (`ParameterTypeInfo`: what a host's timeout waited for), then the step again, before its
+   * own code.
+   */
+  const argumentsOf = async (
+    args: readonly Argument[],
+    step: StepInfo,
+  ): Promise<unknown[]> => {
+    const infos = args.map((arg): ParameterTypeInfo => {
+      const { name } = arg.getParameterType();
+      const sourceReference =
+        name === undefined
+          ? undefined
+          : support.places.parameterTypes.get(name);
+      return {
+        kind: "ParameterType",
+        name,
+        text: arg.group.value,
+        ...(sourceReference && { sourceReference }),
+        step,
+      };
+    });
+    const settled = args.map(() => false);
+    /** Once the step's arguments are made (or one failed), a late transformer changes nothing. */
+    let made = false;
+    const report = () => {
+      if (!made) {
+        run.running(infos[settled.indexOf(false)] ?? step);
+      }
+    };
+    try {
+      const values = args.map((arg, index) => {
+        run.running(infos[index]);
+        return Promise.resolve(arg.getValue(world)).finally(() => {
+          settled[index] = true;
+          report();
+        });
+      });
+      report();
+      return await Promise.all(values);
+    } finally {
+      made = true;
+      run.running(step);
+    }
+  };
+
   /** What `aroundStep` is told of a step that runs (its definition matched: one). */
   const stepInfo = (
     testStep: AssembledTestStep,
@@ -482,27 +534,17 @@ export const runTestCase = async (
     if (
       getWorstTestStepResult(stepResults).status !== TestStepResultStatus.FAILED
     ) {
+      const info = stepInfo(testStep, pickleStep);
       stepResult = await invoke(
         definition,
         async () => {
-          const parameters = await Promise.all(
-            prepared.args.map((arg) => arg.getValue(world)),
-          );
-          parameters.push(
-            ...definition.rules.stepData(
-              prepared.stepArguments,
-              definition.DataTable ?? DataTable,
-            ),
-          );
+          const parameters = await argumentsOf(prepared.args, info);
+          parameters.push(...definition.rules.stepData(prepared.stepArguments));
           return { parameters, lengths: [parameters.length] };
         },
         {
           abortable: true,
-          around: {
-            around: run.aroundStep,
-            name: "aroundStep",
-            info: stepInfo(testStep, pickleStep),
-          },
+          around: { around: run.aroundStep, name: "aroundStep", info },
         },
       );
       stepResults.push(stepResult.result);

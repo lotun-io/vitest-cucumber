@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { gherkinOf } from "../../__tests__/gherkinOf.ts";
+import { pluginSettings, presetConventions } from "../../__tests__/presets.ts";
 import { createRuntime } from "../../runner/runner.ts";
 import { currentTimers } from "../timers.ts";
 
@@ -55,6 +56,8 @@ test("a host's real timers, saved before a test faked them: a step's timeout sti
         ],
       },
     ],
+    conventions: presetConventions(),
+    settings: pluginSettings(),
     environment: { timers },
   });
   const [pickle] = pickles;

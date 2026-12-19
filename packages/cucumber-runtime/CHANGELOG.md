@@ -1,5 +1,13 @@
 # @lotun/cucumber-runtime
 
+## 0.1.0-beta.4
+
+### Patch Changes
+
+- `createPreset(name)` gives a convention and its settings; `createRuntime` takes them as given.
+  A step's data comes from its convention's `stepData`; `currentDefinition()` also reports transformers and makers.
+  A hook's tag expression over several lines no longer hangs.
+
 ## 0.1.0-beta.3
 
 ### Patch Changes

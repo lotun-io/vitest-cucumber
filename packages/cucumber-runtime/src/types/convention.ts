@@ -1,11 +1,11 @@
 // A convention's rules: everything the runtime does differently for a support code call by its
-// `convention` (`SupportCall["convention"]`, a name: `../conventions/conventions.ts` has each
-// name's rules). How its arguments are read and checked, how its code is called, what its `tags`
-// are written in, and what a run starts with where it's the one `settingsFrom` names (`Settings`:
-// the World, the context, the default timeouts, an undefined step's snippet, a coordinator). The runner asks a
-// definition's rules and names no convention itself. A host changes one of the runtime's two by its
-// name (`createRuntime`'s `conventionOverrides`: `ConventionOverridesByName`), or adds conventions of
-// its own, each complete (`conventions`: `Conventions`). Anywhere.
+// `convention` (`SupportCall["convention"]`, a name: the caller's `createRuntime` `conventions`
+// have each name's rules, `../runner/conventions.ts`). How its arguments are read and checked, how
+// its code is called, what its `tags` are written in. The runner asks a definition's rules and
+// names no convention itself. A run's settings aren't a convention's (`Settings`: the World, the
+// context, the default timeouts, an undefined step's snippet, a coordinator): the caller gives them
+// (`createRuntime`'s `settings`). The runtime's two presets (`Preset`, `../presets/presets.ts`)
+// each a convention and the settings a run in its style starts with. Anywhere.
 import type { GeneratedExpression } from "@cucumber/cucumber-expressions";
 import type {
   PickleDocString,
@@ -15,10 +15,8 @@ import type {
 import type {
   Code,
   ContextFactory,
-  Convention,
   DefaultTimeouts,
   ParallelCanAssign,
-  TableClass,
   TagCompiler,
   WorldFactory,
 } from "./supportCode.ts";
@@ -146,16 +144,14 @@ export interface ConventionRules {
   runHookCall(context: unknown): CodeCall;
   /**
    * What a step's code gets after its expression's arguments, of the step's data table and doc
-   * string (a table as a `Table`).
+   * string (the runtime's conventions: a table as the runtime's `DataTable`; a host overriding
+   * this gives its own, as the plugin gives cucumber's steps the installed cucumber's).
    */
   stepData(
     stepArguments: readonly (PickleTable | PickleDocString)[],
-    Table: TableClass,
   ): unknown[];
   /** Whether its code may take cucumber's callback (one more argument than it's given). */
   callback: boolean;
-  /** What a run starts with, where `RuntimeEnvironment["settingsFrom"]` names this convention. */
-  settings: ConventionSettings;
 }
 
 /** An undefined step's snippet: a call of `functionName` for `expression`. */
@@ -166,76 +162,52 @@ export type MakeSnippet = (
 ) => string;
 
 /**
- * What a run starts with: the settings of the convention `RuntimeEnvironment["settingsFrom"]`
- * names. A settings call replaces one (`SupportCode["settings"]`: the last call's, whatever its
- * convention); `makeSnippet` and `coordinator` none. A convention has each but the World's and the
- * context's makers (`ConventionSettings`); a missing one of those, the World or the context
- * `undefined` (no code run to make it).
+ * What a run starts with (`createRuntime`'s `settings`): the World's and the context's makers (a
+ * missing one, the World or the context `undefined`: no code run to make it), the default
+ * timeouts, `setParallelCanAssign`'s function, an undefined step's snippet, whether the run has a
+ * coordinator. A settings call of the support code replaces the World's and the context's makers,
+ * the default timeouts and `parallelCanAssign` (`SupportCode["settings"]`: the last call's,
+ * whatever its convention); `makeSnippet` and `coordinator` none.
  */
 export interface Settings {
   makeWorld?: WorldFactory;
   makeContext?: ContextFactory;
   /** As the runner reads a timeout: in milliseconds, negative for none. */
-  defaultTimeouts?: DefaultTimeouts;
-  parallelCanAssign?: ParallelCanAssign;
-  makeSnippet?: MakeSnippet;
+  defaultTimeouts: DefaultTimeouts;
+  parallelCanAssign: ParallelCanAssign;
+  makeSnippet: MakeSnippet;
   /**
    * Whether a run has a coordinator: `true`, a BeforeAll or AfterAll hook `on: "COORDINATOR"` is
    * taken (`Runtime["beforeAll"]`'s predicate picks which hooks a run runs); `false`, it's refused
    * at its call, whatever its convention.
    */
-  coordinator?: boolean;
+  coordinator: boolean;
 }
 
 /**
- * A convention's settings (`ConventionRules["settings"]`): every one but the World's and the
- * context's makers, whose absence is none. A host's change of them (`ConventionOverrides`) gives
- * any.
+ * The runtime's presets' names (`createPreset`), each its convention's. How a definition's code is
+ * called. `"@cucumber/cucumber"`: cucumber's call, what cucumber gives (the World, a BeforeAll or
+ * AfterAll hook's context: the run's) as `this`, its arguments, its arity check, its callback form.
+ * `"@lotun/vitest-cucumber"`: no `this`; the first argument is the World (`(world, count) => …`)
+ * or, a BeforeAll or AfterAll hook's, the run's context; no arity check, no callback (a promise
+ * awaited); a step's `{ dataTable, docString }` always passed after the expression's arguments
+ * (each `undefined` when the step has none; its doc string a `DocString`, `./docString.ts`, where
+ * cucumber's is the text); a parameter type's transformer given the World first
+ * (`(world, ...match) => …`). Each one's rules, all of them: `../presets/`.
  */
-export type ConventionSettings = Settings &
-  Required<
-    Pick<
-      Settings,
-      "defaultTimeouts" | "parallelCanAssign" | "makeSnippet" | "coordinator"
-    >
-  >;
+export type PresetName = "@cucumber/cucumber" | "@lotun/vitest-cucumber";
 
 /**
- * A host's readers (`ConventionOverrides["parseArguments"]`): each a convention's reader
- * (`ConventionRules["parseArguments"]`) given `parse` too, the convention's own reader of the call,
- * which checks it and returns what it says. A reader that refuses the call needn't call it; one
- * that acts on what the call says does.
+ * One of the runtime's presets (`createPreset`): a convention's rules and the settings a run in its
+ * style starts with, each object made for the caller alone (whatever it changes reaches no other).
  */
-export type ParseOverrides = {
-  [Reader in keyof ConventionRules["parseArguments"]]?: (
-    method: string,
-    args: unknown[],
-    parse: () => ReturnType<ConventionRules["parseArguments"][Reader]>,
-  ) => ReturnType<ConventionRules["parseArguments"][Reader]>;
-};
+export interface Preset {
+  convention: ConventionRules;
+  settings: Settings;
+}
 
 /**
- * A host's change of a convention's rules: the members it gives, the rest the convention's own
- * (`parseArguments` and `settings` key by key; a member given `undefined` is the convention's own
- * too).
- */
-export type ConventionOverrides = Partial<
-  Omit<ConventionRules, "parseArguments" | "settings">
-> & {
-  parseArguments?: ParseOverrides;
-  settings?: Settings;
-};
-
-/**
- * A host's changes of the runtime's conventions, by name (`createRuntime`'s `conventionOverrides`):
- * of `"@cucumber/cucumber"`, of `"@lotun/vitest-cucumber"`.
- */
-export type ConventionOverridesByName = Partial<
-  Record<Convention, ConventionOverrides>
->;
-
-/**
- * A host's own conventions, by name (`createRuntime`'s `conventions`): each complete, taken as
- * given; none of the runtime's names.
+ * The conventions a runtime's calls are read and called by, by name (`createRuntime`'s
+ * `conventions`): every name a call gives (`SupportCall["convention"]`), each the caller's.
  */
 export type Conventions = Record<string, ConventionRules>;

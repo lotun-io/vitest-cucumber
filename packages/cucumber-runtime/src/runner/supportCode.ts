@@ -1,11 +1,11 @@
 // The support code, built from its calls (`Given`, `Before`, …, as a host's support code made
 // them: each one's method, its arguments and where it was made), as cucumber 13.3.0's builder
 // builds it (`lib/support_code_library_builder/index.ts`). Each call's arguments are read and
-// checked by its convention's rules (`SupportCall["convention"]`, `../conventions/conventions.ts`:
-// cucumber's reading and validation, `../conventions/cucumberArguments.ts`, or built on it). What
-// a reader throws (`readBy`): the user's error (`runtimeUserError`) gets the call's frames; the
-// runtime's own bug (`RuntimeError`) passes; anything else is a bug of the reader's, a
-// `RuntimeError` naming it, its cause what was thrown.
+// checked by its convention's rules (`SupportCall["convention"]`, `./conventions.ts`: the
+// caller's; a preset's, cucumber's reading and validation, `../presets/cucumberArguments.ts`, or
+// built on it). What a reader throws (`readBy`): the user's error (`runtimeUserError`) gets the
+// call's frames; the runtime's own bug (`RuntimeError`) passes; anything else is a bug of the
+// reader's, a `RuntimeError` naming it, its cause what was thrown.
 //
 // Steps, `Before`/`After`, `BeforeAll`/`AfterAll` and parameter types go to the plugin's port of
 // the builder of cucumber's composition library, `@cucumber/core` (`./supportCodeBuilder.ts`: a
@@ -21,18 +21,18 @@
 //   wrapper options;
 // - the definition function wrapper (`setDefinitionFunctionWrapper`'s, the last call's: applied to
 //   every definition of a convention that has it wrapped, before or after it, as cucumber applies
-//   it as it finalizes);
+//   it as it finalizes, each definition's code a function of its own with the original's length);
 // - how its code is called (its call's convention's rules, kept on its definition for the runner);
-// - a step's data table class (its call's `DataTable`);
 // - the settings calls' (`makeWorld`, `setWorldConstructor`, `makeContext`, `setDefaultTimeout`,
 //   `setParallelCanAssign`), each read by its convention's reader, which takes it or refuses it
-//   (`../conventions/settingsArguments.ts`): the last call's value, whatever its convention;
+//   (`../presets/settingsArguments.ts`): the last call's value, whatever its convention;
+// - where what runs as no definition was defined (`SupportCode["places"]`, a host's timeout's
+//   frame: `currentDefinition`): the makers' settings calls, each parameter type's call;
 // - a BeforeAll or AfterAll hook's target (`on`): a `"COORDINATOR"` one refused at its call where
 //   the run has no coordinator (its settings' `Settings["coordinator"]` `false`).
 //
 // Each call's location is the host's (`SupportCall["location"]`).
 import { IdGenerator, type SourceReference } from "@cucumber/messages";
-import { conventionRules } from "../conventions/conventions.ts";
 import type { ConventionRules } from "../types/convention.ts";
 import type { HostParameterType } from "../types/runtimeEnvironment.ts";
 import type {
@@ -49,6 +49,7 @@ import {
   runtimeUserError,
 } from "../utils/errors.ts";
 import { withHeader } from "../utils/stackFrames.ts";
+import type { conventionRules } from "./conventions.ts";
 import {
   createSupportCodeBuilder,
   DefinitionError,
@@ -154,7 +155,7 @@ export const buildSupportCode = (
   {
     newId = IdGenerator.uuid(),
     parameterTypes = [],
-    rulesOf = conventionRules(),
+    rulesOf,
     coordinator,
   }: {
     /** The messages' ids. Default: random UUIDs. */
@@ -164,8 +165,8 @@ export const buildSupportCode = (
      * of `{string}` under another name, say). Default: none.
      */
     parameterTypes?: readonly HostParameterType[];
-    /** A convention's rules, by its name (`../conventions/conventions.ts`). Default: the runtime's own. */
-    rulesOf?: ReturnType<typeof conventionRules>;
+    /** A convention's rules, by its name (`./conventions.ts`: the caller's). */
+    rulesOf: ReturnType<typeof conventionRules>;
     /**
      * Whether the run takes a `"COORDINATOR"` BeforeAll or AfterAll hook (`Settings["coordinator"]`);
      * without, one is refused at its call.
@@ -181,6 +182,9 @@ export const buildSupportCode = (
   const afterStepHooks: StepHook[] = [];
   /** The settings calls', each the last one's (`SupportCode["settings"]`). */
   let settings: SupportCode["settings"] = {};
+  /** Where the makers and parameter types were defined (`SupportCode["places"]`). */
+  const parameterTypePlaces = new Map<string, SourceReference>();
+  const places: SupportCode["places"] = { parameterTypes: parameterTypePlaces };
 
   // The last `setDefinitionFunctionWrapper`'s, as cucumber keeps one (unchecked, as cucumber takes it).
   const wrapper = calls.findLast(
@@ -189,7 +193,9 @@ export const buildSupportCode = (
 
   /**
    * Cucumber's `wrapCode`, where it `applies` (a definition's of a convention that has it
-   * `wrapped`): the wrapper's code, with the original's length.
+   * `wrapped`): the wrapper's code in a function of the definition's own, with the original's
+   * length (cucumber's `arity`, `util-arity`'s): never the wrapper's function's, which may be one
+   * for every definition.
    */
   const wrap = (
     code: Code,
@@ -200,10 +206,14 @@ export const buildSupportCode = (
       return code;
     }
     const wrapped = wrapper(code, wrapperOptions);
-    if (wrapped !== code) {
-      Object.defineProperty(wrapped, "length", { value: code.length });
+    if (wrapped === code) {
+      return code;
     }
-    return wrapped;
+    const withLength = function (this: unknown, ...args: unknown[]) {
+      return wrapped.apply(this, args);
+    };
+    Object.defineProperty(withLength, "length", { value: code.length });
+    return withLength;
   };
 
   /** A function of the definition's own, which core keeps as its `fn`, with the code's length. */
@@ -216,15 +226,7 @@ export const buildSupportCode = (
     return handle;
   };
 
-  for (const {
-    method,
-    args,
-    location,
-    stack,
-    label,
-    convention,
-    DataTable,
-  } of calls) {
+  for (const { method, args, location, stack, label, convention } of calls) {
     const rules = rulesOf(convention);
     try {
       // Its line only, as cucumber writes a definition's (`getDefinitionLineAndUri`).
@@ -247,7 +249,6 @@ export const buildSupportCode = (
             code: wrap(code, rules.wrapped, wrapperOptions),
             timeout,
             rules,
-            ...(DataTable && { DataTable }),
           }),
           sourceReference,
         });
@@ -321,6 +322,7 @@ export const buildSupportCode = (
           defines: `parameter type {${String(parameterType.name)}}`,
         });
         builder.parameterType({ ...parameterType, sourceReference });
+        parameterTypePlaces.set(parameterType.name, sourceReference);
       } else if (method === "setDefinitionFunctionWrapper") {
         // Read before the calls (`wrapper`): it wraps the definitions before it too.
       } else if (method === "makeWorld" || method === "setWorldConstructor") {
@@ -328,6 +330,7 @@ export const buildSupportCode = (
           ...settings,
           ...read("makeWorld", () => parseArguments.makeWorld(method, args)),
         };
+        places.makeWorld = sourceReference;
       } else if (method === "makeContext") {
         settings = {
           ...settings,
@@ -335,6 +338,7 @@ export const buildSupportCode = (
             parseArguments.makeContext(method, args),
           ),
         };
+        places.makeContext = sourceReference;
       } else if (method === "setDefaultTimeout") {
         settings = {
           ...settings,
@@ -403,5 +407,6 @@ export const buildSupportCode = (
     beforeStepHooks,
     afterStepHooks,
     settings,
+    places,
   };
 };

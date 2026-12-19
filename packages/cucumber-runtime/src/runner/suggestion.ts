@@ -5,9 +5,9 @@
 // cucumber-expressions' `CucumberExpressionGenerator`), named by the step's keyword type, in
 // cucumber's default interface (synchronous: the plugin has no snippet options). Its function an
 // arrow function, as the docs write a step, where cucumber's is a `function` (the compatibility
-// kit compares cucumber's as one). A snippet's code is a convention's (`Settings["makeSnippet"]`,
-// the host's choice of one: `RuntimeEnvironment["snippets"]`): cucumber's here, `cucumberSnippet`.
-// Anywhere.
+// kit compares cucumber's as one). A snippet's code is the run's settings'
+// (`Settings["makeSnippet"]`, `createRuntime`'s `settings`: a preset's, `../presets/`): cucumber's
+// here, `cucumberSnippet`. Anywhere.
 import type {
   CucumberExpressionGenerator,
   GeneratedExpression,

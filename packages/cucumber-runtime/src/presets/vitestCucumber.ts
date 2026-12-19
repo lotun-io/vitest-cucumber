@@ -1,22 +1,26 @@
-// `"@lotun/vitest-cucumber"`'s rules (`ConventionRules`): a call made as the plugin's API takes
-// it. A definition's call read as the API types it, and nothing else looked at: a step's
-// `(pattern, code)`, a scenario's or step's hook's `(code)` or `({ tags }, code)`, a run hook's
-// `(code)` (no own `timeout`: Vitest's are the only ones; no hook `name`: a hook is told by its
-// place); each checked with cucumber's messages for what it reads; a parameter type's on
-// cucumber's reading (`./cucumberArguments.ts`). No `this`, the World the code's first argument
-// (a BeforeAll or AfterAll hook's: the run's context), no arity check and no callback form (a
-// promise awaited); a step's
-// `{ dataTable, docString }` always its last argument (its doc string a `DocString`,
-// `../types/docString.ts`: the text and its media type); a parameter type's transformer given the
-// World first; `setDefinitionFunctionWrapper`'s wrapper never applied; `tags` Vitest's tag
-// expressions (`./vitestTagExpression.ts`); a snippet a step as the plugin's API calls it; of the
-// settings calls, `makeWorld` and `makeContext` taken (`defineSupport().world` and `.context`),
-// cucumber's three refused (`./settingsArguments.ts`). Anywhere.
+// `"@lotun/vitest-cucumber"`'s preset (`Preset`, `./presets.ts`): its convention's rules
+// (`ConventionRules`), a call made as the plugin's API takes it, and the settings a run in the
+// plugin's style starts with. A definition's call read as the API types it, and nothing else looked
+// at: a step's `(pattern, code)`, a scenario's or step's hook's `(code)` or `({ tags }, code)`, a
+// run hook's `(code)` (no own `timeout`: Vitest's are the only ones; no hook `name`: a hook is told
+// by its place); each checked with cucumber's messages for what it reads; a parameter type's on
+// cucumber's reading (`./cucumberArguments.ts`). No `this`, the World the code's first argument (a
+// BeforeAll or AfterAll hook's: the run's context), no arity check and no callback form (a promise
+// awaited); a step's `{ dataTable, docString }` always its last argument (its data table the
+// runtime's `DataTable`, its doc string a `DocString`, `../types/docString.ts`: the text and its
+// media type); a parameter type's transformer given the World first;
+// `setDefinitionFunctionWrapper`'s wrapper never applied; `tags` Vitest's tag expressions
+// (`./vitestTagExpression.ts`); a snippet a step as the plugin's API calls it; of the settings
+// calls, `makeWorld` and `makeContext` taken (`defineSupport`'s makers), cucumber's
+// three refused (`./settingsArguments.ts`). Its settings: no World, no context, no default timeout
+// (the host's: Vitest's), every scenario assignable, no coordinator. Made afresh each call: the
+// caller's own. Anywhere.
 import type { GeneratedExpression } from "@cucumber/cucumber-expressions";
 import type { PickleStep } from "@cucumber/messages";
+import { DataTable } from "../cucumber/dataTable.ts";
 import { escapedSource, snippetComment } from "../runner/suggestion.ts";
 import type {
-  ConventionRules,
+  Preset,
   RunHookArguments,
   StepArguments,
   StepHookArguments,
@@ -115,61 +119,64 @@ const makeSnippet = (
   );
 };
 
-export const vitestCucumberConvention: ConventionRules = {
-  parseArguments: {
-    step: stepOf,
-    scenarioHook: (method, args) => ({
-      ...hookOf(method, args),
-      name: undefined,
-    }),
-    stepHook: hookOf,
-    runHook: runHookOf,
-    parameterType: (method, args) => {
-      const parsed = parameterTypeArguments(method, args);
-      // Anything but a function as it is: core refuses it at the call.
-      if (typeof parsed.transformer !== "function") {
-        return parsed;
-      }
-      const code = parsed.transformer as Code;
-      return {
-        ...parsed,
-        // Called as cucumber calls it (`this` the World, then the match's groups).
-        transformer: function (this: unknown, ...match: string[]) {
-          return code.call(undefined, this, ...match);
-        },
-      };
-    },
-    makeWorld: makeWorldArguments,
-    makeContext: makeContextArguments,
-    // The host's timeouts (Vitest's); Vitest schedules its tests.
-    defaultTimeouts: unsupported,
-    parallelCanAssign: unsupported,
-  },
-  wrapped: false,
-  compileTags: parseVitestTagExpression,
-  call: (_code, { parameters }, world) => ({
-    args: [world, ...parameters],
-    thisArg: undefined,
-  }),
-  runHookCall: (context) => ({ args: [context], thisArg: undefined }),
-  // Its keys in the step's own order (Gherkin's), the missing ones after, each `undefined`.
-  stepData: (stepArguments, Table) => {
-    const data: { dataTable?: unknown; docString?: DocString } = {};
-    for (const argument of stepArguments) {
-      if ("rows" in argument) {
-        data.dataTable = new Table(argument);
-      } else {
-        data.docString = {
-          content: argument.content,
-          mediaType: argument.mediaType === "" ? undefined : argument.mediaType,
+export const vitestCucumberPreset = (): Preset => ({
+  convention: {
+    parseArguments: {
+      step: stepOf,
+      scenarioHook: (method, args) => ({
+        ...hookOf(method, args),
+        name: undefined,
+      }),
+      stepHook: hookOf,
+      runHook: runHookOf,
+      parameterType: (method, args) => {
+        const parsed = parameterTypeArguments(method, args);
+        // Anything but a function as it is: core refuses it at the call.
+        if (typeof parsed.transformer !== "function") {
+          return parsed;
+        }
+        const code = parsed.transformer as Code;
+        return {
+          ...parsed,
+          // Called as cucumber calls it (`this` the World, then the match's groups).
+          transformer: function (this: unknown, ...match: string[]) {
+            return code.call(undefined, this, ...match);
+          },
         };
+      },
+      makeWorld: makeWorldArguments,
+      makeContext: makeContextArguments,
+      // The host's timeouts (Vitest's); Vitest schedules its tests.
+      defaultTimeouts: unsupported,
+      parallelCanAssign: unsupported,
+    },
+    wrapped: false,
+    compileTags: parseVitestTagExpression,
+    call: (_code, { parameters }, world) => ({
+      args: [world, ...parameters],
+      thisArg: undefined,
+    }),
+    runHookCall: (context) => ({ args: [context], thisArg: undefined }),
+    // Its keys in the step's own order (Gherkin's), the missing ones after, each `undefined`.
+    stepData: (stepArguments) => {
+      const data: { dataTable?: unknown; docString?: DocString } = {};
+      for (const argument of stepArguments) {
+        if ("rows" in argument) {
+          data.dataTable = new DataTable(argument);
+        } else {
+          data.docString = {
+            content: argument.content,
+            mediaType:
+              argument.mediaType === "" ? undefined : argument.mediaType,
+          };
+        }
       }
-    }
-    data.dataTable ??= undefined;
-    data.docString ??= undefined;
-    return [data];
+      data.dataTable ??= undefined;
+      data.docString ??= undefined;
+      return [data];
+    },
+    callback: false,
   },
-  callback: false,
   // No World, no context, no default timeout (the host's: Vitest's), every scenario assignable
   // (Vitest schedules its tests), no coordinator (a `"COORDINATOR"` run hook refused at its call).
   settings: {
@@ -178,4 +185,4 @@ export const vitestCucumberConvention: ConventionRules = {
     makeSnippet,
     coordinator: false,
   },
-};
+});
