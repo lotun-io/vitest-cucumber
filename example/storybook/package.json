@@ -18,9 +18,9 @@
   "devDependencies": {
     "@lotun/storybook-cucumber": "catalog:",
     "@lotun/vitest-cucumber": "catalog:",
-    "@storybook/addon-docs": "^11.0.6",
-    "@storybook/addon-vitest": "^11.0.6",
-    "@storybook/react-vite": "^11.0.6",
+    "@storybook/addon-docs": "^11.0.7",
+    "@storybook/addon-vitest": "^11.0.7",
+    "@storybook/react-vite": "^11.0.7",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
@@ -30,7 +30,7 @@
     "@vitest/coverage-v8": "catalog:",
     "oxlint": "^1.98.0",
     "playwright": "catalog:",
-    "storybook": "^11.0.6",
+    "storybook": "^11.0.7",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

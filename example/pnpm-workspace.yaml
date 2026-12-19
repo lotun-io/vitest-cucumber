@@ -23,8 +23,8 @@ catalog:
   vitest: ^5.1.2
   # One Playwright for every example that opens a browser, so one browser build to install
   # (`@playwright/test` depends on the `playwright` of its own version: keep the two the same).
-  "@playwright/test": ^1.66.0
-  playwright: ^1.66.0
+  "@playwright/test": ^1.66.1
+  playwright: ^1.66.1
   # The shop's components (`src/components/`), in every example that renders them.
   "@chakra-ui/react": 3.38.0
   "@emotion/react": ^11.14.0
@@ -32,7 +32,7 @@ catalog:
   react-dom: ^19.3.1
   "@types/react": ^19.3.4
   "@types/react-dom": ^19.3.0
-  vite: ^8.4.3
+  vite: ^8.4.4
 
 # No example depends on the runtime: the plugin asks for it by its exact version. The catalog's,
 # whoever asks, so the runtime's tarball where CI writes it.
