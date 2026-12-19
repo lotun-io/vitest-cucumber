@@ -6,12 +6,16 @@
 // spread: Vitest's runner would keep a thrown one's members only). Each error's frames are parsed
 // here, with the project's frame filter (its `onStackTrace`: the plugin's cut of its own frames),
 // into `stacks`, which Vitest reads as they are, never mapped or filtered again (`stacks` an error
-// has already, a place's position, kept): a stack of main's as text would be read where it's
+// has already, a place's position, kept). Parsed as Vitest's printer parses them
+// (`parseErrorStacktrace`: the filter asked once per error, its frames kept on it as `stacks`), so
+// an error in several modules (the cause of every feature's error when the support files can't be
+// listed) has the same frames in each: the filter holds a state per error (`../plugin/frames.ts`),
+// and a second pass through it would leave every frame out. a stack of main's as text would be read where it's
 // printed, a page's maps applied to main's files. Thrown in a `describe`'s body: thrown as the
 // module is imported, Vitest's browser tester wraps it ("Failed to import test file", ours its
 // cause), while the runner takes a suite's error as the file's own in a worker and in a page
 // alike. Main's.
-import { parseStacktrace } from "@vitest/utils/source-map";
+import { parseErrorStacktrace } from "@vitest/utils/source-map";
 import type { TestProject } from "vitest/node";
 import type { ErrorData, PartData } from "../../types/errorData.ts";
 import {
@@ -44,22 +48,18 @@ const plain = (value: unknown) =>
     ? value
     : valueText(value);
 
-/** `error`'s frames: its own `stacks` as they are, else its stack's parsed, `filter`'s left out. */
+/**
+ * `error`'s frames: its own `stacks` as they are, else its stack's parsed, `filter`'s left out,
+ * then kept on it as its `stacks` (Vitest's `parseErrorStacktrace`).
+ */
 const parsedFramesOf = (
   error: object,
-  stack: string,
   filter: FrameFilter,
-): ErrorData["stacks"] => {
-  if ("stacks" in error && Array.isArray(error.stacks)) {
-    return error.stacks as ErrorData["stacks"];
-  }
-  return parseStacktrace(stack).filter(
-    // Vitest gives it the error it prints, whatever its kind.
-    (frame) =>
-      filter?.(error as Parameters<NonNullable<FrameFilter>>[0], frame) !==
-      false,
-  );
-};
+): ErrorData["stacks"] =>
+  // Vitest gives the filter the error it prints, whatever its kind.
+  parseErrorStacktrace(error as Error, {
+    ...(filter && { frameFilter: filter }),
+  });
 
 /**
  * `value` as data (`path`: the errors it hangs off): an error's, else the value; an error that's
@@ -90,7 +90,7 @@ const partOf = (
       name: nameOf(value),
       message: messageOf(value),
       stack,
-      stacks: parsedFramesOf(value, stack, filter),
+      stacks: parsedFramesOf(value, filter),
       fields,
       ...("cause" in value && { cause: partOf(value.cause, own, filter) }),
       ...(aggregate && {

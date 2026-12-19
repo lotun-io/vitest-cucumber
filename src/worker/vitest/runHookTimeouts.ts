@@ -1,19 +1,24 @@
-// A file's `beforeAll` or `afterAll` whose timeouts are reported at the BeforeAll or AfterAll hook
-// running then: Vitest's `HookTimeoutError` takes its stack from an error Vitest makes as the hook
-// is registered (`new Error("STACK_TRACE_ERROR")`), read only as the timeout fires
-// (`makeTimeoutError`); a getter on that error's `stack` puts the running run hook's definition
-// first (`withRunHookFrame`: `../errors/stacks.ts`' `withFrames`, `../scenario/outcome.ts`'
-// `definitionFrame`), so Vitest's code frame is the hook's, not the plugin's registration. The
-// error is caught as it's made: the global `Error` swapped for a proxy for that one synchronous
-// registration (not public API: `notes/private-api.md`). None caught: the timeout left as Vitest
-// reports it. Vitest's hosts only.
+// A file's `beforeAll` or `afterAll` timed by the plugin, not by Vitest: Vitest gives the plugin no
+// hook timeout's error to change (`beforeAll` and `afterAll` have no `onTimeout`), so they are
+// registered with Vitest's timeout off (`0`) and the plugin times their work at the project's
+// `hookTimeout` (provided by main: `vi.setConfig()`'s isn't seen; `0`, none), on the real timers
+// (`./realTimers.ts`). As it fires, its own `HookTimeoutError`, Vitest's message copied
+// (`makeTimeoutError`'s), its stack with what's running's definition first (a BeforeAll or AfterAll
+// hook, the run's context's maker making it, `sb({ context })`'s call: `withRunHookFrame`,
+// `../errors/stacks.ts`' `withFrames`, `../scenario/outcome.ts`' `definitionFrame`), its `cause`
+// that definition's kind (`./timeoutCause.ts`); nothing running (the support code loading), no
+// cause. The work goes on, as with Vitest's own timeout. Vitest's hosts only.
 import type { CurrentDefinition } from "@lotun/cucumber-runtime";
+import { inject } from "vitest";
+import type {} from "../../types/providedContext.ts";
 import {
   type CallFrame,
   type StepFrame,
   withFrames,
 } from "../errors/stacks.ts";
 import { definitionFrame, type ScenarioOf } from "../scenario/outcome.ts";
+import { realTimers } from "./realTimers.ts";
+import { timeoutCause } from "./timeoutCause.ts";
 
 /** What tells the running run hook's place: the runtime, the project's root, the calls' frames. */
 export interface RunHookSource extends Pick<ScenarioOf, "root" | "callFrames"> {
@@ -21,8 +26,22 @@ export interface RunHookSource extends Pick<ScenarioOf, "root" | "callFrames"> {
   running: () => CurrentDefinition | undefined;
 }
 
+/** Where `running` was defined, if it's what a file's `beforeAll` or `afterAll` runs. */
+const runHookPlace = (running: CurrentDefinition | undefined) => {
+  switch (running?.kind) {
+    case "BeforeAll":
+    case "AfterAll":
+      return running.hook.sourceReference;
+    case "Context":
+      return running.sourceReference;
+    default:
+      return undefined;
+  }
+};
+
 /**
- * `stack` with `running`'s definition first, if it's a BeforeAll or AfterAll hook with a place;
+ * `stack` with `running`'s definition first, if it's a BeforeAll or AfterAll hook, or the run's
+ * context's maker (`sb({ context })`: the first run of BeforeAll hooks makes it), with a place;
  * else as it is.
  */
 export const withRunHookFrame = (
@@ -30,10 +49,11 @@ export const withRunHookFrame = (
   running: CurrentDefinition | undefined,
   source: Pick<RunHookSource, "root" | "callFrames">,
 ) => {
-  if (running?.kind !== "BeforeAll" && running?.kind !== "AfterAll") {
+  const place = runHookPlace(running);
+  if (!place) {
     return stack;
   }
-  const { uri, location } = running.hook.sourceReference;
+  const { uri, location } = place;
   const frames: (StepFrame | CallFrame)[] =
     uri === undefined || !location
       ? []
@@ -41,51 +61,51 @@ export const withRunHookFrame = (
   return frames.length === 0 ? stack : withFrames(stack, frames);
 };
 
-/** `saved`'s stack, from now on read with the running run hook's frame first (`source()`'s). */
-const reportAtRunHooks = (
-  saved: Error,
-  source: () => RunHookSource | undefined,
+/**
+ * Vitest's `HookTimeoutError` of `timeout`, as the plugin makes it: Vitest's message, the stack's
+ * header renamed as Vitest renames it (a V8 stack's; a Firefox or Safari stack has none), what
+ * `source` names running first in it and as its cause.
+ */
+export const hookTimeoutError = (
+  timeout: number,
+  source: RunHookSource | undefined,
 ) => {
-  let original = saved.stack ?? "";
-  Object.defineProperty(saved, "stack", {
-    configurable: true,
-    get: () => {
-      const from = source();
-      return from ? withRunHookFrame(original, from.running(), from) : original;
-    },
-    set: (value: unknown) => {
-      original = String(value);
-    },
-  });
+  const message = `Hook timed out in ${timeout}ms.\nIf this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".`;
+  const error = new Error(message);
+  // Read before the name is set: V8 writes a stack's header as it's first read.
+  const stack = (error.stack ?? "").replace(
+    `Error: ${message}`,
+    `HookTimeoutError: ${message}`,
+  );
+  error.name = "HookTimeoutError";
+  const running = source?.running();
+  error.stack = source ? withRunHookFrame(stack, running, source) : stack;
+  if (running) {
+    error.cause = timeoutCause(running);
+  }
+  return error;
 };
 
 /**
- * Runs `register` (one Vitest hook's registration), catching the error Vitest makes as it registers
- * it (`new Error("STACK_TRACE_ERROR")`, through the global `Error`, swapped for that call); the
- * hook's timeouts then reported at the run hook `source()` names running (`source`: a function, the
- * runtime loaded only as the hook runs).
+ * `work`'s outcome, or the plugin's `HookTimeoutError` (`hookTimeoutError`, what `source()` names
+ * running then) once the project's `hookTimeout` passed first. For a hook registered with Vitest's
+ * timeout off.
  */
-export const atRunHooks = (
-  register: () => void,
+export const withinHookTimeout = <T>(
+  work: () => Promise<T>,
   source: () => RunHookSource | undefined,
-) => {
-  const original = globalThis.Error;
-  let saved: Error | undefined;
-  globalThis.Error = new Proxy(original, {
-    construct: (target, args, newTarget) => {
-      const error = Reflect.construct(target, args, newTarget) as Error;
-      if (args[0] === "STACK_TRACE_ERROR") {
-        saved = error;
-      }
-      return error;
-    },
+): Promise<T> => {
+  const { hookTimeout } = inject("vitestCucumber");
+  const run = Promise.resolve().then(work);
+  if (!(hookTimeout > 0)) {
+    return run;
+  }
+  return new Promise<T>((resolve, reject) => {
+    const timer = realTimers.setTimeout(() => {
+      reject(hookTimeoutError(hookTimeout, source()));
+    }, hookTimeout);
+    run.then(resolve, reject).finally(() => {
+      realTimers.clearTimeout(timer);
+    });
   });
-  try {
-    register();
-  } finally {
-    globalThis.Error = original;
-  }
-  if (saved) {
-    reportAtRunHooks(saved, source);
-  }
 };

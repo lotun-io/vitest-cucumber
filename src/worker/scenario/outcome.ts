@@ -55,7 +55,7 @@ export const definitionFrame = (
   uri: string,
   { line, column = 1 }: Location,
 ): StepFrame | CallFrame => {
-  const call = callFrames.get(placeKey(uri, line, column));
+  const call = callFrames.get(placeKey(uri, line));
   return call === undefined
     ? { file: pathOf(root, uri), line, column }
     : { call };

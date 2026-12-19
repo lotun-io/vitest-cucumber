@@ -1,17 +1,23 @@
-// A project that emits declarations (`declaration`, `composite`) and exports its `defineSupport()`
-// chain, a stage of it, the functions taken from it or the root's, or a value typed by cucumber's
-// messages (a hook's `pickle`, `Status`): TypeScript writes each one's inferred type, which it can
-// name only by what `@lotun/vitest-cucumber` exports (`../../index.ts`'s chain types, cucumber's
-// message types by `../@cucumber/messages.ts`'s entry; TS2883 without them). The project is
+// A project that emits declarations (`declaration`, `composite`) and exports its support
+// (`defineSupport()`'s), a stage of each builder, an extension, the functions taken from the
+// support or the root's, or a value typed by cucumber's messages (a hook's `pickle`, `Status`):
+// TypeScript writes each one's inferred type, which it can name only by what
+// `@lotun/vitest-cucumber` exports (`../../index.ts`'s builder types, cucumber's message types by
+// `../@cucumber/messages.ts`'s entry; TS2883 without them); the addon's entries too
+// (`@lotun/storybook-cucumber`'s, the plugin's options by its `/config`). The project is
 // `e2e/declarations/src/` (CI compiles it against the packed packages), copied into a folder of its
-// own (a local install there would be the tarball's), the package seen as a dependency, under
-// `node_modules` (a junction to this repository, kept as such: `preserveSymlinks`): a file of the
-// project's own would be named by a relative path, which never fails.
+// own (a local install there would be the tarball's), the packages seen as dependencies, under
+// `node_modules` (junctions to this repository's folders, kept as such: `preserveSymlinks`; the
+// addon a folder of its `package.json` and a junction to its `src/`, so the plugin it imports is
+// the project's one, not its own link's, another copy; React's types and addon-docs, with
+// Storybook, which the docs block and its template name, the addon's): a file of the project's own
+// would be named by a relative path, which never fails.
 import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -35,12 +41,32 @@ afterAll(() => {
 
 /** The program's own errors (`file(line): TScode`) and its declarations, by file. */
 const emit = (files: Record<string, string>) => {
-  mkdirSync(path.join(folder, "node_modules", "@lotun"), { recursive: true });
-  // A junction: a folder's link Windows makes without rights of its own.
-  symlinkSync(
-    root,
-    path.join(folder, "node_modules", "@lotun", "vitest-cucumber"),
-    "junction",
+  const addon = path.join(root, "packages", "storybook-cucumber");
+  const installedAddon = path.join(
+    folder,
+    "node_modules",
+    "@lotun",
+    "storybook-cucumber",
+  );
+  const links = {
+    "@lotun/vitest-cucumber": root,
+    "@lotun/storybook-cucumber/src": path.join(addon, "src"),
+    ...Object.fromEntries(
+      ["@types/react", "@storybook/addon-docs", "storybook"].map((name) => [
+        name,
+        realpathSync(path.join(addon, "node_modules", name)),
+      ]),
+    ),
+  };
+  for (const [name, target] of Object.entries(links)) {
+    const link = path.join(folder, "node_modules", name);
+    mkdirSync(path.dirname(link), { recursive: true });
+    // A junction: a folder's link Windows makes without rights of its own.
+    symlinkSync(target, link, "junction");
+  }
+  writeFileSync(
+    path.join(installedAddon, "package.json"),
+    readFileSync(path.join(addon, "package.json")),
   );
   writeFileSync(
     path.join(folder, "package.json"),
@@ -63,6 +89,8 @@ const emit = (files: Record<string, string>) => {
       skipLibCheck: true,
       preserveSymlinks: true,
       types: [],
+      // The addon's docs block (`/blocks`).
+      jsx: ts.JsxEmit.ReactJSX,
     },
   );
   const { diagnostics } = program.emit();
@@ -103,16 +131,17 @@ test("the cases of `e2e/declarations/`: declarations written, each type named by
   expect(errors).toEqual([]);
   const entry = 'import("@lotun/vitest-cucumber")';
   for (const name of [
-    "SupportBeforeContext",
-    "SupportBeforeWorld<",
-    "ExtendableSupport<",
-    "ParameterArguments<",
+    "Support<",
+    "SupportStage<",
+    "ExtensionStage<",
+    "Extension<",
     "DefineStep<",
     "DefineHook<",
     "DefineRunHook<",
   ]) {
-    expect(declarations["chain.ts"]).toContain(`${entry}.${name}`);
+    expect(declarations["support.ts"]).toContain(`${entry}.${name}`);
   }
+  expect(declarations["steps.ts"]).toContain(`${entry}.Extension<`);
   const messages = 'import("@lotun/vitest-cucumber/@cucumber/messages")';
   for (const name of [
     "Pickle",
@@ -136,8 +165,16 @@ test("the cases of `e2e/declarations/`: declarations written, each type named by
   expect(declarations["messages.ts"]).toContain(
     "export declare const failed = Status.FAILED;",
   );
+  // The addon entry's options by the plugin's public `/config`, never an `/internal/…` entry.
+  expect(declarations["storybook.ts"]).toContain(
+    'import("@lotun/vitest-cucumber/config").CucumberOptions',
+  );
+  // The docs block's children's `Source` props by addon-docs' public entry.
+  expect(declarations["storybook.ts"]).toContain(
+    'import("@storybook/addon-docs/blocks").SourceProps',
+  );
   // Nothing named by a path into the package or by cucumber's own, nothing lost to `any`.
   expect(Object.values(declarations).join("\n")).not.toMatch(
-    /@lotun\/vitest-cucumber\/(src|dist)\/|node_modules|"@cucumber\/messages"|\bany\b/,
+    /@lotun\/(vitest|storybook)-cucumber\/(src|dist|internal)\/|node_modules|"@cucumber\/messages"|\bany\b/,
   );
 });

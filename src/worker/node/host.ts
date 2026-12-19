@@ -1,10 +1,11 @@
 // Node mode's host (`../platform/host.ts`): the runtime's settings (`./environment.ts`), a call's
-// place, its stack's first frame, which the worker has mapped to its source already, and a
-// warning, `console.warn`'s.
+// place, its stack's first frame, which the worker has mapped to its source already, a warning,
+// `console.warn`'s, and its change of the plugin's conventions (`./conventions.ts`).
 import type { DefinitionLocation } from "@lotun/cucumber-runtime";
 import { parseStacktrace } from "@vitest/utils/source-map";
 import { slash } from "../../utils/slash.ts";
 import type { Host } from "../platform/host.ts";
+import { nodeConventions } from "./conventions.ts";
 import { nodeEnvironment } from "./environment.ts";
 
 /** A frame's file as a path, with `/` (a `file:` URL's too). */
@@ -42,4 +43,5 @@ export const nodeHost: Host = {
   warn: (message) => {
     console.warn(message);
   },
+  conventions: nodeConventions,
 };

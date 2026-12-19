@@ -1,5 +1,7 @@
+import path from "node:path";
 import { expect, test } from "vitest";
-import { ownModule } from "../../utils/ownModule.ts";
+import { frameFilterOf } from "../../plugin/frames.ts";
+import { ownModule, ownRoot } from "../../utils/ownModule.ts";
 import { errorData, failingSuiteCode } from "../failingModule.ts";
 
 const stack = [
@@ -35,6 +37,31 @@ test("an error's own frames (a place's position) kept as they are, the filter ne
       throw new Error("asked");
     }),
   ).toMatchObject({ error: { stacks } });
+});
+
+test("an error in several modules (one cause of each feature's error) has the same frames in each", () => {
+  // The plugin's filter: the user's frames, cut at the first of the plugin's.
+  const filter = frameFilterOf({ backtrace: false });
+  const cause = Object.assign(new Error("can't list"), {
+    stack: [
+      "Error: can't list",
+      "    at glob (/project/node_modules/tinyglobby/dist/index.mjs:2:3)",
+      `    at list (${path.join(ownRoot, "src", "core", "support", "supportFiles.ts")}:4:5)`,
+    ].join("\n"),
+  });
+  const frames = [
+    {
+      method: "glob",
+      file: "/project/node_modules/tinyglobby/dist/index.mjs",
+      line: 2,
+      column: 3,
+    },
+  ];
+  for (const feature of ["a", "b"]) {
+    expect(
+      errorData(new Error(`${feature} can't be made`, { cause }), filter),
+    ).toMatchObject({ error: { cause: { error: { stacks: frames } } } });
+  }
 });
 
 test("its tree: a cause, an AggregateError's members, a value, a cycle its header as text", () => {

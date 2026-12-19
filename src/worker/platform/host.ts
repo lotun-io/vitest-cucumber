@@ -1,12 +1,12 @@
 // What differs between the hosts a feature file's scenarios run in (node mode's Vitest worker:
 // `../node/host.ts`; browser mode's page: `../browser/host.ts`; Storybook's, the addon's): the
-// runtime's settings, how a call's place is read, how a warning is shown. Everything else is the
-// same: the support
-// code's import and the runtime (`./loadRuntime.ts`), the outcome, the errors; in a host Vitest
-// runs, the feature's tests and the worker fixture (`../vitest/feature.ts`,
-// `../vitest/workerFixture.ts`). Anywhere.
+// runtime's settings, how a call's place is read, how a warning is shown, its own change of the
+// plugin's conventions. Everything else is the same: the support code's import and the runtime
+// (`./loadRuntime.ts`), the outcome, the errors; in a host Vitest runs, the feature's tests and the
+// worker fixture (`../vitest/feature.ts`, `../vitest/workerFixture.ts`). Anywhere.
 import type { RuntimeEnvironment } from "@lotun/cucumber-runtime";
 import type { Feature } from "../../types/feature.ts";
+import type { PluginConventions } from "./conventions.ts";
 import type { Locate } from "./locate.ts";
 
 /**
@@ -29,4 +29,10 @@ export interface Host {
    * output (Vitest's logger is main's).
    */
   warn: (message: string) => void;
+  /**
+   * The host's own change of the plugin's conventions (`./conventions.ts`), applied as a runtime is
+   * made (after the support code loaded): node mode's, with `cucumberCompatibility()`, cucumber's
+   * steps' data tables cucumber's own (`../node/conventions.ts`). Default: none.
+   */
+  conventions?: (conventions: PluginConventions) => PluginConventions;
 }

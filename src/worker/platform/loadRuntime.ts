@@ -11,7 +11,7 @@ import {
   startRecording,
   stopRecording,
 } from "../support/recording.ts";
-import { conventionOverridesOf } from "./conventions.ts";
+import { pluginRuntimeOptions } from "./conventions.ts";
 import type { FeatureRun, Host } from "./host.ts";
 import { callFramesOf, locateCalls } from "./locate.ts";
 import { withoutCucumberDuplicates } from "./parameterTypes.ts";
@@ -46,9 +46,10 @@ const warnOnce = (host: Host) => {
 /**
  * The support code, recorded as its files are imported (cucumber's calls too, with node mode's
  * `cucumberCompatibility()`: its stand-in records them), each call located, and a runtime on them,
- * the host's settings, the plugin's conventions (cucumber's settings calls the plugin doesn't take
- * ignored, warned: `./conventions.ts`; cucumber's parameter types `defineSupport().extend`
- * defines too dropped, warned: `./parameterTypes.ts`); each call's recorded frame by its place.
+ * the host's settings, the plugin's conventions and settings (cucumber's settings calls the plugin
+ * doesn't take ignored, warned: `./conventions.ts`; the host's own change of them; cucumber's
+ * parameter types a builder's `.parameterType()` defines too dropped, warned:
+ * `./parameterTypes.ts`); each call's recorded frame by its place.
  */
 export const loadRuntime = async ({
   feature,
@@ -73,7 +74,7 @@ export const loadRuntime = async ({
       calls,
       options,
       environment: host.environment,
-      conventionOverrides: conventionOverridesOf(warn),
+      ...pluginRuntimeOptions(warn, host.conventions),
     });
     return { runtime, callFrames: callFramesOf(calls) };
   } catch (error) {

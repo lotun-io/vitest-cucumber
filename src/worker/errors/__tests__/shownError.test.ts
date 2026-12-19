@@ -4,6 +4,7 @@ import {
   type SupportCall,
 } from "@lotun/cucumber-runtime";
 import { expect, test } from "vitest";
+import { pluginRuntimeOptions } from "../../platform/conventions.ts";
 import { shownError } from "../shownError.ts";
 
 const report =
@@ -14,7 +15,7 @@ const recorded = (line: number) =>
 /** What the runtime throws building `calls`. */
 const thrown = (calls: SupportCall[]) => {
   try {
-    createRuntime({ calls });
+    createRuntime({ calls, ...pluginRuntimeOptions(() => undefined) });
   } catch (error) {
     return error;
   }

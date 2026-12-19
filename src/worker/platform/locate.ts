@@ -35,17 +35,19 @@ export const locateCalls = async (
   });
 };
 
-/** A place as a key: `uri:line:column`. */
-export const placeKey = (uri: string, line: number, column: number) =>
-  `${uri}:${String(line)}:${String(column)}`;
+/** A place as a key: `uri:line` (a definition's place has no column: cucumber's messages' don't). */
+export const placeKey = (uri: string, line: number) => `${uri}:${String(line)}`;
 
-/** Each located call's recorded frame (its stack's first, as recorded), by its place. */
+/**
+ * Each located call's recorded frame (its stack's first, as recorded), by its place; of several on
+ * one line, the last's.
+ */
 export const callFramesOf = (calls: readonly SupportCall[]) =>
   new Map(
     calls.flatMap(({ location, stack }) => {
       const [frame] = framesOf(stack ?? "").frames;
       return location && frame !== undefined
-        ? [[placeKey(location.uri, location.line, location.column), frame]]
+        ? [[placeKey(location.uri, location.line), frame]]
         : [];
     }),
   );

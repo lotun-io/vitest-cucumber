@@ -7,6 +7,7 @@ import {
   type SupportCall,
 } from "@lotun/cucumber-runtime";
 import { planOf } from "../../core/feature/plan.ts";
+import { pluginRuntimeOptions } from "../platform/conventions.ts";
 
 /** The feature file the runs are of. */
 export const uri = "features/cart.feature";
@@ -39,11 +40,17 @@ export const cucumberCall = (
   convention: "@cucumber/cucumber",
 });
 
-/** A runtime of `calls`, its ids counted from 0. */
+/** A runtime of `calls`, as the plugin makes one, its ids counted from 0. */
 export const runtimeOf = (
   calls: SupportCall[],
   options: Partial<RunOptions> = {},
-) => createRuntime({ calls, options, newId: IdGenerator.incrementing() });
+) =>
+  createRuntime({
+    calls,
+    options,
+    newId: IdGenerator.incrementing(),
+    ...pluginRuntimeOptions(() => undefined),
+  });
 
 /** The run of the first scenario of the feature `source`, on `calls`. */
 export const scenarioRun = (

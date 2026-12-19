@@ -1,12 +1,12 @@
-// The plugin's overrides of the runtime's conventions (`../conventions.ts`), as `../loadRuntime.ts`
-// makes a runtime with them: cucumber's settings calls the plugin doesn't take, each checked as
-// cucumber's convention checks it (a wrong one still the runtime's error, its frames the call's
-// recorded stack), then ignored and warned about in the plugin's words.
+// The plugin's conventions and settings (`../conventions.ts`), as `../loadRuntime.ts` makes a
+// runtime with them: cucumber's settings calls the plugin doesn't take, each checked by cucumber's
+// own reader (a wrong one still the runtime's error, its frames the call's recorded stack), then
+// ignored and warned about in the plugin's words; and a host's own change of them.
 import { createRuntime, type SupportCall } from "@lotun/cucumber-runtime";
 import { expect, test } from "vitest";
 import { planOf } from "../../../core/feature/plan.ts";
 import { shownError } from "../../errors/shownError.ts";
-import { conventionOverridesOf } from "../conventions.ts";
+import { pluginRuntimeOptions } from "../conventions.ts";
 
 const stack = "Error\n    at /project/features/support/steps.ts:3:1";
 
@@ -16,12 +16,12 @@ const call = (
   convention = "@cucumber/cucumber",
 ): SupportCall => ({ method, args, convention, stack });
 
-/** A runtime of `calls` with the plugin's overrides, and the warnings given as it's made. */
+/** A runtime of `calls` as the plugin makes one, and the warnings given as it's made. */
 const made = (calls: SupportCall[]) => {
   const warnings: string[] = [];
   const runtime = createRuntime({
     calls,
-    conventionOverrides: conventionOverridesOf((message) => {
+    ...pluginRuntimeOptions((message) => {
       warnings.push(message);
     }),
   });
@@ -45,7 +45,7 @@ test.for([
   ],
   [
     call("setWorldConstructor", [Date]),
-    "setWorldConstructor is ignored, make the World with defineSupport().world instead",
+    "setWorldConstructor is ignored, make the World with defineSupport's world maker instead",
   ],
   [
     call("setParallelCanAssign", [() => true]),
@@ -73,7 +73,7 @@ test.for([
     call("setParallelCanAssign", [true]),
     "setParallelCanAssign's first argument should be a function",
   ],
-  // No override: the plugin's convention's settings have no coordinator, the runtime's words.
+  // Not the plugin's: its settings have no coordinator, the runtime's words.
   [
     call("BeforeAll", [{ on: "COORDINATOR" }, () => undefined]),
     `BeforeAll({ on: "COORDINATOR" }) isn't supported`,
@@ -87,7 +87,7 @@ test.for([
   },
 );
 
-test("an ignored call sets nothing: the World `defineSupport().world`'s, no default timeout", async () => {
+test("an ignored call sets nothing: the World `defineSupport`'s world maker's, no default timeout", async () => {
   const { gherkin } = planOf(
     "Feature: Cart\n\n  Scenario: Paying\n    Given a cart\n",
     "features/cart.feature",
@@ -131,7 +131,7 @@ test("the first wrong call in the calls' order, an ignored one before it warned"
         call("setParallelCanAssign", [() => true]),
         call("BeforeAll", [{ on: "SOMEWHERE" }, () => undefined]),
       ],
-      conventionOverrides: conventionOverridesOf((message) => {
+      ...pluginRuntimeOptions((message) => {
         warnings.push(message);
       }),
     }),
@@ -148,4 +148,31 @@ test("every other call is taken, nothing warned: a worker's run hook, one withou
       call("Given", ["a step", () => undefined]),
     ]).warnings,
   ).toEqual([]);
+});
+
+test("a host's own change: made of the plugin's conventions (cucumber's ignored settings calls kept), the plugin's settings beside them", () => {
+  const stepData = () => ["the host's"];
+  const warnings: string[] = [];
+  const { conventions, settings } = pluginRuntimeOptions(
+    (message) => {
+      warnings.push(message);
+    },
+    (ours) => ({
+      ...ours,
+      "@cucumber/cucumber": { ...ours["@cucumber/cucumber"], stepData },
+    }),
+  );
+  const cucumber = conventions["@cucumber/cucumber"];
+  expect(cucumber.stepData).toBe(stepData);
+  expect(
+    cucumber.parseArguments.makeWorld("setWorldConstructor", [Date]),
+  ).toEqual({});
+  expect(warnings).toEqual([
+    "setWorldConstructor is ignored, make the World with defineSupport's world maker instead",
+  ]);
+  expect(settings).toMatchObject({
+    defaultTimeouts: { test: -1, hook: -1 },
+    coordinator: false,
+  });
+  expect(settings.makeWorld).toBeUndefined();
 });

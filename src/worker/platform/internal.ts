@@ -5,8 +5,9 @@
 // and AfterAll once, a scenario by its line, each run's outcome), a thrown value as the plugin
 // shows it (`shownFailure`), an error's parts as the plugin names them (`headerOf`, the preview's
 // console groups), the plugin's errors, a built-in parameter type as a host defines it again (the
-// Storybook placeholders; safe in Node too: the addon's main shares them), and the runtime's types
-// of what a host wraps a step's code in (`Around`, `StepInfo`: the addon's `aroundStep`). Imported
+// Storybook placeholders; safe in Node too: the addon's main shares them), `createExtension` (the
+// root's: `storybookExtension`), and the runtime's types of what a host wraps a step's code in
+// (`Around`, `StepInfo`: the addon's `aroundStep`). Imported
 // by name, it reaches the very modules the plugin's own feature modules import by path (one copy
 // of each in a page: the support code's recording). Vitest-free (ESLint's rule for
 // `src/worker/`): a page with Vitest uses `/internal/worker` too (`../internal.ts`).
@@ -28,6 +29,7 @@ export {
 } from "../../utils/errorTree.ts";
 export type { Failure } from "../errors/serializedErrors.ts";
 export { shownFailure } from "../scenario/outcome.ts";
+export { createExtension } from "../support/defineSupport.ts";
 export { createFeatureRunner } from "./featureRunner.ts";
 export type { FeatureRun, Host } from "./host.ts";
 export type { Locate } from "./locate.ts";

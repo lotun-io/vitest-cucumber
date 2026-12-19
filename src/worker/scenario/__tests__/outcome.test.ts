@@ -113,7 +113,7 @@ test("a value a hook throws is an error of the hook's name at its definition: it
       {
         ...scenario,
         callFrames: new Map([
-          [`${supportFile}:9:1`, "    at /project/features/steps.ts:9:7"],
+          [`${supportFile}:9`, "    at /project/features/steps.ts:9:7"],
         ]),
       },
     ),

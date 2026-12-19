@@ -1,8 +1,8 @@
 // The root's `Given`, `When`, … typed by what a project registers (`Register`, `../api.ts`): each
 // case a TypeScript program of its own (a `Register` in the repo's program would type every file of
 // it), its files in a folder of their own, `@lotun/vitest-cucumber` this package's `src/index.ts`.
-// And a step package's types (`Support`, `ParameterTypes`), against a project taking it
-// (`defineSupport()`'s chain, `.extend()`).
+// And `defineSupport()`'s builder, `createExtension()`'s (a step package, a project's groups),
+// against a project adding them (`.extend()`).
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -61,18 +61,16 @@ const typeErrors = (files: Record<string, string>) => {
 const support = `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-export const support = defineSupport()
-  .context(({ parameters }) => ({
-    parameters: parameters as { baseUrl: string },
-    db: undefined as string | undefined,
-  }))
-  // Its context typed by \`.context()\`'s function.
-  .world(async (context) => ({ cart: [] as string[], url: context.parameters.baseUrl }))
-  .extend({
-    parameterTypes: {
-      color: { regexp: /red|blue/, transformer: (_world, s) => s as "red" | "blue" },
-    },
-  });
+export const support = defineSupport((sb) =>
+  sb({
+    context: ({ parameters }) => ({
+      parameters: parameters as { baseUrl: string },
+      db: undefined as string | undefined,
+    }),
+    // Its context typed by \`context\`'s result.
+    world: async (context) => ({ cart: [] as string[], url: context.parameters.baseUrl }),
+  }).parameterType("color", { regexp: /red|blue/, transformer: (_world, s) => s as "red" | "blue" }),
+);
 
 declare module "@lotun/vitest-cucumber" {
   interface Register {
@@ -152,16 +150,47 @@ BeforeAll((context) => {
     ).toEqual(["steps.ts(6): TS18046", "steps.ts(9): TS18046"]);
   });
 
-  test("`.context()`'s parameters `unknown`, cast or checked there: the context and World from what it returns; read unchecked or annotated, an error", () => {
+  test("the support's own functions, exported and imported (no `Register`): typed the same", () => {
+    expect(
+      typeErrors({
+        "package.json": `{ "type": "module" }`,
+        "support.ts": `
+import { defineSupport } from "@lotun/vitest-cucumber";
+
+export const { Given, BeforeAll } = defineSupport((sb) =>
+  sb({ context: () => ({ db: "up" }), world: () => ({ cart: [] as string[] }) })
+    .parameterType("item", { regexp: /\\w+/, transformer: (world, text) => ({ text, count: world.cart.length }) }),
+);
+`,
+        "steps.ts": `
+import { BeforeAll, Given } from "./support.ts";
+
+Given("an {item}", (world, item) => {
+  world.cart.push(item.text);
+  item.count.toFixed();
+  world.basket;
+});
+BeforeAll((context) => void context.db.toUpperCase());
+`,
+      }),
+    ).toEqual(["steps.ts(7): TS2339"]);
+  });
+});
+
+describe("defineSupport's builder", () => {
+  test("the makers: `context`'s parameters `unknown`, cast or checked there; the context and World from what each returns; read unchecked or annotated, an error", () => {
     expect(
       typeErrors({
         "package.json": `{ "type": "module" }`,
         "world.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-const { BeforeAll, Given } = defineSupport()
-  .context(({ parameters }) => ({ url: (parameters as { baseUrl: string }).baseUrl }))
-  .world((context) => ({ url: context.url }));
+const { BeforeAll, Given } = defineSupport((sb) =>
+  sb({
+    context: ({ parameters }) => ({ url: (parameters as { baseUrl: string }).baseUrl }),
+    world: (context) => ({ url: context.url }),
+  }),
+);
 
 Given("an apple", (world) => {
   world.url.startsWith("http");
@@ -170,68 +199,63 @@ Given("an apple", (world) => {
 BeforeAll((context) => {
   context.url.startsWith("http");
 });
-defineSupport().context(({ parameters }) => parameters.baseUrl);
-defineSupport().context(({ parameters }: { parameters: { baseUrl: string } }) => parameters);
+defineSupport((sb) => sb({ context: ({ parameters }) => parameters.baseUrl }));
+defineSupport((sb) => sb({ context: ({ parameters }: { parameters: { baseUrl: string } }) => parameters }));
 `,
       }),
     ).toEqual([
-      "world.ts(10): TS2339",
-      "world.ts(15): TS18046",
-      "world.ts(16): TS2345",
+      "world.ts(13): TS2339",
+      "world.ts(18): TS18046",
+      "world.ts(19): TS2322",
     ]);
   });
 
-  test("`.world()`'s argument annotated: checked against the context, refused without one", () => {
+  test("the makers typed by hand, sync or async: checked against each other; a World reading a context there isn't, refused", () => {
     expect(
       typeErrors({
         "package.json": `{ "type": "module" }`,
         "world.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-const { BeforeAll, Given } = defineSupport()
-  .context(() => ({ url: "http://shop" }))
-  .world((context: { url: string }) => ({ url: context.url }));
+interface Context { url: string }
+interface World { url: string; total: number }
 
-Given("an apple", (world) => void world.url.startsWith("http"));
+const { BeforeAll, Given } = defineSupport((sb) =>
+  sb({
+    context: async (): Promise<Context> => ({ url: "http://shop" }),
+    world: async (context): Promise<World> => ({ url: context.url, total: 0 }),
+  }),
+);
+Given("an apple", (world) => void world.total.toFixed());
 BeforeAll((context) => void context.url.startsWith("http"));
-// A context without what it reads, and none at all.
-defineSupport().context(() => ({ port: 1 })).world((context: { url: string }) => context.url);
-defineSupport().world((context: { url: string }) => context.url);
-`,
-      }),
-    ).toEqual(["world.ts(11): TS2345", "world.ts(12): TS2345"]);
-  });
-
-  test("the chain's order: `.context()`, `.world()`, `.extend()`, the first two once each", () => {
-    expect(
-      typeErrors({
-        "package.json": `{ "type": "module" }`,
-        "world.ts": `
-import { defineSupport } from "@lotun/vitest-cucumber";
-
-defineSupport().world(() => 1).context(() => 2);
-defineSupport().extend({}).world(() => 1);
-defineSupport().world(() => 1).world(() => 2);
-defineSupport().context(() => 1).context(() => 2);
-defineSupport().context(() => 1).world(() => 2).extend({}).extend({});
+const makeWorld = (context: Context): World => ({ url: context.url, total: 0 });
+defineSupport((sb) => sb({ context: (): Context => ({ url: "x" }), world: makeWorld }));
+// A World's maker short of its type, one reading another context, and one with no context at all.
+defineSupport((sb) => sb({ world: (): World => ({ url: "x" }) }));
+defineSupport((sb) => sb({ context: () => ({ port: 1 }), world: makeWorld }));
+defineSupport((sb) => sb({ world: makeWorld }));
 `,
       }),
     ).toEqual([
-      "world.ts(4): TS2339",
-      "world.ts(5): TS2339",
-      "world.ts(6): TS2339",
-      "world.ts(7): TS2339",
+      "world.ts(18): TS2741",
+      "world.ts(19): TS2322",
+      "world.ts(20): TS2322",
     ]);
   });
 
-  test("without `context` and `world`: both `undefined`", () => {
+  test("without makers: the World and the context `undefined`; the result the support's functions alone", () => {
     expect(
       typeErrors({
         "package.json": `{ "type": "module" }`,
         "steps.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-const { BeforeAll, Given } = defineSupport().extend({});
+const support = defineSupport();
+const { BeforeAll, Given } = support;
+defineSupport((sb) => sb.parameterType("n", { regexp: /\\d/ })).Given("{n}", (world, n) => {
+  const none: undefined = world;
+  n.toUpperCase();
+});
 
 Given("an apple", (world) => {
   const none: undefined = world;
@@ -241,14 +265,45 @@ BeforeAll((context) => {
   const none: undefined = context;
   context.parameters;
 });
+support.extend;
+support.parameterType;
 `,
       }),
-    ).toEqual(["steps.ts(8): TS18048", "steps.ts(12): TS18048"]);
+    ).toEqual([
+      "steps.ts(13): TS18048",
+      "steps.ts(17): TS18048",
+      "steps.ts(19): TS2339",
+      "steps.ts(20): TS2339",
+    ]);
+  });
+
+  test("its order: the makers first or not at all, once; a parameter type's name once, a built-in one's never", () => {
+    expect(
+      typeErrors({
+        "package.json": `{ "type": "module" }`,
+        "world.ts": `
+import { defineSupport } from "@lotun/vitest-cucumber";
+
+defineSupport((sb) => sb({ world: () => 1 }).parameterType("n", { regexp: /\\d/ }).parameterType("m", { regexp: /\\d/ }));
+defineSupport((sb) => sb.parameterType("n", { regexp: /\\d/ })({ world: () => 1 }));
+defineSupport((sb) => sb({ world: () => 1 })({ world: () => 2 }));
+defineSupport((sb) => sb.parameterType("n", { regexp: /\\d/ }).parameterType("n", { regexp: /\\d/ }));
+defineSupport((sb) => sb.parameterType("int", { regexp: /\\d/ }));
+defineSupport((sb) => sb({ wrld: () => 1 }));
+`,
+      }),
+    ).toEqual([
+      "world.ts(5): TS2349",
+      "world.ts(6): TS2349",
+      "world.ts(7): TS2345",
+      "world.ts(8): TS2345",
+      "world.ts(9): TS2561",
+    ]);
   });
 });
 
 const cartPackage = `
-import type { ParameterTypes, Support } from "@lotun/vitest-cucumber";
+import { createExtension } from "@lotun/vitest-cucumber";
 
 export class Cart {
   total = 0;
@@ -257,58 +312,45 @@ export class Cart {
   }
 }
 
-export const cartParameterTypes = {
-  money: {
+export const money = createExtension((eb) =>
+  eb<{ cart: Cart }>().parameterType("money", {
     regexp: /\\$\\d+/,
-    // Its World typed by \`satisfies\`, its result kept.
     transformer: (world, text) => world.cart.total + Number(text.slice(1)),
-  },
-  sku: { regexp: /[A-Z]{3}-\\d+/ },
-} satisfies ParameterTypes<{ cart: Cart }>;
+  }),
+);
 
-export const cartSteps = ({
-  Given,
-}: Support<{
-  world: { cart: Cart };
-  parameterTypes: typeof cartParameterTypes;
-}>) => {
-  Given("an item {sku} costing {money}", (world, sku, price) => {
-    world.cart.add(price);
-    sku.toUpperCase();
-  });
-};
-
-export const cartExtension = { parameterTypes: cartParameterTypes, steps: cartSteps };
+export const cartSteps = createExtension((eb) =>
+  eb<{ cart: Cart }>()
+    .extend(money)
+    .parameterType("sku", { regexp: /[A-Z]{3}-\\d+/ })
+    .define(({ Given, Before }) => {
+      Before((world) => void world.cart.total.toFixed());
+      Given("an item {sku} costing {money}", (world, sku, price) => {
+        world.cart.add(price);
+        sku.toUpperCase();
+      });
+    }),
+);
 `;
 
-describe("a step package", () => {
-  test("its parameter types and steps by `.extend()`, the project's own beside them", () => {
+describe("an extension", () => {
+  test("a step package's: its own types and those it extends, the project's own beside them", () => {
     expect(
       typeErrors({
         "package.json": `{ "type": "module" }`,
         "cart.ts": cartPackage,
         "world.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { Cart, cartExtension } from "./cart.ts";
+import { Cart, cartSteps } from "./cart.ts";
 
-const support = defineSupport()
-  .world(() => ({ cart: new Cart(), user: "ann" }))
-  .extend(cartExtension)
-  .extend({
-    parameterTypes: {
-      color: {
-        regexp: /red|blue/,
-        transformer: (world, text) => ({ color: text, user: world.user }),
-      },
-    },
-    steps: ({ Given }) => {
-      Given("{money} in {color}", (world, price, color) => {
-        price.toFixed();
-        color.user.toUpperCase();
-        world.user.toUpperCase();
-      });
-    },
-  });
+const support = defineSupport((sb) =>
+  sb({ world: () => ({ cart: new Cart(), user: "ann" }) })
+    .extend(cartSteps)
+    .parameterType("color", {
+      regexp: /red|blue/,
+      transformer: (world, text) => ({ color: text, user: world.user }),
+    }),
+);
 
 support.Given("{money} in {color} for {sku}", (world, price, color, sku) => {
   price.toFixed();
@@ -321,174 +363,216 @@ support.Given("{money} in {color} for {sku}", (world, price, color, sku) => {
     ).toEqual([]);
   });
 
-  test("with a `.world()` reading the context, sync, async or annotated", () => {
+  test("added to a support whose World a context makes, sync, async or annotated", () => {
     expect(
       typeErrors({
         "package.json": `{ "type": "module" }`,
         "cart.ts": cartPackage,
         "world.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { Cart, cartExtension } from "./cart.ts";
+import { Cart, cartSteps } from "./cart.ts";
 
-defineSupport()
-  .context(() => ({ user: "ann" }))
-  .world((context) => ({ cart: new Cart(), user: context.user }))
-  .extend(cartExtension);
-defineSupport()
-  .context(async ({ parameters }) => ({ user: String(parameters) }))
-  .world(async (context) => ({ cart: new Cart(), user: context.user }))
-  .extend(cartExtension);
-defineSupport()
-  .context(() => ({ user: "ann" }))
-  .world((context: { user: string }) => ({ cart: new Cart(), user: context.user }))
-  .extend(cartExtension);
+defineSupport((sb) =>
+  sb({ context: () => ({ user: "ann" }), world: (context) => ({ cart: new Cart(), user: context.user }) })
+    .extend(cartSteps),
+);
+defineSupport((sb) =>
+  sb({
+    context: async ({ parameters }) => ({ user: String(parameters) }),
+    world: async (context) => ({ cart: new Cart(), user: context.user }),
+  }).extend(cartSteps),
+);
+defineSupport((sb) =>
+  sb({ context: () => ({ user: "ann" }), world: (context: { user: string }) => ({ cart: new Cart(), user: context.user }) })
+    .extend(cartSteps),
+);
 `,
       }),
     ).toEqual([]);
   });
 
-  test("a World without what the package needs, steps without their parameter types, no World, a name twice: errors", () => {
+  test("a World without what it needs, no World, a name twice, a step's type nobody defines, a transformer reading what its World lacks: errors", () => {
     expect(
       typeErrors({
         "package.json": `{ "type": "module" }`,
         "cart.ts": cartPackage,
         "types.ts": `
-import type { ParameterTypes } from "@lotun/vitest-cucumber";
+import { createExtension } from "@lotun/vitest-cucumber";
 
-export const types = {
-  size: { regexp: /S|M|L/, transformer: (world, text) => world.sizes[text] },
-} satisfies ParameterTypes<{ cart: string[] }>;
+export const sizes = createExtension((eb) =>
+  eb<{ cart: string[] }>().parameterType("size", { regexp: /S|M|L/, transformer: (world, text) => world.sizes[text] }),
+);
+export const unknownType = createExtension((eb) =>
+  eb.define(({ Given }) => Given("{color} item", (_world, color) => void color.toUpperCase())),
+);
 `,
         "world.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { Cart, cartExtension, cartSteps } from "./cart.ts";
+import { Cart, cartSteps, money } from "./cart.ts";
 
 // A World without a cart.
-defineSupport().world(() => ({ user: "ann" })).extend(cartExtension);
-// Its steps without its parameter types.
-defineSupport().world(() => ({ cart: new Cart() })).extend({ steps: cartSteps });
+defineSupport((sb) => sb({ world: () => ({ user: "ann" }) }).extend(cartSteps));
 // No World at all.
-defineSupport().extend(cartExtension);
+defineSupport((sb) => sb.extend(cartSteps));
 // A parameter type of a name the support has already.
-defineSupport().world(() => ({ cart: new Cart() })).extend(cartExtension).extend({ parameterTypes: { money: { regexp: /x/ } } });
+defineSupport((sb) => sb({ world: () => ({ cart: new Cart() }) }).extend(cartSteps).parameterType("money", { regexp: /x/ }));
+// Extended twice, and its extension again: once, no error.
+defineSupport((sb) => sb({ world: () => ({ cart: new Cart() }) }).extend(cartSteps).extend(money).extend(cartSteps));
 `,
       }),
     ).toEqual([
       // A transformer reading what its World doesn't have.
       "types.ts(5): TS2339",
+      // A step's parameter type no extension of its defines: \`unknown\`.
+      "types.ts(8): TS18046",
       "world.ts(6): TS2345",
-      // Its steps' parameter types aren't taken for definitions (`Extension`'s `NoInfer`).
-      "world.ts(8): TS2322",
+      "world.ts(8): TS2345",
       "world.ts(10): TS2345",
-      "world.ts(12): TS2322",
     ]);
   });
 
-  test("`Support` by what it needs: alone, any project; a context, a project with one", () => {
+  test("an extension of extensions, three levels and a diamond; its World short of theirs, refused", () => {
     expect(
       typeErrors({
         "package.json": `{ "type": "module" }`,
-        "world.ts": `
-import { defineSupport, type Support } from "@lotun/vitest-cucumber";
+        "cart.ts": cartPackage,
+        "shop.ts": `
+import { createExtension } from "@lotun/vitest-cucumber";
+import { Cart, cartSteps, money } from "./cart.ts";
 
-const anyProject = { steps: ({ Given }: Support) => Given("x", (world) => void world) };
-const withContext = { steps: ({ BeforeAll }: Support<{ context: object }>) => BeforeAll(() => undefined) };
+interface ShopWorld { cart: Cart; paid: number }
 
-defineSupport().extend(anyProject);
-defineSupport().world(() => 1).extend(anyProject);
-defineSupport().context(() => ({ db: "x" })).extend(withContext);
-defineSupport().extend(withContext);
-`,
-      }),
-    ).toEqual(["world.ts(10): TS2345"]);
-  });
-
-  test("an extension's steps with its own parameter types and the support's earlier ones: inline, or declared in a file of its own; before them, refused", () => {
-    expect(
-      typeErrors({
-        "package.json": `{ "type": "module" }`,
-        "types.ts": `
-import type { ParameterTypes } from "@lotun/vitest-cucumber";
-
-export const money = {
-  money: { regexp: /\\$\\d+/, transformer: (_world, text) => Number(text.slice(1)) },
-} satisfies ParameterTypes;
-`,
-        "extension.ts": `
-import type { ParameterTypes, Support } from "@lotun/vitest-cucumber";
-import type { money } from "./types.ts";
-
-const parameterTypes = {
-  item: { regexp: /\\w+/, transformer: (_world, text) => ({ item: text }) },
-} satisfies ParameterTypes;
-
-export const itemExtension = {
-  parameterTypes,
-  steps: ({ Given }: Support<{ parameterTypes: typeof parameterTypes & typeof money }>) => {
-    Given("an {item} costing {money}", (_world, item, price) => void [item.item, price.toFixed()]);
-  },
-};
+export const payments = createExtension((eb) =>
+  eb<{ paid: number }>().parameterType("tip", { regexp: /\\d+%/, transformer: (world, text) => world.paid * parseInt(text) }),
+);
+export const shop = createExtension((eb) =>
+  eb<ShopWorld>()
+    .extend(cartSteps)
+    .extend(payments)
+    .define(({ Given }) => Given("{money} and {tip} for {sku}", (world, price, tip, sku) => void [price + tip + world.paid, sku.toUpperCase()])),
+);
+export const all = createExtension((eb) =>
+  eb<ShopWorld>().extend(shop).extend(money).extend(cartSteps)
+    .define(({ Then }) => Then("{tip} of {money}", (_world, tip, price) => void (tip + price))),
+);
+// Its World without what an extension it extends needs.
+createExtension((eb) => eb<{ cart: Cart }>().extend(payments));
 `,
         "world.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { itemExtension } from "./extension.ts";
-import { money } from "./types.ts";
+import { Cart } from "./cart.ts";
+import { all } from "./shop.ts";
 
-defineSupport()
-  .extend({ parameterTypes: money })
-  .extend(itemExtension)
-  .extend({
-    parameterTypes: { color: { regexp: /red|blue/ } },
-    steps: ({ Given }) => {
-      Given("a {color} {item} costing {money}", (_world, color, item, price) => void [color.toUpperCase(), item.item, price.toFixed()]);
-    },
-  });
-// Before the parameter types its steps use.
-defineSupport().extend(itemExtension).extend({ parameterTypes: money });
+defineSupport((sb) => sb({ world: () => ({ cart: new Cart(), paid: 0 }) }).extend(all))
+  .Given("{money}, {tip}, {sku}", (_world, price, tip, sku) => void [price + tip, sku.toUpperCase()]);
+defineSupport((sb) => sb({ world: () => ({ cart: new Cart() }) }).extend(all));
 `,
       }),
-    ).toEqual(["world.ts(16): TS2345"]);
+    ).toEqual(["shop.ts(21): TS2345", "world.ts(8): TS2345"]);
   });
 
-  test("the project's own, in a file of its own, its World imported from the support's file: no cycle", () => {
+  test("a project's groups: its types in an extension of their own, each group extending it, its World an interface; no cycle", () => {
     expect(
       typeErrors({
         "package.json": `{ "type": "module" }`,
         "world.ts": `
-import { defineSupport } from "@lotun/vitest-cucumber";
-import { cartExtension } from "./extension.ts";
-
-export class World {
-  cart: string[] = [];
+export interface World {
+  cart: string[];
 }
-
-export const support = defineSupport()
-  .world(() => new World())
-  .extend(cartExtension);
-
-support.Given("{item} again", (world, item) => {
-  world.cart.push(item.toUpperCase());
-});
 `,
-        "extension.ts": `
-import type { ParameterTypes, Support } from "@lotun/vitest-cucumber";
+        "parameterTypes.ts": `
+import { createExtension } from "@lotun/vitest-cucumber";
 import type { World } from "./world.ts";
 
-const parameterTypes = {
-  item: { regexp: /\\w+/, transformer: (world, text) => \`\${text} of \${String(world.cart.length)}\` },
-} satisfies ParameterTypes<World>;
+export const shopTypes = createExtension((eb) =>
+  eb<World>().parameterType("item", { regexp: /\\w+/, transformer: (world, text) => \`\${text} of \${String(world.cart.length)}\` }),
+);
+`,
+        "flights.ts": `
+import { createExtension } from "@lotun/vitest-cucumber";
+import { shopTypes } from "./parameterTypes.ts";
+import type { World } from "./world.ts";
 
-export const cartExtension = {
-  parameterTypes,
-  steps: ({ Given }: Support<{ world: World; parameterTypes: typeof parameterTypes }>) => {
-    Given("an {item}", (world, item) => {
-      world.cart.push(item);
-    });
-  },
-};
+export const flights = createExtension((eb) =>
+  eb<World>()
+    .extend(shopTypes)
+    .define(({ Given, Before, BeforeAll }) => {
+      Before((world) => void world.cart.length);
+      Given("an {item}", (world, item) => void world.cart.push(item));
+      // An extension's run hooks: the context \`unknown\`.
+      BeforeAll((context) => void context.db);
+    }),
+);
+`,
+        "support.ts": `
+import { defineSupport } from "@lotun/vitest-cucumber";
+import { flights } from "./flights.ts";
+import type { World } from "./world.ts";
+
+export const support = defineSupport((sb) =>
+  sb({ world: (): World => ({ cart: [] }) }).extend(flights),
+);
+support.Given("{item} again", (world, item) => void world.cart.push(item.toUpperCase()));
+
+declare module "@lotun/vitest-cucumber" {
+  interface Register {
+    support: typeof support;
+  }
+}
 `,
       }),
-    ).toEqual([]);
+    ).toEqual(["flights.ts(13): TS18046"]);
+  });
+
+  test("an extension calling the root's functions, the support registered and extending it: the registered types, no cycle (the extension's type never reads them)", () => {
+    expect(
+      typeErrors({
+        "package.json": `{ "type": "module" }`,
+        "flights.ts": `
+import { Before, createExtension, Given } from "@lotun/vitest-cucumber";
+
+export const flights = createExtension((eb) =>
+  eb<{ code: number }>().define(() => {
+    Given("I fly from {airport}", (world, airport) => {
+      airport.toUpperCase();
+      world.code.toFixed();
+      const wrong: number = airport;
+    });
+    Before((world) => void world.code.toFixed());
+  }),
+);
+`,
+        "support.ts": `
+import { defineSupport } from "@lotun/vitest-cucumber";
+import { flights } from "./flights.ts";
+
+export const support = defineSupport((sb) =>
+  sb({ world: () => ({ code: 7 }) }).parameterType("airport", { regexp: /[A-Z]{3}/ }).extend(flights),
+);
+
+declare module "@lotun/vitest-cucumber" {
+  interface Register {
+    support: typeof support;
+  }
+}
+`,
+      }),
+    ).toEqual(["flights.ts(9): TS2322"]);
+  });
+
+  test("its builder: the World as its type argument alone, no value", () => {
+    expect(
+      typeErrors({
+        "package.json": `{ "type": "module" }`,
+        "steps.ts": `
+import { createExtension } from "@lotun/vitest-cucumber";
+
+createExtension((eb) => eb<{ cart: string[] }>().define(({ Given }) => Given("x", (world) => void world.cart)));
+createExtension((eb) => eb({ world: () => 1 }));
+createExtension((eb) => eb.define(({ Given }) => Given("x", (world) => void world.cart)));
+`,
+      }),
+    ).toEqual(["steps.ts(5): TS2554", "steps.ts(6): TS18046"]);
   });
 });
 

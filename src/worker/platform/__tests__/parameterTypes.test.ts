@@ -1,8 +1,9 @@
 // A parameter type defined both ways (`../parameterTypes.ts`): cucumber's dropped where
-// `defineSupport().extend` defines its name too, warned; cucumber's steps then given the plugin's.
+// `.parameterType()` defines its name too, warned; cucumber's steps then given the plugin's.
 import { createRuntime, type SupportCall } from "@lotun/cucumber-runtime";
 import { expect, test } from "vitest";
 import { planOf } from "../../../core/feature/plan.ts";
+import { pluginRuntimeOptions } from "../conventions.ts";
 import { withoutCucumberDuplicates } from "../parameterTypes.ts";
 
 const call = (
@@ -11,7 +12,7 @@ const call = (
   convention = "@cucumber/cucumber",
 ): SupportCall => ({ method, args, convention });
 
-/** `defineSupport().extend`'s parameter type, as it records it. */
+/** `.parameterType()`'s parameter type, as it records it. */
 const plugin = (name: string, transformer: unknown) =>
   call(
     "defineParameterType",
@@ -31,7 +32,7 @@ const filtered = (calls: SupportCall[]) => {
   return { kept, warnings };
 };
 
-test("cucumber's of a name defineSupport().extend has is dropped, warned; by its name alone", () => {
+test("cucumber's of a name .parameterType() has is dropped, warned; by its name alone", () => {
   const ours = plugin("color", () => "ours");
   const { kept, warnings } = filtered([
     cucumber({ name: "color", regexp: /green/ }),
@@ -39,7 +40,7 @@ test("cucumber's of a name defineSupport().extend has is dropped, warned; by its
   ]);
   expect(kept).toEqual([ours]);
   expect(warnings).toEqual([
-    `defineParameterType "color" is defined by defineSupport().extend too: that one is used`,
+    `defineParameterType "color" is defined by .parameterType too: that one is used`,
   ]);
 });
 
@@ -79,10 +80,10 @@ test("cucumber's step given the plugin's parameter type, its transformer the Wor
     ),
     call("Given", ["a {color} wall", (color: string) => void seen.push(color)]),
   ]);
-  const run = await createRuntime({ calls: kept }).runScenario(
-    gherkin.document,
-    pickle,
-  );
+  const run = await createRuntime({
+    calls: kept,
+    ...pluginRuntimeOptions(() => undefined),
+  }).runScenario(gherkin.document, pickle);
   expect(run.success).toBe(true);
   expect(seen).toEqual(["world's red"]);
 });

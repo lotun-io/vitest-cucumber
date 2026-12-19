@@ -1,8 +1,9 @@
 // `@lotun/vitest-cucumber`: the support code API. The steps and hooks (typed by what the project
-// registers, `Register`), `defineSupport()` once per project (its chain: the run's context, the
-// World, the parameter types and steps). A step package's own are types alone (`Support`,
-// `ParameterTypes`). The types the chain and the functions are inferred as are exported too, never
-// written by hand: a project that emits declarations names them there (TS2883 without them).
+// registers, `Register`), `defineSupport()` once per project (its builder: the run's context and
+// the World, parameter types, extensions), `createExtension()` (a step package's, a project's
+// group of steps: its builder's World, parameter types, extensions, steps and hooks). The types the
+// builders and the functions are inferred as are exported too, never written by hand: a project
+// that emits declarations names them there (TS2883 without them).
 // Cucumber's message types the same way, by `./types/@cucumber/messages.ts`'s entry (the types
 // import them from it, so it's in every program that imports this one).
 
@@ -18,6 +19,7 @@ export {
   Given,
   Then,
   When,
+  createExtension,
   defineSupport,
 } from "./worker/support/defineSupport.ts";
 
@@ -34,16 +36,21 @@ export type {
   AfterStepParameter,
   BeforeParameter,
   BeforeStepParameter,
+  ContextOptions,
+  CreateExtension,
   DefineHook,
   DefineRunHook,
   DefineStep,
-  ExtendableSupport,
+  DefineSupport,
+  Extension,
+  ExtensionBuilder,
+  ExtensionStage,
   Outcome,
-  ParameterArguments,
-  ParameterTypes,
+  ParameterTypeDefinition,
   Register,
   StepData,
   Support,
-  SupportBeforeContext,
-  SupportBeforeWorld,
+  SupportBuilder,
+  SupportMakers,
+  SupportStage,
 } from "./types/api.ts";

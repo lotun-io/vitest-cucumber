@@ -1,18 +1,18 @@
 // The support code's calls, recorded while it loads: each call's method, its arguments and its
-// stack (from the first frame below the API's own function: the user's call), in order; where each was made is its host's to read from its stack once the support code
-// has loaded (`../platform/locate.ts`: node mode's worker reads it itself, its stacks mapped, a
-// page asks main, which has the maps). The plugin's own calls (`"@lotun/vitest-cucumber"`) and, with
+// stack (from the first frame below the API's own function: the user's call), in order; where each
+// was made is its host's to read from its stack once the support code has loaded
+// (`../platform/locate.ts`: node mode's worker reads it itself, its stacks mapped, a page asks
+// main, which has the maps). The plugin's own calls (`"@lotun/vitest-cucumber"`) and, with
 // `cucumberCompatibility("@cucumber/cucumber")`, cucumber's (`"@cucumber/cucumber"`: node mode's
-// methods for cucumber, `../node/cucumberMethods.ts`, each step with cucumber's `DataTable`) in one
-// order; each `defineSupport` call's stack (once per project:
-// `../platform/locate.ts` checks it). One recording at a time (the support files load one after the
-// other); a call of the plugin's outside one is the plugin's error. Anywhere.
-import type {
-  Convention,
-  SupportCall,
-  TableClass,
-} from "@lotun/cucumber-runtime";
+// methods for cucumber, `../node/cucumberMethods.ts`) in one order; each `defineSupport` call's
+// stack (once per project: `../platform/locate.ts` checks it). One recording at a time (the support
+// files load one after the other); a call of the plugin's outside one is the plugin's error. Safari
+// drops the frame of a function whose last act is a call (a tail call: `(sb) => sb({ … })`), so a
+// builder's call made so has no frame of the user's function: it's then at the call that was given
+// the function (`callUser`). Anywhere.
+import type { PresetName, SupportCall } from "@lotun/cucumber-runtime";
 import { pluginError } from "../../utils/errors.ts";
+import { framesOf } from "../../utils/stackFrames.ts";
 
 /** What a recording gives: the calls, in order, and each `defineSupport` call's stack. */
 export interface Recorded {
@@ -34,12 +34,53 @@ export const stopRecording = (): Recorded => {
   return recorded;
 };
 
-/** The stack of the user's call: it starts below `below` (the API's function the user called). */
+/** The stack as it is below `below`. */
 // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
-const callStackBelow = (below: Function) => {
+const stackBelow = (below: Function) => {
   const holder = { stack: "" };
   Error.captureStackTrace(holder, below);
   return holder.stack;
+};
+
+/**
+ * The user's function the plugin is calling (`callUser`), the innermost: the first frame below the
+ * plugin's function it was given to, and the stack its calls have if its own frame is gone.
+ */
+let calling: { outer: string | undefined; instead: string } | undefined;
+
+/**
+ * The stack of the user's call: it starts below `below` (the API's function the user called). If the
+ * user's function that made it has no frame (Safari's tail call), the stack starts with the
+ * plugin's two that called that function (`callUser` and its caller): `calling`'s instead.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+export const callStackBelow = (below: Function) => {
+  const stack = stackBelow(below);
+  return calling?.outer !== undefined &&
+    framesOf(stack).frames[2] === calling.outer
+    ? calling.instead
+    : stack;
+};
+
+/**
+ * Calls the user's `code` with `argument`, from the plugin's function `below` (called directly by
+ * it: `callStackBelow` counts the two frames), which the user gave it to. A call `code` makes
+ * without a frame of its own is at `instead`: by default the user's call of `below`.
+ */
+export const callUser = (
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+  below: Function,
+  code: (argument: unknown) => unknown,
+  argument: unknown,
+  instead = callStackBelow(below),
+) => {
+  const before = calling;
+  calling = { outer: framesOf(stackBelow(below)).frames[0], instead };
+  try {
+    return code(argument);
+  } finally {
+    calling = before;
+  }
 };
 
 /** An error of the plugin's at the user's call (its frames the call's: `callStackBelow`). */
@@ -58,11 +99,9 @@ const outsideLoading = (name: string, below: Function) =>
 /** How a call is recorded: whose API it is. */
 interface RecordedAs {
   /** Default: `"@lotun/vitest-cucumber"`. */
-  convention?: Convention;
+  convention?: PresetName;
   /** What the user called, where it isn't the method (`SupportCall["label"]`). */
   label?: string;
-  /** A step's data table class (`SupportCall["DataTable"]`: a cucumber step's cucumber's). */
-  DataTable?: TableClass;
 }
 
 /**
@@ -74,7 +113,7 @@ export const record = (
   args: unknown[],
   // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
   below: Function,
-  { convention = "@lotun/vitest-cucumber", label, DataTable }: RecordedAs = {},
+  { convention = "@lotun/vitest-cucumber", label }: RecordedAs = {},
 ) => {
   if (!current) {
     throw outsideLoading(label ?? method, below);
@@ -86,7 +125,6 @@ export const record = (
     convention,
     stack,
     ...(label !== undefined && { label }),
-    ...(DataTable && { DataTable }),
   });
 };
 

@@ -6,5 +6,10 @@ import type { TestProject } from "vitest/node";
 import type {} from "../types/providedContext.ts";
 
 export default ({ provide }: TestProject) => {
-  provide("vitestCucumber", { isolate: true, colors: false, maxWorkers: 1 });
+  provide("vitestCucumber", {
+    isolate: true,
+    colors: false,
+    maxWorkers: 1,
+    hookTimeout: 10_000,
+  });
 };

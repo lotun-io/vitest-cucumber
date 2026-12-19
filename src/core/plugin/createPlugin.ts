@@ -17,7 +17,7 @@
 // A plugin built on this one (`./extension.ts`: Storybook's story tests) gives each feature file's
 // test module itself, and what it reads beyond the file's text: its file events, its tests' tags.
 // One instance runs a project (`./instances.ts`): a plain one steps aside for an extension's there,
-// its hooks doing nothing from `configResolved` on.
+// its hooks doing nothing from `configResolved` on, its stack filter too.
 import {
   mergeConfig,
   type Plugin,
@@ -37,8 +37,8 @@ import { isFeatureFile } from "../utils/featureFile.ts";
 import { colorsOf } from "./colors.ts";
 import type { PluginExtension } from "./extension.ts";
 import { handling } from "./fileEvents.ts";
-import { frameFilterOf } from "./frames.ts";
-import { type InstanceMark, markedApi, runsProject } from "./instances.ts";
+import { frameFilterOf, type FrameFilter } from "./frames.ts";
+import { markedApi, runsProject, type InstanceMark } from "./instances.ts";
 import { runStartReporter } from "./runStart.ts";
 import { declareProjectTags, declareTagNames, type TagsOf } from "./tags.ts";
 import { createVitestState } from "./vitestState.ts";
@@ -132,17 +132,24 @@ export const createPlugin = (
     api: markedApi(mark),
     config: (userConfig) => {
       mode = userConfig.test?.browser?.enabled ? browserMode : nodeMode;
+      const usersFilter = userConfig.test?.onStackTrace;
+      const filter = frameFilterOf({
+        onStackTrace: usersFilter,
+        backtrace,
+        ownFolders: extension ? [extension.folder] : [],
+      });
       return mergeConfig(
         {
           test: {
             includeTaskLocation: true,
             // The internal frames left out of a test's error, unless `backtrace`
-            // (`./frames.ts`): the extension's too.
-            onStackTrace: frameFilterOf({
-              onStackTrace: userConfig.test?.onStackTrace,
-              backtrace,
-              ownFolders: extension ? [extension.folder] : [],
-            }),
+            // (`./frames.ts`): the extension's too. Read as Vitest asks, once `runs` is known
+            // (`configResolved`, before any error is printed): an instance stepping aside leaves
+            // each frame to what it was given, so its `backtrace` and folders apply nowhere.
+            onStackTrace: ((error, frame) =>
+              runs
+                ? filter(error, frame)
+                : usersFilter?.(error, frame)) satisfies FrameFilter,
           },
         },
         // The mode's: in browser mode, the extension's browser modules never pre-bundled.
@@ -173,6 +180,9 @@ export const createPlugin = (
         isolate: project.config.isolate,
         colors: colorsOf(vitest),
         maxWorkers: project.config.maxWorkers,
+        hookTimeout: Number.isFinite(project.config.hookTimeout)
+          ? project.config.hookTimeout
+          : 0,
       });
       // The plugin's setup file first, before the project's own: the real timers saved.
       project.config.setupFiles.unshift(mode.setupFile);

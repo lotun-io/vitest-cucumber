@@ -78,7 +78,13 @@ interface World {
   lines: { product: string; price: number; quantity: number }[];
 }
 
-export const support = defineSupport().world((): World => ({ lines: [] }));
+export const support = defineSupport((sb) =>
+  sb({
+    world: (): World => ({
+      lines: [],
+    }),
+  }),
+);
 
 // The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
 declare module "@lotun/vitest-cucumber" {

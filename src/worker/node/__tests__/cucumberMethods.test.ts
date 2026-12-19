@@ -10,6 +10,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
 import { slash } from "../../../utils/slash.ts";
+import { pluginRuntimeOptions } from "../../platform/conventions.ts";
 import { locateCalls } from "../../platform/locate.ts";
 import { startRecording, stopRecording } from "../../support/recording.ts";
 import { nodeHost } from "../host.ts";
@@ -134,13 +135,23 @@ test("every method's call recorded as it's made, in order, at its line, its argu
   ]);
 });
 
-test("a step carries cucumber's own DataTable, a hook nothing", async () => {
-  const [step, hook] = await recorded(() => {
+test("cucumber's steps' data tables: cucumber's own `DataTable`, by node mode's host (its change of cucumber's convention's `stepData`), not on the call", async () => {
+  const [step] = await recorded(() => {
     cucumber.Given("a table", () => undefined);
-    cucumber.Before(() => undefined);
   });
-  expect(step?.DataTable).toBe(cucumber.DataTable);
-  expect(hook?.DataTable).toBeUndefined();
+  expect(step).not.toHaveProperty("DataTable");
+  const { conventions } = pluginRuntimeOptions(
+    () => undefined,
+    nodeHost.conventions,
+  );
+  const { stepData } = conventions["@cucumber/cucumber"];
+  const table = { rows: [{ id: "1", cells: [{ value: "a" }] }] };
+  const data = stepData([table, { content: "text" }]);
+  expect(data[0]).toBeInstanceOf(cucumber.DataTable);
+  expect((data[0] as InstanceType<typeof cucumber.DataTable>).raw()).toEqual([
+    ["a"],
+  ]);
+  expect(data[1]).toBe("text");
 });
 
 test("a call's stack: from the user's call", async () => {

@@ -1,5 +1,15 @@
 # @lotun/vitest-cucumber
 
+## 1.0.0-beta.17
+
+### Patch Changes
+
+- `defineSupport()` takes a builder function; step packages are `createExtension()`'s (https://lotun-io.github.io/vitest-cucumber/guides/support-code/extensions).
+  A timeout in a parameter type or in the `world` or `context` maker is reported at its call.
+  A timeout's cause names the kind of definition that was still running.
+- Updated dependencies
+  - @lotun/cucumber-runtime@0.1.0-beta.4
+
 ## 1.0.0-beta.16
 
 ### Patch Changes
@@ -7,10 +17,8 @@
 - a66523e: Cucumber's message types that the hooks' parameters hold are re-exported, types only, by `@lotun/vitest-cucumber/@cucumber/messages`: a project emitting declarations needs no `@cucumber/messages` of its own.
   `Status` is cucumber's enum re-exported, not a copy of it.
 - 488a796: A parameter type cucumber refuses is named by its name, `parameter type {price} can't be defined`, no longer `defineParameterType can't be defined`.
-- a66523e: A project that emits declarations (`declaration`, `composite`) can export its `defineSupport()` chain and the functions taken from it: the types they're inferred as are exported (`ExtendableSupport`, `DefineStep`, …).
-- a66523e: `defineSupport()` is a chain in place of its options object: `.context()`, `.world()`, then `.extend({ parameterTypes, steps })` as often as needed, each call inferred in turn.
-  A step package is a plain `{ parameterTypes, steps }` object, checked by `.extend()` against the project's World, context and parameter types; `.context()`'s `parameters` is `unknown`.
-  No longer exported: `ContextOptions`, `SupportOptions`, `SupportTypes`, `ParameterTypeDefinition`, `StepPattern` (https://lotun-io.github.io/vitest-cucumber/guides/support-code/world-and-context).
+- a66523e: A project that emits declarations (`declaration`, `composite`) can export its support and the functions taken from it.
+- a66523e: `defineSupport()` changed: how a project writes its World, context, parameter types and step packages (https://lotun-io.github.io/vitest-cucumber/guides/support-code/world-and-context).
 - Updated dependencies [488a796]
   - @lotun/cucumber-runtime@0.1.0-beta.3
 

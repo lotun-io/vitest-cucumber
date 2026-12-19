@@ -12,7 +12,10 @@ import {
   withHeader,
 } from "../../utils/stackFrames.ts";
 
-/** A frame at a line of a feature file: its path (absolute), line and column. */
+/**
+ * A frame at a place: a line of a feature file, or a definition's place where its call has no
+ * recorded frame; its path (absolute), line and column.
+ */
 export interface StepFrame {
   file: string;
   line: number;
@@ -43,6 +46,10 @@ export const errorAt = (
   return error;
 };
 
+/** `frame` as a line of a V8 stack or of a Firefox or Safari one. */
+const lineOf = (frame: StepFrame, v8: boolean) =>
+  v8 ? v8LineOf(frame) : ffOrSafariLineOf(frame);
+
 /**
  * `stack` with `frames` as its first frames, in order, in the stack's own format, as Vitest will
  * parse it: Vitest reads a stack as V8's if any line is a V8 frame, else as Firefox's or Safari's,
@@ -63,11 +70,7 @@ export const withFrames = (
   const v8 =
     own.frames.length > 0 ? own.v8 : calls.every((call) => framesOf(call).v8);
   const lines = frames.map((frame) =>
-    "call" in frame
-      ? frame.call
-      : v8
-        ? v8LineOf(frame)
-        : ffOrSafariLineOf(frame),
+    "call" in frame ? frame.call : lineOf(frame, v8),
   );
   if (!v8) {
     return [...lines, stack].join("\n");
