@@ -5,7 +5,7 @@
 // (`e2e/features/support/harness.ts`) run in story tests as written, without the Storybook steps,
 // on the stories file it gives them. A module variable: whoever sets it reaches the copy
 // Storybook's loader loads (there is one copy).
-import type { Pickle } from "@cucumber/messages";
+import type { Pickle } from "@lotun/vitest-cucumber/@cucumber/messages";
 
 /** A scenario (or an Outline row: a pickle) as its Storybook steps link it, unchecked. */
 export interface ReadScenario {

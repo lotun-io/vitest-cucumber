@@ -5,7 +5,10 @@
 // rows its name doesn't tell apart) would be one story. Each is an error naming them and the id (a
 // name to change, not a number added; node and browser mode run them as cucumber does). The ids
 // are made by Storybook's own functions (`storybook/internal/csf`), as Storybook will make them.
-import type { GherkinDocument, Scenario } from "@cucumber/messages";
+import type {
+  GherkinDocument,
+  Scenario,
+} from "@lotun/vitest-cucumber/@cucumber/messages";
 import { exampleName } from "@lotun/vitest-cucumber/internal/core";
 import { storyNameFromExport, toId } from "../storybook.ts";
 import type { Located, Place } from "../utils/errors.ts";

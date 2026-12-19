@@ -3,8 +3,7 @@
 // plan by its text, the support files; `./featurePlan.ts`).
 // - `storybookPlanOf`: its plan and its stories module, linked by the support files'
 //   Storybook steps to its stories file and each scenario's story, its title its stories file's
-//   (`./storybookPlan.ts`; a stories file that writes none: Storybook's automatic one, which the
-//   host gives, `autoTitleOf`);
+//   (`./storybookPlan.ts`: as Storybook titles it, which the host gives, `titleOf`);
 // - `storybookIndexPlanOf`: its Storybook plan and its index entries (`./indexEntries.ts`).
 // None throws: a feature that can't be linked has a `FailedPlan`, as one that can't be parsed.
 //
@@ -40,7 +39,7 @@
 // as the others' plans read it: another at its event, the feature deleted, or on another stories
 // file, the others that read it, or are on its stories file, old and new, are made again (the
 // error is theirs to drop, or to have).
-import type { GherkinDocument } from "@cucumber/messages";
+import type { GherkinDocument } from "@lotun/vitest-cucumber/@cucumber/messages";
 import type {
   FeaturePlans,
   FileChange,
@@ -57,11 +56,7 @@ import {
   featurePlansOn,
 } from "./featurePlan.ts";
 import { featureLabelOf } from "./featureStories.ts";
-import {
-  indexEntriesOf,
-  type IndexInput,
-  type MakeTitle,
-} from "./indexEntries.ts";
+import { indexEntriesOf, type IndexInput } from "./indexEntries.ts";
 import type { SameLabel } from "./linkedFeature.ts";
 import { createPlanReads, readKey } from "./planReads.ts";
 import type { PreviewTags } from "./previewTags.ts";
@@ -72,7 +67,7 @@ import {
   type StoriesOf,
 } from "./storiesFile.ts";
 import { createStoriesLinks } from "./storiesLinks.ts";
-import type { AutoTitleOf } from "./storiesTitle.ts";
+import type { TitleOf } from "./storiesTitle.ts";
 import { storybookPlanFrom } from "./storybookPlan.ts";
 import { scansByText, storybookStepsOfFiles } from "./supportSteps.ts";
 
@@ -114,13 +109,13 @@ const labelOf = (document: GherkinDocument, file: string): FeatureLabel => ({
 });
 
 /**
- * The Storybook plans of the project at `root`, on its feature `plans`, with Storybook's automatic
- * titles (`autoTitleOf`).
+ * The Storybook plans of the project at `root`, on its feature `plans`, with Storybook's titles
+ * (`titleOf`).
  */
 export const createStorybookPlans = ({
   plans,
   root,
-  autoTitleOf,
+  titleOf,
   indexers,
   previewTags,
   onLinkedFeaturesChanged = () => undefined,
@@ -131,7 +126,7 @@ export const createStorybookPlans = ({
   >;
   root: () => string;
   /** Storybook's automatic title of a stories file (`./storiesTitle.ts`): the host knows its `stories`. */
-  autoTitleOf: AutoTitleOf;
+  titleOf: TitleOf;
   /** The indexers its stories files are read by (`./storiesFile.ts`): the host knows its presets. */
   indexers: StoriesIndexers;
   /**
@@ -154,12 +149,12 @@ export const createStorybookPlans = ({
     featurePlanOf(file, content).catch(failedPlan);
   /**
    * Whether feature file `file` is one of Storybook's stories: a `stories` pattern matches it
-   * (Storybook's automatic title, `autoTitleOf`, is none otherwise: Storybook's own test, which
-   * refuses to index such a file). Patterns that can't be read: taken as one (the plans' own asks
-   * fail then, at its title).
+   * (Storybook's title of a file that writes none, `titleOf`, is none otherwise: Storybook's own
+   * test, which refuses to index such a file). Patterns that can't be read: taken as one (the
+   * plans' own asks fail then, at its title).
    */
   const isStorybookFeature = (file: string) =>
-    autoTitleOf(file).then(
+    titleOf(file).then(
       (title) => title !== undefined,
       () => true,
     );
@@ -340,9 +335,9 @@ export const createStorybookPlans = ({
       root: root(),
       storiesOf,
       // A title that can't be read (Storybook's `stories` patterns) may be by the next event.
-      autoTitleOf: async (storiesFile) => {
+      titleOf: async (storiesFile, userTitle) => {
         try {
-          return await autoTitleOf(storiesFile);
+          return await titleOf(storiesFile, userTitle);
         } catch (error) {
           read.add(readKey.titles);
           throw error;
@@ -373,14 +368,13 @@ export const createStorybookPlans = ({
       content?: string,
     ): Promise<StorybookPlan | FailedPlan> => storybookOf(file, content),
     /**
-     * Feature file `file` indexed for Storybook: its Storybook plan and its index entries, with
-     * `makeTitle` (Storybook's, as it gives it to its indexer). Storybook indexes a changed
+     * Feature file `file` indexed for Storybook: its Storybook plan and its index entries, their
+     * titles its stories module's (`./indexEntries.ts`). Storybook indexes a changed
      * feature file by its own watcher, which nothing orders with the host's: this ask may come
      * before the file's event (the plan is made from the file as it is now).
      */
     storybookIndexPlanOf: async (
       file: string,
-      makeTitle: MakeTitle,
     ): Promise<StorybookIndexPlan | FailedPlan> => {
       try {
         const plan = await storybookOf(file);
@@ -391,7 +385,6 @@ export const createStorybookPlans = ({
               indexEntries: await indexEntriesOf({
                 fileName: file,
                 stories: plan.stories,
-                makeTitle,
               }),
             };
       } catch (error) {

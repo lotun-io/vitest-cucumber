@@ -1,6 +1,6 @@
 import path from "node:path";
 import { describe, expect, test } from "vitest";
-import { addonOptionsKey } from "../config.ts";
+import { addonOptionsKey } from "../addonOptions.ts";
 import { cucumberOptionsOf, type PresetOptions } from "../project.ts";
 
 /** Storybook's options to a preset's functions, `cucumber` the addon entry's options. */

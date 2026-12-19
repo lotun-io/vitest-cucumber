@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test } from "vitest";
-import { addonOptionsKey } from "../../config.ts";
+import { addonOptionsKey } from "../../addonOptions.ts";
 import type { PresetOptions } from "../../project.ts";
 import { previewPlugin } from "../previewPlugin.ts";
 

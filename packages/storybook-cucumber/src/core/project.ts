@@ -2,7 +2,7 @@
 // folder, its presets) and the addon entry's (`./config.ts`: the plugin's options); and, in
 // Storybook's own process (and the Vitest addon's, which loads presets too), its feature files'
 // plans, by its config folder: the plugin's (`createFeaturePlans`) and Storybook's on them
-// (`./stories/storybookPlans.ts`), with Storybook's automatic titles and its indexers (a stories
+// (`./stories/storybookPlans.ts`), with Storybook's titles and its indexers (a stories
 // file read as Storybook reads it); and the preview's features map
 // (`./preset/featuresModule.ts`), from the plans' links. Main only.
 import {
@@ -12,12 +12,12 @@ import {
 import path from "node:path";
 import type { FeatureSource } from "../utils/featureSource.ts";
 import { slash } from "../utils/slash.ts";
-import { addonOptionsKey, type AddonOptions } from "./config.ts";
+import { addonOptionsKey, type AddonOptions } from "./addonOptions.ts";
 import { createFeaturesMap } from "./preset/featuresModule.ts";
 import { createMadeStories } from "./preset/madeStories.ts";
 import { gherkinSpans } from "./stories/gherkinTokens.ts";
 import { storiesIndexersOf } from "./stories/storiesFile.ts";
-import { autoTitleOfStorybook } from "./stories/storiesTitle.ts";
+import { titleOfStorybook } from "./stories/storiesTitle.ts";
 import { createStorybookPlans } from "./stories/storybookPlans.ts";
 import type { Options } from "./storybook.ts";
 
@@ -68,7 +68,7 @@ const createProject = (options: PresetOptions) => {
   const storybookPlans = createStorybookPlans({
     plans,
     root: () => root,
-    autoTitleOf: autoTitleOfStorybook(options),
+    titleOf: titleOfStorybook(options),
     indexers: storiesIndexersOf(options),
     onLinkedFeaturesChanged: () => {
       linkedFeaturesChanged?.();

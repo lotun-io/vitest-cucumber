@@ -2,7 +2,7 @@
 // names of the suites above it (its rule's, its outline's: the feature's left out), and whether it's
 // an outline's example (its pickle made from an Examples row: two AST nodes). A story's title is
 // its test's place (`./featureStories.ts`). Main only.
-import type { Pickle } from "@cucumber/messages";
+import type { Pickle } from "@lotun/vitest-cucumber/@cucumber/messages";
 import type {
   FeatureSuite,
   FeatureTest,

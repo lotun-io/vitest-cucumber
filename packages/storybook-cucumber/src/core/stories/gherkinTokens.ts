@@ -20,7 +20,7 @@ import type {
   Step,
   TableRow,
   Tag,
-} from "@cucumber/messages";
+} from "@lotun/vitest-cucumber/@cucumber/messages";
 
 /** The language server's token types (its legend's order, `parameter` not made yet), each what it marks. */
 export const gherkinTokenTypes = [

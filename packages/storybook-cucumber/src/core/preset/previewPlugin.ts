@@ -16,10 +16,10 @@
 //   stops, `storybook dev` shows the error (Storybook's indexer has thrown the feature's already,
 //   `./indexer.ts`).
 // - The page's packages as browser mode's (the plugin's `pagePackages`, the addon its extension):
-//   the plugin's browser packages pre-bundled at startup, Storybook's highlighter too where
-//   addon-docs is, the plugin and the addon never (one copy of each module); the support files
-//   named to Vite's scanner (the `import` globs from the project's root, Storybook's Vite root
-//   being its own: `./rootedGlob.ts`); the plugin's and the addon's folders served.
+//   the plugin's browser packages pre-bundled at startup, the docs block's too where addon-docs
+//   is (`../docsBlock.ts`), the plugin and the addon never (one copy of each module); the support
+//   files named to Vite's scanner (the `import` globs from the project's root, Storybook's Vite
+//   root being its own: `./rootedGlob.ts`); the plugin's and the addon's folders served.
 // - In `storybook dev`, the page's support code calls located by the dev server
 //   (`./pageAnswers.ts`, the page's `../../worker/preview/devServer.ts`), and its watcher's events
 //   followed (`./devWatch.ts`), each feature's module as last served recorded for it
@@ -32,6 +32,7 @@ import {
 } from "@lotun/vitest-cucumber/internal/core";
 import type { Plugin } from "vite";
 import { packageName } from "../../utils/packageName.ts";
+import { docsBlockInclude } from "../docsBlock.ts";
 import { type PresetOptions, projectOf } from "../project.ts";
 import { inPreview } from "../stories/featureRuntimeModule.ts";
 import type { StorybookPlan } from "../stories/storybookPlans.ts";
@@ -45,24 +46,6 @@ import {
   previewSupportPlaceholder,
   supportModuleCode,
 } from "./supportModule.ts";
-
-/**
- * Storybook's highlighter module (the docs block's, `../../worker/blocks/highlighter.ts`, the
- * addon's `/blocks`, which isn't pre-bundled): pre-bundled at startup with addon-docs' blocks, so
- * both have one copy of it (the language registered on the one `Source` draws with) and the first
- * docs page doesn't find it as a new dependency (Vite optimizing it then reloads the page). Only
- * in a project with addon-docs (`docsBlocks`): the block needs it, and without it nothing imports
- * the module (a megabyte pre-bundled for no page, its `react-dom` import one a project without
- * React can't resolve).
- */
-const highlighterModule = "storybook/internal/components";
-
-/**
- * addon-docs' blocks, as its preset lists them to pre-bundle (Storybook's `optimizeViteDeps`
- * preset: each addon's list, which Storybook's Vite builder includes): there, addon-docs is among
- * the project's addons.
- */
-const docsBlocks = "@storybook/addon-docs/blocks";
 
 /** The preview's Vite plugin, for the Storybook project of `options`. */
 export const previewPlugin = (options: PresetOptions): Plugin => {
@@ -101,22 +84,13 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
   return {
     name: "storybook-cucumber:preview",
     enforce: "pre",
-    config: async () => {
-      const addonsInclude = await options.presets.apply<string[]>(
-        "optimizeViteDeps",
-        [],
-      );
-      return {
-        optimizeDeps: {
-          include: [
-            ...page.include,
-            ...(addonsInclude.includes(docsBlocks) ? [highlighterModule] : []),
-          ],
-          exclude: page.exclude,
-          entries: configuration.import.map((glob) => rootedGlob(root, glob)),
-        },
-      };
-    },
+    config: async () => ({
+      optimizeDeps: {
+        include: [...page.include, ...(await docsBlockInclude(options))],
+        exclude: page.exclude,
+        entries: configuration.import.map((glob) => rootedGlob(root, glob)),
+      },
+    }),
     configResolved: (config) => {
       building = config.command === "build";
       // The plugin's and the addon's folders served (their page modules loaded by path).

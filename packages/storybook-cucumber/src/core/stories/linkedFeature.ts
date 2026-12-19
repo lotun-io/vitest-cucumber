@@ -2,13 +2,13 @@
 // the CSF module"): its scenarios linked (`./featureLinks.ts`, by the support files' Storybook
 // steps: `./supportSteps.ts`), each linked story checked here against the stories file's stories
 // as Storybook reads them (`./storiesFile.ts`: by the project's indexers, CSF, Svelte CSF, …), and
-// its stories file's title taken: the one written in it, else Storybook's automatic one
-// (`./storiesTitle.ts`); neither (no title written, no `stories` pattern matching the file), the
-// feature has no title to be listed under. A feature file a Storybook project lists as stories
-// must run on a stories file, and a label whose id no other feature on it has (two would share
-// their stories' ids in Storybook: Storybook's ids ignore case and punctuation). The feature's module (its scenarios as stories, its stories
-// file's meta, its title) is made from this, or it's stopped by every error in its links, which
-// are the feature file's.
+// its stories file's title taken, as Storybook titles it (`./storiesTitle.ts`). A feature file a
+// Storybook project lists as stories must run on a stories file that is one of Storybook's stories
+// too (a `stories` pattern matches it: the user's stories, tested by their features; its own
+// docs page, where the docs block lists them), and a label whose id no other feature on it has
+// (two would share their stories' ids in Storybook: Storybook's ids ignore case and punctuation).
+// The feature's module (its scenarios as stories, its stories file's meta, its title) is made
+// from this, or it's stopped by every error in its links, which are the feature file's.
 import path from "node:path";
 import { slash } from "../../utils/slash.ts";
 import { sanitize } from "../storybook.ts";
@@ -16,7 +16,7 @@ import type { Located } from "../utils/errors.ts";
 import type { FeatureLinks, ScenarioLink } from "./featureLinks.ts";
 import type { FeaturePlaces } from "./featurePlaces.ts";
 import type { StoriesOf } from "./storiesFile.ts";
-import type { AutoTitleOf } from "./storiesTitle.ts";
+import type { TitleOf } from "./storiesTitle.ts";
 
 /** A feature file linked to its stories file, or every error that stops it. */
 export type LinkedFeature =
@@ -45,7 +45,7 @@ export interface SameLabel {
  * `linked`, its links: `./featureLinks.ts`'s,
  * with the Storybook steps' own errors, `stepErrors`), checked against its stories file's stories
  * as Storybook reads them (`storiesOf`): its stories file, its stories, its title (the stories
- * file's own, else Storybook's automatic one, `autoTitleOf`) and the scenarios that run on them;
+ * file's as Storybook titles it, `titleOf`) and the scenarios that run on them;
  * or every error in its links, these among them: it has no stories file, or another feature on
  * its stories file has a label with its `label`'s id (`sameLabel`: those that do, linked so far;
  * the error names the id, Storybook's `sanitize`).
@@ -58,7 +58,7 @@ export const linkedFeatureOf = async ({
   stepErrors,
   label,
   sameLabel,
-  autoTitleOf,
+  titleOf,
   storiesOf,
 }: {
   /** Its `Feature:` line. */
@@ -71,7 +71,7 @@ export const linkedFeatureOf = async ({
   label: string;
   /** The other feature files on its stories file whose labels give its id (by path). */
   sameLabel: readonly SameLabel[];
-  autoTitleOf: AutoTitleOf;
+  titleOf: TitleOf;
   storiesOf: (file: string) => Promise<StoriesOf>;
 }): Promise<LinkedFeature> => {
   const errors = [...stepErrors, ...linked.errors];
@@ -139,15 +139,17 @@ export const linkedFeatureOf = async ({
       at,
     });
   }
-  // The title its scenarios are listed under: the stories file's.
-  const title = stories.title ?? (await autoTitleOf(slash(storiesFile)));
+  // The title its scenarios are listed under: the stories file's, as Storybook titles it (its
+  // pattern's `titlePrefix` included; the feature file's own pattern's never applies). None: no
+  // `stories` pattern matches it, it isn't one of Storybook's stories.
+  const title = await titleOf(slash(storiesFile), stories.title);
   const known = new Set(stories.exports);
-  /** What its stories file lacks: a title, each story a scenario names. */
+  /** What its stories file lacks: a place among Storybook's stories, each story a scenario names. */
   const missing: Located[] = [
     ...(title === undefined
       ? [
           {
-            message: `${storiesUri} has no title, give its meta a "title" or match the file with a pattern in Storybook's "stories"`,
+            message: `${storiesUri} isn't one of Storybook's stories, match it with a pattern in Storybook's "stories"`,
             at,
           },
         ]

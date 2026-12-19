@@ -12,7 +12,9 @@
 // the story test the addon declared for its scenario. Its tests' tags are their stories'
 // (`../stories/storybookTags.ts`), declared as the plugin's are; a watching Vitest's file events
 // go to the Storybook plans (a stories file, the Storybook steps), and the features they say are
-// out of date are rerun. Main only.
+// out of date are rerun. The docs block's packages pre-bundled as the preview's (`../docsBlock.ts`:
+// story tests load the preview's annotations, the block among a `preview.ts`'s imports). Main
+// only.
 import {
   createPlugin,
   type FeatureSuite,
@@ -22,6 +24,7 @@ import {
 } from "@lotun/vitest-cucumber/internal/core";
 import type { Plugin } from "vitest/config";
 import { packageName } from "../../utils/packageName.ts";
+import { docsBlockInclude } from "../docsBlock.ts";
 import { cucumberOptionsOf, type PresetOptions } from "../project.ts";
 import { runtimeLine, testUtils } from "../stories/featureRuntimeModule.ts";
 import {
@@ -30,7 +33,7 @@ import {
 } from "../stories/featureStoriesModule.ts";
 import { previewTagsOf } from "../stories/previewTags.ts";
 import { storiesIndexersOf } from "../stories/storiesFile.ts";
-import { autoTitleOfStorybook } from "../stories/storiesTitle.ts";
+import { titleOfStorybook } from "../stories/storiesTitle.ts";
 import { createStorybookPlans } from "../stories/storybookPlans.ts";
 import { declaredTagsOf } from "../stories/storybookTags.ts";
 import { ownRoot } from "../utils/ownModule.ts";
@@ -50,7 +53,7 @@ const storyTestsExtension = (options: PresetOptions): PluginExtension => ({
     const storybookPlans = createStorybookPlans({
       plans,
       root,
-      autoTitleOf: autoTitleOfStorybook(options),
+      titleOf: titleOfStorybook(options),
       indexers: storiesIndexersOf(options),
       // Its tests' first tags (`../stories/storybookTags.ts`).
       previewTags: previewTagsOf(options.configDir),
@@ -114,6 +117,19 @@ const storyTestsExtension = (options: PresetOptions): PluginExtension => ({
   },
 });
 
+/**
+ * The docs block's packages pre-bundled (`../docsBlock.ts`): story tests load the preview's
+ * annotations, a `preview.ts` importing the block for its docs page.
+ */
+const docsBlockPlugin = (options: PresetOptions): Plugin => ({
+  name: "storybook-cucumber:docs-block",
+  config: async () => ({
+    optimizeDeps: { include: await docsBlockInclude(options) },
+  }),
+});
+
 /** A Storybook project's plugins in story tests, from Storybook's `options` (the preset's). */
-export const storyTestsPlugins = (options: PresetOptions): Plugin[] =>
-  createPlugin(cucumberOptionsOf(options), storyTestsExtension(options));
+export const storyTestsPlugins = (options: PresetOptions): Plugin[] => [
+  ...createPlugin(cucumberOptionsOf(options), storyTestsExtension(options)),
+  docsBlockPlugin(options),
+];

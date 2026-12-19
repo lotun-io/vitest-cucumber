@@ -66,16 +66,31 @@ const typeErrors = (files: Record<string, string>) => {
   });
 };
 
+/** What `extension` defines as a support adds it: each `.parameterType()` call's arguments. */
+const definedBy = (extension: object) => {
+  const calls: [name: string, definition: Record<string, unknown>][] = [];
+  const eb = Object.assign(() => eb, {
+    parameterType: (name: string, definition: Record<string, unknown>) => {
+      calls.push([name, definition]);
+      return eb;
+    },
+  });
+  // Its function, under the plugin's registered key (`createExtension`'s).
+  (extension as Record<symbol, (builder: unknown) => unknown>)[
+    Symbol.for("@lotun/vitest-cucumber.extension")
+  ](eb);
+  return calls;
+};
+
 test("each placeholder {string}'s patterns and transform, the World first, never in a snippet", () => {
   const { regexp } = builtInParameterType("string");
+  const defined = definedBy(storybookExtension);
   expect(
-    Object.entries(storybookExtension.parameterTypes).map(
-      ([name, { regexp, useForSnippets }]) => ({
-        name,
-        regexp,
-        useForSnippets,
-      }),
-    ),
+    defined.map(([name, { regexp, useForSnippets }]) => ({
+      name,
+      regexp,
+      useForSnippets,
+    })),
   ).toEqual(
     [
       "storybook:story",
@@ -83,17 +98,14 @@ test("each placeholder {string}'s patterns and transform, the World first, never
       "storybook:storiesFile",
     ].map((name) => ({ name, regexp, useForSnippets: false })),
   );
-  const { transformer } = storybookExtension.parameterTypes["storybook:story"];
+  const transformer = defined[0]?.[1].transformer as (
+    world: unknown,
+    ...groups: (string | undefined)[]
+  ) => string;
   // `{string}`'s groups: a double-quoted text's, then a single-quoted one's.
-  expect(transformer({ world: true }, "Primary", undefined as never)).toBe(
-    "Primary",
-  );
+  expect(transformer({ world: true }, "Primary", undefined)).toBe("Primary");
   expect(
-    transformer(
-      undefined,
-      undefined as never,
-      String.raw`Button\'s.stories.ts`,
-    ),
+    transformer(undefined, undefined, String.raw`Button\'s.stories.ts`),
   ).toBe("Button's.stories.ts");
 });
 
@@ -102,9 +114,9 @@ describe("types", () => {
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { storybookExtension } from "@lotun/storybook-cucumber";
 
-export const support = defineSupport()
-  .world(() => ({ story: "" }))
-  .extend(storybookExtension);
+export const support = defineSupport((sb) =>
+  sb({ world: () => ({ story: "" }) }).extend(storybookExtension),
+);
 
 declare module "@lotun/vitest-cucumber" {
   interface Register {
@@ -113,13 +125,14 @@ declare module "@lotun/vitest-cucumber" {
 }
 `;
 
-  test("the placeholders a string in the project's steps, by Register too", () => {
+  test("the placeholders a string in the project's steps, by Register too, and in an extension extending it", () => {
     expect(
       typeErrors({
         "package.json": `{ "type": "module" }`,
         "world.ts": support,
         "steps.ts": `
-import { Given } from "@lotun/vitest-cucumber";
+import { createExtension, Given } from "@lotun/vitest-cucumber";
+import { storybookExtension } from "@lotun/storybook-cucumber";
 
 Given("the {storybook:story} story of {storybook:storiesFile}", (world, story, file) => {
   world.story = story;
@@ -129,6 +142,15 @@ Given("the unmounted {storybook:storyUnmounted} story", (_world, story) => {
   const name: string = story;
   name.startsWith("P");
 });
+export const stories = createExtension((eb) =>
+  eb<{ story: string }>()
+    .extend(storybookExtension)
+    .define(({ Given }) => {
+      Given("the {storybook:story} story", (world, story) => {
+        world.story = story;
+      });
+    }),
+);
 `,
       }),
     ).toEqual([]);
@@ -142,11 +164,11 @@ Given("the unmounted {storybook:storyUnmounted} story", (_world, story) => {
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { storybookExtension } from "@lotun/storybook-cucumber";
 
-defineSupport()
-  .extend(storybookExtension)
-  .extend({ parameterTypes: { "storybook:story": { regexp: /x/ } } });
+defineSupport((sb) =>
+  sb.extend(storybookExtension).parameterType("storybook:story", { regexp: /x/ }),
+);
 `,
       }),
-    ).toEqual(["world.ts(7): TS2322"]);
+    ).toEqual(["world.ts(6): TS2345"]);
   });
 });

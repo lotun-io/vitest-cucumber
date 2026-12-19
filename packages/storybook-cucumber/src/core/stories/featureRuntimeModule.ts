@@ -26,14 +26,21 @@ export const runtimeLine =
   "const __cucumberFeature = __cucumberFeatureModule.feature;";
 
 /**
+ * `code` with its feature's import replaced by `text`, as it is: a function's result, which
+ * `replace` reads no `$` pattern in (the feature's own text has them: a step's `$$10`, `$'`).
+ */
+const replaced = (code: string, text: string) =>
+  code.replace(featureImportLine, () => text);
+
+/**
  * Stories module `code` in story tests: its feature's import replaced by its story tests' runtime
  * (`__cucumberFeatureModule`: the feature's `storyTests`, the addon's code's `testStory`,
  * `convertToFilePath` and `vitest`; `__cucumberFeature`, its `storyOf`, `metaOf` and `play`), made
  * of the addon's test utilities, imported here: they resolve from the project, not from the addon.
  */
 export const inStoryTests = (code: string) =>
-  code.replace(
-    featureImportLine,
+  replaced(
+    code,
     [
       `import * as __cucumberTestUtils from ${stringify(testUtils)};`,
       `import { storyTestsModule as __cucumberStoryTestsModule } from ${stringify(ownModule("worker/vitest/tests"))};`,
@@ -48,8 +55,8 @@ export const inStoryTests = (code: string) =>
  * runtime (`../../worker/preview/feature.ts`), which gives back its stories' helpers.
  */
 export const inPreview = (code: string, feature: unknown) =>
-  code.replace(
-    featureImportLine,
+  replaced(
+    code,
     [
       `import { previewFeature as __cucumberPreviewFeature } from ${stringify(ownModule("worker/preview/feature"))};`,
       `const __cucumberFeature = __cucumberPreviewFeature(${stringify(feature)});`,

@@ -68,7 +68,13 @@ const linked = (
 const project = ({
   previewTags,
   unlisted = [],
-}: { previewTags?: PreviewTags; unlisted?: string[] } = {}) => {
+  titlePrefix,
+}: {
+  previewTags?: PreviewTags;
+  unlisted?: string[];
+  /** The stories files' pattern's `titlePrefix`. */
+  titlePrefix?: string;
+} = {}) => {
   const plans = createFeaturePlans({
     root: () => root,
     options: { import: ["support"] },
@@ -78,12 +84,15 @@ const project = ({
     plans,
     root: () => root,
     // Every feature file here one of Storybook's stories (a title: a `stories` pattern matches
-    // it) but those `unlisted`; every stories file here writes its title.
-    autoTitleOf: (file) =>
+    // it) but those `unlisted`; every stories file here writes its title, given back as
+    // Storybook titles it (after `titlePrefix`).
+    titleOf: (file, userTitle) =>
       Promise.resolve(
-        isFeatureFile(file) && !unlisted.includes(slash(file))
-          ? "Listed"
-          : undefined,
+        isFeatureFile(file)
+          ? unlisted.includes(slash(file))
+            ? undefined
+            : "Listed"
+          : userTitle && [titlePrefix, userTitle].filter(Boolean).join("/"),
       ),
     indexers: csfIndexers,
     ...(previewTags && { previewTags }),
@@ -139,6 +148,27 @@ test("storybookPlanOf: its stories file's meta's id, as Storybook's preview make
   expect(await idOf(ided)).toBe("my-own");
 });
 
+test("under a `titlePrefix`: the stories file's full title, its meta's id and its entries' titles (the feature file's own pattern's prefix never applies)", async () => {
+  file(
+    "prefixed/Cart.stories.ts",
+    'export default { title: "Shop/My Cart" };\nexport const Default = {};\n',
+  );
+  const id = file("prefixed/Cart.feature", linked("Cart", "./Cart.stories.ts"));
+  const { storybook } = project({ titlePrefix: "App" });
+  const plan = await storybook.storybookIndexPlanOf(id);
+  expect(
+    "error" in plan
+      ? textOf(plan.error)
+      : {
+          id: plan.stories.storiesFileId,
+          titles: plan.indexEntries.map(({ title }) => title),
+        },
+  ).toEqual({
+    id: "app-shop-my-cart",
+    titles: ["App/Shop/My Cart/Feature: Cart/s"],
+  });
+});
+
 test("storybookPlanOf: a feature on its stories file: its plan from the parts as read, until one is read again", async () => {
   const id = file("src/Login.feature", linked("Login", "./Login.stories.ts"));
   const storiesFile = stories("src/Login.stories.ts", ["LogIn"]);
@@ -184,7 +214,7 @@ test("a feature that can't be planned is the plugin's failed plan, for Storybook
   const unparsed = file("broken.feature", "Not Gherkin\n");
   for (const plan of [
     await storybook.storybookPlanOf(unparsed),
-    await storybook.storybookIndexPlanOf(unparsed, () => "T"),
+    await storybook.storybookIndexPlanOf(unparsed),
   ]) {
     expect(plan).toMatchObject({
       error: { message: expect.stringContaining("can't be parsed") as string },
@@ -193,7 +223,7 @@ test("a feature that can't be planned is the plugin's failed plan, for Storybook
   const missing = path.join(root, "missing.feature");
   for (const plan of [
     await storybook.storybookPlanOf(missing),
-    await storybook.storybookIndexPlanOf(missing, () => "T"),
+    await storybook.storybookIndexPlanOf(missing),
   ]) {
     expect(plan).toMatchObject({
       error: { message: expect.stringContaining("ENOENT") as string },
@@ -262,7 +292,7 @@ test("a stories file's event: really changed, or deleted, the features that run 
   expect(storybook.links.features()).toEqual([id]);
 });
 
-test("storybookIndexPlanOf: its Storybook plan and its index entries, with the title Storybook makes; its feature read at each ask", async () => {
+test("storybookIndexPlanOf: its Storybook plan and its index entries, with the titles its module writes; its feature read at each ask", async () => {
   const id = file(
     "index/Login.feature",
     linked(
@@ -273,8 +303,7 @@ test("storybookIndexPlanOf: its Storybook plan and its index entries, with the t
   );
   stories("index/Login.stories.ts", ["LogIn"]);
   const { storybook } = project();
-  const makeTitle = (title?: string) => `Prefix/${title ?? "Auto"}`;
-  const plan = await storybook.storybookIndexPlanOf(id, makeTitle);
+  const plan = await storybook.storybookIndexPlanOf(id);
   const entriesOf = (indexed: typeof plan) =>
     "error" in indexed
       ? textOf(indexed.error)
@@ -283,21 +312,10 @@ test("storybookIndexPlanOf: its Storybook plan and its index entries, with the t
           title,
         }));
   expect(entriesOf(plan)).toEqual([
-    { exportName: "SignIn", title: "Prefix/T/Feature: Login/Sign in" },
+    { exportName: "SignIn", title: "T/Feature: Login/Sign in" },
   ]);
   // The plan its modules are written from is the one it made.
   expect(plan).toMatchObject(await storybook.storybookPlanOf(id));
-  // Another title: its entries'.
-  expect(
-    entriesOf(
-      await storybook.storybookIndexPlanOf(
-        id,
-        (title) => `Other/${title ?? ""}`,
-      ),
-    ),
-  ).toEqual([
-    { exportName: "SignIn", title: "Other/T/Feature: Login/Sign in" },
-  ]);
   // The file changed, its event not there yet (Storybook's own watcher asks first): read now.
   writeFileSync(
     id,
@@ -307,9 +325,9 @@ test("storybookIndexPlanOf: its Storybook plan and its index entries, with the t
       '  Scenario: Sign out\n    Given the "Default" story\n',
     ),
   );
-  const changed = await storybook.storybookIndexPlanOf(id, makeTitle);
+  const changed = await storybook.storybookIndexPlanOf(id);
   expect(entriesOf(changed)).toEqual([
-    { exportName: "SignOut", title: "Prefix/T/Feature: Login/Sign out" },
+    { exportName: "SignOut", title: "T/Feature: Login/Sign out" },
   ]);
   // Its other plans are made from the same reading.
   expect(changed).toMatchObject(await storybook.storybookPlanOf(id));
@@ -681,9 +699,7 @@ test("a feature fixed before the plugin's watcher tells it (Storybook's indexer 
   expect(await storybook.storybookPlanOf(id)).toHaveProperty("error");
   // Fixed, and Storybook's indexer asks before the plugin's watcher tells it.
   file("src/Fixed.feature", linked("Fixed", "./Fixed.stories.ts"));
-  expect(
-    await storybook.storybookIndexPlanOf(id, () => "T"),
-  ).not.toHaveProperty("error");
+  expect(await storybook.storybookIndexPlanOf(id)).not.toHaveProperty("error");
 });
 
 test("the Storybook steps' scan errors: every Storybook feature stopped by them, under its links' error, each at its place", async () => {
@@ -800,7 +816,7 @@ test("Storybook's automatic title failing to be read: the feature's plan fails, 
   const storybook = createStorybookPlans({
     plans,
     root: () => root,
-    autoTitleOf: () => {
+    titleOf: () => {
       asked += 1;
       return asked === 1
         ? Promise.reject(new Error("main.ts's stories failed"))

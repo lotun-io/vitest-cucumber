@@ -1,10 +1,20 @@
 # @lotun/storybook-cucumber
 
+## 1.0.0-beta.17
+
+### Patch Changes
+
+- `storybookExtension` is added with `.extend(storybookExtension)` in `defineSupport()`'s builder.
+  A feature's stories file must be one Storybook lists; its stories go under that file's full title.
+  `<Features>` takes a function as its children.
+- Updated dependencies
+  - @lotun/vitest-cucumber@1.0.0-beta.17
+
 ## 1.0.0-beta.16
 
 ### Patch Changes
 
-- The Storybook steps' placeholders are defined by `defineSupport().extend(storybookExtension)`, each a `string`: Storybook's hosts no longer define them.
+- The Storybook steps' placeholders are `storybookExtension`'s, each a `string`: Storybook's hosts no longer define them.
 - Updated dependencies [a66523e]
 - Updated dependencies [488a796]
 - Updated dependencies [a66523e]

@@ -7,7 +7,7 @@ import type {
   Scenario,
   Step,
   TableRow,
-} from "@cucumber/messages";
+} from "@lotun/vitest-cucumber/@cucumber/messages";
 import type { Position } from "@lotun/vitest-cucumber/internal/core";
 import type { Place } from "../utils/errors.ts";
 

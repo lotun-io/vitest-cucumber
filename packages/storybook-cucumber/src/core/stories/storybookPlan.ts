@@ -14,7 +14,7 @@ import type { FailedPlan, FeaturePlan } from "./featurePlan.ts";
 import { featureStoriesOf } from "./featureStories.ts";
 import { linkedFeatureOf, type SameLabel } from "./linkedFeature.ts";
 import type { StoriesOf } from "./storiesFile.ts";
-import type { AutoTitleOf } from "./storiesTitle.ts";
+import type { TitleOf } from "./storiesTitle.ts";
 import type { StorybookPlan } from "./storybookPlans.ts";
 import { testTagsOf } from "./storybookTags.ts";
 import { sameIdErrorsOf } from "./storyIds.ts";
@@ -35,7 +35,7 @@ const withTestTags = (
 /**
  * Feature file `feature` (its `plan`; its links `linked`, with the Storybook steps' own
  * errors `stepErrors`) for the project at `root`: its links checked against its stories file's
- * stories (`storiesOf`), its title its stories file's (Storybook's automatic one: `autoTitleOf`),
+ * stories (`storiesOf`), its title its stories file's (as Storybook titles it: `titleOf`),
  * its stories module written. One that can't be linked (`./linkedFeature.ts`: no stories file,
  * its `label`'s id another feature's on it, `sameLabel`, …) is stopped by its links' errors; one
  * whose stories have one id between two of them (`./storyIds.ts`), by those. Its tests' tags are
@@ -50,7 +50,7 @@ export const storybookPlanFrom = async ({
   stepErrors,
   root,
   storiesOf,
-  autoTitleOf,
+  titleOf,
   previewTags = [],
 }: {
   feature: string;
@@ -65,7 +65,7 @@ export const storybookPlanFrom = async ({
   /** A stories file's stories, as Storybook reads them (kept: `./storybookPlans.ts`). */
   storiesOf: (file: string) => Promise<StoriesOf>;
   /** Storybook's automatic title of a stories file (`./storiesTitle.ts`). */
-  autoTitleOf: AutoTitleOf;
+  titleOf: TitleOf;
   /** The tags the project's preview gives every story (`./previewTags.ts`): none where unknown. */
   previewTags?: readonly string[];
 }): Promise<StorybookPlan | FailedPlan> => {
@@ -80,7 +80,7 @@ export const storybookPlanFrom = async ({
     label,
     sameLabel,
     storiesOf,
-    autoTitleOf,
+    titleOf,
   });
   if ("errors" in linked) {
     // Each error once (a Background's step reaches every scenario: its error would be each

@@ -2,9 +2,10 @@
 // module: its generated stories module (`./featureStories.ts`) parsed by Storybook's parser
 // (`loadCsf(code, { makeTitle, fileName }).parse().indexInputs`, `storybook/internal/csf-tools`:
 // each scenario's name, its tags, `play-fn`, the meta's `id` as `metaId`). Each entry's title is
-// its story's own (its place in Vitest's tree: `titles`), given to `makeTitle`, Storybook's, as
-// any written title is (it adds the `titlePrefix` of the feature file's `stories` pattern); their
-// ids the meta's `id`'s, whatever their titles (the module writes one). Also Storybook's indexers
+// its story's own (its place in Vitest's tree: `titles`), as written: already Storybook's, the
+// stories file's (`./storiesTitle.ts`), never given to Storybook's `makeTitle` (it would add the
+// `titlePrefix` of the feature file's own `stories` pattern); their ids the meta's `id`'s,
+// whatever their titles (the module writes one). Also Storybook's indexers
 // and their entries as the addon has them: our own (`../preset/indexer.ts`), the project's that
 // read a stories file (`./storiesFile.ts`).
 import { loadCsf } from "../storybook.ts";
@@ -45,17 +46,16 @@ export interface Indexer {
 export const indexEntriesOf = async ({
   fileName,
   stories: { code, title, titles },
-  makeTitle,
 }: {
   fileName: string;
   stories: { code: string; title: string; titles: Record<string, string> };
-  makeTitle: MakeTitle;
 }): Promise<IndexInput[]> => {
-  return loadCsf(code, { makeTitle, fileName })
+  // The title the module writes, as it is.
+  return loadCsf(code, { makeTitle: (written) => written ?? title, fileName })
     .parse()
     .indexInputs.map((input) => ({
       ...input,
       // Every export is a scenario's story, with its title (the module's: only for the type).
-      title: makeTitle(titles[input.exportName] ?? title),
+      title: titles[input.exportName] ?? title,
     }));
 };

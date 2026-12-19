@@ -15,22 +15,21 @@ import { indexingError } from "./indexingError.ts";
 /**
  * Our indexer for feature files (`.feature`, `.feature.md`, listed in Storybook's `stories`): a
  * feature file's stories module (`../stories/featureStories.ts`) indexed as Storybook's CSF indexer
- * does (`../stories/indexEntries.ts`), its title the one its module writes (the stories file's,
- * then the feature's label). A broken feature file (it doesn't parse, or its links can't be made)
- * stops Storybook (dev or build) as a broken stories file does: the indexer throws, Storybook lists
- * the error (`MultipleIndexingError`), a list as text (`indexingError`: Storybook shows a message). In the Vitest addon's runs (`VITEST` set), where a thrown
- * error would stop every project of the run, a broken feature has its own story's entry alone
- * instead, hidden (`brokenFeatureStories`): only its story tests fail, with the error (its module's
- * suite throws it), as a broken feature file's tests do in node and browser mode.
+ * does (`../stories/indexEntries.ts`), its title the one its module writes, as written (the stories
+ * file's full title, then the feature's label: Storybook's `makeTitle`, with the feature file's own
+ * pattern's `titlePrefix`, never applies). A broken feature file (it doesn't parse, or its links
+ * can't be made) stops Storybook (dev or build) as a broken stories file does: the indexer throws,
+ * Storybook lists the error (`MultipleIndexingError`), a list as text (`indexingError`: Storybook
+ * shows a message). In the Vitest addon's runs (`VITEST` set), where a thrown error would stop
+ * every project of the run, a broken feature has its own story's entry alone instead, hidden
+ * (`brokenFeatureStories`): only its story tests fail, with the error (its module's suite throws
+ * it), as a broken feature file's tests do in node and browser mode.
  */
 export const featureIndexer = (options: PresetOptions): Indexer => ({
   test: featureFilePattern,
   createIndex: async (fileName, { makeTitle }) => {
     const project = projectOf(options);
-    const plan = await project.storybookPlans.storybookIndexPlanOf(
-      fileName,
-      makeTitle,
-    );
+    const plan = await project.storybookPlans.storybookIndexPlanOf(fileName);
     project.madeStories.indexed(
       fileName,
       "error" in plan ? undefined : plan.stories,
@@ -39,6 +38,7 @@ export const featureIndexer = (options: PresetOptions): Indexer => ({
       if (!process.env.VITEST) {
         throw indexingError(plan.error, project.root);
       }
+      // No stories file: Storybook's own title, by its `makeTitle`.
       return loadCsf(brokenFeatureStories, {
         makeTitle,
         fileName,

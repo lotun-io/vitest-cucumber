@@ -56,13 +56,14 @@ const linkOf = (linked: Awaited<ReturnType<typeof linkedOf>>) => {
 
 /**
  * Feature file `uri` (its content written), linked; `autoTitle`, Storybook's automatic title of
- * its stories file (none: no `stories` pattern matches it); `sameLabel`, the other features on
- * its stories file whose labels give its label's id (here "Its label").
+ * its stories file (`false`: no `stories` pattern matches it, no title, written or not);
+ * `sameLabel`, the other features on its stories file whose labels give its label's id (here
+ * "Its label").
  */
 const linkedOf = async (
   uri: string,
   lines: string[],
-  autoTitle?: string,
+  autoTitle: string | false = "Auto",
   sameLabel: Omit<SameLabel, "column">[] = [],
 ) => {
   write({ [uri]: lines.join("\n") });
@@ -87,7 +88,11 @@ const linkedOf = async (
     stepErrors: steps.errors,
     label: "Its label",
     sameLabel: sameLabel.map((other) => ({ ...other, column: 1 })),
-    autoTitleOf: () => Promise.resolve(autoTitle),
+    // A written title as written (no `titlePrefix` here), else `autoTitle`; unlisted: none.
+    titleOf: (_, userTitle) =>
+      Promise.resolve(
+        autoTitle === false ? undefined : (userTitle ?? autoTitle),
+      ),
     storiesOf: async (file) =>
       (await readStoriesFile(file, csfIndexers)).stories,
   });
@@ -126,7 +131,7 @@ describe("a feature file, linked to its stories file", () => {
     ]);
   });
 
-  test("a stories file that writes no title: Storybook's automatic one; none either (no `stories` pattern matches it): the feature's error, at its stories file step", async () => {
+  test("a stories file that writes no title: Storybook's automatic one; one no `stories` pattern matches (a title written or not): the feature's error, at its stories file step", async () => {
     write({
       "steps/stories.ts": stepsFile,
       "src/Card.stories.ts": "export default {};\nexport const Plain = {};\n",
@@ -140,27 +145,34 @@ describe("a feature file, linked to its stories file", () => {
     ];
     const listed = await linkedOf("src/Card.feature", card, "parts/Card");
     expect(linkOf(listed).title).toBe("parts/Card");
-    const unlisted = await linkedOf("src/Card.feature", card);
-    expect(errorsOf(unlisted)).toEqual([
-      {
-        message:
-          'src/Card.stories.ts has no title, give its meta a "title" or match the file with a pattern in Storybook\'s "stories"',
-        at: ["src/Card.feature:3"],
-      },
+    const unlisted = await linkedOf("src/Card.feature", card, false);
+    const notListed = {
+      message:
+        "src/Card.stories.ts isn't one of Storybook's stories, match it with a pattern in Storybook's \"stories\"",
+      at: ["src/Card.feature:3"],
+    };
+    expect(errorsOf(unlisted)).toEqual([notListed]);
+    // A title of its own changes nothing.
+    write({
+      "src/Card.stories.ts":
+        'export default { title: "Card" };\nexport const Plain = {};\n',
+    });
+    expect(errorsOf(await linkedOf("src/Card.feature", card, false))).toEqual([
+      notListed,
     ]);
-    const named = await linkedOf("features/card.feature", [
-      "Feature: Card",
-      "  Scenario: A",
-      '    Given the stories of "src/Card.stories.ts"',
-      '    Given the "Plan" story',
-    ]);
+    const named = await linkedOf(
+      "features/card.feature",
+      [
+        "Feature: Card",
+        "  Scenario: A",
+        '    Given the stories of "src/Card.stories.ts"',
+        '    Given the "Plan" story',
+      ],
+      false,
+    );
     // Every error of its links, the title's among them.
     expect(errorsOf(named)).toEqual([
-      {
-        message:
-          'src/Card.stories.ts has no title, give its meta a "title" or match the file with a pattern in Storybook\'s "stories"',
-        at: ["features/card.feature:3"],
-      },
+      { ...notListed, at: ["features/card.feature:3"] },
       {
         message: 'src/Card.stories.ts has no story "Plan" (it has Plain)',
         at: ["features/card.feature:4"],

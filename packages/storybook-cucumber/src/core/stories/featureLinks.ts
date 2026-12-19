@@ -9,7 +9,10 @@
 // no Background steps, so it names neither: an error.
 // What can be checked from the feature file and the file system is checked here (the export, against
 // the stories file's stories: `./linkedFeature.ts`).
-import type { GherkinDocument, Pickle } from "@cucumber/messages";
+import type {
+  GherkinDocument,
+  Pickle,
+} from "@lotun/vitest-cucumber/@cucumber/messages";
 import { readTagsOf } from "@lotun/vitest-cucumber/internal/core";
 import { existsSync } from "node:fs";
 import path from "node:path";

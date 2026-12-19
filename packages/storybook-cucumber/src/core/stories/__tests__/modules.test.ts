@@ -108,3 +108,14 @@ test("a stories module in Storybook's preview: its import of the feature replace
     ].join("\n"),
   );
 });
+
+test("the feature's text as it is in its module: `$` patterns are text (`$$`, `$&`, `` $` ``, `$'`)", () => {
+  const code = [
+    `import __cucumberFeature from "${featureImport}";`,
+    "export const LogIn = {};",
+  ].join("\n");
+  const feature = { step: "I pay $$10 for $& and $` and $'" };
+  expect(inPreview(code, feature)).toContain(
+    `const __cucumberFeature = __cucumberPreviewFeature(${JSON.stringify(feature)});\nexport const LogIn = {};`,
+  );
+});

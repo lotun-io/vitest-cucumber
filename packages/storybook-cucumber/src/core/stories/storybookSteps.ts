@@ -1,7 +1,7 @@
 // Storybook: the steps that link a scenario to a story, found in the support code without running
 // it. A user words them in their own step definitions, with the plugin's placeholders
 // (`../../utils/storybookPlaceholders.ts`: `{string}` under other names, the support code's by
-// `defineSupport().extend(storybookExtension)`):
+// `.extend(storybookExtension)`):
 //
 //   Given("the {storybook:story} story", (_world, story) => {});
 //   Given("the unmounted {storybook:storyUnmounted} story", (_world, story) => {});
@@ -16,9 +16,9 @@
 //   comment is no code, an old copy commented out no step cucumber defines; a file it can't parse
 //   is the features' error), its value the literal's;
 // - how it matches: compiled as written with the types the support code has in Storybook
-//   (cucumber's built-in ones, the placeholders `storybookExtension`'s, aliases of `{string}` here), matching a step's text exactly as
-//   cucumber will, and refused as cucumber refuses it there (its error quoting the expression as
-//   written).
+//   (cucumber's built-in ones, the placeholders `storybookExtension`'s, aliases of `{string}`
+//   here), matching a step's text exactly as cucumber will, and refused as cucumber refuses it
+//   there (its error quoting the expression as written).
 // A Storybook step has one of the plugin's placeholders, once; another parameter type in it (the
 // user's own) is an error: main doesn't know its pattern.
 import { CucumberExpression } from "@cucumber/cucumber-expressions";

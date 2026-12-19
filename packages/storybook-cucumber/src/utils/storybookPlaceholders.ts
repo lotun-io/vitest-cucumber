@@ -2,9 +2,9 @@
 // definition whose cucumber expression has one links its scenario to a story, or its feature to a
 // stories file. The user words the steps; a placeholder is cucumber's `{string}` under another name
 // (the feature writes the value in quotes, `Given the "Primary" story`, the step gets it without
-// them): the support code defines them by `defineSupport().extend(storybookExtension)`, the
-// addon's export (each one `{string}`'s patterns and transform, the World first, not in snippets),
-// which types them `string`; no host defines them, so a project without it has cucumber's
+// them): the support code defines them by `.extend(storybookExtension)`, the addon's export (an
+// extension, `createExtension`'s: each one `{string}`'s patterns and transform, the World first,
+// not in snippets), which types them `string`; no host defines them, so a project without it has cucumber's
 // undefined parameter types, as any. Main's scan defines them itself (`storybookParameterTypes`,
 // the runtime's built-in types of a host: `{string}`'s options, `builtInParameterType`, renamed),
 // by the runtime's own registry (`../core/stories/storybookSteps.ts`): it reads the support files
@@ -15,9 +15,13 @@
 // user can make a type of that pattern preferential). The names are namespaced (`storybook:`): no
 // app's own parameter type has such a name. Everywhere.
 
-import type { ParameterTypes } from "@lotun/vitest-cucumber";
+import type {
+  Extension,
+  ParameterTypeDefinition,
+} from "@lotun/vitest-cucumber";
 import {
   builtInParameterType,
+  createExtension,
   type HostParameterType,
 } from "@lotun/vitest-cucumber/internal/platform";
 
@@ -53,27 +57,33 @@ const stringType = builtInParameterType("string");
 
 /**
  * A placeholder as the support code defines it: `{string}`'s patterns, its transform (the World
- * first, as `defineSupport().extend` calls a transformer), never in a snippet (every quoted text's
- * snippet would have them, before `{string}`: cucumber sorts types of one match by name).
+ * first, as the plugin calls a transformer), never in a snippet (every quoted text's snippet would
+ * have them, before `{string}`: cucumber sorts types of one match by name).
  */
 const placeholderType = {
   regexp: stringType.regexp,
   transformer: (_world, ...groups) =>
     String(stringType.transformer?.call(undefined, ...groups)),
   useForSnippets: false,
-} satisfies ParameterTypes[string];
+} satisfies ParameterTypeDefinition<unknown, string>;
+
+/** The placeholders' types: each one a step's `string`. */
+type PlaceholderTypes = Record<
+  (typeof storybookPlaceholders)[keyof typeof storybookPlaceholders],
+  string
+>;
 
 /**
- * The Storybook steps' placeholders, for `defineSupport().extend(storybookExtension)`: each one
- * cucumber's `{string}` under another name, a step's argument a `string`.
+ * The Storybook steps' placeholders, for `.extend(storybookExtension)`: each one cucumber's
+ * `{string}` under another name, a step's argument a `string`; any World.
  */
-export const storybookExtension = {
-  parameterTypes: {
-    [storybookPlaceholders.story]: placeholderType,
-    [storybookPlaceholders.storyUnmounted]: placeholderType,
-    [storybookPlaceholders.storiesFile]: placeholderType,
-  } satisfies ParameterTypes,
-};
+export const storybookExtension: Extension<unknown, PlaceholderTypes> =
+  createExtension((eb) =>
+    eb
+      .parameterType(storybookPlaceholders.story, placeholderType)
+      .parameterType(storybookPlaceholders.storyUnmounted, placeholderType)
+      .parameterType(storybookPlaceholders.storiesFile, placeholderType),
+  );
 
 /**
  * The placeholders as main's scan defines them (a host's own types, `{string}`'s options renamed),

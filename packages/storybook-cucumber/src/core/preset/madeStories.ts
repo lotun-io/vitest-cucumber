@@ -1,9 +1,9 @@
 // `storybook dev`: what each feature's stories module was last made of, where it's used: the text
 // the preview's transform served the page (`./previewPlugin.ts`) and what Storybook's index was
-// made from (`./indexer.ts`: the module's code and titles, `../stories/indexEntries.ts`' inputs
-// but Storybook's own `makeTitle`, the same for a server). A feature out of date (`./devWatch.ts`:
-// its stories file, the Storybook steps or another's label saved) is made again and compared with
-// each, and only what's another is made again there: its module reloaded, Storybook's index told.
+// made from (`./indexer.ts`: the module's code and titles, `../stories/indexEntries.ts`' inputs).
+// A feature out of date (`./devWatch.ts`: its stories file, the Storybook steps or another's label
+// saved) is made again and compared with each, and only what's another is made again there: its
+// module reloaded, Storybook's index told.
 // Each of those renders an open story again, and the two together can meet Storybook's race
 // (`notes/issues.md` 47): a change that leaves the module as it was touches no page. The two are
 // recorded apart, each as it's made: a page may load the module, or the index read the feature,

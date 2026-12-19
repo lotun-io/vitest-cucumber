@@ -17,17 +17,20 @@
 // The stories file is never transformed: its stories are ordinary stories, listed and tested
 // there.
 //
-// Titles: the module's is the stories file's (`./linkedFeature.ts`: the one written there, else
-// Storybook's automatic one), then `<Feature keyword>: <name>`: a group per feature under its
-// component. Each story's own title is its test's place in Vitest's tree (`./placesOf.ts`): its
-// rule's name, then its outline's (an example: a story of the outline's component) or its own (a
-// scenario: a component of one story of the same name, which Storybook's sidebar shows as the
+// Titles: the module's is the stories file's as Storybook titles it (`./linkedFeature.ts`: its
+// pattern's `titlePrefix` included), then `<Feature keyword>: <name>`: a group per feature under
+// its component. Each story's own title is its test's place in Vitest's tree (`./placesOf.ts`):
+// its rule's name, then its outline's (an example: a story of the outline's component) or its own
+// (a scenario: a component of one story of the same name, which Storybook's sidebar shows as the
 // story alone); its name its test's.
 //
 // Ids: the module writes one title, so its meta writes an `id` (the feature's): Storybook's index
 // (each entry its own title: `./indexEntries.ts`), its preview (the entry's title) and the addon's
 // story tests (the module's title) make the same ids from it.
-import type { GherkinDocument, Pickle } from "@cucumber/messages";
+import type {
+  GherkinDocument,
+  Pickle,
+} from "@lotun/vitest-cucumber/@cucumber/messages";
 import type { FeatureSuite } from "@lotun/vitest-cucumber/internal/core";
 import {
   featureFilePattern,

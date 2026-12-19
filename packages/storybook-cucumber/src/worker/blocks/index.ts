@@ -3,4 +3,9 @@
 // features. Only this entry imports React (the addon's dependency, in addon-docs' range: one copy
 // with the React addon-docs renders a docs page in) and `@storybook/addon-docs` (an optional
 // peer). Storybook's preview only (dev and static builds).
-export { Features, type FeaturesProps } from "./features.tsx";
+export {
+  Features,
+  type DocsFeature,
+  type FeatureRender,
+  type FeaturesProps,
+} from "./features.tsx";
