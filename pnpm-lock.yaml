@@ -194,7 +194,7 @@ catalogs:
       version: 20.2.0
     '@cucumber/gherkin':
       specifier: ^43.1.1
-      version: 43.1.1
+      version: 43.1.2
     '@cucumber/messages':
       specifier: ^35.0.0
       version: 35.0.0
@@ -275,7 +275,7 @@ importers:
         version: 20.2.0
       '@cucumber/gherkin':
         specifier: 'catalog:'
-        version: 43.1.1
+        version: 43.1.2
       '@cucumber/messages':
         specifier: 'catalog:'
         version: 35.0.0
@@ -449,7 +449,7 @@ importers:
         version: 13.3.0
       '@cucumber/gherkin':
         specifier: 'catalog:'
-        version: 43.1.1
+        version: 43.1.2
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -740,8 +740,8 @@ packages:
   '@cucumber/gherkin@42.0.1':
     resolution: {integrity: sha512-Kqg0ULhWqbXp/a1c04ND4sS4KTlIL831tQ0NhZLXWdEhT6LiNsZ5LFRzy/lBy7QQpcKhroKp/i3C2WdEnRBKNg==}
 
-  '@cucumber/gherkin@43.1.1':
-    resolution: {integrity: sha512-kGVUDx9jAkp7f2kCJ24+tRdudTn/OVbfsRX5ejQdRfU2dkfzyZ109ZkQgU/KDTswmtJ58dEKWal/Jjbi2Y9cIA==}
+  '@cucumber/gherkin@43.1.2':
+    resolution: {integrity: sha512-f7sx8NUuRZJDwvTEbwyDp8DWpZxFl1STiA/skPIrf3SfkFRhNUDat5CjtiUoyzFaFsfywZxJE2N94mG5g7LmZQ==}
 
   '@cucumber/html-formatter@24.2.0':
     resolution: {integrity: sha512-6Y5ijKyFeNiaMdcYna/fo1Bluzebm8L+vSAyuymIt7Dxu5Fq1sDYMGqR1rYeuNdJmXyu/YRtGLOsrZdCJCQGIg==}
@@ -5162,7 +5162,7 @@ snapshots:
 
   '@cucumber/gherkin-utils@13.0.0':
     dependencies:
-      '@cucumber/gherkin': 43.1.1
+      '@cucumber/gherkin': 43.1.2
       '@cucumber/messages': 35.0.0
       '@teppeis/multimaps': 3.0.0
       commander: 15.1.0
@@ -5172,7 +5172,7 @@ snapshots:
     dependencies:
       '@cucumber/messages': 34.2.1
 
-  '@cucumber/gherkin@43.1.1':
+  '@cucumber/gherkin@43.1.2':
     dependencies:
       '@cucumber/messages': 35.0.0
 
