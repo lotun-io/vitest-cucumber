@@ -1,9 +1,9 @@
 // `@lotun/vitest-cucumber`: the support code API. The steps and hooks (typed by what the project
-// registers, `Register`), `defineSupport()` once per project (its builder: the run's context and
-// the World, parameter types, extensions), `createExtension()` (a step package's, a project's
-// group of steps: its builder's World, parameter types, extensions, steps and hooks). The types the
-// builders and the functions are inferred as are exported too, never written by hand: a project
-// that emits declarations names them there (TS2883 without them).
+// registers, `Register`), `defineSupport()` once per project and `createExtension()` (a step
+// package's, a project's group of steps), one builder in stages: what it extends, its context and
+// World, parameter types, steps and hooks. The types the builder and the functions are inferred as
+// are exported too, never written by hand: a project that emits declarations names them there
+// (TS2883 without them).
 // Cucumber's message types the same way, by `./types/@cucumber/messages.ts`'s entry (the types
 // import them from it, so it's in every program that imports this one).
 
@@ -34,23 +34,48 @@ export { TestStepResultStatus as Status } from "@cucumber/messages";
 export type {
   AfterParameter,
   AfterStepParameter,
+  AnyExtension,
   BeforeParameter,
   BeforeStepParameter,
+  Builder,
+  ContextMaker,
   ContextOptions,
+  ContextStage,
   CreateExtension,
+  DefaultTimeouts,
   DefineHook,
   DefineRunHook,
+  DefineStage,
   DefineStep,
   DefineSupport,
+  ExtendStage,
   Extension,
-  ExtensionBuilder,
-  ExtensionStage,
+  ExtensionContexts,
+  ExtensionWorlds,
+  HookCode,
+  HookOptions,
+  HookParameter,
+  MakersStage,
+  NoExtensions,
+  NoParameterTypes,
   Outcome,
-  ParameterTypeDefinition,
+  ParameterTypeOptions,
   Register,
+  RunHookCode,
+  RunHookParameter,
+  Signaled,
+  Staged,
+  StepCode,
   StepData,
+  StepOptions,
+  StepParameter,
   Support,
   SupportBuilder,
-  SupportMakers,
   SupportStage,
+  Timed,
+  TransformerCode,
+  TransformerParameter,
+  TypesStage,
+  WorldMaker,
+  WorldOptions,
 } from "./types/api.ts";

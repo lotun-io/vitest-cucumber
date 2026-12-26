@@ -12,7 +12,7 @@ Run [Cucumber](https://cucumber.io/) feature files as [Vitest](https://vitest.de
 npm install -D @lotun/vitest-cucumber@beta vitest
 ```
 
-> Requires Node.js 24, or 26 and later, and Vitest 5.1.2 or later.
+> Requires Node.js 24, or 26 and later, and Vitest 5.
 
 ## Modes
 
@@ -22,7 +22,7 @@ npm install -D @lotun/vitest-cucumber@beta vitest
 
 ## Features
 
-- [Typed support code](https://lotun-io.github.io/vitest-cucumber/#support-code): `Given`, `When`, `Then`, hooks and `defineSupport` from `@lotun/vitest-cucumber`, the World every step's and hook's first argument, typed from what your project registers (`When("I remove {string}", (world, product) => …)`)
+- [Typed support code](https://lotun-io.github.io/vitest-cucumber/#support-code): steps, hooks and their World together in an extension (`createExtension`), which `defineSupport` adds; the World in every step's and hook's first object, everything typed by itself (`When("I remove {string}", ({ world }, product) => …)`)
 - [Code written for `@cucumber/cucumber` runs too](https://lotun-io.github.io/vitest-cucumber/guides/support-code/cucumber-compatibility), in node mode, with `cucumberCompatibility("@cucumber/cucumber")`
 - [Plain tag names](https://lotun-io.github.io/vitest-cucumber/guides/feature-files#plain-tag-names): `@tag(slow)` is Vitest's and Storybook's tag `slow`, and in Storybook `@tag(!dev)` keeps a scenario out of the sidebar
 - [Every scenario, and every row of a Scenario Outline, is a Vitest test](https://lotun-io.github.io/vitest-cucumber/guides/feature-files#how-scenarios-become-tests)
@@ -43,7 +43,7 @@ export default defineConfig({
   plugins: [
     cucumber({
       // Your step definitions, hooks and World
-      import: ["features/**/*.ts"],
+      import: ["features/support/**/*.ts"],
     }),
   ],
   test: {
@@ -70,47 +70,41 @@ Feature: Cart
 ```
 
 ```ts
-// features/support/world.ts
-import { defineSupport } from "@lotun/vitest-cucumber";
+// features/support/extensions/cart.ts
+import { createExtension } from "@lotun/vitest-cucumber";
+import { expect } from "vitest";
 
 /** Each scenario's World: its cart's lines. */
 interface World {
   lines: { product: string; price: number; quantity: number }[];
 }
 
-export const support = defineSupport((sb) =>
-  sb({
-    world: (): World => ({
-      lines: [],
-    }),
-  }),
-);
+export const cart = createExtension((eb) =>
+  eb
+    .world((): World => ({ lines: [] }))
+    .define(({ Given, When, Then }) => {
+      Given("a cart with:", ({ world, docString }) => {
+        world.lines = JSON.parse(docString?.content ?? "[]");
+      });
 
-// The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
-declare module "@lotun/vitest-cucumber" {
-  interface Register {
-    support: typeof support;
-  }
-}
+      When("I remove {string}", ({ world }, product) => {
+        world.lines = world.lines.filter((line) => line.product !== product);
+      });
+
+      Then("the cart has {int} item(s)", ({ world }, count) => {
+        const items = world.lines.reduce((sum, line) => sum + line.quantity, 0);
+        expect(items).toBe(count);
+      });
+    }),
+);
 ```
 
 ```ts
-// features/support/steps/cart.ts
-import { Given, Then, When } from "@lotun/vitest-cucumber";
-import { expect } from "vitest";
+// features/support/support.ts
+import { defineSupport } from "@lotun/vitest-cucumber";
+import { cart } from "./extensions/cart.ts";
 
-Given("a cart with:", (world, { docString }) => {
-  world.lines = JSON.parse(docString?.content ?? "[]");
-});
-
-When("I remove {string}", (world, product) => {
-  world.lines = world.lines.filter((line) => line.product !== product);
-});
-
-Then("the cart has {int} item(s)", (world, count) => {
-  const items = world.lines.reduce((sum, line) => sum + line.quantity, 0);
-  expect(items).toBe(count);
-});
+defineSupport((sb) => sb.extend({ cart }));
 ```
 
 ```bash

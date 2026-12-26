@@ -6,7 +6,7 @@ export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
 export interface CucumberOptions {
-  /** The support code: globs of files or folders, from the project's root, in order. */
+  /** The support code: globs of files or folders, from the project's root, in order; `!` leaves files out. */
   import: string[];
   /** Matches the steps without running them (cucumber's `dryRun`). Default: `false`. */
   dryRun?: boolean;

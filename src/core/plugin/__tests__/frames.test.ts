@@ -16,8 +16,12 @@ const expressionsRoot = runtimePackageRoot("@cucumber/cucumber-expressions");
 
 describe("isPluginFile", () => {
   test("the runtime's and the cucumber packages it runs on", () => {
-    expect(isPluginFile(`${runtimeRoot}/src/runner/userCode.ts`)).toBe(true);
-    expect(isPluginFile(`${runtimeRoot}/dist/runner/userCode.mjs`)).toBe(true);
+    expect(isPluginFile(`${runtimeRoot}/src/runner/code/userCode.ts`)).toBe(
+      true,
+    );
+    expect(isPluginFile(`${runtimeRoot}/dist/runner/code/userCode.mjs`)).toBe(
+      true,
+    );
     expect(isPluginFile(`${coreRoot}/dist/index.js`)).toBe(true);
     expect(isPluginFile(`${expressionsRoot}/src/ParameterType.ts`)).toBe(true);
   });

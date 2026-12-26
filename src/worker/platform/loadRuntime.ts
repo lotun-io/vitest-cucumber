@@ -4,8 +4,10 @@
 // feature runner (`./featureRunner.ts`: Vitest's worker fixture, Storybook's preview). Vitest-free
 // (ESLint's rule for `platform/`).
 import { createRuntime, type Runtime } from "@lotun/cucumber-runtime";
+import type { DefaultTimeouts } from "../../types/api.ts";
 import { pluginMessage } from "../../utils/errors.ts";
 import { shownError } from "../errors/shownError.ts";
+import type { DefinitionPlaces } from "../scenario/frames.ts";
 import {
   type Recorded,
   startRecording,
@@ -16,20 +18,23 @@ import type { FeatureRun, Host } from "./host.ts";
 import { callFramesOf, locateCalls } from "./locate.ts";
 import { withoutCucumberDuplicates } from "./parameterTypes.ts";
 
+/** Imports the support files, in order, telling `loading` each one (its path) as it starts. */
+export type ImportSupport = (loading?: (file: string) => void) => Promise<void>;
+
 /**
  * What a feature module gives its host's runtime: its feature (its root and options: `FeatureRun`),
  * and how to import the support files; and its host.
  */
 export interface RuntimeSource {
   feature: FeatureRun;
-  importSupport: () => Promise<void>;
+  importSupport: ImportSupport;
   host: Host;
 }
 
-/** A feature's runtime, and each call's recorded frame by its place (a hook's error's). */
-export interface LoadedRuntime {
+/** A feature's runtime, where its definitions are, the project's default timeouts. */
+export interface LoadedRuntime extends DefinitionPlaces {
   runtime: Runtime;
-  callFrames: ReadonlyMap<string, string>;
+  timeouts: DefaultTimeouts;
 }
 
 /** The host's warning, the plugin's message, each message once (a runtime's: once per worker). */
@@ -49,18 +54,18 @@ const warnOnce = (host: Host) => {
  * the host's settings, the plugin's conventions and settings (cucumber's settings calls the plugin
  * doesn't take ignored, warned: `./conventions.ts`; the host's own change of them; cucumber's
  * parameter types a builder's `.parameterType()` defines too dropped, warned:
- * `./parameterTypes.ts`); each call's recorded frame by its place.
+ * `./parameterTypes.ts`); each call's recorded frame by its place. `loading` told each support
+ * file as its import starts.
  */
-export const loadRuntime = async ({
-  feature,
-  importSupport,
-  host,
-}: RuntimeSource): Promise<LoadedRuntime> => {
+export const loadRuntime = async (
+  { feature, importSupport, host }: RuntimeSource,
+  loading?: (file: string) => void,
+): Promise<LoadedRuntime> => {
   const { cwd, options } = feature;
   startRecording();
   let recorded: Recorded;
   try {
-    await importSupport();
+    await importSupport(loading);
   } finally {
     recorded = stopRecording();
   }
@@ -76,7 +81,12 @@ export const loadRuntime = async ({
       environment: host.environment,
       ...pluginRuntimeOptions(warn, host.conventions),
     });
-    return { runtime, callFrames: callFramesOf(calls) };
+    return {
+      runtime,
+      root: cwd.replace(/\/$/, ""),
+      callFrames: callFramesOf(calls),
+      timeouts: recorded.timeouts,
+    };
   } catch (error) {
     // `defineSupport` called twice, a call the runtime refuses: its error, made the plugin's.
     throw shownError(error);

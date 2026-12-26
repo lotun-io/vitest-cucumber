@@ -10,6 +10,5 @@ export default ({ provide }: TestProject) => {
     isolate: true,
     colors: false,
     maxWorkers: 1,
-    hookTimeout: 10_000,
   });
 };

@@ -37,7 +37,7 @@ test("nothing to summarize: a scenario that passed, one whose only trouble is a 
   ).toBeUndefined();
 });
 
-test("an undefined step: under its heading, then its snippet, an arrow function taking the World", async () => {
+test("an undefined step: under its heading, then its snippet, an arrow function taking `{ world }`", async () => {
   expect(await summary(feature, [call("Given", 1, "a cart", passes)])).toBe(
     [
       "Undefined steps:",
@@ -45,7 +45,7 @@ test("an undefined step: under its heading, then its snippet, an arrow function 
       "",
       "You can implement missing steps with the snippets below:",
       "",
-      'Given("a card", (world) => {',
+      'Given("a card", ({ world }) => {',
       "  // Write code here that turns the phrase above into concrete actions",
       '  return "pending";',
       "});",
@@ -113,12 +113,12 @@ test("each status under its heading: pending, ambiguous, then undefined with its
       "",
       "You can implement missing steps with the snippets below:",
       "",
-      'Given("two apples", (world, { dataTable }) => {',
+      'Given("two apples", ({ world, dataTable }) => {',
       "  // Write code here that turns the phrase above into concrete actions",
       '  return "pending";',
       "});",
       "",
-      'Given("the note", (world, { docString }) => {',
+      'Given("the note", ({ world, docString }) => {',
       "  // Write code here that turns the phrase above into concrete actions",
       '  return "pending";',
       "});",

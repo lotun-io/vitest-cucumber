@@ -1,9 +1,20 @@
-// The types of `@lotun/vitest-cucumber`'s support code API: `defineSupport()`'s builder and
-// `createExtension()`'s. Strongly typed: a step's arguments from its cucumber expression, the run's
-// context from its maker's result, the World from its maker's (each `undefined` without it), an
-// extension's World as it names it (`eb<World>()`), each parameter type's argument from its
-// transformer; an extension's types under a key the editor doesn't offer, read back by `typeof`;
-// whatever can't be known is `unknown`. Anywhere.
+// The types of `@lotun/vitest-cucumber`'s support code API: one builder for `defineSupport()` and
+// `createExtension()`, in stages, each call taking away what may not follow it (`.extend()`s, then
+// `defineSupport`'s own `.timeouts()`, then
+// `.context()`, then `.world()`, then `.parameterType()`s, then `.define()`s: each stage the next
+// one's methods and its own). `.extend({ name:
+// extension, … })` names what a builder extends, for its makers alone: `.context()`'s
+// `extensions.<name>` that extension's context, `.world()`'s its World. Each builder's code gets
+// its own objects alone (`world`, a run hook's `context`: an extension's its own, the support's the
+// user's; `unknown` before or without its `.world()`, `.context()`, as the run time gives
+// `undefined`); a step's `{ world, dataTable, docString }` then its expression's arguments, typed
+// by its builder's parameter types and those of what it extends, at any depth (an extension's type
+// carries them); a hook's `{ world, …its parameter }`; a transformer's `{ world }` its own
+// builder's. An extension's and a stage's types under keys the editor doesn't offer, read back by
+// `typeof`; whatever can't be known is `unknown`. Every hook, maker and transformer may have a limit
+// of its own (`timeout`, `Timed`; a step's, `StepOptions`, outside what its
+// scenario's steps share), and every piece of code gets
+// its own `signal` (`Signaled`). Anywhere.
 import type { DataTable, DocString } from "@lotun/cucumber-runtime";
 import type {
   GherkinDocument,
@@ -58,43 +69,127 @@ export type StepArguments<
 // eslint-disable-next-line @typescript-eslint/no-invalid-void-type
 export type Outcome = void | "pending" | "skipped";
 
+/** No parameter types. */
+export type NoParameterTypes = Record<never, never>;
+
+// Declared only (no value): an extension's types, read back by `typeof` (an extension's value
+// offers nothing in the editor).
+declare const extensionTypes: unique symbol;
+
+/**
+ * An extension (`createExtension()`'s result): its own context `C` and World `W`, and its parameter
+ * types `PT` with those of what it extends (cucumber's registry is the support code's, one: a
+ * step's text reaches every parameter type reached).
+ */
+export interface Extension<C = unknown, W = unknown, PT = NoParameterTypes> {
+  readonly [extensionTypes]?: { context: C; world: W; parameterTypes: PT };
+}
+
+/** Any extension. */
+export type AnyExtension = Extension<unknown, unknown, unknown>;
+/** An extension's World. */
+type WorldOf<E> = E extends Extension<unknown, infer W, unknown> ? W : never;
+/** An extension's context. */
+type ContextOf<E> = E extends Extension<infer C, unknown, unknown> ? C : never;
+/** An extension's parameter types. */
+type TypesOf<E> = E extends Extension<unknown, unknown, infer PT> ? PT : never;
+
+/** No extensions: a builder that names none. */
+export type NoExtensions = Record<never, never>;
+
+/**
+ * What a `.world()` maker gets of what its builder extends (`N`, name → extension): each one's
+ * World (its `.world()`'s, `undefined` without one: its type `unknown`).
+ */
+export type ExtensionWorlds<N> = {
+  readonly [Name in keyof N]: WorldOf<N[Name]>;
+};
+
+/** What a `.context()` maker gets of what its builder extends: each one's context. */
+export type ExtensionContexts<N> = {
+  readonly [Name in keyof N]: ContextOf<N[Name]>;
+};
+
+/** A union's members as one intersection. */
+type Intersection<U> = (
+  U extends unknown ? (member: U) => void : never
+) extends (all: infer I) => void
+  ? I
+  : never;
+
+/** The parameter types of every extension of `E` (name → extension), together. */
+type TypesOfEach<E> = Intersection<
+  { [Name in keyof E]: TypesOf<E[Name]> }[keyof E]
+>;
+
+/** `E`, each name its builder has already (`N`'s) refused (`never`). */
+type NewNames<E, N> = E & { [Name in keyof E & keyof N]: never };
+
+/** What every piece of code gets in its first argument: its own signal. */
+export interface Signaled {
+  /** Aborted when this code runs out of its time or its run is cancelled, never once it's done. */
+  signal: AbortSignal;
+}
+
+/** What every hook, maker and parameter type (its transformer) may set. */
+export interface Timed {
+  /**
+   * Its own limit instead of Vitest's `hookTimeout`: milliseconds (`0`: none of its own; inside a
+   * scenario it then shares the scenario's `testTimeout`), or the name of a Vitest tag, whose
+   * `timeout` it takes.
+   */
+  timeout?: number | string;
+}
+
 /** A step's data table and doc string, each `undefined` when the step has none (it may have both). */
 export interface StepData {
   dataTable: DataTable | undefined;
   docString: DocString | undefined;
 }
 
-/** A step's code: the World, the expression's arguments, then the step's `{ dataTable, docString }`. */
-export type StepCode<
-  W,
-  Pattern extends StepPattern,
-  PT,
-> = Pattern extends string
-  ? string extends Pattern
-    ? (world: W, ...args: unknown[]) => Outcome | Promise<Outcome>
-    : (
-        world: W,
-        ...args: [...StepArguments<Pattern, PT>, data: StepData]
-      ) => Outcome | Promise<Outcome>
-  : (world: W, ...args: unknown[]) => Outcome | Promise<Outcome>;
+/** A step's first argument: its builder's World, the step's data. */
+export interface StepParameter<W> extends StepData, Signaled {
+  world: W;
+}
+
+/** A step's code: its one object, then the expression's arguments. */
+export type StepCode<W, Pattern extends StepPattern, PT> = (
+  parameter: StepParameter<W>,
+  ...args: StepArguments<Pattern, PT>
+) => Outcome | Promise<Outcome>;
+
+/** A step's options. */
+export interface StepOptions {
+  /**
+   * Its own limit, instead of its share of the time its scenario's steps have together (Vitest's
+   * `testTimeout`, or the scenario's tag's `timeout`): milliseconds (`0`: none of its own, it
+   * shares), or the name of a Vitest tag, whose `timeout` it takes.
+   */
+  timeout?: number | string;
+}
 
 export interface DefineStep<W, PT> {
   <Pattern extends StepPattern>(
     pattern: Pattern,
     code: StepCode<W, Pattern, PT>,
   ): void;
+  <Pattern extends StepPattern>(
+    pattern: Pattern,
+    options: StepOptions,
+    code: StepCode<W, Pattern, PT>,
+  ): void;
 }
 
-/** What a `Before` hook gets after the World. */
+/** What a `Before` hook gets with its `world`. */
 export interface BeforeParameter {
   gherkinDocument: GherkinDocument;
   pickle: Pickle;
 }
 
-/** What an `After` hook gets after the World. */
+/** What an `After` hook gets with its `world`. */
 export interface AfterParameter extends BeforeParameter {
-  /** The scenario's worst result so far. None in a scenario without steps. */
-  result?: TestStepResult;
+  /** The scenario's worst result so far. */
+  result: TestStepResult;
   /**
    * What the scenario's last step threw, as cucumber gives it (none when that step was skipped
    * after a failing one).
@@ -102,12 +197,12 @@ export interface AfterParameter extends BeforeParameter {
   error?: unknown;
 }
 
-/** What a `BeforeStep` hook gets after the World. */
+/** What a `BeforeStep` hook gets with its `world`. */
 export interface BeforeStepParameter extends BeforeParameter {
   pickleStep: PickleStep;
 }
 
-/** What an `AfterStep` hook gets after the World. */
+/** What an `AfterStep` hook gets with its `world`. */
 export interface AfterStepParameter extends BeforeStepParameter {
   /** The step's result. None after a failing BeforeStep hook (the step never ran). */
   result?: TestStepResult;
@@ -115,40 +210,45 @@ export interface AfterStepParameter extends BeforeStepParameter {
   error?: unknown;
 }
 
+/** A hook's one argument: its builder's World, its kind's parameter `P`. */
+export type HookParameter<W, P> = P & { world: W } & Signaled;
+
 /** A `Before`, `After`, `BeforeStep` or `AfterStep` hook's options. */
-export interface HookOptions {
+export interface HookOptions extends Timed {
   /** A Vitest tag expression (`@smoke && !@slow`): the scenarios it runs for (none: every one). */
   tags?: string;
 }
 
-/** A `Before`, `After`, `BeforeStep` or `AfterStep` hook's code: the World, then its parameter `P`. */
+/** A `Before`, `After`, `BeforeStep` or `AfterStep` hook's code: its one object. */
 export type HookCode<W, P> = (
-  world: W,
-  parameter: P,
+  parameter: HookParameter<W, P>,
 ) => Outcome | Promise<Outcome>;
-/** A `BeforeAll` or `AfterAll` hook's code: no World (they're no scenario's), the run's context. */
-export type RunHookCode<C> = (context: C) => void | Promise<void>;
 
 export interface DefineHook<W, P> {
   (code: HookCode<W, P>): void;
   (options: HookOptions, code: HookCode<W, P>): void;
 }
-export interface DefineRunHook<C> {
-  (code: RunHookCode<C>): void;
+
+/** A `BeforeAll` or `AfterAll` hook's one argument: its builder's context. */
+export interface RunHookParameter<C> extends Signaled {
+  context: C;
 }
 
-// Declared only (no value): an API's World and parameter types, which TypeScript then compares as
-// plain types (it compares the generic step functions loosely).
-declare const worldType: unique symbol;
-declare const parameterTypesType: unique symbol;
+/** A `BeforeAll` or `AfterAll` hook's code: no World (they're no scenario's). */
+export type RunHookCode<C> = (
+  parameter: RunHookParameter<C>,
+) => void | Promise<void>;
+
+export interface DefineRunHook<C> {
+  (code: RunHookCode<C>): void;
+  (options: Timed, code: RunHookCode<C>): void;
+}
 
 /**
- * A project's support code functions (`defineSupport()`'s result): its World `W`, its parameter
- * types `PT` (name → argument type), its run's context `C`.
+ * A builder's support code functions (`.define()`'s, `defineSupport()`'s result): its context `C`,
+ * World `W`, its parameter types `PT` (name → argument type).
  */
-export interface Support<W, PT = Record<never, never>, C = unknown> {
-  readonly [worldType]?: W;
-  readonly [parameterTypesType]?: PT;
+export interface Support<C = unknown, W = unknown, PT = NoParameterTypes> {
   Given: DefineStep<W, PT>;
   When: DefineStep<W, PT>;
   Then: DefineStep<W, PT>;
@@ -160,142 +260,167 @@ export interface Support<W, PT = Record<never, never>, C = unknown> {
   AfterAll: DefineRunHook<C>;
 }
 
-export interface ParameterTypeDefinition<W, T> {
+/** A transformer's first argument: its own builder's World. */
+export interface TransformerParameter<W> extends Signaled {
+  world: W;
+}
+
+/** A parameter type's transformer: its builder's `{ world, signal }` first, then the match's groups. */
+export type TransformerCode<W, T> = (
+  parameter: TransformerParameter<W>,
+  ...match: string[]
+) => T | Promise<T>;
+
+/** A parameter type's options: what it matches, its transformer's `timeout`. */
+export interface ParameterTypeOptions extends Timed {
   regexp: RegExp | string | readonly RegExp[] | readonly string[];
-  /** The World first, as a step's code gets it, then the match's groups. */
-  transformer?: (world: W, ...match: string[]) => T | Promise<T>;
   useForSnippets?: boolean;
   preferForRegexpMatch?: boolean;
 }
 
-/** A parameter type's argument: its transformer's result, else the match itself (a string). */
-type ArgumentOf<T> = unknown extends T ? string : T;
-
 /**
- * `Name`, unless the builder has a parameter type of that name already (its own, an extension's,
- * a built-in one): `never`, the call refused.
+ * `Name`, unless the builder reaches a parameter type of that name already (its own, an
+ * extension's, a built-in one): `never`, the call refused.
  */
 type NewName<Name extends string, PT> = Name extends
   keyof PT | keyof BuiltinParameterTypes
   ? never
   : Name;
 
-// Declared only: an extension's types, read back by `typeof` (an extension's value, and a builder,
-// offer nothing else in the editor).
-declare const extensionTypes: unique symbol;
-
 /**
- * An extension (`createExtension()`'s result): the World `W` it needs of a project, the parameter
- * types `PT` it adds (its own, and those of the extensions it extends: name → argument type).
+ * What a `.context()` maker gets: the world parameters (`unknown`: cast or check them there), what
+ * its builder extends by its names.
  */
-export interface Extension<W = unknown, PT = Record<never, never>> {
-  readonly [extensionTypes]?: { world: W; parameterTypes: PT };
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyExtension = Extension<any, any>;
-/** The World an extension needs. */
-type WorldOf<E> = E extends Extension<infer W, unknown> ? W : unknown;
-/** The parameter types an extension adds. */
-type TypesOf<E> = E extends Extension<unknown, infer PT> ? PT : never;
-
-/** An extension whose World `W` has what it needs; else the call refused, saying so. */
-type Fitting<W, E> = [W] extends [WorldOf<E>]
-  ? E
-  : E & { "the World lacks what the extension needs": WorldOf<E> };
-
-/**
- * `defineSupport()`'s builder, once its context and World are known: its parameter types `PT` so
- * far. Each method returns the builder.
- */
-export interface SupportStage<C, W, PT> {
-  /** Defines a parameter type, its transformer given the World first. */
-  parameterType<Name extends string, T = unknown>(
-    name: Name & NewName<Name, PT>,
-    definition: ParameterTypeDefinition<W, T>,
-  ): SupportStage<C, W, PT & Record<Name, ArgumentOf<T>>>;
-  /** Adds an extension (once, however many add it): its parameter types, steps and hooks. */
-  extend<E extends AnyExtension>(
-    extension: Fitting<W, E>,
-  ): SupportStage<C, W, PT & TypesOf<E>>;
-}
-
-/**
- * What `defineSupport()`'s builder's `context` maker is given: the run's world parameters (the
- * `worldParameters` option's), `unknown`: the project casts them or checks them there.
- */
-export interface ContextOptions {
+export interface ContextOptions<N> extends Signaled {
   parameters: unknown;
+  extensions: ExtensionContexts<N>;
 }
 
-/**
- * The run's context and each scenario's World, made together (one depends on the other): `context`
- * once per run (a worker's, a page's), given the world parameters, what every `BeforeAll` and
- * `AfterAll` hook and `world` get; `world` each scenario's, given the context. Each left out:
- * `undefined`.
- */
-export interface SupportMakers<C, W> {
-  context?: (options: ContextOptions) => C | Promise<C>;
+/** What a `.world()` maker gets: its builder's context, what it extends by its names. */
+export interface WorldOptions<C, N> extends Signaled {
+  context: C;
+  extensions: ExtensionWorlds<N>;
+}
+
+/** `.context()`'s maker: once per run (a worker's, a page's). */
+export type ContextMaker<N, P> = (options: ContextOptions<N>) => P | Promise<P>;
+
+/** `.world()`'s maker: each scenario's. */
+export type WorldMaker<C, N, P> = (
+  options: WorldOptions<C, N>,
+) => P | Promise<P>;
+
+// Declared only: a stage's types, which `createExtension` and `defineSupport` read back.
+declare const stageTypes: unique symbol;
+
+/** What every stage carries: its context, World, parameter types. */
+export interface Staged<C, W, PT> {
+  readonly [stageTypes]?: { context: C; world: W; parameterTypes: PT };
+}
+
+/** After a `.define()`: definitions alone. */
+export interface DefineStage<C, W, N, PT> extends Staged<C, W, PT> {
+  /** Its steps and hooks: given the builder's functions. */
+  define(
+    define: (support: Support<C, W, PT>) => void,
+  ): DefineStage<C, W, N, PT>;
+}
+
+/** After `.world()` or a `.parameterType()`: parameter types and definitions alone. */
+export interface TypesStage<C, W, N, PT> extends DefineStage<C, W, N, PT> {
   /**
-   * `NoInfer`: the context's type is its maker's alone (none: `undefined`, a `world` reading it
-   * refused).
+   * A parameter type: its name, its options, its transformer, given this builder's `{ world }`
+   * first. A step's argument of it is the transformer's result (none: the match itself, a string).
    */
-  world?: (context: NoInfer<Awaited<C>>) => W | Promise<W>;
-}
-
-/** `defineSupport()`'s builder (`sb`): called first with its makers, or not at all. */
-export interface SupportBuilder extends SupportStage<
-  undefined,
-  undefined,
-  Record<never, never>
-> {
-  <C = undefined, W = undefined>(
-    makers: SupportMakers<C, W>,
-  ): SupportStage<Awaited<C>, Awaited<W>, Record<never, never>>;
-}
-
-/**
- * `createExtension()`'s builder, once its World is known: its parameter types `PT` so far. Each
- * method returns the builder.
- */
-export interface ExtensionStage<W, PT> {
-  /** Defines a parameter type, its transformer given the World first. */
-  parameterType<Name extends string, T = unknown>(
+  parameterType<Name extends string, T = string>(
     name: Name & NewName<Name, PT>,
-    definition: ParameterTypeDefinition<W, T>,
-  ): ExtensionStage<W, PT & Record<Name, ArgumentOf<T>>>;
-  /** Adds an extension with this one (once, however many add it). */
-  extend<E extends AnyExtension>(
-    extension: Fitting<W, E>,
-  ): ExtensionStage<W, PT & TypesOf<E>>;
-  /** Defines its steps and hooks: given the support's functions, typed by its World and types. */
-  define(define: (support: Support<W, PT>) => void): ExtensionStage<W, PT>;
+    options: ParameterTypeOptions,
+    transformer?: TransformerCode<W, T>,
+  ): TypesStage<C, W, N, PT & Record<Name, T>>;
+}
+
+/** After `.context()`: no more `.extend()` or `.context()`. */
+export interface ContextStage<C, W, N, PT> extends TypesStage<C, W, N, PT> {
+  /** The builder's World, made each scenario. */
+  world<P>(make: WorldMaker<C, N, P>): TypesStage<C, Awaited<P>, N, PT>;
+  world<P>(
+    options: Timed,
+    make: WorldMaker<C, N, P>,
+  ): TypesStage<C, Awaited<P>, N, PT>;
+}
+
+/** After `.timeouts()`: no more `.extend()`. */
+export interface MakersStage<C, W, N, PT> extends ContextStage<C, W, N, PT> {
+  /** The builder's context, made once per run. */
+  context<P>(make: ContextMaker<N, P>): ContextStage<Awaited<P>, W, N, PT>;
+  context<P>(
+    options: Timed,
+    make: ContextMaker<N, P>,
+  ): ContextStage<Awaited<P>, W, N, PT>;
+}
+
+/** The builder's start, and after an `.extend()`: every method. */
+export interface ExtendStage<C, W, N, PT> extends MakersStage<C, W, N, PT> {
+  /**
+   * Extends extensions, each by its name (each added once, however many extend it): their
+   * parameter types; their objects for this builder's makers, `extensions.<name>`.
+   */
+  extend<E extends Record<string, AnyExtension>>(
+    extensions: NewNames<E, N>,
+  ): ExtendStage<C, W, N & E, PT & TypesOfEach<E>>;
 }
 
 /**
- * `createExtension()`'s builder (`eb`): called first with the World it needs (`eb<World>()`), or
- * not at all.
+ * The project's default limits, in milliseconds, for what has no `timeout` of its own (an
+ * extension's definitions too). `0`: none of its own, so inside a scenario it shares the scenario's
+ * time (Vitest's `testTimeout`, or a tag's `timeout`).
  */
-export interface ExtensionBuilder extends ExtensionStage<
-  unknown,
-  Record<never, never>
-> {
-  <W>(): ExtensionStage<W, Record<never, never>>;
+export interface DefaultTimeouts {
+  /** Each step's. Default: `0`. A scenario whose tag has a `timeout` has that instead. */
+  step?: number;
+  /**
+   * Each `Before`, `After`, `BeforeStep` and `AfterStep` hook's, each World's maker's and each
+   * transformer's. Default: Vitest's `hookTimeout`.
+   */
+  hook?: number;
+  /** Each `BeforeAll` and `AfterAll` hook's and each context's maker's. Default: Vitest's `hookTimeout`. */
+  globalHook?: number;
 }
+
+/** `defineSupport`'s builder's start, and after an `.extend()`: the project's own `.timeouts()` too. */
+export interface SupportStage<N, PT> extends ExtendStage<
+  unknown,
+  unknown,
+  N,
+  PT
+> {
+  extend<E extends Record<string, AnyExtension>>(
+    extensions: NewNames<E, N>,
+  ): SupportStage<N & E, PT & TypesOfEach<E>>;
+  /** The project's default limits, once. */
+  timeouts(defaults: DefaultTimeouts): MakersStage<unknown, unknown, N, PT>;
+}
+
+/** The builder as `defineSupport` gives it: its start, nothing known. */
+export type SupportBuilder = SupportStage<NoExtensions, NoParameterTypes>;
+
+/** The builder as `createExtension` gives it (`defineSupport`'s is one too): its start. */
+export type Builder = ExtendStage<
+  unknown,
+  unknown,
+  NoExtensions,
+  NoParameterTypes
+>;
 
 /** `defineSupport`: its builder given to `define`, the support's functions its result. */
-export type DefineSupport = <
-  C = undefined,
-  W = undefined,
-  PT = Record<never, never>,
->(
-  define?: (sb: SupportBuilder) => SupportStage<C, W, PT>,
-) => Support<W, PT, C>;
+export type DefineSupport = <C = unknown, W = unknown, PT = NoParameterTypes>(
+  define?: (sb: SupportBuilder) => Staged<C, W, PT>,
+) => Support<C, W, PT>;
 
-/** `createExtension`: its builder given to `define` when a project adds it. */
-export type CreateExtension = <W, PT>(
-  define: (eb: ExtensionBuilder) => ExtensionStage<W, PT>,
-) => Extension<W, PT>;
+/** `createExtension`: its builder given to `define` when a project's support first reaches it. */
+export type CreateExtension = <C, W, PT>(
+  define: (eb: Builder) => Staged<C, W, PT>,
+) => Extension<C, W, PT>;
 
 /**
  * What a project registers, once (`declare module "@lotun/vitest-cucumber"`): `support`, the type
@@ -304,10 +429,10 @@ export type CreateExtension = <W, PT>(
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Register {}
 
-/** The registered support's type, else a World and a context `unknown`, no parameter types. */
+/** The registered support's type, else a context and World `unknown`, nothing extended. */
 export type Registered = Register extends {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   support: infer S extends Support<any, any, any>;
 }
   ? S
-  : Support<unknown>;
+  : Support;

@@ -58,16 +58,27 @@ test("the user's mistake without a call's stack: no frames", () => {
   expect(shown.stack).toBe("");
 });
 
-test("the runtime's bug: the plugin's error asking to report it, no frames, the runtime's error its cause as it is", () => {
-  const bug = new RuntimeError("no test case for the scenario");
-  const { message, stack } = bug;
+test("the runtime's bug: the plugin's error asking to report it, no frames, the runtime's error its cause, a plain one", () => {
+  const bug = new RuntimeError("no test case for the scenario", {
+    kind: "internal",
+  });
   const shown = shownError(bug) as Error;
   expect(shown.message).toBe(
     `[@lotun/vitest-cucumber] an internal error ${report}`,
   );
   expect(shown.stack).toBe("");
-  expect(shown.cause).toBe(bug);
-  expect([bug.message, bug.stack]).toEqual([message, stack]);
+  const cause = shown.cause as Error;
+  expect([cause.name, cause.message, cause.stack]).toEqual([
+    "RuntimeError",
+    bug.message,
+    bug.stack,
+  ]);
+  // Vitest prints every own property but these (`name`, `stack`, `message`).
+  expect(Object.getOwnPropertyNames(cause).sort()).toEqual([
+    "message",
+    "name",
+    "stack",
+  ]);
 });
 
 test("anything else as it is: the user's own error, a value", () => {

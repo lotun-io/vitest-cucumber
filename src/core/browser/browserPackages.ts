@@ -18,8 +18,8 @@ export const browserPackages = [
   "@cucumber/cucumber-expressions",
 ];
 
-/** The packages the runtime alone imports: cucumber's composition library, its tag expressions. */
-const runtimePackages = ["@cucumber/core", "@cucumber/tag-expressions"];
+/** The packages the runtime alone imports: cucumber's composition library, its tag expressions, its ids. */
+const runtimePackages = ["@cucumber/core", "@cucumber/tag-expressions", "uuid"];
 
 /** `optimizeDeps.include`'s: each as its importer resolves it. */
 export const browserDependencies = [

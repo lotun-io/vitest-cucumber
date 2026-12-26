@@ -11,31 +11,31 @@ const watching = (...projects: string[][]) => {
   const vitest = { watcher: { onFileChange } } as unknown as Vitest;
   return {
     onFileChange,
-    state: {
-      vitest,
-      projects: new Set(
-        projects.map(
-          (testFiles) =>
-            ({
-              globTestFiles: () => Promise.resolve({ testFiles }),
-            }) as unknown as TestProject,
-        ),
+    vitest,
+    projects: new Set(
+      projects.map(
+        (testFiles) =>
+          ({
+            globTestFiles: () => Promise.resolve({ testFiles }),
+          }) as unknown as TestProject,
       ),
-    },
+    ),
   };
 };
 
 test("every feature file: each of the projects' test files that is one, once", async () => {
   const a = path.join(root, "features/a.feature");
   const b = path.join(root, "features/b.feature.md");
-  const { onFileChange, state } = watching(
+  const { onFileChange, vitest, projects } = watching(
     [a, path.join(root, "src/unit.test.ts")],
     [a, b],
   );
-  await rerunEveryFeature(state);
+  await rerunEveryFeature(vitest, projects);
   expect(onFileChange.mock.calls).toEqual([[a], [b]]);
 });
 
 test("no Vitest open: nothing", async () => {
-  await expect(rerunEveryFeature(undefined)).resolves.toBeUndefined();
+  await expect(
+    rerunEveryFeature(undefined, new Set()),
+  ).resolves.toBeUndefined();
 });

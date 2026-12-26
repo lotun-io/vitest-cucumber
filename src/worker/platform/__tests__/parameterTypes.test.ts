@@ -56,7 +56,7 @@ test("every other call kept, nothing warned: another name, two of cucumber's, on
   expect(filtered(calls)).toEqual({ kept: calls, warnings: [] });
 });
 
-test("cucumber's step given the plugin's parameter type, its transformer the World first", async () => {
+test("cucumber's step given the plugin's parameter type, its transformer given `{ world }` first", async () => {
   const { gherkin } = planOf(
     "Feature: Paint\n\n  Scenario: Red\n    Given a red wall\n",
     "features/paint.feature",
@@ -76,7 +76,8 @@ test("cucumber's step given the plugin's parameter type, its transformer the Wor
     }),
     plugin(
       "color",
-      (world: { name: string }, match: string) => `${world.name}'s ${match}`,
+      ({ world }: { world: { name: string } }, match: string) =>
+        `${world.name}'s ${match}`,
     ),
     call("Given", ["a {color} wall", (color: string) => void seen.push(color)]),
   ]);

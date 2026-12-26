@@ -1,8 +1,9 @@
-// The support code methods, `defineSupport()`'s builder and `createExtension()`'s
-// (`../defineSupport.ts`): what each call records (`../recording.ts`: the list a runtime is made
-// of), each extension added once per support, and the plugin's errors at the user's call.
+// The support code methods and the builder `defineSupport()` and `createExtension()` give
+// (`../defineSupport.ts`): what each call records, on its builder (`../recording.ts`: the list a
+// runtime is made of), each stage's methods, `.extend()`'s names (an `extend` call each, in order),
+// each extension added once per support, and the plugin's errors at the user's call.
 import { afterEach, expect, test } from "vitest";
-import type { Extension, SupportBuilder } from "../../../types/api.ts";
+import type { Builder, Extension } from "../../../types/api.ts";
 import {
   After,
   AfterAll,
@@ -38,15 +39,17 @@ const thrownBy = (call: () => unknown) => {
 
 const code = () => undefined;
 
-/** A recording's calls' methods, and each step's pattern (`Given x`). */
+/** A recording's calls' methods but `extend`, and each step's pattern (`Given x`). */
 const names = () =>
-  stopRecording().calls.map(({ method, args }) =>
-    method === "defineParameterType"
-      ? `{${(args[0] as { name: string }).name}}`
-      : typeof args[0] === "string"
-        ? `${method} ${args[0]}`
-        : method,
-  );
+  stopRecording()
+    .calls.filter(({ method }) => method !== "extend")
+    .map(({ method, args }) =>
+      method === "defineParameterType"
+        ? `{${(args[0] as { name: string }).name}}`
+        : typeof args[0] === "string"
+          ? `${method} ${args[0]}`
+          : method,
+    );
 
 test("each method's call is recorded in order, as the plugin's own, its stack the user's call's", () => {
   startRecording();
@@ -74,17 +77,16 @@ test("each method's call is recorded in order, as the plugin's own, its stack th
   ]);
   for (const call of calls) {
     expect(call.convention).toBe("@lotun/vitest-cucumber");
-    expect(call).not.toHaveProperty("label");
     expect(firstFrame(call.stack)).toContain("defineSupport.test.ts");
   }
   // No `defineSupport` call.
   expect(supportStacks).toEqual([]);
 });
 
-test("`defineSupport()`'s builder: its makers, each parameter type and each extension's calls recorded in order, at the user's calls; its result the root's functions alone", () => {
+test("`defineSupport()`'s builder: what it extends, its makers, each parameter type, at the user's calls, each on its builder; its result the root's functions alone", () => {
   const context = () => ({ db: "up" });
   const world = () => ({ cart: [] as string[] });
-  const transformer = (_world: unknown, text: string) => text.length;
+  const transformer = (_: unknown, text: string) => text.length;
   /** What each `.define()` was given. */
   const given: unknown[] = [];
   const money = createExtension((eb) =>
@@ -96,28 +98,39 @@ test("`defineSupport()`'s builder: its makers, each parameter type and each exte
 
   startRecording();
   const support = defineSupport((sb) =>
-    sb({ context, world })
-      .parameterType("color", {
-        regexp: /red|blue/,
+    sb
+      .extend({ money })
+      .context(context)
+      .world(world)
+      .parameterType(
+        "color",
+        {
+          regexp: /red|blue/,
+          useForSnippets: false,
+          preferForRegexpMatch: true,
+        },
         transformer,
-        useForSnippets: false,
-        preferForRegexpMatch: true,
-      })
-      .extend(money)
-      .parameterType("size", { regexp: ["S", "M"] }),
+      )
+      .parameterType("size", { regexp: ["S", "M"] })
+      .define((own) => {
+        given.push(own);
+      }),
   );
   support.Given("a step", code);
   const { calls, supportStacks } = stopRecording();
 
   expect(
-    calls.map(({ method, args, label }) => ({ method, args, label })),
+    calls.map(({ method, args, builder }) => ({ method, args, builder })),
   ).toEqual([
+    { method: "extend", args: [money, "money"], builder: undefined },
     {
-      method: "makeContext",
-      args: [context],
-      label: "defineSupport's context",
+      method: "defineParameterType",
+      args: [{ name: "money", regexp: /\$\d+/ }],
+      builder: money,
     },
-    { method: "makeWorld", args: [world], label: "defineSupport's world" },
+    { method: "Given", args: ["{money}", code], builder: money },
+    { method: "makeContext", args: [context], builder: undefined },
+    { method: "makeWorld", args: [world], builder: undefined },
     {
       method: "defineParameterType",
       args: [
@@ -129,29 +142,26 @@ test("`defineSupport()`'s builder: its makers, each parameter type and each exte
           preferForRegexpMatch: true,
         },
       ],
-      label: ".parameterType",
+      builder: undefined,
     },
-    {
-      method: "defineParameterType",
-      args: [{ name: "money", regexp: /\$\d+/ }],
-      label: ".parameterType",
-    },
-    { method: "Given", args: ["{money}", code], label: undefined },
     {
       method: "defineParameterType",
       args: [{ name: "size", regexp: ["S", "M"] }],
-      label: ".parameterType",
+      builder: undefined,
     },
-    { method: "Given", args: ["a step", code], label: undefined },
+    { method: "Given", args: ["a step", code], builder: undefined },
   ]);
   for (const call of calls) {
     expect(call.convention).toBe("@lotun/vitest-cucumber");
     expect(firstFrame(call.stack)).toContain("defineSupport.test.ts");
   }
+  // The support's own calls name no builder at all (`builder` absent, not `undefined`).
+  expect(calls.filter((call) => "builder" in call)).toHaveLength(2);
   // The call itself: one per project, which its host checks by these.
   expect(supportStacks).toHaveLength(1);
   expect(firstFrame(supportStacks[0])).toContain("defineSupport.test.ts");
-  // The root's functions, frozen, no builder's method; `.define()` given the same.
+  // The root's functions, frozen, no builder's method; the support's `.define()` given the same,
+  // the extension's its own (recording on it).
   expect(support).toEqual({
     Given,
     When,
@@ -164,29 +174,129 @@ test("`defineSupport()`'s builder: its makers, each parameter type and each exte
     AfterAll,
   });
   expect(Object.isFrozen(support)).toBe(true);
-  expect(given).toEqual([support]);
+  expect(given[1]).toEqual(support);
+  expect(given[0]).not.toEqual(support);
+  expect(Object.keys(given[0] as object)).toEqual(Object.keys(support));
+});
+
+test("an extension's builder: its makers its `makeContext` and `makeWorld`, every call on it", () => {
+  const context = () => ({ calls: 0 });
+  const world = () => ({ response: undefined });
+  const http = createExtension((eb) =>
+    eb
+      .context(context)
+      .world(world)
+      .define(({ BeforeAll: run }) => {
+        run(code);
+      }),
+  );
+
+  startRecording();
+  defineSupport((sb) => sb.extend({ http }));
+  const { calls } = stopRecording();
+
+  expect(
+    calls.map(({ method, args, builder }) => ({ method, args, builder })),
+  ).toEqual([
+    { method: "extend", args: [http, "http"], builder: undefined },
+    { method: "makeContext", args: [context], builder: http },
+    { method: "makeWorld", args: [world], builder: http },
+    { method: "BeforeAll", args: [code], builder: http },
+  ]);
 });
 
 test("`defineSupport()` alone, a builder without makers: no maker recorded (the runtime's `undefined`)", () => {
   startRecording();
   defineSupport();
   defineSupport((sb) => sb.parameterType("n", { regexp: /\d/ }));
-  defineSupport((sb) => sb({}));
+  defineSupport((sb) => sb);
   const { calls, supportStacks } = stopRecording();
 
   expect(calls.map(({ method }) => method)).toEqual(["defineParameterType"]);
   expect(supportStacks).toHaveLength(3);
 });
 
-test("out of order at run time (plain JavaScript; TypeScript refuses it): recorded as it's called, the order nothing to the runtime", () => {
+test("each stage has its type's methods alone (what the types take away isn't there at run time)", () => {
+  const methods: string[][] = [];
+  const keys = (stage: object) => {
+    methods.push(Object.keys(stage));
+  };
   startRecording();
   defineSupport((sb) => {
-    sb.parameterType("n", { regexp: /\d/ });
-    sb({ world: code });
-    return sb;
+    keys(sb);
+    const extended = sb.extend({ none: createExtension((eb) => eb) });
+    keys(extended);
+    const timed = extended.timeouts({});
+    keys(timed);
+    const context = timed.context(code);
+    keys(context);
+    const world = context.world(code);
+    keys(world);
+    const types = world.parameterType("n", { regexp: /\d/ });
+    keys(types);
+    const defined = types.define(code);
+    keys(defined);
+    return defined;
   });
+  defineSupport((sb) =>
+    sb.extend({
+      own: createExtension((eb) => {
+        keys(eb);
+        return eb;
+      }),
+    }),
+  );
 
-  expect(names()).toEqual(["{n}", "makeWorld"]);
+  expect(methods).toEqual([
+    ["extend", "timeouts", "context", "world", "parameterType", "define"],
+    ["extend", "timeouts", "context", "world", "parameterType", "define"],
+    ["context", "world", "parameterType", "define"],
+    ["world", "parameterType", "define"],
+    ["parameterType", "define"],
+    ["parameterType", "define"],
+    ["define"],
+    // An extension's builder: no `.timeouts()`, the project's alone.
+    ["extend", "context", "world", "parameterType", "define"],
+  ]);
+});
+
+test("`.timeouts()`: the recording's, no call of the runtime's; none without it", () => {
+  startRecording();
+  const defaults = { step: 5_000, hook: 0, globalHook: undefined as never };
+  defineSupport((sb) => sb.timeouts(defaults));
+  defaults.step = 1;
+  expect(stopRecording()).toMatchObject({
+    calls: [],
+    timeouts: { step: 5_000, hook: 0 },
+  });
+  startRecording();
+  defineSupport((sb) => sb);
+  expect(stopRecording().timeouts).toEqual({});
+});
+
+test("`.extend()`'s names: an `extend` call each, in the object's order, on its builder; one extension under two names, its function run once; a name of an extension's builder the support's too", () => {
+  const money = createExtension((eb) =>
+    eb.parameterType("money", { regexp: /\d+/ }),
+  );
+  const cart = createExtension((eb) => eb.extend({ shop: money }));
+
+  startRecording();
+  defineSupport((sb) => sb.extend({ shop: cart, cash: money, coins: money }));
+  const { calls } = stopRecording();
+
+  expect(
+    calls.map(({ method, args, builder }) => ({ method, args, builder })),
+  ).toEqual([
+    { method: "extend", args: [cart, "shop"], builder: undefined },
+    { method: "extend", args: [money, "shop"], builder: cart },
+    {
+      method: "defineParameterType",
+      args: [{ name: "money", regexp: /\d+/ }],
+      builder: money,
+    },
+    { method: "extend", args: [money, "cash"], builder: undefined },
+    { method: "extend", args: [money, "coins"], builder: undefined },
+  ]);
 });
 
 test("an extension added once per support, depth first, the first time it's reached: a diamond, an extension extended again, its function run once", () => {
@@ -199,22 +309,23 @@ test("an extension added once per support, depth first, the first time it's reac
   });
   const cart = createExtension((eb) => {
     runs.push("cart");
-    return eb.extend(money).define(({ Given: step }) => step("cart", code));
+    return eb.extend({ money }).define(({ Given: step }) => step("cart", code));
   });
   const payments = createExtension((eb) => {
     runs.push("payments");
-    return eb.extend(money).define(({ Given: step }) => step("payments", code));
+    return eb
+      .extend({ money })
+      .define(({ Given: step }) => step("payments", code));
   });
   const shop = createExtension((eb) => {
     runs.push("shop");
     return eb
-      .extend(cart)
-      .extend(payments)
+      .extend({ cart, payments })
       .define(({ Given: step }) => step("shop", code));
   });
 
   startRecording();
-  defineSupport((sb) => sb.extend(shop).extend(money).extend(cart));
+  defineSupport((sb) => sb.extend({ shop }).extend({ money, cart }));
 
   expect(names()).toEqual([
     "{money}",
@@ -239,7 +350,7 @@ test("an extension never extended records nothing; each support adds its own (on
   expect(runs).toEqual([]);
   for (const recording of [1, 2]) {
     startRecording();
-    defineSupport((sb) => sb.extend(money));
+    defineSupport((sb) => sb.extend({ money }));
     expect(names(), `recording ${String(recording)}`).toEqual(["{money}"]);
   }
   expect(runs).toEqual(["money", "money"]);
@@ -250,16 +361,16 @@ test("two extensions extending each other: each added once, marked before its ow
   const later: { b?: Extension } = {};
   const a = createExtension((eb) =>
     eb
-      .extend(later.b as Extension)
+      .extend({ b: later.b as Extension })
       .define(({ Given: step }) => step("a", code)),
   );
   const b = createExtension((eb) =>
-    eb.extend(a).define(({ Given: step }) => step("b", code)),
+    eb.extend({ a }).define(({ Given: step }) => step("b", code)),
   );
   later.b = b;
 
   startRecording();
-  defineSupport((sb) => sb.extend(a).extend(b));
+  defineSupport((sb) => sb.extend({ a, b }));
 
   expect(names()).toEqual(["Given b", "Given a"]);
 });
@@ -272,7 +383,7 @@ test("an extension another copy of the plugin made (its registered key): added a
   });
 
   startRecording();
-  defineSupport((sb) => sb.extend(foreign as never));
+  defineSupport((sb) => sb.extend({ foreign } as never));
 
   expect(names()).toEqual(["{money}"]);
 });
@@ -291,6 +402,29 @@ test("`createExtension()` records nothing, anywhere (a library's module loads wh
   ).toEqual([[Symbol.for("@lotun/vitest-cucumber.extension"), define]]);
 });
 
+test("the makers' and a parameter type's `timeout`: recorded as given, the support's and an extension's", () => {
+  const make = () => ({});
+  startRecording();
+  const shop = createExtension((eb) =>
+    eb.context({ timeout: 0 }, make).world({ timeout: "slow" }, make),
+  );
+  defineSupport((sb) =>
+    sb
+      .extend({ shop })
+      .context({ timeout: 5 }, make)
+      .world({}, make)
+      .parameterType("card", { regexp: /x/, timeout: 7 }),
+  );
+  const { calls } = stopRecording();
+  expect(calls.slice(1).map(({ method, args }) => [method, args])).toEqual([
+    ["makeContext", [{ timeout: 0 }, make]],
+    ["makeWorld", [{ timeout: "slow" }, make]],
+    ["makeContext", [{ timeout: 5 }, make]],
+    ["makeWorld", [{}, make]],
+    ["defineParameterType", [{ name: "card", regexp: /x/, timeout: 7 }]],
+  ]);
+});
+
 /** A refused call: what it is, the call, the error's message. */
 const refused: [what: string, call: () => unknown, message: string][] = [
   [
@@ -304,28 +438,58 @@ const refused: [what: string, call: () => unknown, message: string][] = [
     "defineSupport's function returned a promise, build the support as it's called (synchronously)",
   ],
   [
-    "a builder given no object",
-    () => defineSupport((sb) => sb(undefined as never)),
-    "defineSupport's builder should be given an object (its context and world makers)",
+    "default timeouts that aren't an object",
+    () => defineSupport((sb) => sb.timeouts(5 as never)),
+    ".timeouts' argument should be an object ({ step, hook, globalHook })",
   ],
   [
-    "a builder given another key",
-    () => defineSupport((sb) => sb({ world: code, wrld: code } as never)),
-    "defineSupport's builder has no maker wrld, keep context and world",
+    "a default timeout of another name",
+    () => defineSupport((sb) => sb.timeouts({ steps: 5 } as never)),
+    '.timeouts has no "steps", give it step, hook or globalHook',
   ],
   [
-    "a maker that isn't a function",
-    () => defineSupport((sb) => sb({ world: 42 as never })),
-    "defineSupport's world should be a function",
+    "a default timeout that isn't a number of milliseconds",
+    () => defineSupport((sb) => sb.timeouts({ step: "slow" as never })),
+    ".timeouts' step should be a number of milliseconds (0: no limit of its own)",
   ],
   [
-    "the makers twice",
+    "a negative default timeout",
+    () => defineSupport((sb) => sb.timeouts({ hook: -1 })),
+    ".timeouts' hook should be a number of milliseconds (0: no limit of its own)",
+  ],
+  [
+    "a context maker that isn't a function",
+    () => defineSupport((sb) => sb.context(42 as never)),
+    ".context's first argument should be its options (an object) or its maker (a function)",
+  ],
+  [
+    "a context's options without its maker",
+    () => defineSupport((sb) => sb.context({ timeout: 5 }, 42 as never)),
+    ".context's second argument should be its maker (a function)",
+  ],
+  [
+    "a World's timeout that isn't a number or a name",
     () =>
-      defineSupport((sb) => {
-        sb({ context: code });
-        return sb({ world: code });
-      }),
-    "defineSupport's builder is given its makers twice, keep one call",
+      defineSupport((sb) =>
+        sb.world({ timeout: true as never }, () => undefined),
+      ),
+    ".world's timeout option should be a number of milliseconds or a tag's name (a string)",
+  ],
+  [
+    "a parameter type's timeout that isn't a number or a name",
+    () =>
+      defineSupport((sb) =>
+        sb.parameterType("card", { regexp: /x/, timeout: NaN }),
+      ),
+    ".parameterType(\"card\")'s timeout option should be a number of milliseconds or a tag's name (a string)",
+  ],
+  [
+    "a World maker that isn't a function",
+    () =>
+      defineSupport((sb) =>
+        sb.extend({ broken: createExtension((eb) => eb.world(42 as never)) }),
+      ),
+    ".world's first argument should be its options (an object) or its maker (a function)",
   ],
   [
     "a parameter type's name that isn't a string",
@@ -333,53 +497,95 @@ const refused: [what: string, call: () => unknown, message: string][] = [
     ".parameterType's name should be a string (the name a step writes in braces: {name})",
   ],
   [
-    "a parameter type's definition that isn't an object",
+    "a parameter type's options that aren't an object",
     () => defineSupport((sb) => sb.parameterType("n", "x" as never)),
-    `.parameterType("n")'s definition should be an object (its regexp, transformer, …)`,
+    `.parameterType("n")'s options should be an object (its regexp, timeout, …)`,
+  ],
+  [
+    "a parameter type's transformer that isn't a function",
+    () =>
+      defineSupport((sb) =>
+        sb.parameterType("n", { regexp: /x/ }, "x" as never),
+      ),
+    `.parameterType("n")'s third argument should be its transformer (a function)`,
   ],
   [
     "an extension that isn't createExtension's (a cast object)",
-    () => defineSupport((sb) => sb.extend({ parameterTypes: {} } as never)),
-    ".extend's argument should be an extension (createExtension's)",
+    () =>
+      defineSupport((sb) =>
+        sb.extend({ shop: { parameterTypes: {} } } as never),
+      ),
+    `.extend's "shop" should be an extension (createExtension's)`,
+  ],
+  [
+    "an extension given as it is, unnamed",
+    () =>
+      defineSupport((sb) => sb.extend(createExtension((eb) => eb) as never)),
+    ".extend's argument should be its extensions by name (an object: .extend({ shop }))",
+  ],
+  [
+    "an array of extensions",
+    () =>
+      defineSupport((sb) => sb.extend([createExtension((eb) => eb)] as never)),
+    ".extend's argument should be its extensions by name (an object: .extend({ shop }))",
+  ],
+  [
+    "a name that's a symbol",
+    () =>
+      defineSupport((sb) =>
+        sb.extend({ [Symbol("shop")]: createExtension((eb) => eb) } as never),
+      ),
+    ".extend's names should be strings, name each extension by a string key",
+  ],
+  [
+    "a name that's an array index",
+    () =>
+      defineSupport((sb) =>
+        sb.extend({
+          shop: createExtension((eb) => eb),
+          1: createExtension((eb) => eb),
+        }),
+      ),
+    `.extend's name "1" is an array index (JavaScript lists those first, not in their written order), give it another name`,
+  ],
+  [
+    "a name given twice in one builder (its second `.extend()`)",
+    () =>
+      defineSupport((sb) =>
+        sb
+          .extend({ shop: createExtension((eb) => eb) })
+          .extend({ shop: createExtension((eb) => eb) } as never),
+      ),
+    `.extend's name "shop" is this builder's already, give each extension its own name`,
   ],
   [
     "an extension whose function returns a promise",
     () =>
       defineSupport((sb) =>
-        sb.extend(
-          createExtension((async (eb: unknown) =>
+        sb.extend({
+          slow: createExtension((async (eb: unknown) =>
             Promise.resolve(eb)) as never),
-        ),
+        }),
       ),
-    "the extension's function returned a promise, define it as it's called (synchronously)",
-  ],
-  [
-    "an extension's builder given a value",
-    () =>
-      defineSupport((sb) =>
-        sb.extend(
-          createExtension((eb) =>
-            (eb as unknown as (world: unknown) => typeof eb)({ cart: [] }),
-          ),
-        ),
-      ),
-    "an extension's builder takes no argument, name the World it needs as its type (eb<World>())",
+    `the extension "slow"'s function returned a promise, build it as it's called (synchronously)`,
   ],
   [
     ".define() given no function",
     () =>
       defineSupport((sb) =>
-        sb.extend(createExtension((eb) => eb.define(42 as never))),
+        sb.extend({ broken: createExtension((eb) => eb.define(42 as never)) }),
       ),
-    ".define's argument should be a function (given the support's functions: Given, Before, …)",
+    ".define's argument should be a function (given the builder's functions: Given, Before, …)",
   ],
   [
     ".define()'s function returning a promise",
     () =>
       defineSupport((sb) =>
-        sb.extend(
-          createExtension((eb) => eb.define((async () => undefined) as never)),
-        ),
+        sb.extend({
+          broken: createExtension((eb) =>
+            eb.define((async () => undefined) as never),
+          ),
+        }),
       ),
     ".define's function returned a promise, define the steps and hooks as it's called (synchronously)",
   ],
@@ -398,11 +604,10 @@ test.for(refused)(
 
     expect(error.message).toBe(`[@lotun/vitest-cucumber] ${message}`);
     expect(firstFrame(error.stack)).toContain("defineSupport.test.ts");
-    // Nothing of the refused call (the first makers before the second's refused, theirs).
+    // Nothing of the refused call (an extension's `extend`, recorded before its function runs,
+    // aside).
     expect(
-      stopRecording().calls.filter(
-        ({ method }) => method !== "makeContext" && method !== "makeWorld",
-      ),
+      stopRecording().calls.filter(({ method }) => method !== "extend"),
     ).toEqual([]);
   },
 );
@@ -430,13 +635,13 @@ test.for(outsideLoading)(
 );
 
 test("a builder kept and called once no support code loads: its error names the call", () => {
-  let kept!: SupportBuilder;
+  let kept!: Builder;
   startRecording();
   defineSupport((sb) => (kept = sb));
   stopRecording();
 
   for (const [name, call] of [
-    ["defineSupport's world", () => kept({ world: code })],
+    [".world", () => kept.world(code)],
     [".parameterType", () => kept.parameterType("n", { regexp: /\d/ })],
   ] as const) {
     const error = thrownBy(call);
@@ -452,7 +657,11 @@ test("a call the user's function made without a frame of its own (Safari's tail 
   const lineOf = (stack?: string) =>
     Number(/defineSupport\.test\.ts:(\d+):/.exec(firstFrame(stack))?.[1]);
   const frameless = (pattern: string) =>
-    Given.bind(undefined, pattern, code) as never;
+    (Given as (pattern: string, code: () => void) => void).bind(
+      undefined,
+      pattern,
+      code,
+    ) as never;
 
   startRecording();
   const here = lineOf(new Error("here").stack);
@@ -460,13 +669,15 @@ test("a call the user's function made without a frame of its own (Safari's tail 
   const defined = createExtension((eb) =>
     eb.define(frameless("what .define() is given")),
   );
-  defineSupport((sb) => sb.extend(whole).extend(defined));
+  defineSupport((sb) => sb.extend({ whole, defined }));
   defineSupport(frameless("defineSupport's function"));
   Given("after them", code);
   const { calls } = stopRecording();
 
   expect(
-    calls.map(({ args, stack }) => [args[0], lineOf(stack) - here]),
+    calls
+      .filter(({ method }) => method !== "extend")
+      .map(({ args, stack }) => [args[0], lineOf(stack) - here]),
   ).toEqual([
     ["an extension's function", 1],
     ["what .define() is given", 3],

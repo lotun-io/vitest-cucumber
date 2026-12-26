@@ -5,14 +5,14 @@
 // may have (`declaredTagsOf`). Its package is the plugin's to serve: its folder in `server.fs.allow`
 // and its frames internal, its name never pre-bundled (one copy of its browser modules and the
 // plugin's). `@lotun/vitest-cucumber/internal/core`'s, for that plugin alone. Main only.
-import type { Plugin } from "vitest/config";
+import type { TestProject, Vitest } from "vitest/node";
 import type { Feature } from "../../types/feature.ts";
 import type { CheckedPlan } from "../feature/checkedPlan.ts";
 import type { FeaturePlans, FileChange } from "../feature/plans.ts";
 
-/** What the plugin gives its extension, as it's made. */
+/** What the plugin gives its extension, for a project. */
 export interface PluginCore {
-  /** The project's root (Vite's, once resolved). */
+  /** The project's root. */
   root: () => string;
   /**
    * What the plugin knows of the feature files (`../feature/plans.ts`): its cache the extension's
@@ -35,7 +35,7 @@ export interface FeatureModuleSource {
   supportFiles: readonly string[];
 }
 
-/** What the extension does, made once the plugin's core is (`PluginExtension["setUp"]`). */
+/** What the extension does in a project, made once the plugin's core is (`PluginExtension["setUp"]`). */
 export interface ExtensionHooks {
   /**
    * A feature file's test module, in place of the plugin's: its code and map, and the tags its tests
@@ -63,8 +63,13 @@ export interface ExtensionHooks {
     file: string,
     tags: readonly string[],
   ) => Promise<readonly string[]>;
-  /** The extension's own Vite plugins, after the plugin's. */
-  plugins?: Plugin[];
+  /** A feature file's module once every other plugin transformed it: what it's served as, if not `code`. */
+  transformedModule?: (
+    code: string,
+    file: string,
+  ) => { code: string; map?: { mappings: string } | null } | undefined;
+  /** As Vitest sets a project up, after the plugin's own (a browser instance is a project). */
+  configureVitest?: (setup: { vitest: Vitest; project: TestProject }) => void;
 }
 
 /** A plugin built on this one. */
@@ -73,6 +78,6 @@ export interface PluginExtension {
   packageName: string;
   /** Its package's folder: served to a page, its frames internal. */
   folder: string;
-  /** Its hooks, given the plugin's core. */
+  /** Its hooks for a project, given the plugin's core there: called once per project. */
   setUp: (core: PluginCore) => ExtensionHooks;
 }

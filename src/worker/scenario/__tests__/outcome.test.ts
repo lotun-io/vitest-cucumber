@@ -74,7 +74,7 @@ test("a step's error is the failure as it was thrown, the step's place in the fe
   });
 });
 
-test("a value a step throws is an error of the step's text at its line, the value its cause, no frame to add", async () => {
+test("a value a step throws is an error of the step's text at its line, then its definition, the value its cause, no frame to add", async () => {
   const from = await outcome([
     call("Given", 1, "a cart", throws("no cart")),
     call("Given", 2, "a card", passes),
@@ -82,9 +82,55 @@ test("a value a step throws is an error of the step's text at its line, the valu
   expect(from).toEqual({ failures: [{ value: expect.any(Error) }] });
   const error = onlyError(from);
   expect(error.stack).toBe(
-    "Error: Given a cart\n    at /project/features/cart.feature:4:5",
+    "Error: Given a cart\n    at /project/features/cart.feature:4:5\n    at /project/features/steps.ts:1:1",
   );
   expect(error.cause).toBe("no cart");
+});
+
+test("a value a step's hook or transformer throws is an error named after it, at the step's line, then its definition", async () => {
+  const card = call("Given", 2, "a card", passes);
+  const cart = call("Given", 1, "a cart", passes);
+  const cases: [string, SupportCall[]][] = [
+    ["BeforeStep", [call("BeforeStep", 7, throws("boom")), cart, card]],
+    ["AfterStep", [call("AfterStep", 7, throws("boom")), cart, card]],
+    [
+      "{item}",
+      [
+        call("defineParameterType", 7, {
+          name: "item",
+          regexp: /cart/,
+          transformer: throws("boom"),
+        }),
+        call("Given", 1, "a {item}", passes),
+        card,
+      ],
+    ],
+  ];
+  for (const [name, calls] of cases) {
+    const error = onlyError(await outcome(calls));
+    expect(error.stack).toBe(
+      `Error: ${name}\n    at /project/features/cart.feature:4:5\n    at /project/features/steps.ts:7:1`,
+    );
+    expect(error.cause).toBe("boom");
+  }
+});
+
+test("a value a maker throws is an error named after it, at its call", async () => {
+  const world = onlyError(
+    await outcome([call("makeWorld", 7, throws("no page"))]),
+  );
+  expect(world.stack).toBe(
+    "Error: .world()\n    at /project/features/steps.ts:7:1",
+  );
+  expect(world.cause).toBe("no page");
+  const runtime = runtimeOf([call("makeContext", 7, throws("no database"))]);
+  const context = onlyError(
+    outcomeOf(await runtime.beforeAll(), undefined, scenario),
+  );
+  expect(context.stack).toBe(
+    "Error: .context()\n    at /project/features/steps.ts:7:1",
+  );
+  expect(context.cause).toBe("no database");
 });
 
 test("a hook's error is the failure alone: its own frames are the hook's", async () => {
@@ -153,7 +199,7 @@ test("an undefined step fails its test with one error at its line: its text, the
       "",
       "You can implement missing steps with the snippets below:",
       "",
-      'Given("a card", (world) => {',
+      'Given("a card", ({ world }) => {',
       "  // Write code here that turns the phrase above into concrete actions",
       '  return "pending";',
       "});",
@@ -234,21 +280,28 @@ test("a run with failures of its own has those alone: no error for its pending o
   ).toEqual({ failures: [{ value: error }] });
 });
 
-test("a BeforeAll run's failures: an error as it is, a value an error of its own, the value its cause", async () => {
+test("a BeforeAll run's failure: an error as it is, a value an error of its own, the value its cause", async () => {
+  const beforeAll = async (thrown: unknown) =>
+    outcomeOf(
+      await runtimeOf([call("BeforeAll", 1, throws(thrown))]).beforeAll(),
+    );
   const error = new Error("no server");
-  const from = outcomeOf(
-    await runtimeOf([
-      call("BeforeAll", 1, () => {
-        throw error;
-      }),
-      call("BeforeAll", 2, throws("no database")),
-    ]).beforeAll(),
+  expect(await beforeAll(error)).toEqual({ failures: [{ value: error }] });
+  expect(onlyError(await beforeAll("no database")).cause).toBe("no database");
+});
+
+test("a value a BeforeAll or AfterAll hook throws is an error of the hook's name at its definition", async () => {
+  const runtime = runtimeOf([
+    call("BeforeAll", 7, throws("no database")),
+    cucumberCall("AfterAll", 8, { name: "stop" }, throws("still busy")),
+  ]);
+  const stackOf = (run: Parameters<typeof outcomeOf>[0]) =>
+    onlyError(outcomeOf(run, undefined, scenario)).stack;
+  expect(stackOf(await runtime.beforeAll())).toBe(
+    "Error: BeforeAll\n    at /project/features/steps.ts:7:1",
   );
-  expect(from).toEqual({
-    failures: [{ value: error }, { value: expect.any(Error) }],
-  });
-  expect("failures" in from && (from.failures[1]?.value as Error).cause).toBe(
-    "no database",
+  expect(stackOf(await runtime.afterAll())).toBe(
+    "Error: AfterAll (stop)\n    at /project/features/steps.ts:8:1",
   );
 });
 
@@ -274,12 +327,12 @@ test("a summary that fails is the plugin's error asking to report it, at the sam
   expect(error.cause).toBe(broken);
 });
 
-test("shownFailure: an error as it is, a value an error of the step's text at its frame", () => {
+test("shownFailure: an error as it is, a value an error of the step's text at its frames", () => {
   const error = new Error("no card");
   expect(shownFailure(error, { text: "Given a card" })).toBe(error);
   const made = shownFailure(42, {
     text: "Given a card",
-    frame: { file: "/project/features/cart.feature", line: 5, column: 5 },
+    frames: [{ file: "/project/features/cart.feature", line: 5, column: 5 }],
   }) as Error;
   expect(made.stack).toBe(
     "Error: Given a card\n    at /project/features/cart.feature:5:5",

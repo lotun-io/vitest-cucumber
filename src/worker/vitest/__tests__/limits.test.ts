@@ -1,0 +1,123 @@
+// A run's limits (`../limits.ts`), of Vitest's config and the project's `.timeouts()`; a scenario's
+// test timeout found as Vitest finds a test's (its own `task.timeout`, for the cases a feature has: a
+// Vitest that changes its rule fails here); a `timeout` that's a tag's name.
+import { describe, expect, test, vi } from "vitest";
+import { pluginConventions } from "../../platform/conventions.ts";
+import {
+  globalTimeouts,
+  readVitestConfig,
+  scenarioTimeouts,
+  tagsTimeout,
+  withTagTimeouts,
+} from "../limits.ts";
+import { keepVitestRunner } from "../vitestRunner.ts";
+
+keepVitestRunner();
+const tags = [
+  { name: "@slow", timeout: 20_000 },
+  { name: "@slower", timeout: 30_000 },
+  { name: "@first", timeout: 10_000, priority: 1 },
+  { name: "@second", timeout: 40_000, priority: 2 },
+  { name: "@zero", timeout: 0 },
+  { name: "@plain" },
+];
+// Vitest's own tags too (undocumented: `tags` isn't among what `setConfig` takes).
+vi.setConfig({ testTimeout: 7_000, hookTimeout: 3_000, tags } as never);
+
+describe("a test's timeout by its tags is Vitest's own", () => {
+  const cases = [
+    [],
+    ["@slow"],
+    ["@plain"],
+    ["@slow", "@slower"],
+    ["@slower", "@slow"],
+    ["@slow", "@first"],
+    ["@first", "@slow"],
+    ["@first", "@second"],
+    ["@second", "@first"],
+    ["@slow", "@plain"],
+    ["@plain", "@first", "@slower"],
+  ];
+  for (const own of cases) {
+    test(`${own.join(" ")} `, { tags: own }, ({ task }) => {
+      expect(tagsTimeout(task.tags ?? [], tags) ?? 7_000).toBe(task.timeout);
+    });
+  }
+  describe("a suite's", { tags: ["@slower"] }, () => {
+    test("inherited", { tags: ["@slow"] }, ({ task }) => {
+      expect(task.tags).toEqual(["@slower", "@slow"]);
+      expect(tagsTimeout(task.tags ?? [], tags)).toBe(task.timeout);
+    });
+  });
+});
+
+test("without `.timeouts()`: Vitest's `hookTimeout` each hook, the steps sharing its test timeout, a tag's instead", () => {
+  readVitestConfig();
+  expect(scenarioTimeouts({}, [])).toEqual({
+    globalHook: 3_000,
+    hook: 3_000,
+    step: -1,
+    scenario: 7_000,
+  });
+  expect(scenarioTimeouts({}, ["@slow"])).toMatchObject({
+    step: -1,
+    scenario: 20_000,
+  });
+  expect(globalTimeouts({})).toEqual({ globalHook: 3_000 });
+});
+
+test("`.timeouts()`: each in place of Vitest's, `0` none of its own; a tag's timeout in place of `step`", () => {
+  readVitestConfig();
+  const defaults = { step: 500, hook: 0, globalHook: 60_000 };
+  expect(scenarioTimeouts(defaults, ["@plain"])).toEqual({
+    globalHook: 60_000,
+    hook: -1,
+    step: 500,
+    scenario: 7_000,
+  });
+  expect(scenarioTimeouts(defaults, ["@slow"])).toMatchObject({
+    step: -1,
+    scenario: 20_000,
+  });
+  expect(scenarioTimeouts({ hook: 200 }, ["@slow"])).toMatchObject({
+    hook: 200,
+    scenario: 20_000,
+  });
+  expect(globalTimeouts(defaults)).toEqual({ globalHook: 60_000 });
+});
+
+test("no limit at all: a tag's `0`; Vitest's `0`, `Infinity` and a page's `null` (its JSON)", () => {
+  readVitestConfig();
+  expect(scenarioTimeouts({ step: 500 }, ["@zero"])).toEqual({
+    globalHook: 3_000,
+    hook: 3_000,
+    step: -1,
+  });
+  for (const none of [0, Infinity, null as never]) {
+    vi.setConfig({ testTimeout: none, hookTimeout: none });
+    readVitestConfig();
+    expect(scenarioTimeouts({}, [])).toEqual({
+      globalHook: -1,
+      hook: -1,
+      step: -1,
+    });
+  }
+  vi.setConfig({ testTimeout: 7_000, hookTimeout: 3_000 });
+});
+
+test("a definition's `timeout`: a number, or a tag's name; a name that's none, or a tag without one, the user's error", () => {
+  readVitestConfig();
+  const { "@lotun/vitest-cucumber": ours, "@cucumber/cucumber": cucumbers } =
+    withTagTimeouts(pluginConventions(() => undefined));
+  expect(ours.timeoutOf(50, "Before")).toBe(50);
+  expect(ours.timeoutOf(0, "Before")).toBe(-1);
+  expect(ours.timeoutOf("@slow", "Before")).toBe(20_000);
+  expect(ours.timeoutOf("@zero", "Before")).toBe(-1);
+  expect(() => ours.timeoutOf("slow", "Before")).toThrow(
+    "the timeout \"slow\" isn't a tag of the project's, add it to Vitest's tags option with its timeout",
+  );
+  expect(() => ours.timeoutOf("@plain", "Before")).toThrow(
+    'the timeout "@plain" is a tag without a timeout, give it one in Vitest\'s tags option',
+  );
+  expect(cucumbers.timeoutOf(0, "Before")).toBe(0);
+});

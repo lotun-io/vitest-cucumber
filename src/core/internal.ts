@@ -7,7 +7,8 @@
 // type registry as a host with its own types has it (the runtime's, to match steps as it will).
 // And what the two must agree on, written once: what a feature file is (`isFeatureFile`, its
 // pattern), a module id without its query (`withoutQuery`), JSON in a module's code (`stringify`),
-// a value kept by its file's text (`fileCache`, for the plans' cache). Main only.
+// a value kept by its file's text (`fileCache`, for the plans' cache), an `import` glob's path
+// changed (`withGlobPath`: a negated one stays one). Main only.
 export { createParameterTypeRegistry } from "@lotun/cucumber-runtime";
 export type {
   Feature,
@@ -39,5 +40,6 @@ export type { PluginExtension } from "./plugin/extension.ts";
 export { importSupportCode } from "./support/importSupportCode.ts";
 export { featureFilePattern, isFeatureFile } from "./utils/featureFile.ts";
 export { fileCache } from "./utils/fileCache.ts";
+export { withGlobPath } from "./utils/negatedGlob.ts";
 export { stringify } from "./utils/stringify.ts";
 export { withoutQuery } from "./utils/withoutQuery.ts";

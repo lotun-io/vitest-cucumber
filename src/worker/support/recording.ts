@@ -5,12 +5,13 @@
 // main, which has the maps). The plugin's own calls (`"@lotun/vitest-cucumber"`) and, with
 // `cucumberCompatibility("@cucumber/cucumber")`, cucumber's (`"@cucumber/cucumber"`: node mode's
 // methods for cucumber, `../node/cucumberMethods.ts`) in one order; each `defineSupport` call's
-// stack (once per project: `../platform/locate.ts` checks it). One recording at a time (the support
+// stack (once per project: `../platform/locate.ts` checks it), and its `.timeouts()`. One recording at a time (the support
 // files load one after the other); a call of the plugin's outside one is the plugin's error. Safari
-// drops the frame of a function whose last act is a call (a tail call: `(sb) => sb({ … })`), so a
+// drops the frame of a function whose last act is a call (a tail call: `(sb) => sb.world(…)`), so a
 // builder's call made so has no frame of the user's function: it's then at the call that was given
 // the function (`callUser`). Anywhere.
 import type { PresetName, SupportCall } from "@lotun/cucumber-runtime";
+import type { DefaultTimeouts } from "../../types/api.ts";
 import { pluginError } from "../../utils/errors.ts";
 import { framesOf } from "../../utils/stackFrames.ts";
 
@@ -18,18 +19,20 @@ import { framesOf } from "../../utils/stackFrames.ts";
 export interface Recorded {
   calls: SupportCall[];
   supportStacks: string[];
+  /** The project's default timeouts (`.timeouts()`'s), none of them without it. */
+  timeouts: DefaultTimeouts;
 }
 
 let current: Recorded | undefined;
 
 /** Starts recording the support code's calls. */
 export const startRecording = () => {
-  current = { calls: [], supportStacks: [] };
+  current = { calls: [], supportStacks: [], timeouts: {} };
 };
 
 /** Stops recording: the calls, in order, and `defineSupport`'s. */
 export const stopRecording = (): Recorded => {
-  const recorded = current ?? { calls: [], supportStacks: [] };
+  const recorded = current ?? { calls: [], supportStacks: [], timeouts: {} };
   current = undefined;
   return recorded;
 };
@@ -100,8 +103,10 @@ const outsideLoading = (name: string, below: Function) =>
 interface RecordedAs {
   /** Default: `"@lotun/vitest-cucumber"`. */
   convention?: PresetName;
-  /** What the user called, where it isn't the method (`SupportCall["label"]`). */
+  /** What the user called, where it isn't the method: its name in the error outside a recording. */
   label?: string;
+  /** The extension the call was made for (`SupportCall["builder"]`); none, the support's own. */
+  builder?: object;
 }
 
 /**
@@ -113,7 +118,7 @@ export const record = (
   args: unknown[],
   // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
   below: Function,
-  { convention = "@lotun/vitest-cucumber", label }: RecordedAs = {},
+  { convention = "@lotun/vitest-cucumber", label, builder }: RecordedAs = {},
 ) => {
   if (!current) {
     throw outsideLoading(label ?? method, below);
@@ -124,8 +129,20 @@ export const record = (
     args,
     convention,
     stack,
-    ...(label !== undefined && { label }),
+    ...(builder && { builder }),
   });
+};
+
+/** Records the project's default timeouts, set below `below` (where the user called it). */
+export const recordTimeouts = (
+  timeouts: DefaultTimeouts,
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+  below: Function,
+) => {
+  if (!current) {
+    throw outsideLoading(".timeouts", below);
+  }
+  current.timeouts = timeouts;
 };
 
 /** Records a `defineSupport` call, made below `below` (where the user called it). */

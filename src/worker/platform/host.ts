@@ -17,8 +17,8 @@ export type FeatureRun = Pick<Feature, "cwd" | "options">;
 
 export interface Host {
   /**
-   * The runtime's settings (its scope, timers, timeouts, its own parameter types; not the tags'
-   * compiler, the plugin's: `./loadRuntime.ts`).
+   * The runtime's environment (`RuntimeEnvironment`: its scope, uncaught errors, timers, its own
+   * parameter types).
    */
   environment: RuntimeEnvironment;
   /** Where the recorded calls were made (`cwd`: the project's root, their `uri`s from it). */

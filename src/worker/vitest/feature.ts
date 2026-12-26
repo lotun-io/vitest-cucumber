@@ -6,22 +6,25 @@
 // (`./workerFixture.ts`); each scenario's test runs its pickle (`@lotun/cucumber-runtime`) with its
 // Gherkin tags. A host whose tests are another's (Storybook's story tests: the addon's, a story's
 // play running the scenario) declares them itself and runs a scenario in its test with
-// `runScenario`, giving the runtime what it wraps the scenario's code in (its arounds). A scenario
-// that times out is reported at the step or hook it was running (`./timeoutFrames.ts`). A scenario
+// `runScenario`, giving the runtime what it wraps the scenario's code in (its `around`), what it does
+// itself timed by `parts` (`./hostParts.ts`). Vitest
+// times none of the tests declared here (`timeout: 0`): the runtime does, each function by the
+// scenario's limits (`./limits.ts`), so what cleans up runs after a timeout, inside the test; Vitest's
+// abort is then a cancel's alone (a bail, a cancelled run): Vitest ends the test at once, and the
+// file's `afterEach` waits for the scenario, whose After hooks still run, before anything else does.
+// A scenario
 // runs on the worker's feature runner (`../platform/featureRunner.ts`: its pickle, its outcome);
 // its failures thrown here, as Vitest's hosts throw them (copies). Vitest's hosts only (a worker,
 // Vitest's page).
-import type {
-  Around,
-  CaseHookInfo,
-  StepHookInfo,
-  StepInfo,
-} from "@lotun/cucumber-runtime";
-import { describe, inject } from "vitest";
+import type { Around, ScenarioInfo } from "@lotun/cucumber-runtime";
+import { afterEach, describe, inject, type TestContext } from "vitest";
 import type { Feature } from "../../types/feature.ts";
 import { thrownFor } from "../errors/serializedErrors.ts";
 import type { Host } from "../platform/host.ts";
-import { timeoutFrames } from "./timeoutFrames.ts";
+import type { ImportSupport } from "../platform/loadRuntime.ts";
+import { callDeadlines } from "./callDeadline.ts";
+import { hostParts } from "./hostParts.ts";
+import { scenarioTimeouts, withTagTimeouts } from "./limits.ts";
 import {
   type CucumberWorker,
   featureTest,
@@ -29,59 +32,67 @@ import {
 } from "./workerFixture.ts";
 
 /**
- * A scenario's run in its test: how it ends the test, as Vitest's test context gives it (`signal`,
- * `skip`), and what the host wraps its code in (the runtime's `runScenario` options).
+ * A scenario's run in its test: its test's tags and how it ends the test, as Vitest's test context
+ * gives them (`task.tags`, `signal`, `skip`), and what the host wraps its code in (the runtime's `runScenario` options).
  */
 export interface ScenarioRunOptions {
-  /** Vitest's abort (its timeout, a bail, a cancelled run). */
+  /** The test's tags, its suites' too: one's `timeout` is the scenario's. */
+  tags: readonly string[];
+  /** Vitest's abort (a bail, a cancelled run). */
   signal: AbortSignal;
   /** Skips the test, with a note. */
   skip: (note?: string) => never;
-  /** Runs each Gherkin step's code inside the host's own. */
-  aroundStep?: Around<StepInfo>;
-  /** Runs each Before or After hook's code inside the host's own. */
-  aroundCaseHook?: Around<CaseHookInfo>;
-  /** Runs each BeforeStep or AfterStep hook's code inside the host's own. */
-  aroundStepHook?: Around<StepHookInfo>;
+  /** Runs each step's and hook's code inside the host's own. */
+  around?: Around<ScenarioInfo>;
 }
 
 /** A host's `feature()`, which a feature module calls. */
 export const featureRuntime =
-  (host: Host) =>
+  (own: Host) =>
   ({
     feature,
     importSupport,
   }: {
     feature: Feature;
     /** Imports the support files, in order. */
-    importSupport: () => Promise<void>;
+    importSupport: ImportSupport;
   }) => {
-    const { cwd, uri, gherkin } = feature;
+    /** The host, a definition's `timeout` a Vitest tag's name too. */
+    const host: Host = {
+      ...own,
+      conventions: (conventions) =>
+        withTagTimeouts(own.conventions?.(conventions) ?? conventions),
+    };
     const worker = useWorkerFixture({ feature, importSupport, host });
-    /** The project's root, with `/` and no trailing one: the frames' (`../scenario/outcome.ts`). */
-    const root = cwd.replace(/\/$/, "");
+    /** The test's scenario, which a cancel leaves running: its cleanup is waited for. */
+    let running: Promise<unknown> | undefined;
+    afterEach(async () => {
+      await running?.catch(() => undefined);
+      running = undefined;
+    }, 0);
 
     /**
      * Runs the scenario at Gherkin `line` on `cucumberWorker`'s runner, in its test, inside the
-     * host's arounds: throws its failures, or skips the test.
+     * host's `around`: throws its failures, or skips the test.
      */
     const run = async (
       cucumberWorker: CucumberWorker,
       line: number,
-      { skip, ...options }: ScenarioRunOptions,
+      { skip, tags, ...options }: ScenarioRunOptions,
     ) => {
-      const { runner, runtime, callFrames } = cucumberWorker;
+      const { runner, timeouts } = cucumberWorker;
       const { colors } = inject("vitestCucumber");
-      const stopTimeoutFrames = timeoutFrames(
-        options.signal,
-        () => runtime.currentDefinition(),
-        { root, uri, callFrames, document: gherkin.document },
-      );
-      // Vitest's abort (its timeout, a bail, a cancelled run): the running step or Before hook
-      // fails at once, the After hooks still run, nothing waits for its code (Vitest doesn't).
-      const outcome = await runner
-        .runScenario(feature, line, { ...options, colors })
-        .finally(stopTimeoutFrames);
+      const { control, end } = callDeadlines();
+      const ran = runner
+        .runScenario(feature, line, {
+          ...options,
+          colors,
+          timeouts: scenarioTimeouts(timeouts, tags),
+          ...control,
+        })
+        .finally(end);
+      running = ran;
+      const outcome = await ran;
       if ("failures" in outcome) {
         throw thrownFor(outcome.failures, "the scenario failed");
       }
@@ -106,17 +117,27 @@ export const featureRuntime =
         // Destructured: Vitest reads a fixture test's first parameter for the fixtures it uses.
         featureTest(
           name,
-          { tags, concurrent: false },
-          ({ cucumberWorker, skip, signal }) =>
-            run(cucumberWorker, line, { signal, skip }),
+          { tags, concurrent: false, timeout: 0 },
+          ({ cucumberWorker, skip, signal, task }) =>
+            run(cucumberWorker, line, {
+              tags: task.tags ?? [],
+              signal,
+              skip,
+            }),
         );
       },
       /**
        * Runs the scenario, or example, at Gherkin `line` in the running test (one the host declared:
-       * the worker fixture set up by the file's `beforeAll`), inside `options`' arounds: throws its
+       * the worker fixture set up by the file's `beforeAll`), inside `options`' `around`: throws its
        * failures, or skips it.
        */
       runScenario: (line: number, options: ScenarioRunOptions) =>
         run(worker.current(), line, options),
+      /** What the host does around the scenario in `test` (one it declared), timed: its parts. */
+      parts: ({ signal, task }: Pick<TestContext, "signal" | "task">) =>
+        hostParts({
+          limits: scenarioTimeouts(worker.current().timeouts, task.tags ?? []),
+          signal,
+        }),
     };
   };

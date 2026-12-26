@@ -15,11 +15,6 @@ declare module "vitest" {
        * `cucumberCompatibility()`).
        */
       maxWorkers: number;
-      /**
-       * Vitest's `hookTimeout`, `0` for none (`Infinity` too: provided values cross as JSON): the
-       * plugin's own timeout of a file's `beforeAll` and `afterAll` (`worker/vitest/runHookTimeouts.ts`).
-       */
-      hookTimeout: number;
     };
   }
 }

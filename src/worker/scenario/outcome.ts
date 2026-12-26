@@ -1,6 +1,8 @@
 // A run's outcome as its Vitest test or hook has it: its failures, a scenario step's at its line in
-// the feature file, a hook's at its definition (only a value without a stack of its own: an error's
-// own frames point inside the hook); a run that failed with none of its own (undefined, ambiguous
+// the feature file, a hook's at its definition; a value that isn't an error (no stack of its own) an
+// error named after what threw it (a step, a hook, a transformer, a maker), at its step's line, if
+// it ran for one, then its definition; a timeout, a BeforeAll or AfterAll hook's too, at what timed out
+// (`./timeoutError.ts`); a run that failed with none of its own (undefined, ambiguous
 // or pending steps, or a pending hook) fails with one error at the first one's place: its text,
 // then cucumber's summary (`../summary/summary.ts`: in its message, which every reporter keeps);
 // one that succeeded without passing (a skipped step or hook, a pending one without `strict`, a dry
@@ -8,58 +10,43 @@
 // `../errors/serializedErrors.ts`. Anywhere.
 import {
   getWorstTestStepResult,
-  type Location,
   TestStepResultStatus,
 } from "@cucumber/messages";
-import type { Query, Run } from "@lotun/cucumber-runtime";
+import {
+  type CurrentDefinition,
+  type Query,
+  type Run,
+  type RunFailure,
+  RuntimeError,
+} from "@lotun/cucumber-runtime";
 import { internalMessage, pluginMessage } from "../../utils/errors.ts";
 import { isError } from "../../utils/errorTree.ts";
 import type { Failure } from "../errors/serializedErrors.ts";
 import { shownError } from "../errors/shownError.ts";
-import { type CallFrame, errorAt, type StepFrame } from "../errors/stacks.ts";
-import { placeKey } from "../platform/locate.ts";
+import {
+  type CallFrame,
+  errorAt,
+  type StepFrame,
+  withFrames,
+} from "../errors/stacks.ts";
 import { summaryOf } from "../summary/summary.ts";
+import { definitionFrame, type DefinitionPlaces, stepFrame } from "./frames.ts";
+import { placeOf, shownTimeout } from "./timeoutError.ts";
 
 /** What a run's outcome asks of its test: to fail, to be skipped (with a note), or nothing. */
 export type RunOutcome =
   { failures: Failure[] } | { skip: string | undefined } | Record<never, never>;
 
 /**
- * A scenario's run's: its project's root and feature file (with `/`), whether its summary has
- * colors, each definition's call's recorded frame by its place (`../platform/locate.ts`'s
- * `callFramesOf`).
+ * A scenario's run's: where its definitions are found (`./frames.ts`), its feature file (with `/`),
+ * whether its summary has colors.
  */
-export interface ScenarioOf {
-  root: string;
+export interface ScenarioOf extends DefinitionPlaces {
   uri: string;
   colors: boolean;
-  callFrames: ReadonlyMap<string, string>;
+  /** What a hook's timeout says after its first sentence (`./timeoutError.ts`). */
+  hookAdvice?: string | undefined;
 }
-
-/** A file's path: `uri` from the project's `root`, or already absolute (a definition outside it). */
-const pathOf = (root: string, uri: string) =>
-  uri.startsWith("/") || /^[A-Za-z]:\//.test(uri) ? uri : `${root}/${uri}`;
-
-/** A frame at `location`, a line of the scenario's feature file. */
-export const stepFrame = (
-  { root, uri }: Pick<ScenarioOf, "root" | "uri">,
-  { line, column = 1 }: Location,
-): StepFrame => ({ file: pathOf(root, uri), line, column });
-
-/**
- * A definition's frame, at `location` in support file `uri`: its call's as recorded
- * (`callFrames`), else at its place.
- */
-export const definitionFrame = (
-  { root, callFrames }: Pick<ScenarioOf, "root" | "callFrames">,
-  uri: string,
-  { line, column = 1 }: Location,
-): StepFrame | CallFrame => {
-  const call = callFrames.get(placeKey(uri, line));
-  return call === undefined
-    ? { file: pathOf(root, uri), line, column }
-    : { call };
-};
 
 /**
  * A test step's text, whether it's a hook's, and its frame (none without `scenario`): a step's at
@@ -85,31 +72,91 @@ const stepAt = (
 };
 
 /**
- * A step's or hook's thrown value as the plugin shows it: a runtime's error the plugin's (a run that
- * crashed: a bug of its), an error as it is, any other value an error with the step's text (at its
- * frame, if given), the value its cause. An error from another realm is one too (`isError`), so
+ * The text of an error made of a value `definition` threw: a step's code or a scenario's hook, its
+ * test step's (`text`); anything else, what it's defined with.
+ */
+const textOf = (definition: CurrentDefinition | undefined, text: string) => {
+  switch (definition?.kind) {
+    case "BeforeStep":
+    case "AfterStep":
+      return definition.kind;
+    case "BeforeAll":
+    case "AfterAll":
+      return definition.name
+        ? `${definition.kind} (${definition.name})`
+        : definition.kind;
+    case "ParameterType":
+      return `{${definition.name ?? ""}}`;
+    case "World":
+      return ".world()";
+    case "Context":
+      return ".context()";
+    default:
+      return text;
+  }
+};
+
+/** The runtime's timeout, if `value` is one. */
+const timeoutOf = (value: unknown) =>
+  value instanceof RuntimeError && value.kind === "timeout" ? value : undefined;
+
+/**
+ * A step's or hook's thrown value as the plugin shows it: a timeout in its words, a runtime's error the plugin's (a run that
+ * crashed: a bug of its), an error as it is, any other value an error with `text` (at `frames`,
+ * if given), the value its cause. An error from another realm is one too (`isError`), so
  * an object. Every host's (Storybook's step panel's too).
  */
 export const shownFailure = (
   thrown: unknown,
-  { text, frame }: { text: string; frame?: StepFrame | CallFrame | undefined },
+  {
+    text,
+    frames = [],
+  }: { text: string; frames?: readonly (StepFrame | CallFrame)[] },
 ): object => {
+  const timeout = timeoutOf(thrown);
+  if (timeout) {
+    return shownTimeout(timeout);
+  }
   const value = shownError(thrown);
-  return isError(value) ? value : errorAt(text, frame, value);
+  if (isError(value)) {
+    return value;
+  }
+  const error = new Error(text, { cause: value });
+  error.stack = withFrames(String(error), frames);
+  return error;
 };
 
 /**
  * `failure` as the plugin shows it (`shownFailure`), at `step`'s frame: an error keeps its own
  * frames, a step's line put first by the host (`frame`; a hook's error none); a value made an
  * error has its frame already. Whether it's an error is the thrown value's own (`shownError`
- * makes an error only of one).
+ * makes an error only of one). A timeout has its frames, its definition found in `places`.
  */
 const failureOf = (
-  failure: unknown,
+  { value: failure, definition }: RunFailure,
   step: ReturnType<typeof stepAt>,
+  places: (DefinitionPlaces & Pick<ScenarioOf, "hookAdvice">) | undefined,
 ): Failure => {
   const { hook, frame } = step;
-  const value = shownFailure(failure, step);
+  const timeout = timeoutOf(failure);
+  if (timeout) {
+    return {
+      value: shownTimeout(timeout, {
+        ...(!hook && frame && "file" in frame && { step: frame }),
+        ...(places && { places, hookAdvice: places.hookAdvice }),
+      }),
+    };
+  }
+  const { uri, location } = (definition && placeOf(definition)) ?? {};
+  const value = shownFailure(failure, {
+    text: textOf(definition, step.text),
+    frames: [
+      ...(frame && !hook ? [frame] : []),
+      ...(places && uri !== undefined && location
+        ? [definitionFrame(places, uri, location)]
+        : []),
+    ],
+  });
   return isError(failure) && frame && !hook && "file" in frame
     ? { value, frame }
     : { value };
@@ -140,10 +187,14 @@ const unexplainedError = (
   return errorAt(`${text}${summary ? `\n\n${summary}` : ""}`, frame);
 };
 
-/** `run`'s outcome; `scenario` a scenario's run's (none for a BeforeAll or AfterAll run). */
+/**
+ * `run`'s outcome; `scenario` a scenario's run's (none for a BeforeAll or AfterAll run, whose
+ * `places` finds a timed out one's definition).
+ */
 export const outcomeOf = (
   { success, query }: Run,
   scenario?: ScenarioOf,
+  places: DefinitionPlaces | undefined = scenario,
 ): RunOutcome => {
   const failures = [
     ...query
@@ -151,14 +202,17 @@ export const outcomeOf = (
       .filter(({ result }) => result.status === TestStepResultStatus.FAILED)
       .flatMap(({ testStepId, failures: errors }) => {
         const step = stepAt(query, testStepId, scenario);
-        return errors.map((value) => failureOf(value, step));
+        return errors.map((value) => failureOf(value, step, places));
       }),
-    ...query.testRunFailures().map((value) =>
-      failureOf(value, {
-        text: pluginMessage("the run failed"),
-        hook: false,
-      }),
-    ),
+    ...query
+      .testRunFailures()
+      .map((value) =>
+        failureOf(
+          value,
+          { text: pluginMessage("the run failed"), hook: false },
+          places,
+        ),
+      ),
   ];
   if (failures.length > 0) {
     return { failures };

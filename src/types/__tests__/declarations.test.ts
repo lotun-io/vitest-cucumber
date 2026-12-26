@@ -13,6 +13,7 @@
 // Storybook, which the docs block and its template name, the addon's): a file of the project's own
 // would be named by a relative path, which never fails.
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -111,11 +112,12 @@ const emit = (files: Record<string, string>) => {
       return [`${path.basename(file.fileName)}(${line + 1}): TS${code}`];
     },
   );
+  // A file TypeScript wrote no declarations for (its error) reads as none: the errors tell why.
   const declarations = Object.fromEntries(
-    Object.keys(files).map((name) => [
-      name,
-      readFileSync(path.join(outDir, name.replace(/\.ts$/, ".d.ts")), "utf8"),
-    ]),
+    Object.keys(files).map((name) => {
+      const file = path.join(outDir, name.replace(/\.ts$/, ".d.ts"));
+      return [name, existsSync(file) ? readFileSync(file, "utf8") : ""];
+    }),
   );
   return { errors, declarations };
 };
@@ -132,8 +134,7 @@ test("the cases of `e2e/declarations/`: declarations written, each type named by
   const entry = 'import("@lotun/vitest-cucumber")';
   for (const name of [
     "Support<",
-    "SupportStage<",
-    "ExtensionStage<",
+    "TypesStage<",
     "Extension<",
     "DefineStep<",
     "DefineHook<",
@@ -168,6 +169,13 @@ test("the cases of `e2e/declarations/`: declarations written, each type named by
   // The addon entry's options by the plugin's public `/config`, never an `/internal/…` entry.
   expect(declarations["storybook.ts"]).toContain(
     'import("@lotun/vitest-cucumber/config").CucumberOptions',
+  );
+  // The addon's World, and its story's base, by the addon's public entry.
+  expect(declarations["storybook.ts"]).toContain(
+    'import("@lotun/storybook-cucumber").StorybookWorld',
+  );
+  expect(declarations["storybook.ts"]).toContain(
+    'import("@lotun/storybook-cucumber").BaseStoryContext',
   );
   // The docs block's children's `Source` props by addon-docs' public entry.
   expect(declarations["storybook.ts"]).toContain(

@@ -4,11 +4,11 @@
 // and `setParallelCanAssign`, each checked by cucumber's own reader (a wrong call is still the
 // runtime's error), then ignored (nothing set: the run keeps the plugin's settings and
 // `defineSupport()`'s World) and warned about in the plugin's words, saying what the plugin has in
-// its place (timeouts are Vitest's, the World `defineSupport`'s world maker's, the workers
+// its place (timeouts are Vitest's and `defineSupport`'s `.timeouts()`'s, the World `defineSupport`'s `.world()`'s, the workers
 // Vitest's): code written for cucumber runs beside the plugin's unchanged. Cucumber's three methods
 // are recorded with `cucumberCompatibility()` alone (the plugin's API has none of them). The
-// settings the plugin's preset's: no World or context but `defineSupport()`'s, no default timeout
-// (Vitest's), no coordinator (a BeforeAll or AfterAll hook `on` cucumber's coordinator refused, the
+// settings the plugin's preset's: no World or context but `defineSupport()`'s, no limit
+// (each run's is its host's: `../vitest/limits.ts`), no coordinator (a BeforeAll or AfterAll hook `on` cucumber's coordinator refused, the
 // runtime's words). And a host's own change of the conventions (`Host["conventions"]`: node mode's,
 // cucumber's steps' data tables). Anywhere.
 import {
@@ -43,13 +43,13 @@ export const pluginConventions = (
       ...cucumber,
       parseArguments: {
         ...readers,
-        defaultTimeouts: ignored(
-          readers.defaultTimeouts,
-          "set Vitest's testTimeout and hookTimeout instead",
+        timeouts: ignored(
+          readers.timeouts,
+          "set defineSupport's .timeouts(), or Vitest's testTimeout and hookTimeout, instead",
         ),
         makeWorld: ignored(
           readers.makeWorld,
-          "make the World with defineSupport's world maker instead",
+          "make the World with defineSupport's .world() instead",
         ),
         parallelCanAssign: ignored(
           readers.parallelCanAssign,

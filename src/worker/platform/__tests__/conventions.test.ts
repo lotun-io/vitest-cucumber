@@ -41,11 +41,11 @@ const refusal = (calls: SupportCall[]) => {
 test.for([
   [
     call("setDefaultTimeout", [1000]),
-    "setDefaultTimeout is ignored, set Vitest's testTimeout and hookTimeout instead",
+    "setDefaultTimeout is ignored, set defineSupport's .timeouts(), or Vitest's testTimeout and hookTimeout, instead",
   ],
   [
     call("setWorldConstructor", [Date]),
-    "setWorldConstructor is ignored, make the World with defineSupport's world maker instead",
+    "setWorldConstructor is ignored, make the World with defineSupport's .world() instead",
   ],
   [
     call("setParallelCanAssign", [() => true]),
@@ -87,7 +87,7 @@ test.for([
   },
 );
 
-test("an ignored call sets nothing: the World `defineSupport`'s world maker's, no default timeout", async () => {
+test("an ignored call sets nothing: the World `defineSupport`'s `.world()`'s, no default timeout", async () => {
   const { gherkin } = planOf(
     "Feature: Cart\n\n  Scenario: Paying\n    Given a cart\n",
     "features/cart.feature",
@@ -168,10 +168,10 @@ test("a host's own change: made of the plugin's conventions (cucumber's ignored 
     cucumber.parseArguments.makeWorld("setWorldConstructor", [Date]),
   ).toEqual({});
   expect(warnings).toEqual([
-    "setWorldConstructor is ignored, make the World with defineSupport's world maker instead",
+    "setWorldConstructor is ignored, make the World with defineSupport's .world() instead",
   ]);
   expect(settings).toMatchObject({
-    defaultTimeouts: { test: -1, hook: -1 },
+    timeouts: {},
     coordinator: false,
   });
   expect(settings.makeWorld).toBeUndefined();

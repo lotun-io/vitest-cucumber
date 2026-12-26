@@ -12,6 +12,7 @@
   "engines": {
     "node": "^24.0.0 || >=26.0.0"
   },
+  "packageManager": "pnpm@12.29.0",
   "keywords": [
     "vitest",
     "cucumber",
@@ -115,11 +116,10 @@
     "prettier-plugin-organize-imports": "^4.3.0",
     "tsdown": "catalog:",
     "typescript": "catalog:",
-    "typescript-eslint": "^8.76.0",
+    "typescript-eslint": "^8.77.0",
     "vite": "catalog:",
     "vitest": "catalog:"
   },
-  "packageManager": "pnpm@12.29.0",
   "dependencies": {
     "@cucumber/cucumber-expressions": "catalog:",
     "@cucumber/gherkin": "catalog:",

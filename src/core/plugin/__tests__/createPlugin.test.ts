@@ -1,6 +1,11 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { mergeConfig, type Plugin } from "vitest/config";
+import { browserMode } from "../../browserMode.ts";
+import { nodeMode } from "../../nodeMode.ts";
+import { stringify } from "../../utils/stringify.ts";
 import { createPlugin } from "../createPlugin.ts";
 import type { PluginExtension } from "../extension.ts";
 import type { FrameFilter } from "../frames.ts";
@@ -23,7 +28,7 @@ const frames = [
 
 /**
  * A project's stack filter with `plugins` in it, as Vite makes it: each one's `config` hook in
- * order, given the config so far, then each one's `configResolved`.
+ * order, given the config so far, then each one's `configResolved`, given the whole.
  */
 const filterOf = (
   plugins: Plugin[],
@@ -36,7 +41,7 @@ const filterOf = (
   }
   for (const plugin of plugins) {
     const hook = plugin.configResolved as (config: object) => void;
-    hook({ root, plugins });
+    hook(Object.assign(config, { root, plugins }));
   }
   return (config as { test: { onStackTrace: FrameFilter } }).test.onStackTrace;
 };
@@ -78,4 +83,63 @@ test("the user's own `onStackTrace` still applies through an instance that steps
     frame.file.endsWith("steps.ts") ? false : undefined,
   );
   expect(kept(filter)).toEqual([false, true, true]);
+});
+
+/** Two projects' folders, each with a support file of its own. */
+const twoRoots = () => {
+  const folder = mkdtempSync(path.join(tmpdir(), "create-plugin-"));
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+  return ["a", "b"].map((name) => {
+    const projectRoot = path.join(folder, name);
+    mkdirSync(path.join(projectRoot, "support"), { recursive: true });
+    writeFileSync(path.join(projectRoot, "support", `${name}.ts`), "");
+    return projectRoot;
+  });
+};
+
+/** `plugin` in the project at `projectRoot`, its config resolved: what its feature file is made into. */
+const projectOf = (plugin: Plugin, projectRoot: string, browser = false) => {
+  const config = {
+    root: projectRoot,
+    plugins: [plugin],
+    server: { fs: { allow: [] } },
+    test: { browser: { enabled: browser } },
+  };
+  (plugin.configResolved as (config: object) => void)(config);
+  return async () => {
+    const made = (await Reflect.apply(
+      plugin.transform as unknown as (...args: string[]) => unknown,
+      { environment: { getTopLevelConfig: () => config } },
+      [
+        "Feature: F\n  Scenario: S\n    Given a step\n",
+        path.join(projectRoot, "f.feature"),
+      ],
+    )) as { code: string };
+    return made.code;
+  };
+};
+
+test("one plugin in two projects: each feature file made with its own project's support files and mode, whichever was resolved last", async () => {
+  const [a = "", b = ""] = twoRoots();
+  const plugin = instanceOf({ import: ["support"] });
+  // Both resolved before either's feature file is made, as Vitest does.
+  const [inA, inB] = [projectOf(plugin, a), projectOf(plugin, b, true)];
+  const [codeA, codeB] = [await inA(), await inB()];
+  expect(codeA).toContain("support/a.ts");
+  expect(codeA).not.toContain("support/b.ts");
+  expect(codeA).toContain(stringify(nodeMode.runtime));
+  expect(codeB).toContain("support/b.ts");
+  expect(codeB).not.toContain("support/a.ts");
+  expect(codeB).toContain(stringify(browserMode.runtime));
+});
+
+test("an extension is set up once per project, with the project's own root", () => {
+  const [a = "", b = ""] = twoRoots();
+  const setUp = vi.fn(extension.setUp);
+  const plugin = instanceOf({ import: [] }, { ...extension, setUp });
+  projectOf(plugin, a);
+  projectOf(plugin, b);
+  expect(setUp.mock.calls.map(([core]) => core.root())).toEqual([a, b]);
 });

@@ -2,7 +2,7 @@
 // (`vitest.vite.watcher`), not Vite's `watchChange` hook. A project's server never watches
 // (Vitest's `vitest:project` plugin sets `server.watch` to null: "the top-level server owns the
 // watcher"), so a plugin in `test.projects` would get no `watchChange`. Listened to as its Vitest
-// opens (`./vitestState.ts`: once, however many of its projects configure the plugin), and only
+// opens (`./pluginProject.ts`: once a project, however many browser instances it has), and only
 // while it watches (`vitest run` has no watcher to listen to).
 import type { Vitest } from "vitest/node";
 import type { FileChange } from "../feature/plans.ts";
