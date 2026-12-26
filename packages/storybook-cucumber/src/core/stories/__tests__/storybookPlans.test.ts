@@ -312,7 +312,7 @@ test("storybookIndexPlanOf: its Storybook plan and its index entries, with the t
           title,
         }));
   expect(entriesOf(plan)).toEqual([
-    { exportName: "SignIn", title: "T/Feature: Login/Sign in" },
+    { exportName: "_Sign_in", title: "T/Feature: Login/Sign in" },
   ]);
   // The plan its modules are written from is the one it made.
   expect(plan).toMatchObject(await storybook.storybookPlanOf(id));
@@ -327,7 +327,7 @@ test("storybookIndexPlanOf: its Storybook plan and its index entries, with the t
   );
   const changed = await storybook.storybookIndexPlanOf(id);
   expect(entriesOf(changed)).toEqual([
-    { exportName: "SignOut", title: "T/Feature: Login/Sign out" },
+    { exportName: "_Sign_out", title: "T/Feature: Login/Sign out" },
   ]);
   // Its other plans are made from the same reading.
   expect(changed).toMatchObject(await storybook.storybookPlanOf(id));

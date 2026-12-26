@@ -358,7 +358,7 @@ describe("Storybook steps, from the support code", () => {
   test("a definition under the name the file gives it: imported or destructured, from any module", () => {
     const code = [
       `import { Given as Step, "When" as Act } from "@cucumber/cucumber";`,
-      `import { Then as Outcome } from "./world";`,
+      `import { Then as Outcome } from "./support";`,
       `const { defineStep: define = () => {} } = require("@cucumber/cucumber");`,
       `Step("the {storybook:story} story", () => {});`,
       `Act("the unmounted {storybook:storyUnmounted} story", () => {});`,
@@ -396,40 +396,42 @@ describe("Storybook steps, from the support code", () => {
   test("a definition of the builders: in `.define()`, its parameter destructured or renamed; on the support; in an extension, typed; the builders' own calls none", () => {
     const code = [
       `export const support = defineSupport((sb) =>`,
-      `  sb({ world: () => ({}), context: () => ({}) })`,
-      `    .parameterType("color", { regexp: /red/, transformer: (_world, text) => text })`,
-      `    .extend(cartExtension)`,
-      `    .extend(createExtension((eb) => eb.define(({ Given, When: Act }) => {`,
+      `  sb`,
+      `    .extend({ cartExtension })`,
+      `    .extend({ steps: createExtension((eb) => eb.define(({ Given, When: Act }) => {`,
       `      Given("the {storybook:story} story", () => {});`,
       `      Act("the unmounted {storybook:storyUnmounted} story", () => {});`,
-      `    }))),`,
+      `    })) })`,
+      `    .context(() => ({}))`,
+      `    .world(() => ({}))`,
+      `    .parameterType("color", { regexp: /red/ }, (_, text) => text),`,
       `);`,
       `support.Given("the stories of {storybook:storiesFile}", () => {});`,
       `support.world("the {storybook:story} world");`,
       `export const cartExtension = createExtension((eb) =>`,
-      `  eb<World>().define(({ Then }) => {`,
+      `  eb.world(() => ({})).define(({ Then }) => {`,
       `    Then<World>("the {storybook:story} outcome", () => {});`,
       `  }),`,
       `);`,
     ].join("\n");
-    expect(scannedLines(code, "/p/world.ts")).toEqual([
+    expect(scannedLines(code, "/p/support.ts")).toEqual([
       {
-        at: "/p/world.ts:6",
+        at: "/p/support.ts:5",
         method: "Given",
         source: "the {storybook:story} story",
       },
       {
-        at: "/p/world.ts:7",
+        at: "/p/support.ts:6",
         method: "When",
         source: "the unmounted {storybook:storyUnmounted} story",
       },
       {
-        at: "/p/world.ts:10",
+        at: "/p/support.ts:12",
         method: "Given",
         source: "the stories of {storybook:storiesFile}",
       },
       {
-        at: "/p/world.ts:14",
+        at: "/p/support.ts:16",
         method: "Then",
         source: "the {storybook:story} outcome",
       },

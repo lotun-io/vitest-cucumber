@@ -138,6 +138,28 @@ describe("what a feature's stories module takes of its stories file", () => {
     expect(feature.storyOf(fn)).toEqual({ args: { label: "B" }, render: fn });
   });
 
+  test("a story of a host with a `beforeEach` of its own: last of the story's own", () => {
+    const enter = () => none;
+    const feature = createFeature(none, enter);
+    const [one, two] = [() => undefined, () => undefined];
+    for (const [own, expected] of [
+      [undefined, [enter]],
+      [one, [one, enter]],
+      [
+        [one, two],
+        [one, two, enter],
+      ],
+    ]) {
+      const story = { args: { label: "A" }, ...(own && { beforeEach: own }) };
+      const input = { ...story };
+      expect(feature.storyOf(story)).toEqual({
+        args: { label: "A" },
+        beforeEach: expected,
+      });
+      expect(story).toEqual(input);
+    }
+  });
+
   test("a factory story (CSF 4, `meta.story(…)`): its input", () => {
     const input = { args: { label: "A" } };
     expect(createFeature(none).storyOf({ _tag: "Story", input })).toBe(input);

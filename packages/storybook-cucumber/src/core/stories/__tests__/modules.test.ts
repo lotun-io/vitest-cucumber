@@ -58,7 +58,7 @@ test("a stories module in story tests: its stories' code, its runtime made first
     [
       ...runtime,
       "the code",
-      `const { describe, storyTest } = __cucumberFeatureModule.storyTests({ feature: ${JSON.stringify(feature)}, importSupport: async () => { await import("/p/steps.ts"); } });`,
+      `const { describe, storyTest } = __cucumberFeatureModule.storyTests({ feature: ${JSON.stringify(feature)}, importSupport: async (loading) => { loading?.("/p/steps.ts"); await import("/p/steps.ts"); } });`,
       'describe("A", { line: 1, column: 1 }, () => {',
       "",
       "",
@@ -96,7 +96,7 @@ test("a stories module in Storybook's preview: its import of the feature replace
   const code = [
     "import * as __cucumberStories from './Login.stories';",
     `import __cucumberFeature from "${featureImport}";`,
-    "export const LogIn = {};",
+    "export const _Log_in = {};",
   ].join("\n");
   const feature = { uri: "a.feature" };
   expect(inPreview(code, feature)).toBe(
@@ -104,7 +104,7 @@ test("a stories module in Storybook's preview: its import of the feature replace
       "import * as __cucumberStories from './Login.stories';",
       `import { previewFeature as __cucumberPreviewFeature } from ${JSON.stringify(ownModule("worker/preview/feature"))};`,
       `const __cucumberFeature = __cucumberPreviewFeature(${JSON.stringify(feature)});`,
-      "export const LogIn = {};",
+      "export const _Log_in = {};",
     ].join("\n"),
   );
 });
@@ -112,10 +112,10 @@ test("a stories module in Storybook's preview: its import of the feature replace
 test("the feature's text as it is in its module: `$` patterns are text (`$$`, `$&`, `` $` ``, `$'`)", () => {
   const code = [
     `import __cucumberFeature from "${featureImport}";`,
-    "export const LogIn = {};",
+    "export const _Log_in = {};",
   ].join("\n");
   const feature = { step: "I pay $$10 for $& and $` and $'" };
   expect(inPreview(code, feature)).toContain(
-    `const __cucumberFeature = __cucumberPreviewFeature(${JSON.stringify(feature)});\nexport const LogIn = {};`,
+    `const __cucumberFeature = __cucumberPreviewFeature(${JSON.stringify(feature)});\nexport const _Log_in = {};`,
   );
 });

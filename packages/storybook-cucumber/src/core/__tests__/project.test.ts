@@ -1,7 +1,11 @@
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { addonOptionsKey } from "../addonOptions.ts";
-import { cucumberOptionsOf, type PresetOptions } from "../project.ts";
+import {
+  cucumberOptionsOf,
+  type PresetOptions,
+  projectOf,
+} from "../project.ts";
 
 /** Storybook's options to a preset's functions, `cucumber` the addon entry's options. */
 const presetOptions = (configDir: string, cucumber?: object): PresetOptions =>
@@ -41,6 +45,26 @@ describe("the addon entry's `import` globs, written from the config folder as `s
     ).toEqual(["features/**/*.ts"]);
   });
 
+  test("a negated glob stays one, its `!` in front", () => {
+    expect(
+      cucumberOptionsOf(
+        presetOptions(configDir, {
+          import: [
+            "../features/**/*.ts",
+            "!../features/old",
+            "!../(old|draft)/*.ts",
+            "../!(old|draft)/*.ts",
+          ],
+        }),
+      ).import,
+    ).toEqual([
+      "features/**/*.ts",
+      "!features/old",
+      "!./(old|draft)/*.ts",
+      "!(old|draft)/*.ts",
+    ]);
+  });
+
   test("the other options as written", () => {
     expect(
       cucumberOptionsOf(
@@ -58,5 +82,28 @@ describe("the addon entry's `import` globs, written from the config folder as `s
       cucumberOptionsOf(presetOptions(configDir, { import: "nope" })).import,
     ).toBe("nope");
     expect(cucumberOptionsOf(presetOptions(configDir))).toEqual({});
+  });
+});
+
+describe("a Storybook project's plans", () => {
+  /** The options of one of the preset's functions, `presetsList` the presets Storybook loaded. */
+  const optionsOf = (presetsList: object[], glob: string) =>
+    ({
+      ...presetOptions(configDir, { import: [glob] }),
+      presetsList,
+    }) as unknown as PresetOptions;
+
+  test("are one for all the preset's functions", () => {
+    const loaded: object[] = [];
+    expect(projectOf(optionsOf(loaded, "../features/*.ts"))).toBe(
+      projectOf(optionsOf(loaded, "../features/*.ts")),
+    );
+  });
+
+  test("are made again, with the new options, as Storybook loads its presets again", () => {
+    const first = projectOf(optionsOf([], "../old/*.ts"));
+    const second = projectOf(optionsOf([], "../new/*.ts"));
+    expect(second).not.toBe(first);
+    expect(second.configuration.import).toEqual(["new/*.ts"]);
   });
 });

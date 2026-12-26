@@ -6,19 +6,20 @@
 // `./vitest/cucumberTests.ts`), in that run's test, and nothing once that test is over; in
 // Storybook's preview by the host's `runAt` (its own runtime's, `./preview/feature.ts`). The
 // scenario gets Storybook's own context, as the play does (what a step writes on it, `args`, is
-// Storybook's), whose `abortSignal` in story tests is the run's `beforeEach`'s: it aborts with the
-// run's test too (`./vitest/cucumberTests.ts`, `notes/issues.md` 46).
+// Storybook's), whose `abortSignal` in story tests is the run's `mount`'s: it aborts with the
+// run's test too, and as a part of the story times out (`./vitest/storyMount.ts`, `notes/issues.md` 46).
 //
 // A scenario plays only its steps: the story's own `play` (and the meta's) is the story's own test.
 // Storybook renders a story before its `play` unless the play uses `mount` (destructures it), which
 // it reads from the play's text: the module writes the play itself (`../core/stories/featureStories.ts`),
 // a scenario's without `mount`, so Storybook renders the story first, an unmounted one's
 // (`Given the unmounted "Primary" story`) destructuring it, so its `Before` hooks and steps run
-// before the render, and the user's step mounts it (`getCurrentStory().mount(…)`): if none does,
+// before the render, and the user's step mounts it (its story's `mount()`, the context
+// `./storybookExtension.ts` gives): if none does,
 // Storybook's preview fails it (`NoStoryMountedError`). Browser-safe.
 import type {
   Around,
-  StepInfo,
+  ScenarioInfo,
 } from "@lotun/vitest-cucumber/internal/platform";
 import { runStory, type StoryContextLike } from "./story.ts";
 
@@ -90,12 +91,12 @@ const metaOf = (stories: unknown): object => {
 
 /**
  * A host's run of the scenario at a Gherkin line, in the story playing it (its context), each step's
- * code inside `aroundStep` (a step of that story: `./story.ts`).
+ * code inside `around` (a step of that story: `./story.ts`).
  */
 export type RunAt = (
   line: number,
   context: StoryContextLike,
-  aroundStep: Around<StepInfo>,
+  around: Around<ScenarioInfo>,
 ) => Promise<void>;
 
 /** The key a story test's run is written under on its story's context (`./vitest/cucumberTests.ts`). */
@@ -127,16 +128,32 @@ const playScenario = async (
   if (!runner || run?.signal.aborted) {
     return;
   }
-  await runStory(context, (aroundStep) => runner(line, context, aroundStep));
+  await runStory(context, (around) => runner(line, context, around));
+};
+
+/**
+ * A host's own `beforeEach` of each scenario's story, given the story's context: its cleanup, which
+ * Storybook waits for as it leaves the story, before anything else plays.
+ */
+export type EnterStory = (context: StoryContextLike) => () => Promise<void>;
+
+/**
+ * `story` with `enter` its last `beforeEach`: Storybook runs the cleanups in reverse, so what the
+ * story's own `beforeEach` functions set up is still there in `enter`'s.
+ */
+const entering = (story: object, enter: EnterStory) => {
+  const { beforeEach = [] } = story as { beforeEach?: unknown };
+  return { ...story, beforeEach: [...[beforeEach].flat(), enter] };
 };
 
 /**
  * A feature's stories' helpers, its scenarios run by the run a story test writes on a story's
  * context, else by `runAt` (the scenario at a Gherkin line, in the story playing it: its context),
- * if the host has one.
+ * if the host has one; `enter`, its `beforeEach` of each story, if it has one.
  */
-export const createFeature = (runAt?: RunAt) => ({
-  storyOf,
+export const createFeature = (runAt?: RunAt, enter?: EnterStory) => ({
+  storyOf: (story: unknown) =>
+    enter ? entering(storyOf(story), enter) : storyOf(story),
   metaOf,
   /** The scenario, or Outline row, at `line`, played in the story playing it (`context`). */
   play: (line: number, context: StoryContextLike) =>

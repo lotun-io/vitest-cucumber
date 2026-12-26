@@ -159,6 +159,16 @@ export const groupedFailure = (
   return withoutCycles(thrown);
 };
 
+/** Logs `errors`, no play's (a scenario's After hooks', its story left), in a console group `label`. */
+export const logFailures = (errors: readonly unknown[], label: string) => {
+  console.group(label);
+  for (const error of errors) {
+    console.error(withoutCycles(error));
+    logMembers(error, new Set(), true);
+  }
+  console.groupEnd();
+};
+
 /**
  * `thrown`, no story's failure (AfterAll's: Storybook logs a project hook's error as it fails),
  * its cause chain cut where it repeats, its AggregateErrors' members logged first (a group for the

@@ -20,6 +20,7 @@ const includedIn = async (name: string, addonsInclude: string[]) => {
         );
       },
     },
+    presetsList: [],
     [addonOptionsKey]: { import: ["../features/**/*.ts"] },
   } as unknown as PresetOptions;
   const { config } = previewPlugin(options);

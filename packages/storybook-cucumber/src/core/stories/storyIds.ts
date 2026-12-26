@@ -10,9 +10,16 @@ import type {
   Scenario,
 } from "@lotun/vitest-cucumber/@cucumber/messages";
 import { exampleName } from "@lotun/vitest-cucumber/internal/core";
-import { storyNameFromExport, toId } from "../storybook.ts";
+import { sanitize, storyNameFromExport, toId } from "../storybook.ts";
 import type { Located, Place } from "../utils/errors.ts";
 import type { FeaturePlaces } from "./featurePlaces.ts";
+
+/**
+ * The id Storybook gives the story exported as `exportName` by a feature's module titled `title`
+ * (its meta's `id` is the title's: `./featureStories.ts`).
+ */
+export const storyIdOf = (title: string, exportName: string) =>
+  toId(sanitize(title), storyNameFromExport(exportName));
 
 /** A story of a feature's module: its export, the line it comes from, its name as shown. */
 interface ModuleStory {
@@ -50,24 +57,24 @@ const kindsOf = (document: GherkinDocument) => {
 
 /**
  * The errors of a feature file (its Gherkin `document`, its `places`) whose module's `stories` have
- * an id another has, under meta id `metaId`: one per id, a list of its stories, each at its line.
+ * an id another has, under its `title`: one per id, a list of its stories, each at its line.
  */
 export const sameIdErrorsOf = ({
   places: { positionOf },
   document,
-  metaId,
+  title,
   stories,
 }: {
   places: FeaturePlaces;
   document: GherkinDocument;
-  metaId: string;
+  title: string;
   stories: readonly ModuleStory[];
 }): Located[] => {
   const kinds = kindsOf(document);
   /** Each id's stories: what each is, where. */
   const byId = new Map<string, Place[]>();
   for (const story of stories) {
-    const id = toId(metaId, storyNameFromExport(story.export));
+    const id = storyIdOf(title, story.export);
     byId.set(id, [
       ...(byId.get(id) ?? []),
       {

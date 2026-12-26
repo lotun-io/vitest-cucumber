@@ -18,7 +18,7 @@ const generated = [
   `import { testStory as _testStory, convertToFilePath } from "${testUtils}";`,
   `import { vi } from "vitest";`,
   ...runtime,
-  "export const LogIn = {};",
+  "export const _Log_in = {};",
   `_test("Log in", _testStory({ exportName: "LogIn" }));`,
 ].join("\n");
 
@@ -42,7 +42,7 @@ describe("a feature's stories module after the addon's transform: the addon's im
         ...runtime,
         "const { test: _test, expect: _expect } = __cucumberFeatureModule.vitest;",
         "const { testStory: _testStory, convertToFilePath } = __cucumberFeatureModule;",
-        "export const LogIn = {};",
+        "export const _Log_in = {};",
         `_test("Log in", _testStory({ exportName: "LogIn" }));`,
       ].join("\n"),
     );
@@ -55,7 +55,7 @@ describe("a feature's stories module after the addon's transform: the addon's im
         code: [
           `import { test as _test, describe as _describe } from "vitest";`,
           ...runtime,
-          "export const LogIn = {};",
+          "export const _Log_in = {};",
           `_describe.skip("No valid tests found");`,
         ].join("\n"),
         file: "/p/Login.feature",
@@ -70,7 +70,7 @@ describe("a feature's stories module after the addon's transform: the addon's im
         "",
         ...runtime,
         "const { test: _test, describe: _describe } = __cucumberFeatureModule.vitest;",
-        "export const LogIn = {};",
+        "export const _Log_in = {};",
         "",
       ].join("\n"),
     );

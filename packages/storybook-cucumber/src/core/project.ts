@@ -1,12 +1,13 @@
 // A Storybook project's options as the preset's functions get them: Storybook's (its config
 // folder, its presets) and the addon entry's (`./config.ts`: the plugin's options); and, in
 // Storybook's own process (and the Vitest addon's, which loads presets too), its feature files'
-// plans, by its config folder: the plugin's (`createFeaturePlans`) and Storybook's on them
+// plans, by its loaded presets: the plugin's (`createFeaturePlans`) and Storybook's on them
 // (`./stories/storybookPlans.ts`), with Storybook's titles and its indexers (a stories
 // file read as Storybook reads it); and the preview's features map
 // (`./preset/featuresModule.ts`), from the plans' links. Main only.
 import {
   createFeaturePlans,
+  withGlobPath,
   type CucumberOptions,
 } from "@lotun/vitest-cucumber/internal/core";
 import path from "node:path";
@@ -21,8 +22,12 @@ import { titleOfStorybook } from "./stories/storiesTitle.ts";
 import { createStorybookPlans } from "./stories/storybookPlans.ts";
 import type { Options } from "./storybook.ts";
 
-/** Storybook's options to a preset's functions: its config folder, its presets, the addon entry's options. */
+/**
+ * Storybook's options to a preset's functions: its config folder, its presets (`presetsList`: as it
+ * loaded them, always given, optional in its type), the addon entry's options.
+ */
 export type PresetOptions = Pick<Options, "configDir" | "presets"> &
+  Required<Pick<Options, "presetsList">> &
   AddonOptions;
 
 /**
@@ -31,7 +36,7 @@ export type PresetOptions = Pick<Options, "configDir" | "presets"> &
  * Storybook's Vitest addon gives story tests too). The entry writes them from the config folder,
  * as Storybook reads `stories` (`normalizeStoriesEntry`: resolved from the config folder, then
  * relative to its working folder), so `main.ts` has one rule; not with Storybook's function, which
- * adds its stories pattern to a glob without wildcards. Anything else as written (the plugin's
+ * adds its stories pattern to a glob without wildcards. A negated glob stays one. Anything else as written (the plugin's
  * plans check it: `createFeaturePlans`).
  */
 export const cucumberOptionsOf = (options: PresetOptions): CucumberOptions => {
@@ -44,14 +49,23 @@ export const cucumberOptionsOf = (options: PresetOptions): CucumberOptions => {
     ...cucumber,
     import: globs.map((glob: unknown) =>
       typeof glob === "string"
-        ? slash(path.relative(root, path.resolve(configDir, glob)))
+        ? withGlobPath(glob, (from) =>
+            slash(path.relative(root, path.resolve(configDir, from))),
+          )
         : glob,
     ) as string[],
   };
 };
 
-/** Each Storybook project's feature plans, by its config folder (one per process). */
-const projects = new Map<string, ReturnType<typeof createProject>>();
+/**
+ * Each Storybook project's feature plans, by the list of its presets as Storybook loaded them: the
+ * same list in every preset function's options, another at each load (a Vitest restart), the project
+ * gone with it.
+ */
+const projects = new WeakMap<
+  PresetOptions["presetsList"],
+  ReturnType<typeof createProject>
+>();
 
 /** A Storybook project's plans: the plugin's feature plans, and Storybook's on them. */
 const createProject = (options: PresetOptions) => {
@@ -117,14 +131,14 @@ const createProject = (options: PresetOptions) => {
 };
 
 /**
- * The project of Storybook's config folder (`options.configDir`; one per process), made with the
+ * The project of Storybook's `options` (one each time Storybook loads its presets), made with the
  * options of the first to ask (Storybook gives every preset function the same).
  */
 export const projectOf = (options: PresetOptions) => {
-  let project = projects.get(options.configDir);
+  let project = projects.get(options.presetsList);
   if (!project) {
     project = createProject(options);
-    projects.set(options.configDir, project);
+    projects.set(options.presetsList, project);
   }
   return project;
 };

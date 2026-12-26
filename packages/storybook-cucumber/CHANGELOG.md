@@ -4,9 +4,9 @@
 
 ### Patch Changes
 
-- `storybookExtension` is added with `.extend(storybookExtension)` in `defineSupport()`'s builder.
+- `storybookExtension` is now `storybook`, added by `.extend({ storybook })`; `getCurrentStory()` is removed.
   A feature's stories file must be one Storybook lists; its stories go under that file's full title.
-  `<Features>` takes a function as its children.
+  `<Features>` takes a function as its children. Some story ids change (names with digits or single letters).
 - Updated dependencies
   - @lotun/vitest-cucumber@1.0.0-beta.17
 

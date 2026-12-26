@@ -7,6 +7,7 @@ import {
   featureLabelOf,
   featureStoriesOf,
 } from "../featureStories.ts";
+import { storyIdOf } from "../storyIds.ts";
 
 /** Feature file `uri`'s label, `lines` its Gherkin. */
 const labelOf = (uri: string, lines: string[]) => {
@@ -147,19 +148,19 @@ test("each story's title its place in Vitest's tree, its name its test's (a scen
       title,
     ]),
   ).toEqual([
-    ["LogInOut", "Log in|out", "Example/Login/Feature: Login/Log in|out"],
+    ["_Log_in_out", "Log in|out", "Example/Login/Feature: Login/Log in|out"],
     [
-      "LoggedInLogOut",
+      "_Logged_in_Log_out",
       "Log out",
       "Example/Login/Feature: Login/Logged in/Log out",
     ],
     [
-      "LoggedInLogOutAfterSave",
+      "_Logged_in_Log_out_after_Save",
       "Log out after Save",
       "Example/Login/Feature: Login/Logged in/Log out after <button>",
     ],
     [
-      "RuleExample",
+      "_Rule_Example",
       "Example",
       "Example/Login/Feature: Login/Rule/Scenario Outline",
     ],
@@ -172,32 +173,47 @@ test("each story's title its place in Vitest's tree, its name its test's (a scen
   );
 });
 
-test("a story's export: its name in PascalCase, of the characters a JavaScript name may have", () => {
-  expect(exportNameOf("Log in|out")).toBe("LogInOut");
-  expect(exportNameOf("HTTP request")).toBe("HTTPRequest");
-  // Not `ID_Continue` (Unicode's other numbers): dropped, the export still a name.
-  expect(exportNameOf("Price per m²")).toBe("PricePerM");
-  expect(exportNameOf("Step ① of ½")).toBe("StepOf");
-  // Letters and numbers of any script, as written.
-  expect(exportNameOf("Prihlásenie používateľa")).toBe(
-    "PrihláseniePoužívateľa",
-  );
-  expect(exportNameOf("ログイン 2")).toBe("ログイン2");
-  // Not starting as a name may: `Scenario` first.
-  expect(exportNameOf("2 items")).toBe("Scenario2Items");
-  expect(exportNameOf("")).toBe("Scenario");
-  expect(exportNameOf("²")).toBe("Scenario");
-  // Each one an export JavaScript parses.
-  for (const name of [
-    "Price per m²",
-    "Step ① of ½",
-    "2 items",
-    "ログイン 2",
-    "",
-  ]) {
-    expect(() => new Script(`const ${exportNameOf(name)} = 1;`)).not.toThrow();
-  }
-});
+test.for([
+  ["Log in|out", "_Log_in_out", "log-in-out"],
+  ["HTTP request", "_HTTP_request", "http-request"],
+  // Words Storybook tells apart by capitals alone would run together.
+  ["Buy a B", "_Buy_a_B", "buy-a-b"],
+  ["1.5 kg", "_1_5_kg", "1-5-kg"],
+  ["15 kg", "_15_kg", "15-kg"],
+  // A digit first, a reserved word.
+  ["2 items", "_2_items", "2-items"],
+  ["delete", "_delete", "delete"],
+  // Letters and numbers of any script, as written, with their marks.
+  [
+    "Prihlásenie používateľa",
+    "_Prihlásenie_používateľa",
+    "prihlásenie-používateľa",
+  ],
+  ["ログイン 2", "_ログイン_2", "ログイン-2"],
+  ["की का", "_की_का", "की-का"],
+  ["ที่", "_ที่", "ที่"],
+  ["ko\u0302n\u030c", "_ko\u0302n\u030c", "ko\u0302n\u030c"],
+  // Not `ID_Continue` (Unicode's other numbers): dropped.
+  ["Price per m²", "_Price_per_m", "price-per-m"],
+  ["Step ① of ½", "_Step_of", "step-of"],
+  // An emoji, its variation selector (a mark) with it.
+  ["Party \u2764\ufe0f", "_Party", "party"],
+  ["\u26a0\ufe0f Payment fails", "_Payment_fails", "payment-fails"],
+  // No word: an id of its own still.
+  ["🎉", "Scenario", "scenario"],
+  ["²", "Scenario", "scenario"],
+  ["", "Scenario", "scenario"],
+] as const)(
+  "a story's export, and the id Storybook makes of it: %j",
+  ([name, exported, id]) => {
+    expect(exportNameOf(name)).toBe(exported);
+    expect(storyIdOf("Cart", exported)).toBe(`cart--${id}`);
+    // One JavaScript parses.
+    expect(
+      () => new Script(`"use strict"; const ${exported} = 1;`),
+    ).not.toThrow();
+  },
+);
 
 test("a story's export: its rule's name before its own, so one name in two rules is two stories", () => {
   const { scenarios } = storiesOf(`Feature: Login
@@ -216,9 +232,9 @@ test("a story's export: its rule's name before its own, so one name in two rules
       Given a step
 `);
   expect(scenarios.map(({ export: exportName }) => exportName)).toEqual([
-    "LogIn",
-    "GuestsLogIn",
-    "MembersLogIn",
+    "_Log_in",
+    "_Guests_Log_in",
+    "_Members_Log_in",
   ]);
 });
 

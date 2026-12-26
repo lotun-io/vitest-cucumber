@@ -65,19 +65,22 @@ export const featureLabelOf = (document: GherkinDocument, feature: string) => {
 };
 
 /**
- * A story's name as its export's: PascalCase, a valid identifier (its words' characters a name
- * may have, `ID_Continue`: `²`, `½`, `①` dropped; it starts with one a name may start with,
- * `ID_Start`, else `Scenario`). Two stories may get one: their ids are then one too, the
- * feature's error (`./storyIds.ts`), which is checked before the module is used.
+ * A scenario's name as its story's export, which Storybook makes the story's id from
+ * (`storyNameFromExport`, `toId`; nothing else shows it): its words joined by `_`, so the id has a
+ * `-` between them in any script (capitals would tell no digits apart, `1.5` and `15`, nor the words
+ * of a script without them). A word is letters, numbers and the marks on them (a vowel sign,
+ * an accent typed apart), a mark alone none (an emoji's variation selector). The first `_` lets it
+ * start with a digit or be a reserved word (`delete`). Two stories may get one id: the feature's
+ * error (`./storyIds.ts`), which is checked before the module is used.
  */
 export const exportNameOf = (name: string) => {
-  const pascal = name
-    .split(/[^\p{L}\p{N}]+/u)
+  const words = (name.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu) ?? [])
+    // A few numbers aren't allowed in a JavaScript name: `²`, `½`, `①`.
     .map((word) => word.replaceAll(/[^\p{ID_Continue}]/gu, ""))
-    .filter(Boolean)
-    .map((word) => (word[0] ?? "").toUpperCase() + word.slice(1))
-    .join("");
-  return /^\p{ID_Start}/u.test(pascal) ? pascal : `Scenario${pascal}`;
+    .filter(Boolean);
+  // No word (an emoji alone): `_` would give the story its group's id, which breaks Storybook's
+  // sidebar.
+  return words.length > 0 ? `_${words.join("_")}` : "Scenario";
 };
 
 /**

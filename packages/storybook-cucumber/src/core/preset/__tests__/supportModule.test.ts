@@ -13,7 +13,7 @@ test("the support module's code: the support files imported in order, the run, a
     },
   });
   expect(code.split("\n")).toEqual([
-    'export const support = { importSupport: async () => { await import("/project/features/support/api.ts"); await import("/project/features/steps.ts"); }, run: {"cwd":"/project","options":{"dryRun":false,"strict":true,"worldParameters":{}}} };',
+    'export const support = { importSupport: async (loading) => { loading?.("/project/features/support/api.ts"); await import("/project/features/support/api.ts"); loading?.("/project/features/steps.ts"); await import("/project/features/steps.ts"); }, run: {"cwd":"/project","options":{"dryRun":false,"strict":true,"worldParameters":{}}} };',
     "if (import.meta.hot) import.meta.hot.accept(() => location.reload());",
     "",
   ]);

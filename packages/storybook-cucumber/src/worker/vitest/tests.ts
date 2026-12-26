@@ -4,8 +4,9 @@
 // plugin's feature runtime with browser mode's host (`../story.ts`). The file's `beforeAll` sets up the
 // plugin's worker fixture (the support code, BeforeAll and AfterAll), whose runtime runs each
 // scenario (`runScenario`) in the test whose run its story's context carries: that test's abort and
-// skip, each step's code a step of the playing story (`../story.ts`), and nothing once the test is
-// over (its abort, as Vitest times it out). Browser-safe.
+// skip, each step's code a step of the playing story (`../story.ts`), what Storybook does around it
+// timed as a part of the story (`./cucumberTests.ts`). After each test, a cancelled one's story is
+// waited for. Browser-safe.
 import {
   browserHost,
   featureRuntime,
@@ -44,17 +45,32 @@ export const storyTestsModule = ({
   convertToFilePath,
 }: StoryTests) => {
   /**
-   * Runs the scenario at a Gherkin line in a test. Set by `storyTests`, which the stories module
+   * The feature's runtime: runs the scenario at a Gherkin line in a test. Set by `storyTests`, which the stories module
    * calls as it loads: before any of its tests runs.
    */
-  let runScenario!: ReturnType<typeof runtimeOf>["runScenario"];
+  let runtime!: ReturnType<typeof runtimeOf>;
   // A run: its scenario in that run's test, its abort and skip the test's, each step's code a step
   // of the story playing it.
-  const tests = cucumberTests(vitestModule.test, testStory, (test) => ({
-    signal: test.signal,
-    runAt: (line, _context, aroundStep) =>
-      runScenario(line, { signal: test.signal, skip: test.skip, aroundStep }),
-  }));
+  const tests = cucumberTests(vitestModule.test, testStory, (test) => {
+    const parts = runtime.parts(test);
+    return {
+      signal: test.signal,
+      parts,
+      runAt: (line, _context, around) =>
+        runtime.runScenario(line, {
+          tags: test.task.tags ?? [],
+          signal: test.signal,
+          skip: test.skip,
+          // Storybook's `step` around a step's code: a part of its own, the code timed by the runtime.
+          around: (info, run) =>
+            info.kind === "Step"
+              ? parts.run("Storybook's step", (untimed) =>
+                  around(info, () => untimed(run)),
+                )
+              : around(info, run),
+        }),
+    };
+  });
   return {
     testStory: tests.testStory,
     storyTests: ({
@@ -62,10 +78,10 @@ export const storyTestsModule = ({
       importSupport,
     }: {
       feature: Feature;
-      importSupport: () => Promise<void>;
+      importSupport: Parameters<typeof runtimeOf>[0]["importSupport"];
     }) => {
-      const runtime = runtimeOf({ feature, importSupport });
-      runScenario = runtime.runScenario;
+      runtime = runtimeOf({ feature, importSupport });
+      vitestModule.afterEach(() => tests.finished(), 0);
       return {
         /** A suite of the feature's (the feature, a rule, an outline), at its Gherkin `place`. */
         describe: (name: string, place: GherkinPlace, body: () => void) => {

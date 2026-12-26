@@ -1,6 +1,6 @@
 import type {
   Around,
-  StepInfo,
+  ScenarioInfo,
 } from "@lotun/vitest-cucumber/internal/platform";
 import { expect, test, vi } from "vitest";
 import {
@@ -21,11 +21,11 @@ const storyContext = (
 
 /**
  * What `body` gives, run by the page's runner as a story whose context has `more` plays, given the
- * play's `aroundStep` (`around`).
+ * play's `around`.
  */
 const inStory = async <T>(
   more: Partial<StoryContextLike>,
-  body: (around: Around<StepInfo>) => Promise<T>,
+  body: (around: Around<ScenarioInfo>) => Promise<T>,
 ): Promise<T> => {
   let result: { value: T } | undefined;
   await runStory(storyContext(more), async (around) => {
@@ -37,8 +37,8 @@ const inStory = async <T>(
   return result.value;
 };
 
-/** What the runtime tells `aroundStep` of a step: its text (all `aroundStep` reads). */
-const info = (text: string) => ({ text }) as StepInfo;
+/** What the runtime tells `around` of a step: its kind and text (all `around` reads). */
+const info = (text: string) => ({ kind: "Step", text }) as ScenarioInfo;
 
 /** The runtime's `run` of a step's code that passed. */
 const passing = () => vi.fn(() => Promise.resolve());
@@ -226,6 +226,16 @@ test("Storybook's `step` failing before the code ran: its own error thrown (the 
   expect(code).not.toHaveBeenCalled();
 });
 
+test("a hook's code runs as it is: only a Gherkin step is a step of the story", async () => {
+  const step = vi.fn();
+  const run = passing();
+  await inStory({ step }, (around) =>
+    around({ kind: "Before" } as ScenarioInfo, run),
+  );
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(step).not.toHaveBeenCalled();
+});
+
 test("once the story ended, nothing is a step of it: its play's around runs the code as it is", async () => {
   const step = vi.fn(async (_label: string, play: () => Promise<void>) => {
     await play();
@@ -288,7 +298,7 @@ test("a note is an empty step of the running story, done once Storybook's `step`
   await expect(storyNote("no story")).resolves.toBeUndefined();
 });
 
-test("a story played while another plays (an HMR update re-renders it mid-play): it runs once the other ended, its own story the running one", async () => {
+test("a story played while another plays (a docs page playing several): it runs once the other ended, its own story the running one", async () => {
   const runs: string[] = [];
   let end: () => void = () => undefined;
   const first = storyContext();
@@ -324,73 +334,30 @@ test("a story played while another plays (an HMR update re-renders it mid-play):
   expect(currentStory()).toBeUndefined();
 });
 
-test("a play superseded as it waits in the step debugger (an HMR update re-renders it, Storybook drops the paused step's resolver): its step's code runs then, outside the story's steps, the rest too, and the new play runs once it ended", async () => {
-  const runs: string[] = [];
-  // The first play's `step` never settles (paused, its resolver dropped).
-  const paused = vi.fn(() => new Promise<void>(() => undefined));
-  const first = storyContext({ step: paused });
-  const steps: string[] = [];
-  const second = storyContext({
-    step: async (label, play) => {
-      steps.push(label);
-      await play();
+test("a story left as it plays: nothing is a step of it after (its step debugger would wait for nobody)", async () => {
+  const labels: string[] = [];
+  const left = new AbortController();
+  const code = passing();
+  await inStory(
+    {
+      abortSignal: left.signal,
+      step: async (label, play) => {
+        labels.push(label);
+        await play();
+      },
     },
-  });
-  const run = async (around: Around<StepInfo>) => {
-    const story = currentStory() === first ? "first" : "second";
-    for (const label of ["Given a step", "Then another"]) {
-      await around(info(label), () => {
-        runs.push(`${story}: ${label}`);
-        return Promise.resolve();
-      });
-    }
-    await storyNote("a note");
-  };
-  const playingFirst = runStory(first, run);
-  await vi.waitFor(() => expect(paused).toHaveBeenCalledTimes(1));
-  expect(runs).toEqual([]);
-  const playingSecond = runStory(second, run);
-  await playingFirst;
-  await playingSecond;
-  expect(runs).toEqual([
-    "first: Given a step",
-    "first: Then another",
-    "second: Given a step",
-    "second: Then another",
-  ]);
-  // The first play's other steps and its note weren't its story's steps; the second's were.
-  expect(paused).toHaveBeenCalledTimes(1);
-  expect(steps).toEqual(["Given a step", "Then another", "a note"]);
-});
-
-test("a play superseded as its step's code runs: the code not run again (the runtime waits for it)", async () => {
-  let end: () => void = () => undefined;
-  const code = vi.fn(
-    () =>
-      new Promise<void>((resolve) => {
-        end = resolve;
-      }),
+    async (around) => {
+      await around(info("Given a step"), passing());
+      left.abort();
+      await around(info("Then another"), code);
+      await storyNote("a note");
+    },
   );
-  const first = storyContext({
-    step: async (_label, play) => {
-      await play();
-    },
-  });
-  const run = async (around: Around<StepInfo>) => {
-    if (currentStory() === first) {
-      await around(info("Given a step"), code);
-    }
-  };
-  const playingFirst = runStory(first, run);
-  await vi.waitFor(() => expect(code).toHaveBeenCalledTimes(1));
-  const playingSecond = runStory(storyContext(), run);
-  end();
-  await playingFirst;
-  await playingSecond;
+  expect(labels).toEqual(["Given a step"]);
   expect(code).toHaveBeenCalledTimes(1);
 });
 
-test("a play superseded as it waits for the one playing (a second update mid-play): it never runs, the newest runs once the one playing ended", async () => {
+test("a story left as it waits for the one playing: it never plays, the next one does", async () => {
   const ran: string[] = [];
   let end: () => void = () => undefined;
   const playingFirst = runStory(
@@ -402,17 +369,19 @@ test("a play superseded as it waits for the one playing (a second update mid-pla
       }),
   );
   await vi.waitFor(() => expect(ran).toEqual(["first"]));
-  const waiting = runStory(storyContext(), () => {
-    ran.push("second");
+  const left = new AbortController();
+  const play = (name: string) => () => {
+    ran.push(name);
     return Promise.resolve();
-  });
-  const newest = storyContext();
-  const playingNewest = runStory(newest, () => {
-    ran.push(currentStory() === newest ? "newest" : "another's");
-    return Promise.resolve();
-  });
+  };
+  const waiting = runStory(
+    storyContext({ abortSignal: left.signal }),
+    play("left"),
+  );
+  const next = runStory(storyContext(), play("next"));
+  left.abort();
   end();
-  await Promise.all([playingFirst, waiting, playingNewest]);
-  expect(ran).toEqual(["first", "newest"]);
+  await Promise.all([playingFirst, waiting, next]);
+  expect(ran).toEqual(["first", "next"]);
   expect(currentStory()).toBeUndefined();
 });

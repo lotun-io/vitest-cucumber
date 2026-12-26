@@ -106,7 +106,7 @@ export const storybookPlanFrom = async ({
   const sameIds = sameIdErrorsOf({
     places,
     document: gherkin.document,
-    metaId: sanitize(title),
+    title,
     stories: scenarios,
   });
   if (sameIds.length > 0) {

@@ -7,7 +7,7 @@ import { asLines } from "./located.ts";
 
 /**
  * The errors of `src/Cart.feature` (its Gherkin `source`): each pickle a story, exported by its
- * name (the plugin's: `exportNameOf`), under the meta id `example-cart-feature-cart`.
+ * name (the plugin's: `exportNameOf`), under the title `Example/Cart/Feature: Cart`.
  */
 const errorsOf = (source: string, names?: string[]) => {
   const { gherkin } = planOf(source, "src/Cart.feature");
@@ -17,7 +17,7 @@ const errorsOf = (source: string, names?: string[]) => {
   return sameIdErrorsOf({
     places: featurePlacesOf("/p/src/Cart.feature", gherkin.document),
     document: gherkin.document,
-    metaId: "example-cart-feature-cart",
+    title: "Example/Cart/Feature: Cart",
     stories: gherkin.pickles.map(({ name, location }, index) => {
       const shown = names?.[index] ?? name;
       return {

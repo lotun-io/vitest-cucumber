@@ -1,6 +1,7 @@
 import { describe, expect, test, type TestAPI } from "vitest";
 import { cucumberRun, type StoryRun } from "../../feature.ts";
-import { cucumberTests, type RunIn } from "../cucumberTests.ts";
+import { cucumberTests, type RunIn, type TestStory } from "../cucumberTests.ts";
+import type { StoryMeta } from "../storyMount.ts";
 
 /** The stories whose test ran, by their export. */
 const ranStories: string[] = [];
@@ -15,8 +16,15 @@ const testStory = ({ exportName }: { exportName?: string }) => {
 /** A run's runner, here: nothing. */
 const runAt = () => Promise.resolve();
 
-/** A run, here: its test's signal, a runner that runs nothing. */
-const runIn: RunIn = (context) => ({ runAt, signal: context.signal });
+/** A run, here: its test's signal, a runner that runs nothing, parts without a limit. */
+const runIn: RunIn = (context) => ({
+  runAt,
+  signal: context.signal,
+  parts: {
+    signal: context.signal,
+    run: async (_name, part) => part((code) => code()),
+  },
+});
 
 describe("a feature file's story tests, declared on Vitest's own `test` as its stories module declares them", () => {
   const tests = cucumberTests(test, testStory, runIn);
@@ -93,12 +101,12 @@ describe("a scenario's test's options", () => {
     return { declared, tests };
   };
 
-  test("its Gherkin tags as Vitest's, never concurrent (Vitest's timeouts, as for a feature file's)", () => {
+  test("its Gherkin tags as Vitest's, never concurrent, Vitest's timeout off", () => {
     const { declared } = declare();
     expect(declared.map(([name, options]) => [name, options])).toEqual([
-      ["Plain", { tags: [], concurrent: false }],
-      ["Tagged", { tags: ["@smoke"], concurrent: false }],
-      ["Slow", { tags: ["@slow"], concurrent: false }],
+      ["Plain", { tags: [], concurrent: false, timeout: 0 }],
+      ["Tagged", { tags: ["@smoke"], concurrent: false, timeout: 0 }],
+      ["Slow", { tags: ["@slow"], concurrent: false, timeout: 0 }],
     ]);
   });
 
@@ -142,24 +150,16 @@ describe("a scenario's test's options", () => {
 describe("each run of a scenario's story test", () => {
   /** The addon's `testStory`, here: a test function recording the story it was given, and its run. */
   const recording = () => {
-    const ran: { story: unknown; context: unknown }[] = [];
-    const testStoryOf = ({ story }: { story?: unknown }) => {
+    const ran: { story: unknown; meta?: StoryMeta; context: unknown }[] = [];
+    const testStoryOf = ({ story, meta }: Parameters<TestStory>[0]) => {
       return (context: unknown) => {
-        ran.push({ story, context });
+        ran.push({ story, context, ...(meta && { meta }) });
       };
     };
     return { ran, testStoryOf };
   };
 
-  /** A story's `beforeEach` list run on a context, as Storybook runs it. */
-  const runBeforeEach = (story: unknown, context: object) => {
-    for (const fn of (story as { beforeEach: ((c: object) => void)[] })
-      .beforeEach) {
-      fn(context);
-    }
-  };
-
-  test("the addon's test of a copy of its story, a last `beforeEach` writing that run (made as it starts) and the combined `abortSignal` on the story's context", () => {
+  test("the addon's test of its story as it is, its meta with a `mount` writing that run, made as it starts, on the story's context", async () => {
     const { ran, testStoryOf } = recording();
     const runs: AbortSignal[] = [];
     const tests = cucumberTests(
@@ -167,73 +167,60 @@ describe("each run of a scenario's story test", () => {
       testStoryOf,
       (context) => {
         runs.push(context.signal);
-        return { runAt, signal: context.signal };
+        return runIn(context);
       },
     );
-    const own = () => undefined;
-    const story = { args: { label: "A" }, beforeEach: own };
-    const scenarioTest = tests.testStory({ story, exportName: "Plain" });
-    const firstTest = new AbortController();
-    const first = { signal: firstTest.signal };
-    const second = { signal: new AbortController().signal };
-    scenarioTest(first);
-    scenarioTest(second);
-    expect(runs).toEqual([first.signal, second.signal]);
-    expect(ran.map(({ context }) => context)).toEqual([first, second]);
-    const [one, two] = ran.map(({ story: copy }) => copy as typeof story);
-    // The story's own `beforeEach` first, its other annotations as they are.
-    expect(one).toMatchObject({ args: { label: "A" } });
-    expect(one?.beforeEach).toHaveLength(2);
-    expect((one?.beforeEach as unknown as unknown[])[0]).toBe(own);
-    // Each run's `beforeEach` writes its own run, and the story's `abortSignal`: Storybook's and
-    // the run's test's, combined.
-    const stories = [new AbortController(), new AbortController()];
-    const contexts = stories.map(({ signal }) => ({
-      abortSignal: signal,
-    })) as ({ abortSignal: AbortSignal } & Record<
-      symbol,
-      StoryRun | undefined
-    >)[];
-    runBeforeEach(one, contexts[0] ?? {});
-    runBeforeEach(two, contexts[1] ?? {});
-    expect(contexts.map((context) => context[cucumberRun]?.signal)).toEqual([
-      first.signal,
-      second.signal,
-    ]);
-    expect(contexts.map(({ abortSignal }) => abortSignal.aborted)).toEqual([
-      false,
-      false,
-    ]);
-    firstTest.abort();
-    stories[1]?.abort();
-    expect(contexts.map(({ abortSignal }) => abortSignal.aborted)).toEqual([
-      true,
-      true,
-    ]);
-    // The stories module's own story is left as it is.
-    expect(story.beforeEach).toBe(own);
+    const story = { args: { label: "A" } };
+    const meta: StoryMeta & { title: string } = { title: "Cart" };
+    const scenarioTest = tests.testStory({ story, meta, exportName: "Plain" });
+    const contexts = [1, 2].map(() => ({
+      signal: new AbortController().signal,
+    }));
+    for (const context of contexts) {
+      await scenarioTest(context);
+    }
+    expect(runs).toEqual(contexts.map(({ signal }) => signal));
+    expect(ran.map(({ context }) => context)).toEqual(contexts);
+    const written = ran.map(({ story: given, meta: own }) => {
+      expect(given).toBe(story);
+      expect(own).toMatchObject({ title: "Cart" });
+      const context = { abortSignal: new AbortController().signal } as Record<
+        symbol,
+        StoryRun | undefined
+      >;
+      own?.mount?.call({ usesMount: true } as never, context as never);
+      return context[cucumberRun]?.signal;
+    });
+    expect(written).toEqual(runs);
+    expect(meta).toEqual({ title: "Cart" });
   });
 
-  test("a story's `beforeEach` list, or none, kept before the run's", () => {
-    const { ran, testStoryOf } = recording();
+  test("a test cancelled as its story runs: `finished` waits for the story to end, whatever its end", async () => {
+    let fail: (error: Error) => void = () => undefined;
+    const declared: unknown[][] = [];
     const tests = cucumberTests(
-      (() => undefined) as unknown as TestAPI,
-      testStoryOf,
+      ((...args: unknown[]) => declared.push(args)) as unknown as TestAPI,
+      () => () =>
+        new Promise((_, reject) => {
+          fail = reject;
+        }),
       runIn,
     );
-    const a = () => undefined;
-    const b = () => undefined;
-    const context = { signal: new AbortController().signal };
-    tests.testStory({ story: { beforeEach: [a, b] }, exportName: "One" })(
-      context,
-    );
-    tests.testStory({ story: {}, exportName: "Two" })(context);
-    const [listed, none] = ran.map(
-      ({ story }) => (story as { beforeEach: unknown[] }).beforeEach,
-    );
-    expect(listed).toHaveLength(3);
-    expect(listed?.slice(0, 2)).toEqual([a, b]);
-    expect(none).toHaveLength(1);
+    tests.storyTest("Plain", { tags: [] }, { line: 3, column: 3 }, "Plain");
+    tests.test("Plain", tests.testStory({ story: {}, exportName: "Plain" }));
+    await tests.finished();
+    const run = declared[0]?.[2] as (context: object) => Promise<void>;
+    const ended = run({ signal: new AbortController().signal });
+    ended.catch(() => undefined);
+    let finished = false;
+    const waiting = tests.finished().then(() => {
+      finished = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(finished).toBe(false);
+    fail(new Error("the story's own"));
+    await waiting;
+    await expect(ended).rejects.toThrow("the story's own");
   });
 
   test("a story test without an export (not a stories module's story): the addon's as it is", () => {

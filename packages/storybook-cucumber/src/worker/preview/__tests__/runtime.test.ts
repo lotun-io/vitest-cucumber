@@ -2,7 +2,7 @@ import { defineSupport } from "@lotun/vitest-cucumber";
 import type { Feature } from "@lotun/vitest-cucumber/internal/platform";
 import { STORY_RENDER_PHASE_CHANGED } from "storybook/internal/core-events";
 import { addons } from "storybook/preview-api";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { planOf } from "../../../__tests__/planOf.ts";
 import { runStory, type StoryContextLike } from "../../story.ts";
 import { previewRuntime } from "../runtime.ts";
@@ -83,7 +83,10 @@ type Support = ReturnType<typeof defineSupport>;
  * module not served), how often it was loaded, and a story playing a scenario on it: its steps as
  * the Interactions panel has them (`✓`, `✗`), what its play threw.
  */
-const previewOf = (define?: (support: Support) => void) => {
+const previewOf = (
+  define?: (support: Support) => void,
+  timeouts?: { hook: number },
+) => {
   let loads = 0;
   const runtime = previewRuntime({
     support: () =>
@@ -92,7 +95,15 @@ const previewOf = (define?: (support: Support) => void) => {
           run: feature,
           importSupport: () => {
             loads += 1;
-            define(defineSupport());
+            if (timeouts) {
+              defineSupport((sb) =>
+                sb.timeouts(timeouts).define((support) => {
+                  define(support as unknown as Support);
+                }),
+              );
+            } else {
+              define(defineSupport());
+            }
             return Promise.resolve();
           },
         },
@@ -125,12 +136,13 @@ const previewOf = (define?: (support: Support) => void) => {
       ...more,
     };
     let thrown: unknown;
-    await runStory(context, (aroundStep) =>
-      runtime.runScenario(feature, line, context, aroundStep),
+    const leave = runtime.enterStory(context);
+    await runStory(context, (around) =>
+      runtime.runScenario(feature, line, context, around),
     ).catch((error: unknown) => {
       thrown = error;
     });
-    return { steps, thrown, context };
+    return { steps, thrown, context, leave };
   };
   return { ...runtime, play, loads: () => loads };
 };
@@ -147,6 +159,17 @@ test("a scenario that passes: its steps the story's steps, nothing thrown, no co
     thrown: undefined,
   });
   expect(logged).toEqual([]);
+});
+
+test("no limits while it plays: a definition's own `timeout`, a number or a tag's name, isn't one", async () => {
+  const slow = () => new Promise<void>((resolve) => setTimeout(resolve, 20));
+  const preview = previewOf(({ Given, Before, AfterStep }) => {
+    Before({ timeout: 1 }, slow);
+    AfterStep({ timeout: "slowHook" }, slow);
+    Given("a cart", passes);
+    Given("a card", passes);
+  });
+  expect(await preview.play(paying)).toMatchObject({ thrown: undefined });
 });
 
 test("the support code is loaded once and BeforeAll runs once, whichever comes first: the project's `beforeAll` or a story", async () => {
@@ -210,11 +233,11 @@ test("a failed step: its error thrown as it is, in the scenario's console group,
 test("several failures: one AggregateError without a stack, its members logged in the group", async () => {
   const step = new Error("no cart");
   const hook = new Error("no receipt");
-  const preview = previewOf(({ Given, After }) => {
+  const preview = previewOf(({ Given, AfterStep }) => {
     Given("a cart", () => {
       throw step;
     });
-    After(() => {
+    AfterStep(() => {
       throw hook;
     });
   });
@@ -268,29 +291,21 @@ test("a failed BeforeAll: each story's failure, a failed `BeforeAll` step in it,
   ]);
 });
 
-test("failed AfterAll hooks: one AggregateError, its members logged in a group of its own as it's thrown", async () => {
-  const first = new Error("no logout");
-  const second = new Error("no cleanup");
+test("a failed AfterAll hook: its error thrown as it is, nothing logged, the hooks after it skipped", async () => {
+  const error = new Error("no cleanup");
+  const skipped = vi.fn();
   const preview = previewOf(({ Given, AfterAll }) => {
+    // In reverse: the last declared runs first.
+    AfterAll(skipped);
     AfterAll(() => {
-      throw first;
-    });
-    AfterAll(() => {
-      throw second;
+      throw error;
     });
     Given("a cart", passes);
   });
   await preview.play(empty);
-  await expect(preview.afterAll()).rejects.toMatchObject({
-    message: "AfterAll failed with 2 errors",
-    errors: [second, first],
-  });
-  expect(logged).toEqual([
-    ["group", "AggregateError: AfterAll failed with 2 errors"],
-    ["error", second],
-    ["error", first],
-    ["end"],
-  ]);
+  await expect(preview.afterAll()).rejects.toBe(error);
+  expect(skipped).not.toHaveBeenCalled();
+  expect(logged).toEqual([]);
 });
 
 test("a support file that throws as it's imported: each story's failure in its console group, an AggregateError's members logged, the files imported once", async () => {
@@ -332,17 +347,166 @@ test("no scenario at the line: the addon's error, the support code not loaded", 
   expect(preview.loads()).toBe(0);
 });
 
-test("a story aborted as its step runs: the step fails at once, the play throws", async () => {
-  const abort = new AbortController();
-  const preview = previewOf(({ Given }) => {
-    Given("a cart", () => {
-      abort.abort();
-      return new Promise(() => {});
+describe("a story left", () => {
+  const wait = (ms: number) =>
+    new Promise<void>((resolve) => setTimeout(resolve, ms));
+  const never = () => new Promise<void>(() => undefined);
+  const hung = Symbol("hung");
+  const within = <T>(ms: number, promise: Promise<T>) =>
+    Promise.race([promise, wait(ms).then(() => hung)]);
+
+  test("its After hooks run then, once however often Storybook asks, each waited for; not as its play ends", async () => {
+    const ran: string[] = [];
+    const preview = previewOf(({ Given, After }) => {
+      Given("a cart", () => {
+        ran.push("step");
+      });
+      After(async () => {
+        ran.push("After starts");
+        await wait(20);
+        ran.push("After ends");
+      });
     });
+    const { leave, thrown } = await preview.play(empty);
+    await wait(20);
+    expect([thrown, ran]).toEqual([undefined, ["step"]]);
+    await Promise.all([leave(), leave(), leave()]);
+    expect(ran).toEqual(["step", "After starts", "After ends"]);
+    await leave();
+    expect(ran).toHaveLength(3);
+    expect(logged).toEqual([]);
   });
-  const { steps, thrown } = await preview.play(empty, {
-    abortSignal: abort.signal,
+
+  test("as its step runs: the step's signal aborts, its play ends half a second later at most, then the After hooks run", async () => {
+    const ran: string[] = [];
+    const abort = new AbortController();
+    const preview = previewOf(({ Given, After }) => {
+      Given("a cart", ({ signal }) => {
+        signal.addEventListener("abort", () => ran.push("aborted"));
+        setTimeout(() => {
+          abort.abort();
+        }, 10);
+        return never();
+      });
+      After(() => {
+        ran.push("After");
+      });
+    });
+    const started = performance.now();
+    const { steps, thrown, leave } = await preview.play(empty, {
+      abortSignal: abort.signal,
+    });
+    expect(performance.now() - started).toBeLessThan(900);
+    expect(steps).toEqual(["✗ Given a cart"]);
+    expect(thrown).toBeInstanceOf(Error);
+    await leave();
+    expect(ran).toEqual(["aborted", "After"]);
   });
-  expect(steps).toEqual(["✗ Given a cart"]);
-  expect(thrown).toBeInstanceOf(Error);
+
+  test("its After hooks' failures are the console's, in its scenario's group, a step's not logged again; one that hangs is stopped by its own limit, else the project's", async () => {
+    const boom = new Error("boom");
+    const stepFailure = new Error("the step's");
+    const preview = previewOf(({ Given, After }) => {
+      Given("a cart", () => {
+        throw stepFailure;
+      });
+      After(() => {
+        throw boom;
+      });
+    });
+    const { leave, thrown, context } = await preview.play(empty);
+    expect(thrown).toBe(stepFailure);
+    phase(context.id ?? "", "completing");
+    logged = [];
+    await leave();
+    expect(logged).toEqual([
+      ["group", "Scenario: Empty"],
+      ["error", boom],
+      ["end"],
+    ]);
+
+    logged = [];
+    const hanging = previewOf(
+      ({ Given, After }) => {
+        Given("a cart", passes);
+        After({ timeout: 20 }, never);
+      },
+      { hook: 30 },
+    );
+    await (await hanging.play(empty)).leave();
+    const project = previewOf(
+      ({ Given, After }) => {
+        Given("a cart", passes);
+        After({ timeout: "@slow" }, never);
+      },
+      { hook: 30 },
+    );
+    await (await project.play(empty)).leave();
+    const messages = logged.flatMap(([kind, value]) =>
+      kind === "error" ? [(value as Error).message] : [],
+    );
+    expect(messages).toEqual(
+      [20, 30].map(
+        (ms) =>
+          `Hook timed out in ${String(ms)}ms.\nIf this is a long-running hook, give it a timeout option or configure it globally with defineSupport's timeouts.`,
+      ),
+    );
+  });
+
+  test("rendered again as it is (its args changed, no play): that render's cleanup, the first Storybook runs, ends the scenario", async () => {
+    const after = vi.fn();
+    const preview = previewOf(({ Given, After }) => {
+      Given("a cart", passes);
+      After(() => {
+        after();
+      });
+    });
+    const { context, leave } = await preview.play(empty);
+    const again = preview.enterStory({ ...context });
+    const another = preview.enterStory({ ...context, id: "another" });
+    await another();
+    expect(after).not.toHaveBeenCalled();
+    await again();
+    await leave();
+    expect(after).toHaveBeenCalledTimes(1);
+  });
+
+  test("while BeforeAll runs: its play ends at once, no scenario run, nothing to wait for", async () => {
+    const step = vi.fn();
+    const abort = new AbortController();
+    const preview = previewOf(({ Given, BeforeAll }) => {
+      BeforeAll(() => {
+        abort.abort();
+        return never();
+      });
+      Given("a cart", () => {
+        step();
+      });
+    });
+    const played = await within(
+      300,
+      preview.play(empty, { abortSignal: abort.signal }),
+    );
+    expect(played).not.toBe(hung);
+    await (played as Awaited<ReturnType<typeof preview.play>>).leave();
+    expect(step).not.toHaveBeenCalled();
+  });
+
+  test("steps that never end (an AfterStep hook that hangs) are waited for an After hook's time, no longer", async () => {
+    const preview = previewOf(
+      ({ Given, AfterStep }) => {
+        Given("a cart", passes);
+        AfterStep(never);
+      },
+      { hook: 50 },
+    );
+    const context: StoryContextLike = {
+      abortSignal: new AbortController().signal,
+      id: "hung",
+    };
+    const leave = preview.enterStory(context);
+    void preview.runScenario(feature, empty, context, (_info, run) => run());
+    await wait(30);
+    expect(await within(400, leave())).not.toBe(hung);
+  });
 });
