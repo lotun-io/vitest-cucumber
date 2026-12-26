@@ -29,13 +29,13 @@ import {
 } from "@cucumber/cucumber-expressions";
 import {
   HookType,
-  IdGenerator,
   type SourceReference,
   StepDefinitionPatternType,
 } from "@cucumber/messages";
 import { parse } from "@cucumber/tag-expressions";
-import type { HostParameterType } from "../types/runtimeEnvironment.ts";
-import type { TagCompiler } from "../types/supportCode.ts";
+import type { HostParameterType } from "../../types/runtimeEnvironment.ts";
+import type { TagCompiler } from "../../types/supportCode.ts";
+import { IdGenerator } from "../../utils/idGenerator.ts";
 import { createParameterTypeRegistry } from "./parameterTypes.ts";
 import { createSupportCodeLibrary } from "./supportCodeLibrary.ts";
 

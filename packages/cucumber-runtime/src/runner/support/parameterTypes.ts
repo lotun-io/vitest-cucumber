@@ -10,8 +10,8 @@ import {
   ParameterType,
   ParameterTypeRegistry,
 } from "@cucumber/cucumber-expressions";
-import type { HostParameterType } from "../types/runtimeEnvironment.ts";
-import { RuntimeError } from "../utils/errors.ts";
+import type { HostParameterType } from "../../types/runtimeEnvironment.ts";
+import { RuntimeError } from "../../utils/errors.ts";
 
 /**
  * Cucumber's built-in parameter type `name` (`"string"`, `"int"`, …) as a host's: its patterns, its
@@ -22,6 +22,7 @@ export const builtInParameterType = (name: string): HostParameterType => {
   if (!type?.builtin) {
     throw new RuntimeError(
       `{${name}} isn't one of cucumber's built-in parameter types`,
+      { kind: "internal" },
     );
   }
   return {
@@ -62,7 +63,7 @@ export const createParameterTypeRegistry = (
     } catch (error) {
       throw new RuntimeError(
         `the host's parameter type {${name}} can't be defined`,
-        { cause: error },
+        { kind: "internal", cause: error },
       );
     }
   }

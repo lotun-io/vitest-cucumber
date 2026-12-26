@@ -1,20 +1,22 @@
-// `"@cucumber/cucumber"`'s preset (`Preset`, `./presets.ts`): its convention's rules
-// (`ConventionRules`), a call made as cucumber's own API takes it, its code called as cucumber
-// 13.3.0 calls it, and the settings a run in cucumber's style starts with. Its arguments read and
-// checked as cucumber's builder does (`./cucumberArguments.ts`); a timeout cucumber's (`-1` none,
-// `0` at once); `this` the World (a BeforeAll or AfterAll hook's: the run's context), cucumber's
-// arguments, its arity check and its callback form; a step's data table (the runtime's `DataTable`,
-// a port of cucumber's) and doc string (its text) each an argument of its own;
-// `setDefinitionFunctionWrapper`'s wrapper applied; `tags` cucumber's tag expressions; a snippet
-// cucumber's (`../runner/suggestion.ts`); of the settings calls, `setWorldConstructor`,
-// `setDefaultTimeout` (one number for steps and hooks) and `setParallelCanAssign` taken
-// (`./settingsArguments.ts`). Its settings: cucumber's `World` (`../cucumber/world.ts`), a context
-// of `{ parameters }`, cucumber's 5000 ms default timeout, every scenario assignable, a coordinator
-// (its `"COORDINATOR"` run hooks taken). Made afresh each call: the caller's own. Anywhere.
+// `"@cucumber/cucumber"`'s preset (`./presets.ts`): cucumber 13.3.0's convention, and the settings a
+// run in its style starts with. Made afresh each call: the caller's own.
+//
+// Its convention:
+// - A call is read and checked as cucumber's builder does (`./cucumberArguments.ts`); a timeout of
+//   `-1` is none, `0` at once; `tags` are cucumber's tag expressions.
+// - Code is called as cucumber calls it: `this` the World (a run hook's, the context), cucumber's
+//   arguments, a step's data table (the runtime's `DataTable`, a port of cucumber's) and doc string
+//   (its text) among them, its arity check, its callback form, its definition function wrapper.
+// - Of the settings calls, `setWorldConstructor`, `setDefaultTimeout` (one number for steps and hooks)
+//   and `setParallelCanAssign` are taken (`./settingsArguments.ts`).
+//
+// Its settings: cucumber's `World` (`../cucumber/world.ts`), a context of `{ parameters }`, 5000 ms for
+// each step and hook, only a failed Before hook skipping the ones left, every scenario assignable, a
+// coordinator, cucumber's snippet (`../runner/scenario/suggestion.ts`). Anywhere.
 import { parse } from "@cucumber/tag-expressions";
 import { DataTable } from "../cucumber/dataTable.ts";
 import { World, worldMaker } from "../cucumber/world.ts";
-import { cucumberSnippet } from "../runner/suggestion.ts";
+import { cucumberSnippet } from "../runner/scenario/suggestion.ts";
 import type { Preset } from "../types/convention.ts";
 import {
   parameterTypeArguments,
@@ -41,15 +43,17 @@ export const cucumberPreset = (): Preset => ({
       // `makeWorld` and `makeContext` aren't cucumber's.
       makeWorld: worldConstructorArguments,
       makeContext: unsupported,
-      defaultTimeouts: defaultTimeoutArguments,
+      timeouts: defaultTimeoutArguments,
       parallelCanAssign: parallelCanAssignArguments,
     },
+    // Checked as each call is read (`stepArguments`, …): a number, cucumber's own values.
+    timeoutOf: (timeout) => Number(timeout),
     wrapped: true,
     compileTags: parse,
-    call: (code, { parameters, lengths }, world) => {
+    call: (code, { parameters, data, lengths }, world) => {
       const callback = Math.max(...lengths) + 1;
       return {
-        args: parameters,
+        args: [...parameters, ...data],
         thisArg: world,
         // Cucumber's `buildInvalidCodeLengthMessage`.
         ...(![...lengths, callback].includes(code.length) && {
@@ -70,7 +74,16 @@ export const cucumberPreset = (): Preset => ({
   settings: {
     makeWorld: worldMaker(World),
     makeContext: ({ parameters }) => ({ parameters }),
-    defaultTimeouts: { test: 5000, hook: 5000 },
+    timeouts: { hook: 5000, globalHook: 5000, step: 5000 },
+    // Cucumber's: a failed Before hook alone skips the ones left.
+    skipRemainingHooks: {
+      beforeAll: false,
+      before: true,
+      beforeStep: false,
+      afterStep: false,
+      after: false,
+      afterAll: false,
+    },
     parallelCanAssign: () => true,
     makeSnippet: cucumberSnippet,
     coordinator: true,

@@ -13,7 +13,6 @@
 // DataTable(…)` is a step's, whatever its convention).
 import { generateMessages, makeSourceEnvelope } from "@cucumber/gherkin";
 import {
-  IdGenerator,
   TimeConversion,
   type Envelope,
   type GherkinDocument,
@@ -22,11 +21,12 @@ import {
 import { createPreset } from "../src/presets/presets.ts";
 import { createRuntime } from "../src/runner/runner.ts";
 import type { PresetName } from "../src/types/convention.ts";
+import { IdGenerator } from "../src/utils/idGenerator.ts";
 import { recordSupport } from "./fakeCucumber.ts";
 import { filesOf, retryOf } from "./samples.ts";
 
 /** A sample's feature files, parsed as cucumber does (`features/<name>`, its run's `uri`s). */
-const featuresOf = (sample: string, newId: IdGenerator.NewId) =>
+const featuresOf = (sample: string, newId: () => string) =>
   filesOf(sample)
     .features.sort((a, b) => a.name.localeCompare(b.name))
     .map(({ name, content }) => {

@@ -16,7 +16,7 @@ const presets: Record<PresetName, () => Preset> = {
 /** The preset `name`: its convention and its settings, made for the caller alone. */
 export const createPreset = (name: PresetName): Preset => {
   if (!Object.hasOwn(presets, name)) {
-    throw new RuntimeError(`no preset "${String(name)}"`);
+    throw new RuntimeError(`no preset "${String(name)}"`, { kind: "internal" });
   }
   return presets[name]();
 };

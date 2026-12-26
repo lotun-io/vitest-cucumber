@@ -1,11 +1,10 @@
 // A support code call's arguments as cucumber reads them (13.3.0's builder,
 // `lib/support_code_library_builder/index.ts`: a step's `(pattern, options?, code)`, a hook's
 // `(options, code)`, `(code)` or, with tags, `(tags, code)`), with its validation
-// (`../runner/validateArguments.ts`), and a parameter type's with cucumber's defaults
+// (`./validateArguments.ts`), and a parameter type's with cucumber's defaults
 // (`build_parameter_type.ts`), its options an object. A wrong call throws the user's error
-// (`runtimeUserError`). Cucumber's convention's reading (`./cucumber.ts`), and what
+// (`RuntimeError`). Cucumber's convention's reading (`./cucumber.ts`), and what
 // `@lotun/vitest-cucumber`'s builds its own on (`./vitestCucumber.ts`). Anywhere.
-import { checkArguments } from "../runner/validateArguments.ts";
 import type {
   ParameterTypeArguments,
   RunHookArguments,
@@ -15,7 +14,8 @@ import type {
   StepHookArguments,
 } from "../types/convention.ts";
 import type { Code } from "../types/supportCode.ts";
-import { runtimeUserError } from "../utils/errors.ts";
+import { RuntimeError } from "../utils/errors.ts";
+import { checkArguments } from "./validateArguments.ts";
 
 type Options = Record<string, unknown>;
 
@@ -116,8 +116,9 @@ export const parameterTypeArguments = (
   const [options] = args;
   // The runtime's own check: cucumber reads a missing one's properties, a bare TypeError.
   if (typeof options !== "object" || options === null) {
-    throw runtimeUserError(
+    throw new RuntimeError(
       `${method}'s first argument should be its options (an object)`,
+      { kind: "user" },
     );
   }
   const { name, regexp, transformer, useForSnippets, preferForRegexpMatch } =
@@ -130,5 +131,7 @@ export const parameterTypeArguments = (
     useForSnippets: typeof useForSnippets === "boolean" ? useForSnippets : true,
     preferForRegexpMatch:
       typeof preferForRegexpMatch === "boolean" ? preferForRegexpMatch : false,
+    // Cucumber's has none.
+    timeout: undefined,
   };
 };

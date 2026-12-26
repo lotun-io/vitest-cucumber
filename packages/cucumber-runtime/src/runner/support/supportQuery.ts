@@ -1,6 +1,6 @@
 // The support code's messages (its library's: parameter types, step definitions, hooks, undefined
 // parameter types, `./supportCodeLibrary.ts`), read once as the support code is built
-// (`./supportCode.ts`), then looked up by every run's query (`./runQuery.ts`), never copied or
+// (`./supportCode.ts`), then looked up by every run's query (`../results/runQuery.ts`), never copied or
 // written again. Anywhere.
 import type {
   Envelope,
@@ -9,7 +9,7 @@ import type {
   StepDefinition,
   UndefinedParameterType,
 } from "@cucumber/messages";
-import type { SupportQuery } from "../types/query.ts";
+import type { SupportQuery } from "../../types/query.ts";
 
 /** The support code's query: `envelopes` read and kept. */
 export const createSupportQuery = (

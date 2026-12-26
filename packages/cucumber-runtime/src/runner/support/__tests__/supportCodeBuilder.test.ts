@@ -3,8 +3,8 @@ import {
   type SupportCodeBuilder,
   type SupportCodeLibrary,
 } from "@cucumber/core";
-import { IdGenerator } from "@cucumber/messages";
 import { expect, test } from "vitest";
+import { IdGenerator } from "../../../utils/idGenerator.ts";
 import {
   createSupportCodeBuilder,
   DefinitionError,

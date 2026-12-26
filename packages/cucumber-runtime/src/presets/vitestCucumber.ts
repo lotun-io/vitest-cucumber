@@ -1,24 +1,31 @@
-// `"@lotun/vitest-cucumber"`'s preset (`Preset`, `./presets.ts`): its convention's rules
-// (`ConventionRules`), a call made as the plugin's API takes it, and the settings a run in the
-// plugin's style starts with. A definition's call read as the API types it, and nothing else looked
-// at: a step's `(pattern, code)`, a scenario's or step's hook's `(code)` or `({ tags }, code)`, a
-// run hook's `(code)` (no own `timeout`: Vitest's are the only ones; no hook `name`: a hook is told
-// by its place); each checked with cucumber's messages for what it reads; a parameter type's on
-// cucumber's reading (`./cucumberArguments.ts`). No `this`, the World the code's first argument (a
-// BeforeAll or AfterAll hook's: the run's context), no arity check and no callback form (a promise
-// awaited); a step's `{ dataTable, docString }` always its last argument (its data table the
-// runtime's `DataTable`, its doc string a `DocString`, `../types/docString.ts`: the text and its
-// media type); a parameter type's transformer given the World first;
-// `setDefinitionFunctionWrapper`'s wrapper never applied; `tags` Vitest's tag expressions
-// (`./vitestTagExpression.ts`); a snippet a step as the plugin's API calls it; of the settings
-// calls, `makeWorld` and `makeContext` taken (`defineSupport`'s makers), cucumber's
-// three refused (`./settingsArguments.ts`). Its settings: no World, no context, no default timeout
-// (the host's: Vitest's), every scenario assignable, no coordinator. Made afresh each call: the
-// caller's own. Anywhere.
+// `"@lotun/vitest-cucumber"`'s preset (`./presets.ts`): the plugin's convention, and the settings a
+// run in its style starts with. Made afresh each call: the caller's own.
+//
+// Its convention:
+// - A step is `(pattern, code)` or `(pattern, { timeout }, code)`, a hook `(code)` or
+//   `({ tags, timeout }, code)`, a run hook `(code)` or `({ timeout }, code)`: nothing else is looked
+//   at (no hook `name`: its place tells it), what's read is checked with cucumber's messages. A
+//   parameter type is cucumber's reading (`./cucumberArguments.ts`) and its transformer's `timeout`.
+// - A `timeout` is milliseconds, `0` no limit of its own; a tag's name is refused here, the host's to
+//   know (its own `timeoutOf`).
+// - Code gets one object first, no `this`: a step `{ world, dataTable, docString, signal }`, then its
+//   expression's arguments; a hook `{ world, …its parameter, signal }`; a run hook
+//   `{ context, signal }`; a transformer `{ world, signal }`, then its match. `world` and `context`
+//   are its builder's. The table is the runtime's `DataTable`, the doc string a `DocString`.
+// - No arity check, no callback, no definition function wrapper; `tags` are Vitest's tag expressions
+//   (`./vitestTagExpression.ts`).
+// - `makeWorld` and `makeContext` (a builder's makers) are taken, cucumber's three settings calls
+//   refused (`./settingsArguments.ts`).
+//
+// Its settings: no World, no context, no limit (the host's: Vitest's), each group of hooks stopped at
+// its first failure (as Vitest's), every scenario assignable, no coordinator. Anywhere.
 import type { GeneratedExpression } from "@cucumber/cucumber-expressions";
 import type { PickleStep } from "@cucumber/messages";
 import { DataTable } from "../cucumber/dataTable.ts";
-import { escapedSource, snippetComment } from "../runner/suggestion.ts";
+import {
+  escapedSource,
+  snippetComment,
+} from "../runner/scenario/suggestion.ts";
 import type {
   Preset,
   RunHookArguments,
@@ -27,7 +34,8 @@ import type {
 } from "../types/convention.ts";
 import type { DocString } from "../types/docString.ts";
 import type { Code } from "../types/supportCode.ts";
-import { runtimeUserError } from "../utils/errors.ts";
+import { RuntimeError } from "../utils/errors.ts";
+import { ownTimeout } from "../utils/ownTimeout.ts";
 import { parameterTypeArguments } from "./cucumberArguments.ts";
 import {
   makeContextArguments,
@@ -39,63 +47,91 @@ import { parseVitestTagExpression } from "./vitestTagExpression.ts";
 /** `code`, if it's a function (the call's `argument` argument), else the user's error. */
 const codeOf = (method: string, argument: string, code: unknown) => {
   if (typeof code !== "function") {
-    throw runtimeUserError(
+    throw new RuntimeError(
       `${method}'s ${argument} argument should be its code (a function)`,
+      { kind: "user" },
     );
   }
   return code as Code;
 };
 
-/** A step's `(pattern, code)`. */
-const stepOf = (method: string, [pattern, code]: unknown[]): StepArguments => {
+/** A step's `(pattern, code)` or `(pattern, { timeout }, code)`. */
+const stepOf = (method: string, args: unknown[]): StepArguments => {
+  const [pattern, second, third] = args;
   if (!(pattern instanceof RegExp) && typeof pattern !== "string") {
-    throw runtimeUserError(
+    throw new RuntimeError(
       `${method}'s first argument should be its expression (a string or a regular expression)`,
+      { kind: "user" },
+    );
+  }
+  if (typeof second === "function") {
+    return {
+      pattern,
+      code: second as Code,
+      timeout: undefined,
+      wrapperOptions: undefined,
+    };
+  }
+  if (typeof second !== "object" || second === null) {
+    throw new RuntimeError(
+      `${method}'s second argument should be its options (an object) or its code (a function)`,
+      { kind: "user" },
     );
   }
   return {
     pattern,
-    code: codeOf(method, "second", code),
-    timeout: undefined,
+    code: codeOf(method, "third", third),
+    timeout: ownTimeout(method, second),
     wrapperOptions: undefined,
   };
 };
 
-/** A scenario's or step's hook's `(code)` or `({ tags }, code)`: its `tags` alone read. */
-const hookOf = (method: string, args: unknown[]): StepHookArguments => {
-  const [first, second] = args;
+/** A hook's `(code)` or `(options, code)`: its options (none: empty), its code. */
+const optionsAndCode = (method: string, [first, second]: unknown[]) => {
   if (typeof first === "function") {
-    return { code: first as Code, timeout: undefined, tags: undefined };
+    return { options: {}, code: first as Code };
   }
   if (typeof first !== "object" || first === null) {
-    throw runtimeUserError(
+    throw new RuntimeError(
       `${method}'s first argument should be its options (an object) or its code (a function)`,
+      { kind: "user" },
     );
   }
-  const { tags } = first as { tags?: unknown };
+  return { options: first, code: codeOf(method, "second", second) };
+};
+
+/** A scenario's or step's hook's `(code)` or `({ tags, timeout }, code)`. */
+const hookOf = (method: string, args: unknown[]): StepHookArguments => {
+  const { options, code } = optionsAndCode(method, args);
+  const { tags } = options as { tags?: unknown };
   if (tags != null && typeof tags !== "string") {
-    throw runtimeUserError(
+    throw new RuntimeError(
       `${method}'s tags option should be a tag expression (a string)`,
+      { kind: "user" },
     );
   }
   return {
-    code: codeOf(method, "second", second),
-    timeout: undefined,
+    code,
+    timeout: ownTimeout(method, options),
     tags: tags ?? undefined,
   };
 };
 
-/** A run hook's `(code)`, on each worker's run. */
-const runHookOf = (method: string, [code]: unknown[]): RunHookArguments => ({
-  code: codeOf(method, "first", code),
-  timeout: undefined,
-  name: undefined,
-  on: "WORKER",
-});
+/** A run hook's `(code)` or `({ timeout }, code)`, on each worker's run. */
+const runHookOf = (method: string, args: unknown[]): RunHookArguments => {
+  const { options, code } = optionsAndCode(method, args);
+  return {
+    code,
+    timeout: ownTimeout(method, options),
+    name: undefined,
+    on: "WORKER",
+  };
+};
 
 /**
- * A snippet's code: double quotes, the World first (an argument named `world` named `world1`), its
- * data table or doc string destructured last.
+ * A snippet's code: double quotes, its first argument's `world` destructured with the step's data
+ * table or doc string, then the expression's arguments (one named as a destructured one given `1`:
+ * `world1`).
  */
 const makeSnippet = (
   functionName: string,
@@ -106,12 +142,12 @@ const makeSnippet = (
     ...(pickleStep.argument?.dataTable ? ["dataTable"] : []),
     ...(pickleStep.argument?.docString ? ["docString"] : []),
   ];
+  const own = ["world", ...stepData];
   const parameterNames = [
-    "world",
+    `{ ${own.join(", ")} }`,
     ...expression.parameterNames.map((name) =>
-      name === "world" ? "world1" : name,
+      own.includes(name) ? `${name}1` : name,
     ),
-    ...(stepData.length > 0 ? [`{ ${stepData.join(", ")} }`] : []),
   ];
   return (
     `${functionName}("${escapedSource(expression, '"')}", (${parameterNames.join(", ")}) => {\n` +
@@ -130,7 +166,10 @@ export const vitestCucumberPreset = (): Preset => ({
       stepHook: hookOf,
       runHook: runHookOf,
       parameterType: (method, args) => {
-        const parsed = parameterTypeArguments(method, args);
+        const parsed = {
+          ...parameterTypeArguments(method, args),
+          timeout: ownTimeout(method, args[0] as object),
+        };
         // Anything but a function as it is: core refuses it at the call.
         if (typeof parsed.transformer !== "function") {
           return parsed;
@@ -138,25 +177,49 @@ export const vitestCucumberPreset = (): Preset => ({
         const code = parsed.transformer as Code;
         return {
           ...parsed,
-          // Called as cucumber calls it (`this` the World, then the match's groups).
+          // Called as cucumber calls it (`this`, `transformerThis`'s object, then the match's
+          // groups).
           transformer: function (this: unknown, ...match: string[]) {
             return code.call(undefined, this, ...match);
           },
         };
       },
-      makeWorld: makeWorldArguments,
+      makeWorld: (method, args) => {
+        const { makeWorld, timeout } = makeWorldArguments(method, args);
+        const make = makeWorld as unknown as (made: object) => unknown;
+        // The runtime's `(context, run)`: its function given `{ context, extensions, signal }`.
+        return {
+          makeWorld: (context, { extensions, signal }) =>
+            make({ context, extensions, signal }),
+          timeout,
+        };
+      },
       makeContext: makeContextArguments,
       // The host's timeouts (Vitest's); Vitest schedules its tests.
-      defaultTimeouts: unsupported,
+      timeouts: unsupported,
       parallelCanAssign: unsupported,
+    },
+    timeoutOf: (timeout) => {
+      if (typeof timeout === "string") {
+        throw new RuntimeError(
+          `the timeout "${timeout}" can't be read (no tags here), give a number of milliseconds`,
+          { kind: "user" },
+        );
+      }
+      return timeout > 0 ? timeout : -1;
     },
     wrapped: false,
     compileTags: parseVitestTagExpression,
-    call: (_code, { parameters }, world) => ({
-      args: [world, ...parameters],
+    // A step's data (`[{ dataTable, docString }]`) or a hook's parameter in its first object.
+    call: (_code, { parameters, data: [own] }, world, signal) => ({
+      args: [{ world, ...(own as object | undefined), signal }, ...parameters],
       thisArg: undefined,
     }),
-    runHookCall: (context) => ({ args: [context], thisArg: undefined }),
+    runHookCall: (context, signal) => ({
+      args: [{ context, signal }],
+      thisArg: undefined,
+    }),
+    transformerThis: (world, signal) => ({ world, signal }),
     // Its keys in the step's own order (Gherkin's), the missing ones after, each `undefined`.
     stepData: (stepArguments) => {
       const data: { dataTable?: unknown; docString?: DocString } = {};
@@ -177,10 +240,19 @@ export const vitestCucumberPreset = (): Preset => ({
     },
     callback: false,
   },
-  // No World, no context, no default timeout (the host's: Vitest's), every scenario assignable
+  // No World, no context, no limit (the host's: Vitest's), every scenario assignable
   // (Vitest schedules its tests), no coordinator (a `"COORDINATOR"` run hook refused at its call).
   settings: {
-    defaultTimeouts: { test: -1, hook: -1 },
+    timeouts: {},
+    // Vitest's: each group of hooks stops at its first failure.
+    skipRemainingHooks: {
+      beforeAll: true,
+      before: true,
+      beforeStep: true,
+      afterStep: true,
+      after: true,
+      afterAll: true,
+    },
     parallelCanAssign: () => true,
     makeSnippet,
     coordinator: false,

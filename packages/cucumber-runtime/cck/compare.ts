@@ -13,7 +13,7 @@ const ignoredKeys = new Set([
 
 /**
  * A snippet's code with its function an arrow function: the runtime writes a step's snippet that
- * way (`../src/runner/suggestion.ts`), cucumber as a `function`. The rest of it is compared
+ * way (`../src/runner/scenario/suggestion.ts`), cucumber as a `function`. The rest of it is compared
  * as it is: its expression, its parameters, its body.
  */
 const asArrowSnippet = (code: string) =>

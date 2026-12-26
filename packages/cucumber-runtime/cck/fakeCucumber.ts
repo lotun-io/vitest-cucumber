@@ -1,8 +1,9 @@
 // The kit's samples' `@cucumber/fake-cucumber` (the package's Vitest config aliases it here): its
 // functions record each call as the runtime's support call (`SupportCall`), its location the
 // sample's line it was made on (its stack, which Vitest maps to the sample's source). Cucumber's
-// calling convention (`this` the World), or the plugin's (`"@lotun/vitest-cucumber"`: the World first), each call's
-// code then adapted to it (`asLotun`), doing what the sample's code does, and the call written in
+// calling convention (`this` the World), or the plugin's (`"@lotun/vitest-cucumber"`: one object
+// first, `{ world, … }`), each call's code then adapted to it (`hookAsLotun`, `stepAsLotun`, …),
+// doing what the sample's code does, and the call written in
 // that convention's forms (`argsIn`): the kit's samples, written
 // for cucumber, check the runtime's `"@lotun/vitest-cucumber"` convention too. One sample's support code loads at a
 // time (`recordSupport`).
@@ -19,15 +20,28 @@ import type {
 let recording: { calls: SupportCall[]; convention: PresetName } | undefined;
 
 /**
- * A sample's hook or transformer code (cucumber's: `this` the World, a test run hook's context) as a
- * `"@lotun/vitest-cucumber"` definition's, which gets it first: called with it as `this`, the rest as they are.
+ * A sample's scenario or step hook code (cucumber's: `this` the World, then its hook parameter) as a
+ * `"@lotun/vitest-cucumber"` hook's, which gets `{ world, …parameter }`: called with the World as
+ * `this`, the hook parameter as cucumber gives it (the object's other keys).
  */
-const asLotun = (code: Code): Code =>
-  function (this: unknown, first: unknown, ...rest: unknown[]) {
-    return code.call(first, ...rest);
+const hookAsLotun = (code: Code): Code =>
+  function (this: unknown, { world, ...parameter }: Record<string, unknown>) {
+    return code.call(world, parameter);
   };
 
-/** A parameter type's options with its transformer adapted (`"@lotun/vitest-cucumber"`: the World first). */
+/** A sample's run hook code (`this` the run's context) as a `{ context }` one's. */
+const runHookAsLotun = (code: Code): Code =>
+  function (this: unknown, { context }: { context: unknown }) {
+    return code.call(context);
+  };
+
+/** A sample's transformer (`this` the World) as a `({ world }, ...match)` one's. */
+const transformerOf = (code: Code): Code =>
+  function (this: unknown, { world }: { world: unknown }, ...match: unknown[]) {
+    return code.call(world, ...match);
+  };
+
+/** A parameter type's options with its transformer adapted (`"@lotun/vitest-cucumber"`: `{ world }` first). */
 const transformerAsLotun = (options: unknown) => {
   if (
     typeof options !== "object" ||
@@ -37,22 +51,27 @@ const transformerAsLotun = (options: unknown) => {
   ) {
     return options;
   }
-  return { ...options, transformer: asLotun(options.transformer as Code) };
+  return {
+    ...options,
+    transformer: transformerOf(options.transformer as Code),
+  };
 };
 
 /**
- * A sample's step code as a `"@lotun/vitest-cucumber"` step's: its last argument, `{ dataTable, docString }`,
- * given back as cucumber gives them, those the step has, in its order (the object's keys'), its
- * doc string as its text.
+ * A sample's step code as a `"@lotun/vitest-cucumber"` step's: its first object's `world` as `this`,
+ * its `dataTable` and `docString` given back after the expression's arguments as cucumber gives
+ * them, those the step has, in its order (the object's keys'), its doc string as its text.
  */
 const stepAsLotun = (code: Code): Code =>
-  function (this: unknown, world: unknown, ...args: unknown[]) {
-    const data = args.pop() as Record<string, unknown>;
+  function (this: unknown, own: Record<string, unknown>, ...args: unknown[]) {
     return code.call(
-      world,
+      own.world,
       ...args,
-      ...Object.entries(data)
-        .filter(([, value]) => value !== undefined)
+      ...Object.entries(own)
+        .filter(
+          ([key, value]) =>
+            (key === "dataTable" || key === "docString") && value !== undefined,
+        )
         .map(([key, value]) =>
           key === "docString" ? (value as DocString).content : value,
         ),
@@ -88,10 +107,12 @@ const argsIn = (method: string, args: unknown[], convention: PresetName) => {
     return [args[0], stepAsLotun(code)];
   }
   if (runHookMethods.has(method)) {
-    return [asLotun(code)];
+    return [runHookAsLotun(code)];
   }
   const tags = tagsOf(args);
-  return tags === undefined ? [asLotun(code)] : [{ tags }, asLotun(code)];
+  return tags === undefined
+    ? [hookAsLotun(code)]
+    : [{ tags }, hookAsLotun(code)];
 };
 
 /** The first frame in a kit sample's file: its file's name, its line and column. */

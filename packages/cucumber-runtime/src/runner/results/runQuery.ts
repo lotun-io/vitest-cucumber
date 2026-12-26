@@ -1,13 +1,10 @@
-// A run's query: the run's own messages, read once as the runner writes them (`update`: a
-// BeforeAll or AfterAll hooks' run, `./runner.ts`; a scenario's, `./testCaseRunner.ts`), then
-// looked up (`../types/query.ts`): its results, a step's text and Gherkin location, its
-// attachments, and what the summary reads. Each result's real errors (what the user's code threw,
-// rejected with or passed its callback, or cucumber's own: a timeout, a wrong arity) come with its
-// message and are kept on the query's record of it (`Finished["failures"]`; the run's crash,
-// `testRunFailures`), never on the message: the messages stay cucumber's. The support code's
-// lookups are the support query's (`./supportQuery.ts`), read once for every run; the scenario's
-// Gherkin document, its pickle and a retry's test case are its `context`, read for its lookups,
-// never kept. Named after `@cucumber/query`, but only what the plugin needs. Anywhere.
+// A run's query (`Query`, `../../types/query.ts`): the run's messages, kept as the runner writes them
+// (`update`), then looked up. A result's real errors come with its message and are kept beside it
+// (`Finished["failures"]`, `testRunFailures`), never on it: the messages stay cucumber's. What every
+// run shares, the support code's definitions, is the support query's (`../support/supportQuery.ts`); a
+// scenario's Gherkin document, its pickle and a retry's test case are read for the lookups, never
+// among its messages (`context`). Named after `@cucumber/query`, but only what the plugin needs.
+// Anywhere.
 import type {
   Attachment,
   Envelope,
@@ -22,7 +19,12 @@ import type {
   TestRunFinished,
   TestStep,
 } from "@cucumber/messages";
-import type { Finished, Query, SupportQuery } from "../types/query.ts";
+import type {
+  Finished,
+  Query,
+  RunFailure,
+  SupportQuery,
+} from "../../types/query.ts";
 import { isUnexplained } from "./statuses.ts";
 
 /** A run's query, as the runtime writes it: `update` is the runtime's alone (`Query` has none). */
@@ -31,7 +33,7 @@ export interface RunQuery extends Query {
    * Reads one more of the run's messages, and keeps it; `failures`, the real errors behind its
    * result (a test step's, a test run hook's, `testRunFinished`'s).
    */
-  update(envelope: Envelope, failures?: readonly unknown[]): void;
+  update(envelope: Envelope, failures?: readonly RunFailure[]): void;
 }
 
 /**
@@ -61,7 +63,7 @@ export const createRunQuery = ({
   const suggestions: Suggestion[] = [];
   let firstUnexplained: Finished | undefined;
   let testRunFinished: TestRunFinished | undefined;
-  let testRunFailures: readonly unknown[] = [];
+  let testRunFailures: readonly RunFailure[] = [];
 
   const finish = (finished: Finished) => {
     results.push(finished);
@@ -88,7 +90,7 @@ export const createRunQuery = ({
   };
 
   /** Reads a message for the lookups, with its result's failures (none: a context's). */
-  const read = (envelope: Envelope, failures: readonly unknown[] = []) => {
+  const read = (envelope: Envelope, failures: readonly RunFailure[] = []) => {
     if (envelope.testStepFinished) {
       const { testStepId, testStepResult } = envelope.testStepFinished;
       finish({ result: testStepResult, testStepId, failures });

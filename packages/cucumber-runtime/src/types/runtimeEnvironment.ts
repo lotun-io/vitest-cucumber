@@ -15,7 +15,7 @@ export interface Timers {
 }
 
 /**
- * A host's own parameter type (`../runner/parameterTypes.ts`): core's, without a place in the
+ * A host's own parameter type (`../runner/support/parameterTypes.ts`): core's, without a place in the
  * support code (it has none).
  */
 export type HostParameterType = Omit<NewParameterType, "sourceReference">;
@@ -39,7 +39,7 @@ export interface Scope {
 
 /**
  * How the runtime hears of an uncaught error while an async definition runs (which then fails it:
- * `../runner/userCode.ts`): listens, calling `fail` with each, and returns how to stop listening, or
+ * `../runner/code/userCode.ts`): listens, calling `fail` with each, and returns how to stop listening, or
  * nothing if there are no uncaught errors to hear.
  */
 export type Uncaught = (
@@ -66,7 +66,7 @@ export interface RuntimeEnvironment {
    */
   timers?: Timers;
   /**
-   * The host's own parameter types, as built-in as cucumber's (`../runner/parameterTypes.ts`: an
+   * The host's own parameter types, as built-in as cucumber's (`../runner/support/parameterTypes.ts`: an
    * alias of `{string}` under another name, say). Default: none.
    */
   parameterTypes?: readonly HostParameterType[];

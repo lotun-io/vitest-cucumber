@@ -1,6 +1,5 @@
 import { expect, test, vi } from "vitest";
-import type { Around } from "../../types/around.ts";
-import { runtimeErrorKind } from "../../utils/errors.ts";
+import type { Around } from "../../../types/around.ts";
 import { runAround } from "../around.ts";
 
 /** A definition's run as `runAround` gets it: its result, or its failure. */
@@ -11,6 +10,7 @@ interface Outcome {
 
 /** The info an around is told, in these tests. */
 interface Info {
+  kind: "Step";
   text: string;
 }
 
@@ -20,11 +20,10 @@ const failedWith = (value: unknown, ran: Outcome | undefined): Outcome => ({
   failure: { value },
 });
 
-/** `around` as `aroundStep`, told `{ text: "a step" }`. */
+/** `around`, told of a step, `a step`. */
 const of = (around: Around<Info> | undefined) => ({
   around,
-  name: "aroundStep",
-  info: { text: "a step" },
+  info: { kind: "Step" as const, text: "a step" },
 });
 
 /** A definition's run that gives `outcome`, counting its runs. */
@@ -49,7 +48,7 @@ test("the around is told what it runs; `run` resolves once the code passed, and 
     code(passed),
     failedWith,
   );
-  expect(seen).toEqual([{ text: "a step" }, undefined]);
+  expect(seen).toEqual([{ kind: "Step", text: "a step" }, undefined]);
   expect(outcome).toBe(passed);
 });
 
@@ -126,9 +125,9 @@ test("an around that settles without calling `run`: the code never runs; its fai
   const refused = outcome.failure?.value;
   expect(refused).toBeInstanceOf(Error);
   expect((refused as Error).message).toBe(
-    "aroundStep settled without calling run: an around runs the code it's given",
+    "around settled without calling run for a Step: it runs the code it's given",
   );
-  expect(runtimeErrorKind(refused)).toBe("user");
+  expect(refused).toMatchObject({ kind: "user" });
 });
 
 test("an around that settles before the code does: the result waits for the code; its failure, never awaited, isn't unhandled", async () => {
@@ -167,4 +166,43 @@ test("`run` called twice: the code runs once, both calls the same promise", asyn
   );
   expect(run).toHaveBeenCalledTimes(1);
   expect(promises[0]).toBe(promises[1]);
+});
+
+test("a run cancelled: an around still pending is no longer awaited; one that hasn't called `run` fails with the reason and never runs the code", async () => {
+  const reason = new Error("aborted");
+  const never = new Promise<void>(() => {});
+  // The code ran (the runtime fails it with the reason): its outcome.
+  const controller = new AbortController();
+  const failure = failedOf(reason);
+  const running = runAround(
+    of((_info, run) => run().catch(() => never)),
+    code(failure),
+    failedWith,
+    controller.signal,
+  );
+  controller.abort(reason);
+  await expect(running).resolves.toBe(failure);
+  // It never did.
+  const run = code(passed);
+  const late = Promise.withResolvers<undefined>();
+  let refused: unknown;
+  const outcome = await runAround(
+    of(async (_info, runOnce) => {
+      await late.promise;
+      await runOnce().catch((error: unknown) => {
+        refused = error;
+      });
+    }),
+    run,
+    failedWith,
+    controller.signal,
+  );
+  expect(outcome).toEqual({
+    result: "the code never ran",
+    failure: { value: reason },
+  });
+  late.resolve(undefined);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(refused).toBe(reason);
+  expect(run).not.toHaveBeenCalled();
 });

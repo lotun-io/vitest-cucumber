@@ -1,7 +1,7 @@
 // An undefined step's suggestion, as cucumber's runtime makes it (a port of 13.3.0's
 // `lib/runtime/make_suggestion.ts`, with its `StepDefinitionSnippetBuilder` and
 // `JavaScriptSnippetSyntax`, `lib/formatter/step_definition_snippet_builder/`): a snippet for each
-// expression the support code's parameter types allow (its library's, `./supportCodeLibrary.ts`:
+// expression the support code's parameter types allow (its library's, `../support/supportCodeLibrary.ts`:
 // cucumber-expressions' `CucumberExpressionGenerator`), named by the step's keyword type, in
 // cucumber's default interface (synchronous: the plugin has no snippet options). Its function an
 // arrow function, as the docs write a step, where cucumber's is a `function` (the compatibility
@@ -13,7 +13,7 @@ import type {
   GeneratedExpression,
 } from "@cucumber/cucumber-expressions";
 import type { PickleStep, Suggestion } from "@cucumber/messages";
-import type { MakeSnippet } from "../types/convention.ts";
+import type { MakeSnippet } from "../../types/convention.ts";
 
 export const snippetComment =
   "Write code here that turns the phrase above into concrete actions";

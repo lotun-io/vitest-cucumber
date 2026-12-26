@@ -5,8 +5,8 @@ import {
 } from "@cucumber/cucumber-expressions";
 import { type PickleStep, PickleStepType } from "@cucumber/messages";
 import { expect, test } from "vitest";
-import { createPreset } from "../../presets/presets.ts";
-import type { PresetName } from "../../types/convention.ts";
+import { createPreset } from "../../../presets/presets.ts";
+import type { PresetName } from "../../../types/convention.ts";
 import { makeSuggestion } from "../suggestion.ts";
 
 /** The snippets for a step of `text`, with the parameter types `defined` (by name: a pattern). */
@@ -65,7 +65,7 @@ test("a parameter type named `world`: its parameters named as cucumber names the
   ).toMatch(/^Given\('on \{world\} with \{world\}', \(world, world2\) => \{\n/);
 });
 
-test("in @lotun/vitest-cucumber's syntax: double quotes, the World first, the plugin's body", () => {
+test("in @lotun/vitest-cucumber's syntax: double quotes, `{ world }` first, the plugin's body", () => {
   expect(
     snippetsOf(
       { text: 'I pay with "card"', type: PickleStepType.ACTION },
@@ -74,7 +74,7 @@ test("in @lotun/vitest-cucumber's syntax: double quotes, the World first, the pl
     ),
   ).toEqual([
     [
-      'When("I pay with {string}", (world, string) => {',
+      'When("I pay with {string}", ({ world }, string) => {',
       "  // Write code here that turns the phrase above into concrete actions",
       '  return "pending";',
       "});",
@@ -82,10 +82,10 @@ test("in @lotun/vitest-cucumber's syntax: double quotes, the World first, the pl
   ]);
   expect(
     snippetsOf({ text: 'it\'s "paid"' }, {}, "@lotun/vitest-cucumber")[0],
-  ).toMatch(/^Given\("it's \{string\}", \(world, string\) => \{\n/);
+  ).toMatch(/^Given\("it's \{string\}", \(\{ world \}, string\) => \{\n/);
 });
 
-test("in @lotun/vitest-cucumber's syntax: a data table or doc string destructured last, an argument named `world` named `world1`", () => {
+test("in @lotun/vitest-cucumber's syntax: a data table or doc string destructured with `world`, an argument named as one of them given `1`", () => {
   expect(
     snippetsOf(
       { text: "I add 2 items", argument: { dataTable: { rows: [] } } },
@@ -93,7 +93,7 @@ test("in @lotun/vitest-cucumber's syntax: a data table or doc string destructure
       "@lotun/vitest-cucumber",
     )[0],
   ).toMatch(
-    /^Given\("I add \{int\} items", \(world, int, \{ dataTable \}\) => \{\n/,
+    /^Given\("I add \{int\} items", \(\{ world, dataTable \}, int\) => \{\n/,
   );
   expect(
     snippetsOf(
@@ -101,12 +101,12 @@ test("in @lotun/vitest-cucumber's syntax: a data table or doc string destructure
       {},
       "@lotun/vitest-cucumber",
     )[0],
-  ).toMatch(/^Given\("a note", \(world, \{ docString \}\) => \{\n/);
+  ).toMatch(/^Given\("a note", \(\{ world, docString \}\) => \{\n/);
   expect(
     snippetsOf(
       { text: "on mars" },
       { world: /earth|mars/ },
       "@lotun/vitest-cucumber",
     )[0],
-  ).toMatch(/^Given\("on \{world\}", \(world, world1\) => \{\n/);
+  ).toMatch(/^Given\("on \{world\}", \(\{ world \}, world1\) => \{\n/);
 });

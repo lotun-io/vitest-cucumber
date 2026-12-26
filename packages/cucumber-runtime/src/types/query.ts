@@ -1,7 +1,7 @@
 // A cucumber run's messages, read once as they arrive, then looked up (`Query`, made by
-// `../runner/runQuery.ts`'s `createRunQuery`): its results and their real errors, a step's text and
+// `../runner/results/runQuery.ts`'s `createRunQuery`): its results and their real errors, a step's text and
 // Gherkin location, its attachments, its parameter types, and what the summary reads; and the
-// support code's own (`SupportQuery`, `../runner/supportQuery.ts`), which every run's looks its
+// support code's own (`SupportQuery`, `../runner/support/supportQuery.ts`), which every run's looks its
 // definitions up in. Named after `@cucumber/query`, but only what the plugin needs. Anywhere.
 import type {
   Attachment,
@@ -19,17 +19,28 @@ import type {
   TestStepResult,
   UndefinedParameterType,
 } from "@cucumber/messages";
+import type { CurrentDefinition } from "./around.ts";
+
+/** A failure in a run: the real error, with the function that failed. */
+export interface RunFailure {
+  /**
+   * What the function threw, rejected with or passed its callback, or cucumber's own error (a
+   * timeout, a wrong arity).
+   */
+  value: unknown;
+  /** The function; none for a crash of the run's, or a step cancelled before it began. */
+  definition?: CurrentDefinition;
+}
 
 /** A finished test step's (or test run hook's) result. `testStepId` is set only for test steps. */
 export interface Finished {
   result: TestStepResult;
   testStepId?: string;
   /**
-   * The real errors behind a failed result, in order: what the user's code threw, rejected with or
-   * passed its callback, or cucumber's own error (a timeout, a wrong arity). Cucumber's message has
-   * their text alone; none for a result that didn't fail.
+   * The failures behind a failed result, in order; none for a result that didn't fail. Cucumber's
+   * message has their text alone.
    */
-  failures: readonly unknown[];
+  failures: readonly RunFailure[];
 }
 
 /** The support code's messages, read once, looked up by every run's query. */
@@ -74,8 +85,8 @@ export interface Query {
   firstUnexplained(): Finished | undefined;
   /** The run's `testRunFinished`, once it's read. */
   testRunFinished(): TestRunFinished | undefined;
-  /** The real errors behind `testRunFinished`'s `exception` (a run that crashed), else none. */
-  testRunFailures(): readonly unknown[];
+  /** The failures behind `testRunFinished`'s `exception` (a run that crashed), else none. */
+  testRunFailures(): readonly RunFailure[];
   /** The pickle step test step `testStepId` runs, if it's a step (not a hook). */
   pickleStepOf(testStepId: string | undefined): PickleStep | undefined;
   /**

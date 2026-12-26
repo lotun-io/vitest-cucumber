@@ -1,10 +1,10 @@
-// What a host wraps a definition's code in, per run (`runScenario`'s `aroundStep`,
-// `aroundCaseHook`, `aroundStepHook`; `beforeAll`'s and `afterAll`'s `aroundRunHook`), and what
-// each gets of the code it wraps: a step of a host's own report, a span; the code running now,
+// What a host wraps a definition's code in, per run (its `around`: `runScenario`'s for its steps and
+// hooks, `beforeAll`'s and `afterAll`'s for theirs), and what it gets of the code it wraps, told apart
+// by `kind`: a step of a host's own report, a span; the code a run starts,
 // what its around gets, or, for the code no around wraps, a parameter type's transformer making a
-// step's argument or a settings maker making the World or the run's context
-// (`CurrentDefinition`: `Runtime["currentDefinition"]`). The rules (the code's outcome is the
-// result, whatever the around does): `../runner/around.ts`. Anywhere.
+// step's argument or a maker making the World or the run's context
+// (`CurrentDefinition`: `BeforeDefinition`'s, `./run.ts`). The rules (the code's outcome is the
+// result, whatever the around does): `../runner/code/around.ts`. Anywhere.
 import type {
   Hook,
   Pickle,
@@ -19,14 +19,14 @@ import type { RunHookTarget } from "./convention.ts";
  * the same promise), with all the runtime puts around it (its scope, its timeout, the abort,
  * uncaught errors): it resolves if the code passed, or returned `"pending"` or `"skipped"`, and
  * rejects with its failure as it is (what it threw or rejected with, the timeout's error, the
- * abort's reason). The around itself isn't timed.
+ * cancel's reason). The around itself isn't timed. One of a kind it has nothing for gives `run()` back.
  */
 export type Around<Info> = (
   info: Info,
   run: () => Promise<void>,
 ) => Promise<void>;
 
-/** A Gherkin step's code (`aroundStep`). */
+/** A Gherkin step's code. */
 export interface StepInfo {
   /** Not its keyword (that's `keyword`): `Given`, `When` and `Then` are one function. */
   kind: "Step";
@@ -44,7 +44,7 @@ export interface StepInfo {
   testCaseStartedId: string;
 }
 
-/** A `Before` or `After` hook's code (`aroundCaseHook`). */
+/** A `Before` or `After` hook's code. */
 export interface CaseHookInfo {
   kind: "Before" | "After";
   /** Its message: its name, tag expression and place. */
@@ -54,7 +54,7 @@ export interface CaseHookInfo {
   testCaseStartedId: string;
 }
 
-/** A `BeforeStep` or `AfterStep` hook's code (`aroundStepHook`): no message of its own (core has none). */
+/** A `BeforeStep` or `AfterStep` hook's code: no message of its own (core has none). */
 export interface StepHookInfo {
   kind: "BeforeStep" | "AfterStep";
   /** Its tag expression, as written, if it has one. */
@@ -69,8 +69,11 @@ export interface StepHookInfo {
   testCaseStartedId: string;
 }
 
+/** What a scenario's `around` wraps (`runScenario`'s): each step's and hook's code. */
+export type ScenarioInfo = StepInfo | CaseHookInfo | StepHookInfo;
+
 /**
- * A BeforeAll or AfterAll hook (`aroundRunHook`), as `Runtime["beforeAll"]`'s and `["afterAll"]`'s
+ * A BeforeAll or AfterAll hook, as `Runtime["beforeAll"]`'s and `["afterAll"]`'s
  * predicate sees it too.
  */
 export interface RunHookInfo {
@@ -98,27 +101,20 @@ export interface ParameterTypeInfo {
 }
 
 /**
- * A settings maker making the World (`World`, the settings' `makeWorld`: a scenario's, before its
- * hooks) or the run's context (`Context`, `makeContext`: once a run, as the first that needs it
- * asks). No around.
+ * A builder's maker making its World (`World`, `makeWorld`: a scenario's, before its hooks) or its
+ * context (`Context`, `makeContext`: once a run, as the first that needs it asks). No around.
  */
 export interface SettingInfo {
   kind: "World" | "Context";
   /**
-   * Its settings call's place (the last call's: `makeWorld`, `setWorldConstructor`, `makeContext`);
-   * none for the run's settings' own (a preset's, a host's).
+   * Its call's place (`makeWorld`, `setWorldConstructor`, `makeContext`); none for the run's settings' own (a preset's, a host's).
    */
   sourceReference?: SourceReference;
 }
 
 /**
- * The code the runtime is running (`Runtime["currentDefinition"]`), told apart by `kind`: a step or
- * hook, what an around of its kind gets; a parameter type's transformer; a settings maker.
+ * The code the runtime starts (`BeforeDefinition`, `./run.ts`), told apart by `kind`: a step or
+ * hook, what an around of its kind gets; a parameter type's transformer; a maker.
  */
 export type CurrentDefinition =
-  | StepInfo
-  | CaseHookInfo
-  | StepHookInfo
-  | RunHookInfo
-  | ParameterTypeInfo
-  | SettingInfo;
+  ScenarioInfo | RunHookInfo | ParameterTypeInfo | SettingInfo;

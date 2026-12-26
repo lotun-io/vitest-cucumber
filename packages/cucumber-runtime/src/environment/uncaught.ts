@@ -1,5 +1,5 @@
 // How the runtime hears of an uncaught error while an async step or hook runs (which then fails it,
-// as cucumber's `uncaughtException` listener does: `../runner/userCode.ts`), found in the global
+// as cucumber's `uncaughtException` listener does: `../runner/code/userCode.ts`), found in the global
 // object, nothing imported: its `addEventListener("error")` where it has one (a browser's window, a
 // worker, Deno) and `process`' `uncaughtException` where it has one (Node, Bun), both where both
 // are there (Node with a DOM on its global object, Vitest's `jsdom` and `happy-dom` environments:

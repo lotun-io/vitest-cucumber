@@ -1,5 +1,5 @@
 // The support code as the runtime runs it, built from its calls (a host's support code made them:
-// `SupportCall`, `createRuntime`'s `calls`, built by `../runner/supportCode.ts`). Anywhere.
+// `SupportCall`, `createRuntime`'s `calls`, built by `../runner/support/supportCode.ts`). Anywhere.
 import type { SupportCodeLibrary } from "@cucumber/core";
 import type { Pickle, SourceReference } from "@cucumber/messages";
 import type { Node } from "@cucumber/tag-expressions";
@@ -29,25 +29,70 @@ export type Code = (...args: any[]) => unknown;
 export interface WorldRun {
   parameters: unknown;
   attach: RecordAttachment;
+  /** The Worlds of what its builder extends, by its names (`ExtensionObjects`). */
+  extensions: ExtensionObjects;
+  /** The maker's own signal, aborted as its limit or its run's cancel stops it. */
+  signal: AbortSignal;
 }
 
 /**
- * A function that makes the World, as the runtime calls it per scenario (a `makeWorld` call's: the
- * plugin's `defineSupport` world maker; a `setWorldConstructor` call's; the settings'): given the
- * run's context (`ContextFactory`'s, else `undefined`) and `WorldRun`, its promise awaited. Any
+ * What a builder's maker gets of what it extends: each extension's object by the name the builder
+ * gave it (its `extend` calls), a World maker each one's World (its `makeWorld`'s), a context
+ * maker each one's context (its `makeContext`'s); `undefined` for one without that maker.
+ * A plain object, made as the maker starts: the extensions' makers have run by then.
+ */
+export type ExtensionObjects = Readonly<Record<string, unknown>>;
+
+/**
+ * A definition's own timeout in milliseconds, negative for no limit of its own (a scenario's shares
+ * the scenario's time); `undefined` where its call gave none (the run's limit applies). Its convention's `timeoutOf` asked each time: what that throws, thrown.
+ */
+export type OwnTimeout = () => number | undefined;
+
+/** A parameter type as its call made it, what its transformer needs. */
+export interface ParameterTypeCall {
+  /** Its transformer's. */
+  ownTimeout: OwnTimeout;
+  /** Whether it has a transformer (none: no code of the user's runs). */
+  transforms: boolean;
+  /** Where it was defined (`ParameterTypeInfo`). */
+  sourceReference: SourceReference;
+  /** Its call's convention's rules (how its transformer is called). */
+  rules: ConventionRules;
+  /** Its call's builder (its transformer's own World), none the support's. */
+  builder: object | undefined;
+}
+
+/** A builder's World's or context's maker, as its call made it. */
+export interface MakerCall<Make> {
+  /** The call's: `makeWorld`, `setWorldConstructor`, `makeContext`. */
+  method: string;
+  make: Make;
+  sourceReference: SourceReference;
+  ownTimeout: OwnTimeout;
+}
+
+/**
+ * A function that makes a builder's World, as the runtime calls it per scenario (a `makeWorld`
+ * call's: the plugin's `.world()`; a `setWorldConstructor` call's; the settings', the project's
+ * where it makes no call): given its builder's context (`ContextFactory`'s, else `undefined`) and `WorldRun`, its promise awaited. Any
  * value is a World: nothing is checked.
  */
 export type WorldFactory = (context: unknown, run: WorldRun) => unknown;
 
 /**
- * A function that makes the run's context, as the runtime calls it once per run (a `makeContext`
- * call's: the plugin's `defineSupport` context maker; none, the context is `undefined`), given the
+ * A function that makes a builder's context, as the runtime calls it once per run (a `makeContext`
+ * call's: the plugin's `.context()`; none, the context is `undefined`), given the
  * runtime's copy of the world parameters (what it changes on them, every later World's clone
- * has), its promise awaited. Its value is what every BeforeAll and AfterAll hook gets (a
+ * has), its promise awaited. Its value is what the builder's BeforeAll and AfterAll hooks get (a
  * `"@cucumber/cucumber"` one as `this`, a `"@lotun/vitest-cucumber"` one as its argument) and the
- * World's factory.
+ * World's maker.
  */
-export type ContextFactory = (options: { parameters: unknown }) => unknown;
+export type ContextFactory = (options: {
+  parameters: unknown;
+  extensions: ExtensionObjects;
+  signal: AbortSignal;
+}) => unknown;
 
 /**
  * Whether a scenario (`pickle`) may start while `inProgress` run (a `setParallelCanAssign` call's
@@ -58,15 +103,6 @@ export type ParallelCanAssign = (
   pickle: Pickle,
   inProgress: readonly Pickle[],
 ) => boolean;
-
-/**
- * A definition's default timeouts, in milliseconds, as the runner reads one (negative, none):
- * `test` a scenario's steps' and hooks', `hook` BeforeAll's and AfterAll's.
- */
-export interface DefaultTimeouts {
-  test: number;
-  hook: number;
-}
 
 /** Where a definition was made: `uri` relative to the project's root, with `/`. */
 export interface DefinitionLocation {
@@ -88,25 +124,26 @@ export interface SupportCall {
   location?: DefinitionLocation;
   /** The call's stack (a refused call's error gets its frames, so it points at the call). */
   stack?: string;
-  /**
-   * What the user called, in the host's words, where it isn't the method (the plugin's `makeWorld`
-   * call, `defineSupport's world`): an error that's a list of calls names each by it. Default:
-   * `method`.
-   */
-  label?: string;
   /** The convention its arguments are read by and its definition's code is called by. */
   convention: ConventionName;
+  /**
+   * The builder the call was made on: an extension (its identity), none the project's own. Its
+   * definitions' code gets that builder's own objects, its makers (`makeWorld`, `makeContext`: one
+   * of each per builder) what it extends by its names.
+   */
+  builder?: object;
 }
 
 /** A step's or hook's code (wrapped, if there's a wrapper), with what the runner needs of it. */
 export interface Definition {
   code: Code;
-  /** Its own timeout, in milliseconds, negative for none (else the default timeout applies). */
-  timeout?: number;
+  ownTimeout: OwnTimeout;
   /** How its code is called (its call's convention's rules). */
   rules: ConventionRules;
   /** A BeforeAll or AfterAll hook's target (`RunHookArguments["on"]`). */
   on?: RunHookTarget;
+  /** Its call's builder (`SupportCall["builder"]`). */
+  builder?: object;
 }
 
 /** A `BeforeStep` or `AfterStep` hook (core has none). */
@@ -115,11 +152,11 @@ export interface StepHook extends Definition {
   tags?: Node;
   /** Its tag expression as written, if it has one. */
   tagExpression?: string;
-  /** Where it was defined (its line, as a definition's: `../runner/supportCode.ts`). */
+  /** Where it was defined (its line, as a definition's: `../runner/support/supportCode.ts`). */
   sourceReference: SourceReference;
 }
 
-/** The support code the runtime runs (`../runner/supportCode.ts`'s `buildSupportCode`). */
+/** The support code the runtime runs (`../runner/support/supportCode.ts`'s `buildSupportCode`). */
 export interface SupportCode {
   /** Core's library: steps, case hooks, run hooks, parameter types. */
   library: SupportCodeLibrary;
@@ -134,24 +171,22 @@ export interface SupportCode {
   beforeStepHooks: StepHook[];
   afterStepHooks: StepHook[];
   /**
-   * The settings calls' (`../runner/supportCode.ts`), each the last one's, if one was made: the
-   * World's maker (`makeWorld`, `setWorldConstructor`), the run's context's (`makeContext`), the
-   * default timeouts (`setDefaultTimeout`), `setParallelCanAssign`'s function. Each replaces what
-   * the run starts with (`Settings`, `createRuntime`'s `settings`).
+   * The settings calls', each the last one's, if one was made: the run's limits
+   * (`setDefaultTimeout`), `setParallelCanAssign`'s function. Each replaces what the run starts with
+   * (`Settings`, `createRuntime`'s `settings`).
    */
-  settings: Partial<
-    Pick<
-      Settings,
-      "makeWorld" | "makeContext" | "defaultTimeouts" | "parallelCanAssign"
-    >
-  >;
+  settings: Partial<Pick<Settings, "timeouts" | "parallelCanAssign">>;
   /**
-   * Where what may run as no definition was defined (`currentDefinition`'s `sourceReference`):
-   * `settings`' makers, the last call's, if one was made; each parameter type, by its name.
+   * Each builder's World's maker (`makeWorld`, `setWorldConstructor`) and context's (`makeContext`),
+   * in the calls' order; `undefined` the project's, which replaces what the run starts with.
    */
-  places: {
-    makeWorld?: SourceReference;
-    makeContext?: SourceReference;
-    parameterTypes: ReadonlyMap<string, SourceReference>;
-  };
+  worldMakers: ReadonlyMap<object | undefined, MakerCall<WorldFactory>>;
+  contextMakers: ReadonlyMap<object | undefined, MakerCall<ContextFactory>>;
+  /** Each parameter type's call, by its name: what its transformer runs as and with. */
+  parameterTypes: ReadonlyMap<string, ParameterTypeCall>;
+  /**
+   * What each builder extends, by the names it gave (`extend` calls, in their order; `undefined`
+   * the support's own).
+   */
+  named: ReadonlyMap<object | undefined, ReadonlyMap<string, object>>;
 }

@@ -1,13 +1,12 @@
-import { IdGenerator } from "@cucumber/messages";
 import { describe, expect, test } from "vitest";
-import { conventionsWith, presetConventions } from "../../__tests__/presets.ts";
-import type { HostParameterType } from "../../types/runtimeEnvironment.ts";
-import type { Code, SupportCall } from "../../types/supportCode.ts";
 import {
-  RuntimeError,
-  runtimeErrorKind,
-  runtimeUserError,
-} from "../../utils/errors.ts";
+  conventionsWith,
+  presetConventions,
+} from "../../../__tests__/presets.ts";
+import type { HostParameterType } from "../../../types/runtimeEnvironment.ts";
+import type { Code, SupportCall } from "../../../types/supportCode.ts";
+import { RuntimeError } from "../../../utils/errors.ts";
+import { IdGenerator } from "../../../utils/idGenerator.ts";
 import { conventionRules } from "../conventions.ts";
 import { builtInParameterType } from "../parameterTypes.ts";
 import { buildSupportCode } from "../supportCode.ts";
@@ -85,7 +84,7 @@ describe("steps", () => {
     const [eat] = support.library.findAllStepsBy("I eat apples");
     expect(support.definitionOf(eat?.def.fn)).toMatchObject({
       code: second,
-      timeout: 50,
+      ownTimeout: expect.any(Function),
     });
   });
 
@@ -398,7 +397,7 @@ describe("a host's own parameter types, as built-in as cucumber's", () => {
     } catch (error) {
       thrown = error;
     }
-    expect(runtimeErrorKind(thrown)).toBe("user");
+    expect(thrown).toMatchObject({ kind: "user" });
     expect((thrown as Error).cause).toMatchObject({
       message: "There is already a parameter type with name story",
     });
@@ -455,7 +454,7 @@ describe("a host's own parameter types, as built-in as cucumber's", () => {
       } catch (error) {
         thrown = error;
       }
-      expect(runtimeErrorKind(thrown)).toBe("internal");
+      expect(thrown).toMatchObject({ kind: "internal" });
       expect((thrown as Error).message).toBe(message);
     }
   });
@@ -528,7 +527,7 @@ describe("hooks", () => {
     expect(named?.name).toBe("setup");
     expect(support.definitionOf(named?.fn)).toMatchObject({
       code: plain,
-      timeout: 10,
+      ownTimeout: expect.any(Function),
     });
     expect(support.library.findAllAfterHooksBy([])).toHaveLength(1);
   });
@@ -576,13 +575,13 @@ describe("hooks", () => {
       { method: "AfterAll", args: [() => undefined], location: at(2) },
     ]);
     const [beforeAll] = support.library.getAllBeforeAllHooks();
-    expect(support.definitionOf(beforeAll?.fn)?.timeout).toBe(5);
+    expect(support.definitionOf(beforeAll?.fn)?.ownTimeout()).toBe(5);
     expect(support.library.getAllAfterAllHooks()).toHaveLength(1);
   });
 
-  test("`\"@lotun/vitest-cucumber\"`: a hook's options but `tags` not read; a run hook's, a step's refused", () => {
+  test("`\"@lotun/vitest-cucumber\"`: a hook's `tags` and `timeout` read, nothing else; a wrong one refused, a step's too", () => {
     const convention = "@lotun/vitest-cucumber" as const;
-    const options = { name: "setup", timeout: "5s", tags: "@slow" };
+    const options = { name: "setup", timeout: 5, tags: "@slow" };
     const support = build([
       {
         method: "Before",
@@ -599,20 +598,40 @@ describe("hooks", () => {
     ]);
     const [before] = support.library.findAllBeforeHooksBy(["@slow"]);
     expect(before?.name).toBeUndefined();
-    expect(support.definitionOf(before?.fn)?.timeout).toBeUndefined();
+    expect(support.definitionOf(before?.fn)?.ownTimeout()).toBe(5);
     expect(support.library.findAllBeforeHooksBy([])).toHaveLength(0);
-    expect(support.beforeStepHooks[0]?.timeout).toBeUndefined();
+    expect(support.beforeStepHooks[0]?.ownTimeout()).toBe(5);
     expect(support.beforeStepHooks[0]?.tags?.evaluate(["@slow"])).toBe(true);
     for (const [method, args, message] of [
       [
         "BeforeAll",
-        [{}, () => undefined],
-        "BeforeAll's first argument should be its code (a function)",
+        [{}],
+        "BeforeAll's second argument should be its code (a function)",
+      ],
+      [
+        "BeforeAll",
+        [{ timeout: true }, () => undefined],
+        "BeforeAll's timeout option should be a number of milliseconds or a tag's name (a string)",
+      ],
+      [
+        "After",
+        [{ timeout: NaN }, () => undefined],
+        "After's timeout option should be a number of milliseconds or a tag's name (a string)",
+      ],
+      [
+        "makeWorld",
+        [{ timeout: 5 }],
+        "makeWorld's second argument should be its maker (a function)",
       ],
       [
         "Given",
-        ["a step", {}, () => undefined],
-        "Given's second argument should be its code (a function)",
+        ["a step", {}],
+        "Given's third argument should be its code (a function)",
+      ],
+      [
+        "Given",
+        ["a step", { timeout: {} }, () => undefined],
+        "Given's timeout option should be a number of milliseconds or a tag's name (a string)",
       ],
       [
         "Before",
@@ -743,26 +762,77 @@ test('the definition function wrapper leaves the plugin\'s own definitions (`"@l
   ).toBe(code);
 });
 
-test("the settings calls: each the last one's, whatever its convention", () => {
-  const makeWorld = () => ({});
-  const makeContext = () => ({});
+test("the settings calls: each the last one's", () => {
   const parallelCanAssign = () => true;
-  const lotun = "@lotun/vitest-cucumber" as const;
   const support = build([
-    { method: "makeWorld", args: [() => undefined], convention: lotun },
-    { method: "makeWorld", args: [makeWorld], convention: lotun },
-    { method: "makeContext", args: [makeContext], convention: lotun },
     { method: "setDefaultTimeout", args: [1000] },
     { method: "setDefaultTimeout", args: [-1] },
+    { method: "setParallelCanAssign", args: [() => false] },
     { method: "setParallelCanAssign", args: [parallelCanAssign] },
   ]);
   expect(support.settings).toEqual({
-    makeWorld,
-    makeContext,
-    defaultTimeouts: { test: -1, hook: -1 },
+    timeouts: { hook: -1, globalHook: -1, step: -1 },
     parallelCanAssign,
   });
   expect(build([]).settings).toEqual({});
+});
+
+test("a World's and a context's maker: kept by its builder (none, the project's)", () => {
+  const convention = "@lotun/vitest-cucumber";
+  const makeContext = () => ({});
+  const builder = {};
+  const support = build([
+    { method: "makeWorld", args: [(made: unknown) => made], convention },
+    { method: "makeContext", args: [makeContext], convention, builder },
+  ]);
+  expect([...support.worldMakers.keys()]).toEqual([undefined]);
+  expect([...support.contextMakers.keys()]).toEqual([builder]);
+  expect(support.contextMakers.get(builder)?.make).toBe(makeContext);
+  // The plugin's convention reads `makeWorld`'s function as given `{ context, extensions, signal }`.
+  const extensions = { storybook: { story: "cart--empty" } };
+  const { signal } = new AbortController();
+  expect(
+    support.worldMakers.get(undefined)?.make("the context", {
+      parameters: undefined,
+      attach: () => undefined,
+      extensions,
+      signal,
+    }),
+  ).toEqual({ context: "the context", extensions, signal });
+});
+
+test("`setWorldConstructor`: the last one's World, as cucumber's; it replaces a `makeWorld` call's, and a later one it", () => {
+  const lotun = "@lotun/vitest-cucumber";
+  const constructorOf = (Class: unknown): SupportCall => ({
+    method: "setWorldConstructor",
+    args: [Class],
+    convention: "@cucumber/cucumber",
+  });
+  const makeWorld: SupportCall = {
+    method: "makeWorld",
+    args: [() => "made"],
+    convention: lotun,
+  };
+  class First {
+    readonly name = "first";
+  }
+  class Second {
+    readonly name = "second";
+  }
+  const worldOf = (calls: SupportCall[]) =>
+    build(calls)
+      .worldMakers.get(undefined)
+      ?.make(undefined, {
+        parameters: undefined,
+        attach: () => undefined,
+        extensions: {},
+        signal: new AbortController().signal,
+      });
+  expect(worldOf([constructorOf(First), constructorOf(Second)])).toBeInstanceOf(
+    Second,
+  );
+  expect(worldOf([makeWorld, constructorOf(First)])).toBeInstanceOf(First);
+  expect(worldOf([constructorOf(First), makeWorld])).toBe("made");
 });
 
 test("a BeforeAll or AfterAll hook's target, where the run has a coordinator: kept on its definition, cucumber's default the worker", () => {
@@ -817,6 +887,7 @@ test("a hook's on option that's neither target: what it should be", () => {
 });
 
 /** A settings call's function argument. */
+const makerForm = "its options (an object) or its maker (a function)";
 const settingFunction = () => undefined;
 
 test.for([
@@ -835,8 +906,8 @@ test.for([
 );
 
 test.for([
-  ["@lotun/vitest-cucumber", "makeWorld", "a function"],
-  ["@lotun/vitest-cucumber", "makeContext", "a function"],
+  ["@lotun/vitest-cucumber", "makeWorld", makerForm],
+  ["@lotun/vitest-cucumber", "makeContext", makerForm],
   ["@cucumber/cucumber", "setWorldConstructor", "a function"],
   ["@cucumber/cucumber", "setDefaultTimeout", "a number of milliseconds"],
   ["@cucumber/cucumber", "setParallelCanAssign", "a function"],
@@ -861,7 +932,7 @@ test("a function the support code didn't define: the runtime's internal error, n
     name: "RuntimeError",
     message: "a definition the support code didn't define",
   });
-  expect(runtimeErrorKind(thrown)).toBe("internal");
+  expect(thrown).toMatchObject({ kind: "internal" });
 });
 
 test("a refused call's error: the user's, its frames the call's recorded stack (a host shows the call's code), none without one", () => {
@@ -883,9 +954,9 @@ test("a refused call's error: the user's, its frames the call's recorded stack (
   } catch (error) {
     thrown = error;
   }
-  expect(runtimeErrorKind(thrown)).toBe("user");
+  expect(thrown).toMatchObject({ kind: "user" });
   expect((thrown as Error).stack).toBe(
-    "Error: Given's second argument should be its code (a function)\n    at features/steps.ts:7:1\n    at features/index.ts:2:1",
+    "Error: Given's second argument should be its options (an object) or its code (a function)\n    at features/steps.ts:7:1\n    at features/index.ts:2:1",
   );
   expect(() =>
     buildSupportCode(
@@ -935,7 +1006,7 @@ test("anything else thrown at a call (not the runtime's: the user's wrapper's, a
     "Error\n    at features/steps.ts:3:1\n    at features/index.ts:9:1",
   );
   expect(v8).toBeInstanceOf(TypeError);
-  expect(runtimeErrorKind(v8)).toBeUndefined();
+  expect(v8).not.toBeInstanceOf(RuntimeError);
   expect(v8.stack).toBe(
     `TypeError: the wrapper's own\n    at features/steps.ts:3:1\n    at features/index.ts:9:1`,
   );
@@ -988,14 +1059,17 @@ describe("what a convention's reader throws", () => {
     throw new Error("nothing thrown");
   };
 
-  test("the user's error (`runtimeUserError`): at the call, its frames the call's, its cause kept", () => {
+  test("the user's error (a `RuntimeError`'s): at the call, its frames the call's, its cause kept", () => {
     const cause = new Error("the host's reason");
     const thrown = thrownBy(() => {
-      throw runtimeUserError("no run hooks in this host", { cause });
+      throw new RuntimeError("no run hooks in this host", {
+        kind: "user",
+        cause,
+      });
     });
     expect(thrown).toEqual(refused("no run hooks in this host", 4));
     expect((thrown as Error).cause).toBe(cause);
-    expect(runtimeErrorKind(thrown)).toBe("user");
+    expect(thrown).toMatchObject({ kind: "user" });
   });
 
   test("anything else: the reader broke, the runtime's internal error naming it, its cause what was thrown", () => {
@@ -1009,11 +1083,11 @@ describe("what a convention's reader throws", () => {
         'convention "@lotun/vitest-cucumber"\'s parseArguments.runHook broke reading a BeforeAll call',
       cause: broken,
     });
-    expect(runtimeErrorKind(thrown)).toBe("internal");
+    expect(thrown).toMatchObject({ kind: "internal" });
   });
 
   test("the runtime's own bug: as it is", () => {
-    const bug = new RuntimeError("a bug");
+    const bug = new RuntimeError("a bug", { kind: "internal" });
     expect(
       thrownBy(() => {
         throw bug;

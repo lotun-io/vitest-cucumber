@@ -1,7 +1,7 @@
 import { HookType } from "@cucumber/messages";
 import { describe, expect, test } from "vitest";
+import { createSupportQuery } from "../../support/supportQuery.ts";
 import { createRunQuery } from "../runQuery.ts";
-import { createSupportQuery } from "../supportQuery.ts";
 
 /** Every hook's definition, in `runOf`'s runs. */
 const hookSource = { uri: "features/hooks.ts", location: { line: 1 } };
@@ -166,8 +166,8 @@ test("its context is read for its lookups, never its messages (a scenario's pick
 
 test("each result's failures on its record, none without; the run's crash's on `testRunFailures`; the messages as they came", () => {
   const run = createRunQuery({ support: createSupportQuery([]) });
-  const failure = new Error("it failed");
-  const crash = new Error("the run crashed");
+  const failure = { value: new Error("it failed") };
+  const crash = { value: new Error("the run crashed") };
   const failed = {
     testStepFinished: {
       testCaseStartedId: "started",

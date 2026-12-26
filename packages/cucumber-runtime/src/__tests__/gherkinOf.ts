@@ -6,11 +6,8 @@ import {
   GherkinClassicTokenMatcher,
   Parser,
 } from "@cucumber/gherkin";
-import {
-  type GherkinDocument,
-  IdGenerator,
-  type Pickle,
-} from "@cucumber/messages";
+import type { GherkinDocument, Pickle } from "@cucumber/messages";
+import { IdGenerator } from "../utils/idGenerator.ts";
 
 /** A feature file's Gherkin document and pickles. */
 export interface FeatureGherkin {

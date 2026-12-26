@@ -9,19 +9,20 @@
 
 // The runtime.
 export {
-  builtInParameterType,
-  createParameterTypeRegistry,
-} from "./runner/parameterTypes.ts";
-export {
   createRuntime,
   type Runtime,
   type RuntimeOptions,
 } from "./runner/runner.ts";
 export {
+  builtInParameterType,
+  createParameterTypeRegistry,
+} from "./runner/support/parameterTypes.ts";
+export {
   RuntimeError,
-  runtimeErrorKind,
-  runtimeUserError,
+  type AnyRuntimeError,
   type RuntimeErrorKind,
+  type TimeoutDetails,
+  type TimeoutLimit,
 } from "./utils/errors.ts";
 export { defaultRunOptions } from "./utils/runOptions.ts";
 
@@ -42,6 +43,7 @@ export type {
   CurrentDefinition,
   ParameterTypeInfo,
   RunHookInfo,
+  ScenarioInfo,
   SettingInfo,
   StepHookInfo,
   StepInfo,
@@ -60,17 +62,25 @@ export type {
   RunHookTarget,
   ScenarioHookArguments,
   Settings,
+  SkipRemainingHooks,
   StepArguments,
   StepHookArguments,
+  WrittenTimeout,
 } from "./types/convention.ts";
 export type { DocString } from "./types/docString.ts";
-export type { Finished, Query } from "./types/query.ts";
+export type { Finished, Query, RunFailure } from "./types/query.ts";
 export type {
+  BeforeDefinition,
+  OnTimeout,
   Run,
+  RunControl,
   RunHooks,
   RunHooksOptions,
   RunOptions,
+  ScenarioControl,
   ScenarioRun,
+  TimeoutCause,
+  Timeouts,
 } from "./types/run.ts";
 export type {
   HostParameterType,
@@ -83,8 +93,8 @@ export type {
   Code,
   ContextFactory,
   ConventionName,
-  DefaultTimeouts,
   DefinitionLocation,
+  ExtensionObjects,
   ParallelCanAssign,
   SupportCall,
   TagCompiler,

@@ -1,7 +1,7 @@
-// The settings calls' arguments read and checked (`ConventionRules["parseArguments"]`' `makeWorld`,
-// `makeContext`, `defaultTimeouts`, `parallelCanAssign`): what each convention takes of them, and
+// The makers' and the settings calls' arguments read and checked (`ConventionRules["parseArguments"]`' `makeWorld`,
+// `makeContext`, `timeouts`, `parallelCanAssign`): what each convention takes of them, and
 // the refusal of one it doesn't (`<method> isn't supported`). A wrong call throws the user's error
-// (`runtimeUserError`). Cucumber's builder checks none of its settings calls; these are the
+// (`RuntimeError`). Cucumber's builder checks none of its settings calls; these are the
 // runtime's own checks. Anywhere.
 import { worldMaker, type WorldOptions } from "../cucumber/world.ts";
 import type {
@@ -9,26 +9,32 @@ import type {
   ParallelCanAssign,
   WorldFactory,
 } from "../types/supportCode.ts";
-import { runtimeUserError } from "../utils/errors.ts";
+import { RuntimeError } from "../utils/errors.ts";
+import { makerArguments } from "../utils/ownTimeout.ts";
 
 /** A settings call its convention doesn't take. */
 export const unsupported = (method: string): never => {
-  throw runtimeUserError(`${method} isn't supported`);
+  throw new RuntimeError(`${method} isn't supported`, { kind: "user" });
 };
 
 /** A call's one function. */
 const functionOf = (method: string, [fn]: unknown[]) => {
   if (typeof fn !== "function") {
-    throw runtimeUserError(`${method}'s first argument should be a function`);
+    throw new RuntimeError(`${method}'s first argument should be a function`, {
+      kind: "user",
+    });
   }
   return fn;
 };
 
-/** `makeWorld(fn)`: the World made by `fn`; `setWorldConstructor` refused. */
-export const makeWorldArguments = (method: string, args: unknown[]) =>
-  method === "makeWorld"
-    ? { makeWorld: functionOf(method, args) as WorldFactory }
-    : unsupported(method);
+/** `makeWorld(make)`, `makeWorld({ timeout }, make)`; `setWorldConstructor` refused. */
+export const makeWorldArguments = (method: string, args: unknown[]) => {
+  if (method !== "makeWorld") {
+    return unsupported(method);
+  }
+  const { make, timeout } = makerArguments(method, args);
+  return { makeWorld: make as WorldFactory, timeout };
+};
 
 /**
  * `setWorldConstructor(Class)`: the World made of `Class` as cucumber makes it (`worldMaker`);
@@ -43,10 +49,11 @@ export const worldConstructorArguments = (method: string, args: unknown[]) =>
       }
     : unsupported(method);
 
-/** `makeContext(fn)`: the run's context made by `fn`. */
-export const makeContextArguments = (method: string, args: unknown[]) => ({
-  makeContext: functionOf(method, args) as ContextFactory,
-});
+/** `makeContext(make)`, `makeContext({ timeout }, make)`: the run's context's maker. */
+export const makeContextArguments = (method: string, args: unknown[]) => {
+  const { make, timeout } = makerArguments(method, args);
+  return { makeContext: make as ContextFactory, timeout };
+};
 
 /** `setDefaultTimeout(milliseconds)`: one number for steps and hooks, as cucumber's. */
 export const defaultTimeoutArguments = (
@@ -54,11 +61,18 @@ export const defaultTimeoutArguments = (
   [milliseconds]: unknown[],
 ) => {
   if (typeof milliseconds !== "number") {
-    throw runtimeUserError(
+    throw new RuntimeError(
       `${method}'s first argument should be a number of milliseconds`,
+      { kind: "user" },
     );
   }
-  return { defaultTimeouts: { test: milliseconds, hook: milliseconds } };
+  return {
+    timeouts: {
+      hook: milliseconds,
+      globalHook: milliseconds,
+      step: milliseconds,
+    },
+  };
 };
 
 /** `setParallelCanAssign(fn)`: the function, kept. */

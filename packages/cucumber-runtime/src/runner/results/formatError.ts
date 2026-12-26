@@ -4,6 +4,7 @@
 // compatibility kit's and the e2e suite's only, which compare neither). Vitest reports the real error
 // itself. Anywhere.
 import type { Exception } from "@cucumber/messages";
+import { RuntimeError } from "../../utils/errors.ts";
 
 /**
  * `error`'s result details: a string (cucumber's own errors, e.g. a wrong arity) or an Error, its
@@ -20,6 +21,10 @@ export const formatSimpleError = (
   }
   return {
     message: `${error.name}: ${error.message}`,
-    exception: { type: error.constructor.name, message: error.message },
+    exception: {
+      // The runtime's own error by its kind's name (`TimeoutError`), not its class's.
+      type: error instanceof RuntimeError ? error.name : error.constructor.name,
+      message: error.message,
+    },
   };
 };

@@ -1,14 +1,14 @@
 // Cucumber's validation of a definition's arguments (13.3.0's
 // `lib/support_code_library_builder/validate_arguments.ts`): its checks, in its order, for each kind
 // of definition; the messages are the runtime's (what's wrong, then what to do), each thrown as the
-// user's error (`runtimeUserError`: `./supportCode.ts` gives it the call's frames). Its options
+// user's error (`RuntimeError`: `../runner/support/callErrors.ts` gives it the call's frames). Its options
 // check refuses `null` too: cucumber's `typeof options === "object"` lets it by and its next check
 // reads `options.timeout`, a bare TypeError (`Given("x", null, fn)`, `Before(null, fn)`);
 // cucumber's types take an object or a function. One check is the runtime's own: a BeforeAll or
 // AfterAll hook's `on` is `"WORKER"` or `"COORDINATOR"`, cucumber's targets (cucumber reads any
 // other value as neither). Whether a run takes a `"COORDINATOR"` one is the run's setting
-// (`Settings["coordinator"]`, `./supportCode.ts`). Anywhere.
-import { runtimeUserError } from "../utils/errors.ts";
+// (`Settings["coordinator"]`, `../runner/support/supportCalls.ts`). Anywhere.
+import { RuntimeError } from "../utils/errors.ts";
 
 type Args = {
   code?: unknown;
@@ -93,7 +93,7 @@ const validations = {
 
 /**
  * Checks the arguments of a call to `method` (a definition of kind `fnName`): what's wrong with the
- * first invalid one is the user's error (`runtimeUserError`).
+ * first invalid one is the user's error (`RuntimeError`).
  */
 export const checkArguments = ({
   args,
@@ -108,6 +108,6 @@ export const checkArguments = ({
     .find(({ predicate }) => !predicate(args))
     ?.message(method, args);
   if (problem !== undefined) {
-    throw runtimeUserError(problem);
+    throw new RuntimeError(problem, { kind: "user" });
   }
 };
