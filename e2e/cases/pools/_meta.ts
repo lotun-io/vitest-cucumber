@@ -1,4 +1,5 @@
-import { type Config, meta, testCase } from "../../utils/cases.ts";
+import type { Config } from "../../types/cases.ts";
+import { meta, testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 
 export default meta({
@@ -17,14 +18,16 @@ export const pooledCase = (config: Config) =>
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 export const { Given, Then } = defineSupport((sb) =>
-  sb({ context: ({ parameters }) => ({ parameters }), world: () => ({ items: [] as string[] }) }),
+  sb
+    .context(({ parameters }) => ({ parameters }))
+    .world(() => ({ items: [] as string[] })),
 );
 `,
       "features/steps/plugin.ts": `
 import { expect, vi } from "vitest";
 import { Given, Then } from "../support/api.ts";
 
-Given("an empty cart", (world) => {
+Given("an empty cart", ({ world }) => {
   world.items = [];
 });
 Then("the timers are fake", () => {
@@ -72,8 +75,7 @@ Feature: Timeout
           "Cart > Adding": "passed",
           "Timeout > Never ending": {
             state: "failed",
-            error:
-              "function timed out, ensure the promise resolves within 200 milliseconds",
+            error: "Step timed out in 200ms.",
           },
         }),
       ),

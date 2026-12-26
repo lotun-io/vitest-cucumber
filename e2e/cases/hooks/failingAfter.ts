@@ -3,7 +3,7 @@ import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
-  name: "a failing After hook fails its scenario, the other After hooks still run",
+  name: "a failing After hook fails its scenario, the After hooks after it (defined before it) don't run",
   files: project(
     `
 import { After, log } from "./api.ts";
@@ -35,11 +35,18 @@ Feature: After
     expect.storybook.ui(
       expect.stories({
         "empty-feature-after--failing": {
-          status: "failed",
+          status: "passed",
           steps: ["✓ Given step a"],
-          error: "the cart can't be emptied",
         },
       }),
+      // Run as the story is left, once its play ended.
+      expect.storyConsole(
+        "empty-feature-after--failing",
+        `
+▼ Scenario: Failing
+  Error: the cart can't be emptied
+`,
+      ),
     ),
     expect.all(
       expect.written(
@@ -47,7 +54,6 @@ Feature: After
         `
 step a
 After 2
-After 1
 `,
       ),
     ),

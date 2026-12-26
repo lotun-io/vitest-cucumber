@@ -1,7 +1,0 @@
-{
-  // Guides › Storybook › Stories and steps' story context as a program of its own: it registers its
-  // `support` (`Register`), which in `../../../../tsconfig.json`'s program would be every snippet's.
-  "extends": "../../../../tsconfig.json",
-  "include": ["**/*", ".storybook/*"],
-  "exclude": []
-}

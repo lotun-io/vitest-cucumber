@@ -19,7 +19,7 @@ cucumber(options: CucumberOptions)
 | `dryRun`          | `boolean`  | `false` | Match steps without running anything |
 | `backtrace`       | `boolean`  | `false` | Keep Cucumber's and the plugin's frames in errors |
 | `language`        | `string`   | `"en"`  | The default Gherkin language (`# language:` in a file wins) |
-| `worldParameters` | `object`   | `{}`    | The run's `parameters`, which `defineSupport()`'s `context` maker gets; taken through JSON |
+| `worldParameters` | `object`   | `{}`    | The run's `parameters`, which every `.context()` maker gets; taken through JSON |
 
 ## Where the options go
 
@@ -36,7 +36,7 @@ projects, export them from a module and import it:
 import type { CucumberOptions } from "@lotun/vitest-cucumber/config";
 
 export const options = {
-  import: ["features/**/*.ts"],
+  import: ["features/support/**/*.ts"],
 } satisfies CucumberOptions;
 ```
 
@@ -53,17 +53,33 @@ read once: changing them takes a restart.
 
 ## import
 
-Your step definitions, hooks, World and parameter types. A folder means every `.ts`, `.mts`, `.cts`,
+Your support code: the file calling `defineSupport()`, your extensions, global steps. A folder means every `.ts`, `.mts`, `.cts`,
 `.tsx`, `.js`, `.mjs`, `.cjs` and `.jsx` file in it. Files load once each, in order: each glob's
-matches sorted, globs in your order. To load your World's file first, list it first (a file loads
-once): `["features/support/world.ts", "features/**/*.ts"]`.
+matches sorted, globs in your order. Hooks run in the order they're defined, so with
+[global hooks](/guides/support-code/world-and-context#global-steps) the files' order is theirs: list
+a file first to load it first (`["features/support/setup.ts", "features/support/**/*.ts"]`). An
+extension's file defines nothing by itself: its place in the order doesn't matter.
+
+A glob starting with `!` leaves its files out of all the others, wherever it is in the list; a folder,
+everything in it:
+
+```ts
+import: ["features/support/**/*.ts", "!features/support/old"],
+```
+
+`!(` starts a glob, not an exclusion: `!(old|draft).ts` is every other name.
+
+When all your steps are in extensions, `["features/support/support.ts"]` is enough in node and
+browser mode: that file imports them. Not in Storybook, which looks for the
+[Storybook steps](/guides/storybook/stories-and-steps#storybook-steps) in the files `import` matches,
+and not in what they import.
 
 It's required: there's no default. With `[]`, or globs matching no file, nothing loads and every
 step is undefined, with snippets.
 
 In `vitest.config.ts` the globs are relative to the project's root. In Storybook's addon entry
 (`.storybook/main.ts`) they're relative to Storybook's config folder, as `stories` is:
-`["../features/**/*.ts"]` for `features/` next to `.storybook`.
+`["../features/support/**/*.ts"]` for `features/` next to `.storybook`.
 
 ## strict
 
@@ -82,8 +98,8 @@ Errors hide frames from Cucumber and the plugin. `backtrace: true` keeps every f
 
 ## worldParameters
 
-The run's parameters: `defineSupport()`'s `context` maker gets them as `{ parameters }`, and
-makes the run's context of them, which each scenario's `world` maker gets in turn. They're taken through JSON, as
+The run's parameters: each `.context()` maker, the support's and every extension's, gets them as
+`parameters` and makes its context of them, which its `.world()` maker gets in turn. They're taken through JSON, as
 Cucumber takes them: a value JSON can't hold doesn't reach your code as it was written.
 [World parameters](/guides/support-code/world-and-context#world-parameters).
 

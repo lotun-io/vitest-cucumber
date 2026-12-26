@@ -290,6 +290,10 @@ const seenPlugin = (
 });
 
 export const viteFinal = (config: UserConfig, options: PresetOptions) => {
+  // Storybook's own Vitest (a run from its UI) loads presets too: nothing of it is the server's.
+  if (process.env.VITEST) {
+    return config;
+  }
   const root = path.resolve(options.configDir, "..");
   const generator = options.presets
     .apply("storyIndexGenerator")

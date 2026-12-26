@@ -23,7 +23,7 @@ Feature: The compatible config
       | TEST         | STATE  | ERROR                                                                                                          |
       | Cart > Arity | failed | function has 3 arguments, should have 1 (if synchronous or returning a promise) or 2 (if accepting a callback) |
 
-  Scenario: compatibility: cucumber's `attach`, `log` and `link`: the project's own, given to cucumber's World by defineSupport's world maker
+  Scenario: compatibility: cucumber's `attach`, `log` and `link`: the project's own, given to cucumber's World by defineSupport's .world()
     Given the file "features/support/log.ts":
       """ts
       import { appendFileSync } from "node:fs";
@@ -35,7 +35,7 @@ Feature: The compatible config
         appendFileSync(logFile, `${line}\n`);
       };
       """
-    And the file "features/support/world.ts":
+    And the file "features/support/support.ts":
       """ts
       import { World } from "@cucumber/cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
@@ -47,7 +47,7 @@ Feature: The compatible config
         link: (...urls: string[]) => log(`link ${urls.join(" ")}`),
       };
       
-      defineSupport((sb) => sb({ world: () => new World({ parameters: {}, ...attachments }) }));
+      defineSupport((sb) => sb.world(() => new World({ parameters: {}, ...attachments })));
       """
     And the file "features/steps/cart.ts":
       """ts
@@ -160,12 +160,66 @@ Feature: The compatible config
              | ^
       """
 
-  Scenario: compatibility: cucumber's settings calls are ignored, each warned of in the feature file's output: the World defineSupport's world maker's, no default timeout
-    Given the file "features/support/world.ts":
+  Scenario: compatibility: a failing cucumber hook skips the rest of its group, the plugin's and cucumber's; the other groups' hooks still run
+    Given the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import * as cucumber from "@cucumber/cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      import { log } from "../support/log.ts";
+      
+      const { Given, Before, After } = defineSupport();
+      
+      Before(() => log("plugin Before 1"));
+      cucumber.Before(function () {
+        log("cucumber Before 2");
+        throw new Error("no cart");
+      });
+      Before(() => log("plugin Before 3"));
+      cucumber.Before(function () {
+        log("cucumber Before 4");
+      });
+      cucumber.After(function () {
+        log("cucumber After");
+      });
+      After(() => log("plugin After"));
+      Given("a step", () => log("step"));
+      """
+    And the file "features/groups.feature":
+      """gherkin
+      Feature: Groups
+      
+        Scenario: Failing
+          Given a step
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST             | STATE  | ERROR   |
+      | Groups > Failing | failed | no cart |
+    And the file "log.txt" is:
+      """
+      plugin Before 1
+      cucumber Before 2
+      plugin After
+      cucumber After
+      """
+
+  Scenario: compatibility: cucumber's settings calls are ignored, each warned of in the feature file's output: the World defineSupport's .world()'s, no default timeout
+    Given the file "features/support/support.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      defineSupport((sb) => sb({ world: () => ({ kind: "defineSupport's" }) }));
+      defineSupport((sb) => sb.world(() => ({ kind: "defineSupport's" })));
       """
     And the file "features/steps/cart.ts":
       """ts
@@ -200,8 +254,8 @@ Feature: The compatible config
     And the output has:
       """
       stderr | features/cart.feature
-      [@lotun/vitest-cucumber] setDefaultTimeout is ignored, set Vitest's testTimeout and hookTimeout instead
-      [@lotun/vitest-cucumber] setWorldConstructor is ignored, make the World with defineSupport's world maker instead
+      [@lotun/vitest-cucumber] setDefaultTimeout is ignored, set defineSupport's .timeouts(), or Vitest's testTimeout and hookTimeout, instead
+      [@lotun/vitest-cucumber] setWorldConstructor is ignored, make the World with defineSupport's .world() instead
       [@lotun/vitest-cucumber] setParallelCanAssign is ignored, Vitest decides which worker runs each feature file
       """
 
@@ -217,7 +271,7 @@ Feature: The compatible config
         expect(this.parameters).toEqual({});
       });
       """
-    And the file "features/support/world.ts":
+    And the file "features/support/support.ts":
       """ts
       import { World } from "@cucumber/cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
@@ -225,10 +279,9 @@ Feature: The compatible config
       const attachments = { attach: () => undefined, log: () => undefined, link: () => undefined };
       
       defineSupport((sb) =>
-        sb({
-          context: ({ parameters }) => ({ parameters }),
-          world: ({ parameters }) => new World({ parameters: structuredClone(parameters), ...attachments }),
-        }),
+        sb
+          .context(({ parameters }) => ({ parameters }))
+          .world(({ context: { parameters } }) => new World({ parameters: structuredClone(parameters), ...attachments })),
       );
       """
     And the file "features/cart.feature":
@@ -244,7 +297,7 @@ Feature: The compatible config
       | TEST         | STATE  |
       | Cart > Items | passed |
 
-  Scenario: compatibility: cucumber's steps (`defineStep`'s too), hooks (a step's too) and parameter types run with the plugin's, the hooks in the order they're defined across both, `this` defineSupport's world maker's World
+  Scenario: compatibility: cucumber's steps (`defineStep`'s too), hooks (a step's too) and parameter types run with the plugin's, the hooks in the order they're defined across both, `this` defineSupport's .world()'s World
     Given the file "features/support/log.ts":
       """ts
       import { appendFileSync } from "node:fs";
@@ -264,7 +317,7 @@ Feature: The compatible config
         items: string[] = [];
       }
       
-      export const { Before, After } = defineSupport((sb) => sb({ world: () => new Cart() }));
+      export const { Before, After } = defineSupport((sb) => sb.world(() => new Cart()));
       """
     And the file "features/support/hooks.ts":
       """ts
@@ -355,7 +408,7 @@ Feature: The compatible config
       cucumber After
       """
 
-  Scenario: compatibility: without defineSupport's world maker, a cucumber step's `this` is undefined: a step that doesn't use it passes
+  Scenario: compatibility: without defineSupport's .world(), a cucumber step's `this` is undefined: a step that doesn't use it passes
     Given the file "features/steps/cart.ts":
       """ts
       import { Given } from "@cucumber/cucumber";
@@ -381,7 +434,7 @@ Feature: The compatible config
       | Cart > Not using the World | passed |                                                      |
       | Cart > Using the World     | failed | Cannot set properties of undefined (setting 'items') |
 
-  Scenario: compatibility: a cucumber step's or hook's own `timeout` is its limit (cucumber's error), `-1` none
+  Scenario: compatibility: a cucumber step's or hook's own `timeout` is its limit, `-1` none
     Given the file "features/steps/steps.ts":
       """ts
       import { Before, Given } from "@cucumber/cucumber";
@@ -412,22 +465,21 @@ Feature: The compatible config
       """
     When I run Vitest in node mode
     Then the tests are:
-      | TEST                   | STATE  | ERROR                                                                   |
-      | Timeout > A step's     | failed | function timed out, ensure the promise resolves within 100 milliseconds |
-      | Timeout > In its limit | passed |                                                                         |
-      | Timeout > No limit     | passed |                                                                         |
-      | Timeout > A hook's     | failed | function timed out, ensure the promise resolves within 100 milliseconds |
+      | TEST                   | STATE  | ERROR                    |
+      | Timeout > A step's     | failed | Step timed out in 100ms. |
+      | Timeout > In its limit | passed |                          |
+      | Timeout > No limit     | passed |                          |
+      | Timeout > A hook's     | failed | Hook timed out in 100ms. |
 
   Scenario: compatibility: a parameter type .parameterType and cucumber both define: the plugin's, cucumber's steps too, cucumber's warned of in the feature file's output
-    Given the file "features/support/world.ts":
+    Given the file "features/support/support.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       defineSupport((sb) =>
-        sb({ world: () => ({ shop: "the shop" }) }).parameterType("color", {
-          regexp: /red|blue/,
-          transformer: (world, color) => `${world.shop}'s ${color}`,
-        }),
+        sb
+          .world(() => ({ shop: "the shop" }))
+          .parameterType("color", { regexp: /red|blue/ }, ({ world }, color) => `${world.shop}'s ${color}`),
       );
       """
     And the file "features/steps/cart.ts":
@@ -515,10 +567,9 @@ Feature: The compatible config
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { AfterAll } = defineSupport((sb) =>
-        sb({
-          context: ({ parameters }) => ({ parameters }),
-          world: (context) => ({ parameters: structuredClone(context.parameters) }),
-        }),
+        sb
+          .context(({ parameters }) => ({ parameters }))
+          .world(({ context }) => ({ parameters: structuredClone(context.parameters) })),
       );
       """
     And the file "features/support/hooks.ts":
@@ -538,7 +589,7 @@ Feature: The compatible config
         log(`AfterAll ${JSON.stringify(this.parameters)} ${String(this.opened)}`);
       });
       // `defineSupport`'s `context`: the same object as cucumber's hooks' `this`.
-      AfterAll((context: unknown) => log(`plugin AfterAll ${JSON.stringify(context)}`));
+      AfterAll(({ context }) => log(`plugin AfterAll ${JSON.stringify(context)}`));
       """
     And the file "features/steps/cart.ts":
       """ts
@@ -589,7 +640,9 @@ Feature: The compatible config
       }
       
       export const { Given } = defineSupport((sb) =>
-        sb({ context: ({ parameters }) => ({ parameters }), world: () => new Cart() }),
+        sb
+          .context(({ parameters }) => ({ parameters }))
+          .world(() => new Cart()),
       );
       """
     And the file "features/support/hooks.ts":
@@ -693,7 +746,7 @@ Feature: The compatible config
       Given("the items:", function (table: DataTable) {
         log(`${JSON.stringify(table.hashes())} ${String(table instanceof DataTable)}`);
       });
-      pluginGiven("the prices:", (_world, { dataTable }) => {
+      pluginGiven("the prices:", ({ dataTable }) => {
         log(`${JSON.stringify(dataTable?.raw())} ${String(dataTable instanceof plugin.DataTable)}`);
       });
       Then("the note for {word}:", function (name: string, note: string) {

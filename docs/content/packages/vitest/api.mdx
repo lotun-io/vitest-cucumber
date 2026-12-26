@@ -39,36 +39,137 @@ without `cucumber()`, doesn't start with it.
 
 For your support code: it runs where your scenarios do, a Vitest worker or the page.
 
+Its functions, most used first: [`createExtension()`](#createextension), a group of steps and hooks;
+[`defineSupport()`](#definesupport), which adds the groups to the project; the steps and hooks
+themselves, which both give you (and the package exports, for
+[global steps](/guides/support-code/world-and-context#global-steps)).
+
+### `createExtension()`
+
+```ts
+createExtension(define: (eb: Builder) => Staged): Extension
+
+eb
+  .extend(extensions: { [name: string]: Extension })                  // any number
+  .context(options?: { timeout }, make: (made: ContextOptions) => Context)
+  .world(options?: { timeout }, make: (made: WorldOptions) => World)
+  .parameterType(name: string, options: ParameterTypeOptions, transformer?: TransformerCode)  // any number
+  .define((support: Support) => void)                                  // any number
+```
+
+Steps, hooks and parameter types with their own World and context, in a file or a package of their
+own, for a support or another extension to add
+([Extensions](/guides/support-code/extensions)). `define` is called with the builder `eb` once a
+support's `.extend()` first reaches the extension, and returns its last call's result: nothing is
+defined until then.
+
+- **In stages**, in that order, each optional and any of them the last: each call returns only what
+  may follow it.
+- **`.extend()`**: other extensions, each by a name, its key. Their parameter types are this
+  builder's from then on; its makers read their Worlds and contexts under those names
+  ([`extensions`](#extensions)). Each extension is added once, however often it's reached.
+- **`.context()`** makes the extension's context, once per run (a worker's, a page's). Its maker gets
+  `{ parameters, extensions, signal }`: `parameters` is the
+  [`worldParameters`](/packages/vitest/options#worldparameters) option's value, `unknown` (cast it or
+  check it there), `extensions` the extensions' contexts.
+- **`.world()`** makes each scenario's World. Its maker gets `{ context, extensions, signal }`:
+  `context` is this builder's own, `extensions` the extensions' Worlds.
+- **Both makers** may return a promise. Without one, the World or the context is `undefined`, typed
+  `unknown`.
+- **`.parameterType()`**: a parameter type ([Parameter types](/guides/support-code/steps#parameter-types)).
+  Its name must be new: not one of Cucumber's, not one the builder reaches. Its options are
+  `regexp` (one or several), and optionally `timeout` (the transformer's), `useForSnippets` and
+  `preferForRegexpMatch`. Its transformer gets `{ world, signal }`, then the match's groups; without
+  one, the argument is the matched text.
+- **`.define()`**: steps and hooks, given `Given`, `When`, `Then` and the hooks, typed by the
+  builder.
+- **`timeout`** is the maker's or transformer's own limit: [`timeout`](#timeout).
+
+### `defineSupport()`
+
+```ts
+defineSupport(define?: (sb: SupportBuilder) => Staged): Support
+
+sb
+  .extend(extensions: { [name: string]: Extension })                   // any number
+  .timeouts(defaults: { step?: number; hook?: number; globalHook?: number })
+  // then `.context()`, `.world()`, `.parameterType()` and `.define()`, as an extension's
+```
+
+The project's own support, at most once per project, in a support file. `define` is called at once.
+
+```ts filename="features/support/support.ts"
+import { defineSupport } from "@lotun/vitest-cucumber";
+import { cart } from "./extensions/cart.ts";
+import { payment } from "./extensions/payment.ts";
+
+defineSupport((sb) => sb.extend({ cart, payment }));
+```
+
+- **`sb`** has [`createExtension()`](#createextension)'s stages, and `.timeouts()` after `.extend()`.
+- **`.timeouts()`** sets the limits, in milliseconds, of what has no `timeout` of its own, the
+  extensions' too ([The project's defaults](/guides/support-code/timeouts#the-projects-defaults)):
+
+  | | Of | Without it |
+  | --- | --- | --- |
+  | `step` | each step | `0`: a scenario's steps share its `testTimeout` |
+  | `hook` | each `Before`, `After`, `BeforeStep` and `AfterStep` hook, World's maker, transformer | Vitest's `hookTimeout` |
+  | `globalHook` | each `BeforeAll` and `AfterAll` hook, context's maker | Vitest's `hookTimeout` |
+
+- **It returns** `Given`, `When`, `Then` and the hooks, typed by the builder: a project's
+  [`Register`](#register) types the package's own by it.
+
+### `extensions`
+
+What a builder's makers read of the extensions it extends, by the names its `.extend()` gave:
+
+```ts
+eb.extend({ shop, storybook })
+  .context(({ extensions }) => …) // extensions.shop: shop's context, this run's
+  .world(({ extensions }) => …)   // extensions.shop: shop's World, this scenario's
+```
+
+- **The makers alone**: steps, hooks and transformers get no `extensions`; what they need of an
+  extension, their builder's World or context holds.
+- **Only the builder's own names**: an extension's names aren't its extender's (extend it there
+  too). A name twice in one builder is a type error and the call's error
+  (`.extend's name "shop" is this builder's already, give each extension its own name`); an array
+  index (`0`) the call's error. Two names may give one extension: one object.
+- **A name never read** still adds its extension's steps, hooks and parameter types.
+
 ### `Given`, `When`, `Then`
 
 ```ts
 Given(pattern: string | RegExp, code: StepCode): void
+Given(pattern: string | RegExp, options: { timeout?: number | string }, code: StepCode): void
 
 type StepCode = (
-  world: World,
-  ...args: [
-    ...expressionArguments,
-    data: { dataTable: DataTable | undefined; docString: DocString | undefined },
-  ]
+  parameter: {
+    world: World;
+    dataTable: DataTable | undefined;
+    docString: DocString | undefined;
+    signal: AbortSignal;
+  },
+  ...args: expressionArguments
 ) => void | "pending" | "skipped" | Promise<void | "pending" | "skipped">;
 ```
 
-Defines a step. The three are one function under three names.
+Defines a step ([Steps](/guides/support-code/steps)). The three are one function under three names.
 
 - **`pattern`**: a [Cucumber expression](https://github.com/cucumber/cucumber-expressions#readme)
   or a regular expression.
-- **`code`** gets the scenario's [World](/guides/support-code/world-and-context#definesupport)
-  first, then the pattern's arguments, then the step's data table and doc string in one object
-  ([`DataTable`](#datatable), [`DocString`](#docstring)), each `undefined` when the step has none.
+- **`options`**: `timeout`, the step's own limit ([`timeout`](#timeout)).
+- **`code`** gets one object first: the scenario's World (its builder's: an extension's own, or the
+  support's), the step's data table and doc string ([`DataTable`](#datatable),
+  [`DocString`](#docstring)), each `undefined` when the step has none, and its
+  [`signal`](#signal); then the pattern's arguments.
 - **Types**: a Cucumber expression written as a literal types its arguments, the built-in
   parameter types (`{int}`: `number`, `{string}`: `string`, …) and your own; a regular
   expression's are `unknown`.
 - **Returning `"pending"` or `"skipped"`** gives the step that result.
-- **No options**: a step's limit is Vitest's
-  ([Timeouts](/guides/support-code/steps#timeouts)).
 
 ```ts
-When("I add {int} {string}", (world, count, product, { dataTable }) => {
+When("I add {int} {string}", ({ world }, count, product) => {
   world.cart.add(product, count);
 });
 ```
@@ -76,96 +177,88 @@ When("I add {int} {string}", (world, count, product, { dataTable }) => {
 ### `Before`, `After`
 
 ```ts
-Before(code: (world: World, parameter: BeforeParameter) => …): void
-Before(options: { tags?: string }, code: (world: World, parameter: BeforeParameter) => …): void
-After(code: (world: World, parameter: AfterParameter) => …): void
-After(options: { tags?: string }, code: (world: World, parameter: AfterParameter) => …): void
+Before(code: (parameter: HookParameter<World, BeforeParameter>) => …): void
+Before(options: HookOptions, code: (parameter: HookParameter<World, BeforeParameter>) => …): void
+After(code: (parameter: HookParameter<World, AfterParameter>) => …): void
+After(options: HookOptions, code: (parameter: HookParameter<World, AfterParameter>) => …): void
+
+interface HookOptions {
+  tags?: string;
+  timeout?: number | string;
+}
 ```
 
 Runs before, or after, each scenario ([Hooks](/guides/support-code/hooks)).
 
 - **`tags`**: only for the scenarios matching this Vitest
   [tag expression](https://vitest.dev/guide/test-tags#syntax), a Gherkin tag written with its `@`:
-  `{ tags: "@smoke && !@slow" }`. A hook takes no other option: its limit is Vitest's, and its
+  `{ tags: "@smoke && !@slow" }`.
+- **`timeout`**: the hook's own limit ([`timeout`](#timeout)). A hook has no `name` option: its
   errors name it by its kind (`Before`) and its place.
-- **`parameter`**: `gherkinDocument` and `pickle` (`BeforeParameter`); an `After` hook's
-  (`AfterParameter`) also `result`, the scenario's worst result so far (none in a scenario
-  without steps), and `error`, what its last step threw.
+- **`parameter`**: `world` and [`signal`](#signal), as a step's, with `gherkinDocument` and `pickle`
+  (`BeforeParameter`); an `After` hook's (`AfterParameter`) also `result`, the scenario's worst
+  result so far, and `error`, what its last step threw.
+- **A failed hook** skips the hooks of its kind left:
+  [When a hook fails](/guides/support-code/hooks#when-a-hook-fails).
 
 ### `BeforeStep`, `AfterStep`
 
 ```ts
-BeforeStep(code: (world: World, parameter: BeforeStepParameter) => …): void
-BeforeStep(options: { tags?: string }, code: (world: World, parameter: BeforeStepParameter) => …): void
-AfterStep(code: (world: World, parameter: AfterStepParameter) => …): void
-AfterStep(options: { tags?: string }, code: (world: World, parameter: AfterStepParameter) => …): void
+BeforeStep(code: (parameter: HookParameter<World, BeforeStepParameter>) => …): void
+BeforeStep(options: HookOptions, code: (parameter: HookParameter<World, BeforeStepParameter>) => …): void
+AfterStep(code: (parameter: HookParameter<World, AfterStepParameter>) => …): void
+AfterStep(options: HookOptions, code: (parameter: HookParameter<World, AfterStepParameter>) => …): void
 ```
 
-Runs before, or after, each step of a scenario, its `tags` a `Before` hook's. `parameter`:
-`gherkinDocument`, `pickle` and `pickleStep` (`BeforeStepParameter`); an `AfterStep` hook's
-(`AfterStepParameter`) also `result` (the step's; none if a `BeforeStep` hook failed: the step
-never ran) and `error` (what the step threw).
+Runs before, or after, each step of a scenario, its options a `Before` hook's. `parameter`: `world`
+and `signal`, with `gherkinDocument`, `pickle` and `pickleStep` (`BeforeStepParameter`); an
+`AfterStep` hook's (`AfterStepParameter`) also `result` (the step's; none if a `BeforeStep` hook
+failed: the step never ran) and `error` (what the step threw).
 
 ### `BeforeAll`, `AfterAll`
 
 ```ts
-BeforeAll(code: (context: Context) => void | Promise<void>): void
-AfterAll(code: (context: Context) => void | Promise<void>): void
+BeforeAll(code: (parameter: { context: Context; signal: AbortSignal }) => void | Promise<void>): void
+BeforeAll(options: { timeout?: number | string }, code: …): void
+AfterAll(code: (parameter: { context: Context; signal: AbortSignal }) => void | Promise<void>): void
+AfterAll(options: { timeout?: number | string }, code: …): void
 ```
 
 Runs once in each Vitest worker or page, before its first scenario or after its last
 ([BeforeAll and AfterAll](/guides/support-code/hooks#beforeall-and-afterall)). No World: they're no
-scenario's. `context` is what `defineSupport()`'s `context` maker returned. They take no options.
+scenario's. `context` is what its builder's `.context()` maker returned. `timeout`, its own limit, is
+the one option.
 
-### `defineSupport()`
+### `timeout`
 
-```ts
-defineSupport(define?: (sb: SupportBuilder) => SupportStage): Support
+The option of every step, hook, maker and parameter type: its own limit, instead of the default
+([Timeouts](/guides/support-code/timeouts)).
 
-sb(makers: {
-  context?: (options: { parameters: unknown }) => Context | Promise<Context>;
-  world?: (context: Context) => World | Promise<World>;
-})
-  .parameterType(name: string, definition: ParameterTypeDefinition)
-  .extend(extension: Extension)
-```
+| Value | |
+| --- | --- |
+| Milliseconds | Its limit, spending none of its scenario's time |
+| A Vitest tag's name (`"@slow"`) | That tag's `timeout` in Vitest's config |
+| `0` | None of its own: inside a scenario it shares the scenario's time (`testTimeout`, or its tag's `timeout`); a `BeforeAll`, an `AfterAll` or a context's maker has no limit |
 
-What your steps and hooks share, defined at most once per project, in a support file. `define` is
-called at once with the builder `sb`, and returns its last call's result.
+### `signal`
 
-- **`sb({ context, world })`**, first or not at all, once, each maker optional:
-  - **`context`** makes the run's context, once per run (a worker's, a page's), given the
-    [`worldParameters`](/packages/vitest/options#worldparameters) option's value as `parameters`,
-    `unknown`: cast it or check it there. Without it, the context is `undefined`.
-  - **`world`** makes each scenario's World, given the run's context. Without it, the World is
-    `undefined`.
-- **`.parameterType()`**: a parameter type, its name new (not one of Cucumber's, not one the
-  support has), its definition a `regexp` (or several) and optionally a `transformer` (the World
-  first, then the match's groups), `useForSnippets`, `preferForRegexpMatch`. As many as you like.
-- **`.extend()`**: an extension ([`createExtension()`](#createextension)), its World checked against
-  the support's; its parameter types the support's from then on. Each extension is added once,
-  however often it's reached.
-- **It returns** the same functions as the package's (`Given`, `When`, `Then` and the hooks), typed
-  by the builder.
+An [`AbortSignal`](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal) in the first object
+of every step, hook, maker and transformer, each its own. It aborts when that code runs out of its
+time, or its run is cancelled while it runs, never once it's done:
+[Stop when the time is up](/guides/support-code/timeouts#stop-when-the-time-is-up).
 
-To type the package's own `Given`, `When`, … everywhere, register what it returned:
+### `Register`
 
-```ts filename="features/support/world.ts"
+The interface a project extends to type the package's own `Given`, `When`, `Then` and hooks by its
+support ([Global steps](/guides/support-code/world-and-context#global-steps)). Extensions don't need
+it.
+
+```ts filename="features/support/support.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
-
-interface World {
-  items: string[];
-}
+import { createCart } from "../../src/cart.ts";
 
 export const support = defineSupport((sb) =>
-  sb({
-    world: (): World => ({
-      items: [],
-    }),
-  }).parameterType("money", {
-    regexp: /\$\d+/,
-    transformer: (world, text) => Number(text.slice(1)),
-  }),
+  sb.world(() => ({ cart: createCart() })),
 );
 
 declare module "@lotun/vitest-cucumber" {
@@ -175,34 +268,9 @@ declare module "@lotun/vitest-cucumber" {
 }
 ```
 
-### `createExtension()`
-
-```ts
-createExtension(define: (eb: ExtensionBuilder) => ExtensionStage): Extension
-
-eb<World>()
-  .parameterType(name: string, definition: ParameterTypeDefinition)
-  .extend(extension: Extension)
-  .define(define: (support: Support) => void)
-```
-
-Steps, hooks and parameter types for a support to add, in a file or a package of their own.
-`define` is kept, and called once a support's `.extend()` first reaches the extension, with the
-builder `eb`: nothing is defined until then.
-
-- **`eb<World>()`**: the World the extension needs, a type alone (no argument). Without it, the
-  World is `unknown`.
-- **`.parameterType()`** and **`.extend()`**: as `defineSupport()`'s, on the extension's World.
-- **`.define()`**: its steps and hooks, as many calls as you like, given the support's functions,
-  typed by the extension's World and parameter types (its own and its extensions'); a run hook's
-  context is `unknown`.
-
-[Extensions](/guides/support-code/extensions),
-[Extension package](/guides/support-code/extensions#extension-package).
-
 ### `DataTable`
 
-A step's data table, the `dataTable` of its last argument.
+A step's data table, the `dataTable` of its first argument.
 
 | Method | Returns | |
 | --- | --- | --- |
@@ -214,7 +282,7 @@ A step's data table, the `dataTable` of its last argument.
 
 ### `DocString`
 
-A step's doc string, the `docString` of its last argument: a plain object. `DocString` is its
+A step's doc string, the `docString` of its first argument: a plain object. `DocString` is its
 type.
 
 ```gherkin
@@ -241,23 +309,26 @@ A step result's statuses, as an `After` hook's `result.status` has them: `Status
 
 | Type | |
 | --- | --- |
-| `Register` | The interface a project extends with its `support` (above) |
-| `Support<World, ParameterTypes?, Context?>` | The support's functions: `defineSupport()`'s result, what `.define()` gets |
-| `Extension<World, ParameterTypes>` | An extension: `createExtension()`'s result |
-| `ParameterTypeDefinition<World, Value>` | A parameter type's definition, its transformer's World and value |
-| `ContextOptions` | What the `context` maker gets: `{ parameters }` |
+| `Extension<Context, World, ParameterTypes>` | An extension: `createExtension()`'s result |
+| `Support<Context, World, ParameterTypes>` | The support's functions: `defineSupport()`'s result, what `.define()` gets |
+| `ContextOptions<Names>`, `WorldOptions<Context, Names>` | What the `.context()` and `.world()` makers get |
+| `ExtensionWorlds<Names>`, `ExtensionContexts<Names>` | Their `extensions`, by name (`Names`: each name's extension) |
+| `NoExtensions` | A builder's names before any `.extend()`: none |
+| `ParameterTypeOptions` | A parameter type's options |
+| `TransformerCode<World, Value>` | A parameter type's transformer, its World and the value it returns |
+| `DefaultTimeouts` | What `.timeouts()` takes |
+| `StepOptions`, `HookOptions` | A step's options, a `Before`, `After`, `BeforeStep` or `AfterStep` hook's |
+| `StepParameter`, `HookParameter`, `RunHookParameter`, `TransformerParameter` | The first argument of a step, a hook, a `BeforeAll` or `AfterAll`, a transformer |
+| `BeforeParameter`, `AfterParameter`, `BeforeStepParameter`, `AfterStepParameter` | What each hook kind gets with `world` and `signal` |
 | `StepData` | A step's `{ dataTable, docString }` |
 | `DocString` | A step's doc string: `{ content, mediaType }` |
 | `Outcome` | What a step or hook returns: nothing, `"pending"` or `"skipped"` |
-| `BeforeParameter`, `AfterParameter` | What a `Before` or `After` hook gets after the World |
-| `BeforeStepParameter`, `AfterStepParameter` | What a `BeforeStep` or `AfterStep` hook gets after the World |
 
 The types the builders and the functions are inferred as are exported too, so that a project that
 emits declarations (`declaration`, `composite`) can export its `support`, an extension, or `Given`
 and the others taken from the support: TypeScript names them in the declarations it writes. Nobody
-writes them by hand: `SupportBuilder`, `SupportMakers`, `SupportStage`, `ExtensionBuilder`,
-`ExtensionStage`, `DefineSupport`, `CreateExtension`, `DefineStep`, `DefineHook`,
-`DefineRunHook`. Cucumber's message types the
-hooks' parameters hold (a `pickle`, a `result`, and every type under them) are named the same way,
-by the entry `@lotun/vitest-cucumber/@cucumber/messages`: the project needs no `@cucumber/messages`
-of its own.
+writes them by hand: `DefineSupport`, `CreateExtension`, `Builder`, `SupportBuilder`, `ExtendStage`,
+`SupportStage`, `MakersStage`, `ContextStage`, `TypesStage`, `DefineStage`, `Staged`, `DefineStep`,
+`DefineHook`, `DefineRunHook`, and their parts. Cucumber's message types the hooks' parameters hold (a `pickle`, a `result`, and every type
+under them) are named the same way, by the entry `@lotun/vitest-cucumber/@cucumber/messages`: the
+project needs no `@cucumber/messages` of its own.

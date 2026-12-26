@@ -21,10 +21,9 @@ import { defineSupport } from "@lotun/vitest-cucumber";
 
 export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
   defineSupport((sb) =>
-    sb({
-      context: ({ parameters }) => ({ parameters, opened: [] as string[] }),
-      world: () => ({ name: "" }),
-    }),
+    sb
+      .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+      .world(() => ({ name: "" })),
   );
 
 export { log } from "./log.ts";
@@ -33,7 +32,7 @@ export { log } from "./log.ts";
 export const steps = `
 import { Given, log } from "../support/api.ts";
 
-Given("step {word}", (_world, name) => {
+Given("step {word}", (_, name) => {
   log(\`step \${name}\`);
 });
 Given("a step fails", () => {

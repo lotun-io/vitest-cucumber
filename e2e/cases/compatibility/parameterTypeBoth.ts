@@ -6,14 +6,13 @@ export default testCase({
   name: "a parameter type .parameterType and cucumber both define: the plugin's, cucumber's steps too, cucumber's warned of in the feature file's output",
   config: compatible,
   files: {
-    "features/support/world.ts": `
+    "features/support/support.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 defineSupport((sb) =>
-  sb({ world: () => ({ shop: "the shop" }) }).parameterType("color", {
-    regexp: /red|blue/,
-    transformer: (world, color) => \`\${world.shop}'s \${color}\`,
-  }),
+  sb
+    .world(() => ({ shop: "the shop" }))
+    .parameterType("color", { regexp: /red|blue/ }, ({ world }, color) => \`\${world.shop}'s \${color}\`),
 );
 `,
     "features/steps/cart.ts": `

@@ -4,7 +4,7 @@ Feature: The fakeTimers config
   Background:
     Given the config "fakeTimers"
 
-  Scenario: timers: a setup file's fake timers stop neither a cucumber step's timeout nor Vitest's, and stay the steps'
+  Scenario: timers: a setup file's fake timers stop neither a step's own timeout nor its scenario's, and stay the steps'
     Given the file "features/steps/timers.ts":
       """ts
       import { Given } from "@cucumber/cucumber";
@@ -26,7 +26,7 @@ Feature: The fakeTimers config
         Scenario: Cucumber's timeout
           Given a cucumber step that never ends
       
-        Scenario: Vitest's timeout
+        Scenario: The scenario's timeout
           Given a step that never ends
       
         Scenario: The steps' timers
@@ -34,7 +34,7 @@ Feature: The fakeTimers config
       """
     When I run Vitest in node mode
     Then the tests are:
-      | TEST                        | STATE  | ERROR                                                                   |
-      | Timers > Cucumber's timeout | failed | function timed out, ensure the promise resolves within 200 milliseconds |
-      | Timers > Vitest's timeout   | failed | Test timed out in 500ms                                                 |
-      | Timers > The steps' timers  | passed |                                                                         |
+      | TEST                            | STATE  | ERROR                        |
+      | Timers > Cucumber's timeout     | failed | Step timed out in 200ms.     |
+      | Timers > The scenario's timeout | failed | Scenario timed out in 500ms. |
+      | Timers > The steps' timers      | passed |                              |

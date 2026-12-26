@@ -7,52 +7,38 @@ test's annotation, made through your World.
 ## Your World's `annotate`
 
 Each scenario is a Vitest test, and Vitest's `TestRunner.getCurrentTest()` is the running one: its
-[context](https://vitest.dev/guide/test-context) has `annotate`. Give your World its `annotate`:
+[context](https://vitest.dev/guide/test-context) has `annotate`. Give your World its
+`annotate`, and any step or hook annotates its scenario's test:
 
-```ts filename="features/support/world.ts"
-import { defineSupport } from "@lotun/vitest-cucumber";
+```ts filename="features/support/extensions/cart.ts"
+import { createExtension } from "@lotun/vitest-cucumber";
 import { type TestContext, TestRunner } from "vitest";
-import { type Cart, createCart } from "../../src/cart.ts";
+import { type Cart, createCart } from "../../../src/cart.ts";
 
 interface World {
   cart: Cart;
   /** An annotation on the scenario's test: Vitest's `annotate`. */
-  readonly annotate: TestContext["annotate"];
+  annotate: TestContext["annotate"];
 }
 
-export const support = defineSupport((sb) =>
-  sb({
-    world: (): World => {
+export const cart = createExtension((eb) =>
+  eb
+    .world((): World => {
       // A World is made in its scenario's test: there always is one.
       const test = TestRunner.getCurrentTest()!;
-      return {
-        cart: createCart(),
-        annotate: test.context.annotate,
-      };
-    },
-  }),
+      return { cart: createCart(), annotate: test.context.annotate };
+    })
+    .define(({ After }) => {
+      // After each cart scenario (`@cart`), its cart as it ended, on its test.
+      After({ tags: "@cart" }, async ({ world }) => {
+        await world.annotate("the cart as it ended", "cart", {
+          contentType: "application/json",
+          body: JSON.stringify(world.cart.lines),
+          bodyEncoding: "utf-8",
+        });
+      });
+    }),
 );
-
-declare module "@lotun/vitest-cucumber" {
-  interface Register {
-    support: typeof support;
-  }
-}
-```
-
-Then any step or hook annotates its scenario's test:
-
-```ts filename="features/support/hooks.ts"
-import { After } from "@lotun/vitest-cucumber";
-
-// After each cart scenario (`@cart`), its cart as it ended, on its test.
-After({ tags: "@cart" }, async (world) => {
-  await world.annotate("the cart as it ended", "cart", {
-    contentType: "application/json",
-    body: JSON.stringify(world.cart.lines),
-    bodyEncoding: "utf-8",
-  });
-});
 ```
 
 With Vitest's verbose reporter (`npx vitest run --reporter=verbose`), each scenario's test lists

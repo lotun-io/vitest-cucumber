@@ -7,10 +7,10 @@
 // Outline's, not its rows'), in its topic's folder alone (the only one read).
 import type { GherkinDocument, Pickle } from "@cucumber/messages";
 import path from "node:path";
+import type { Mode } from "../../types/cases.ts";
 import {
   defaultLinksFor,
   isStorybookProject,
-  type Mode,
   modes,
 } from "../../utils/cases.ts";
 import { loadTopic } from "../../utils/topics.ts";

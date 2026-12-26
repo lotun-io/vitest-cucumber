@@ -31,13 +31,13 @@ Feature: The coverageReport config
       import { expect } from "vitest";
       import { calculate, type Operator } from "../../src/calculator.ts";
       
-      const { Given, Then } = defineSupport((sb) => sb({ world: () => ({ result: 0 }) }));
+      const { Given, Then } = defineSupport((sb) => sb.world(() => ({ result: 0 })));
       
-      Given("I calculate {int} {word} {int}", (world, left, operator, right) => {
+      Given("I calculate {int} {word} {int}", ({ world }, left, operator, right) => {
         world.result = calculate(left, operator as Operator, right);
       });
       
-      Then("the result is {int}", (world, expected) => {
+      Then("the result is {int}", ({ world }, expected) => {
         expect(world.result).toBe(expected);
       });
       

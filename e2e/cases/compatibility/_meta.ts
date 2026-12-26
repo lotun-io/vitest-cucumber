@@ -14,10 +14,9 @@ import { defineSupport } from "@lotun/vitest-cucumber";
 const attachments = { attach: () => undefined, log: () => undefined, link: () => undefined };
 
 defineSupport((sb) =>
-  sb({
-    context: ({ parameters }) => ({ parameters }),
-    world: ({ parameters }) => new World({ parameters: structuredClone(parameters), ...attachments }),
-  }),
+  sb
+    .context(({ parameters }) => ({ parameters }))
+    .world(({ context: { parameters } }) => new World({ parameters: structuredClone(parameters), ...attachments })),
 );
 `;
 

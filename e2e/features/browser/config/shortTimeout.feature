@@ -4,15 +4,12 @@ Feature: The shortTimeout config
   Background:
     Given the config "shortTimeout"
 
-  Scenario: errors: a timed-out step's error starts at the step's line, then its definition's; a hook's at its definition; a parameter type's at its step's line, then its call; each with its kind as the cause
+  Scenario: errors: a timed-out step's error starts at the step's line, then its definition's; a hook's at its definition; a parameter type's at its step's line, then its call
     Given the file "features/steps/timeouts.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      const { Given, Before } = defineSupport((sb) => sb.parameterType("hanging", {
-        regexp: /hanging/,
-        transformer: () => new Promise<string>(() => {}),
-      }));
+      const { Given, Before } = defineSupport((sb) => sb.parameterType("hanging", { regexp: /hanging/ }, () => new Promise<string>(() => {})));
       
       Given("a step that never ends", () => new Promise(() => {}));
       Before({ tags: "@hangingHook" }, () => new Promise(() => {}));
@@ -34,51 +31,37 @@ Feature: The shortTimeout config
       """
     When I run Vitest in browser mode
     Then the tests are:
-      | TEST                         | STATE  | ERROR                    |
-      | Timed out > A step           | failed | Test timed out in 2000ms |
-      | Timed out > A hook           | failed | Test timed out in 2000ms |
-      | Timed out > A parameter type | failed | Test timed out in 2000ms |
+      | TEST                         | STATE  | ERROR                         |
+      | Timed out > A step           | failed | Scenario timed out in 2000ms. |
+      | Timed out > A hook           | failed | Hook timed out in 2000ms.     |
+      | Timed out > A parameter type | failed | Hook timed out in 2000ms.     |
     And the output matches:
       """
-      /❯ features\/timedOut\.feature:4:5\n(?: +\d*\|.*\n)*? +4\| +Given a step that never ends\n(?: +\d*\|.*\n)+ ❯ .*features\/steps\/timeouts\.ts:8:\d+\n/
+      /❯ features\/timedOut\.feature:4:5\n(?: +\d*\|.*\n)*? +4\| +Given a step that never ends\n(?: +\d*\|.*\n)+ ❯ .*features\/steps\/timeouts\.ts:5:\d+\n/
       """
     And the output matches:
       """
-      /❯ .*features\/steps\/timeouts\.ts:9:\d+\n(?: +\d*\|.*\n)*? +9\| +Before\(/
+      /❯ .*features\/steps\/timeouts\.ts:6:\d+\n(?: +\d*\|.*\n)*? +6\| +Before\(/
       """
     And the output matches:
       """
       /❯ features\/timedOut\.feature:11:5\n(?: +\d*\|.*\n)*? +11\| +Given a hanging argument\n(?: +\d*\|.*\n)+ ❯ .*features\/steps\/timeouts\.ts:3:\d+\n/
       """
-    And the output matches:
+    And the output doesn't have:
       """
-      /Caused by: Error: \[@lotun\/vitest-cucumber\] Step definition was still running\n/
-      """
-    And the output matches:
-      """
-      /Caused by: Error: \[@lotun\/vitest-cucumber\] Before definition was still running\n/
-      """
-    And the output matches:
-      """
-      /Caused by: Error: \[@lotun\/vitest-cucumber\] ParameterType definition was still running\n/
+      Caused by:
       """
     And the output doesn't have:
       """
       worker/vitest/feature.ts
       """
-    And the output doesn't have:
-      """
-      worker/vitest/timeoutCause.ts
-      """
 
-  Scenario: errors: a World definition that times out is reported at sb()'s call, its cause the World definition
-    Given the file "features/support/world.ts":
+  Scenario: errors: a World definition that times out is reported at .world()'s call
+    Given the file "features/support/support.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      const { Given } = defineSupport((sb) => sb({
-        world: () => new Promise<object>(() => {}),
-      }));
+      const { Given } = defineSupport((sb) => sb.world(() => new Promise<object>(() => {})));
       
       Given("a step", () => {});
       """
@@ -91,36 +74,31 @@ Feature: The shortTimeout config
       """
     When I run Vitest in browser mode
     Then the tests are:
-      | TEST               | STATE  | ERROR                    |
-      | World > A scenario | failed | Test timed out in 2000ms |
+      | TEST               | STATE  | ERROR                     |
+      | World > A scenario | failed | Hook timed out in 2000ms. |
     And the output matches:
       """
-      /❯ .*features\/support\/world\.ts:3:\d+\n(?: +\d*\|.*\n)*? +3\| const \{ Given \} = defineSupport\(\(sb\) => sb\(\{/
+      /❯ .*features\/support\/support\.ts:3:\d+\n(?: +\d*\|.*\n)*? +3\| const \{ Given \} = defineSupport\(\(sb\) => sb\.world\(/
       """
-    And the output matches:
+    And the output doesn't have:
       """
-      /Caused by: Error: \[@lotun\/vitest-cucumber\] World definition was still running\n/
+      Caused by:
       """
     And the output doesn't have:
       """
       worker/vitest/feature.ts
       """
-    And the output doesn't have:
-      """
-      worker/vitest/timeoutCause.ts
-      """
 
-  Scenario: hooks: Vitest's timeout aborts the running step: the later steps skipped, AfterStep and After hooks run with Vitest's error
+  Scenario: hooks: a step that never ends times out: its signal aborts, no later step runs, its AfterStep and the After hooks do
     Given the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
         defineSupport((sb) =>
-          sb({
-            context: ({ parameters }) => ({ parameters, opened: [] as string[] }),
-            world: () => ({ name: "" }),
-          }),
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
         );
       
       export { log } from "./log.ts";
@@ -136,18 +114,22 @@ Feature: The shortTimeout config
       """
     And the file "features/support/hooks.ts":
       """ts
-      import { After, AfterStep, Given, log } from "./api.ts";
+      import { After, AfterStep, Before, Given, log } from "./api.ts";
       
-      Given("a step that never ends", () => new Promise(() => {}));
+      Before(() => log("Before"));
+      Given("a step that never ends", ({ signal }) => {
+        signal.addEventListener("abort", () => log(`aborted: ${shown(signal.reason)}`));
+        return new Promise(() => {});
+      });
       
-      /** An error's first line (Vitest's timeout's has a second, its advice). */
+      /** An error's first line (a timeout's has a second, its advice). */
       const shown = (error: unknown) =>
         error instanceof Error ? error.message.split("\n")[0] : "-";
       
-      AfterStep((_world, { pickleStep, result, error }) =>
+      AfterStep(({ pickleStep, result, error }) =>
         log(`AfterStep ${pickleStep.text} ${result?.status} ${shown(error)}`),
       );
-      After((_world, { result, error }) =>
+      After(({ result, error }) =>
         log(`After ${String(result?.status)} ${shown(error)}`),
       );
       """
@@ -155,7 +137,7 @@ Feature: The shortTimeout config
       """ts
       import { Given, log } from "../support/api.ts";
       
-      Given("step {word}", (_world, name) => {
+      Given("step {word}", (_, name) => {
         log(`step ${name}`);
       });
       Given("a step fails", () => {
@@ -172,10 +154,98 @@ Feature: The shortTimeout config
       """
     When I run Vitest in browser mode
     Then the tests are:
-      | TEST                   | STATE  | ERROR                    |
-      | Aborted > Never ending | failed | Test timed out in 2000ms |
+      | TEST                   | STATE  | ERROR                         |
+      | Aborted > Never ending | failed | Scenario timed out in 2000ms. |
     And the file "log.txt" is:
       """
-      AfterStep a step that never ends FAILED Test timed out in 2000ms.
-      After FAILED Test timed out in 2000ms.
+      Before
+      aborted: function timed out, ensure the promise resolves within 2000 milliseconds
+      AfterStep a step that never ends FAILED function timed out, ensure the promise resolves within 2000 milliseconds
+      After FAILED function timed out, ensure the promise resolves within 2000 milliseconds
+      """
+
+  Scenario: hooks: a scenario's steps share its test's time, each hook and parameter type has its own, and a timeout option replaces either
+    Given the file "features/steps/steps.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+      
+      const { Given, Before, After } = defineSupport((sb) =>
+        sb.parameterType("slow", { regexp: /slow/ }, async () => {
+          await wait(900);
+          return "slow";
+        }),
+      );
+      
+      Before({ tags: "@slowHooks" }, () => wait(900));
+      After({ tags: "@slowHooks" }, () => wait(900));
+      Given("a {slow} argument", () => {});
+      Given("{int} ms", (_, time) => wait(time));
+      Given("{int} ms of its own", { timeout: 4000 }, (_, time) => wait(time));
+      Given("a step that never ends in 300 ms", { timeout: 300 }, () => new Promise(() => {}));
+      """
+    And the file "features/time.feature":
+      """gherkin
+      Feature: Time
+      
+        @slowHooks
+        Scenario: Slow hooks and parameter types
+          Given a slow argument
+          And 900 ms
+      
+        Scenario: Steps together over it
+          Given 1200 ms
+          And 1200 ms
+      
+        Scenario: A step's own
+          Given 2300 ms of its own
+          And 900 ms
+      
+        Scenario: A step's own, shorter
+          Given a step that never ends in 300 ms
+      """
+    When I run Vitest in browser mode
+    Then the tests are:
+      | TEST                                  | STATE  | ERROR                         |
+      | Time > Slow hooks and parameter types | passed |                               |
+      | Time > Steps together over it         | failed | Scenario timed out in 2000ms. |
+      | Time > A step's own                   | passed |                               |
+      | Time > A step's own, shorter          | failed | Step timed out in 300ms.      |
+    And the output matches:
+      """
+      /❯ features\/time\.feature:10:5\n/
+      """
+
+  Scenario: page: a click on what isn't there fails within its step's or hook's limit, its own error saying what it looked for
+    Given the file "features/steps/steps.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      import { page } from "vitest/browser";
+      
+      const { Given, Before } = defineSupport();
+      
+      Before({ tags: "@hook" }, () => page.getByText("hook button").click());
+      Given("a click", () => page.getByText("step button").click());
+      Given("a step", () => {});
+      """
+    And the file "features/click.feature":
+      """gherkin
+      Feature: Click
+      
+        Scenario: In a step
+          Given a click
+      
+        @hook
+        Scenario: In a hook
+          Given a step
+      """
+    When I run Vitest in browser mode
+    Then the tests are:
+      | TEST              | STATE  | ERROR       |
+      | Click > In a step | failed | step button |
+      | Click > In a hook | failed | hook button |
+    And the output doesn't have:
+      """
+      timed out in 2000ms
       """

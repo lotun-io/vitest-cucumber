@@ -17,7 +17,7 @@ Given("the items:", function (this: World, table: DataTable) {
   expect(this.parameters).toEqual({});
 });
 `,
-    "features/support/world.ts": cucumberWorld,
+    "features/support/support.ts": cucumberWorld,
     "features/cart.feature": `
 Feature: Cart
 

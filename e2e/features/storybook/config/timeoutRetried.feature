@@ -16,11 +16,16 @@ Feature: The timeoutRetried config
       """
     And the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -32,17 +37,11 @@ Feature: The timeoutRetried config
       """
     And the file "features/steps/steps.ts":
       """ts
-      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
       import { Then } from "../support/api.ts";
       
-      interface Context {
-        canvasElement: HTMLElement;
-        args: { label?: string };
-      }
-      
-      Then("the button says {string}", async (_world, label) => {
-        await expect(getCurrentStory<Context>()!.canvasElement.textContent).toBe(label);
+      Then("the button says {string}", async ({ world }, label) => {
+        await expect(world.story.canvasElement.textContent).toBe(label);
       });
       """
     And the file "src/Button.ts":
@@ -80,12 +79,12 @@ Feature: The timeoutRetried config
       
       export const Slow = {
         args: { label: "Slow" },
-        // Its first load alone outlasts the test's timeout (2000 ms).
+        // Its first load alone outlasts its limit (2000 ms), and the half second it has to end.
         loaders: [
           async () => {
             loads += 1;
             if (loads === 1) {
-              await new Promise((resolve) => setTimeout(resolve, 2500));
+              await new Promise((resolve) => setTimeout(resolve, 3500));
             }
           },
         ],
@@ -95,18 +94,13 @@ Feature: The timeoutRetried config
       """
     And the file "features/steps/look.ts":
       """ts
-      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { When } from "../support/api.ts";
       import { log } from "../support/log.ts";
       
-      interface Context {
-        args: { label: string };
-      }
-      
-      When("I look at it", () => {
-        log(`looked at ${getCurrentStory<Context>()!.args.label}`);
+      When("I look at it", ({ world }) => {
+        log(`looked at ${String(world.story.args.label)}`);
       });
-      When("I wait {int} ms", async (_world, time) => {
+      When("I wait {int} ms", async (_, time) => {
         log("waiting");
         await new Promise((resolve) => setTimeout(resolve, time));
         log("waited");

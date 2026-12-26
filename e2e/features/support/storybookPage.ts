@@ -202,10 +202,48 @@ export interface PreviewPage {
   updatesRead?: number;
 }
 
-/** The preview's page at `address` (its `iframe.html`), opened in `context`, recorded. */
+/**
+ * Chromium's error as Windows gives it no socket (`WSAENOBUFS`: a loaded CI runner, 2026-12-19):
+ * the request never left the browser, so nothing of the case's was asked or read.
+ */
+const noSocket = "net::ERR_NO_BUFFER_SPACE";
+
+/** How many times a page is opened while the system gives it no socket (`noSocket`). */
+const openAttempts = 5;
+
+/** How long between two of them. */
+const openRetryDelay = 2_000;
+
+/**
+ * The preview's page at `address` (its `iframe.html`), opened in `context`, recorded; opened again,
+ * a new page each time (the browser's own error page is a load too), only while the system gives it
+ * no socket (`noSocket`): any other error is the case's.
+ */
 export const openPreviewPage = async (
   context: BrowserContext,
   address: string,
+): Promise<PreviewPage> => {
+  for (let attempt = 1; ; attempt += 1) {
+    const opened = await newPreviewPage(context);
+    try {
+      await opened.page.goto(address);
+      return opened;
+    } catch (error) {
+      if (
+        attempt === openAttempts ||
+        !(error instanceof Error && error.message.includes(noSocket))
+      ) {
+        throw error;
+      }
+      await opened.page.close();
+      await sleep(openRetryDelay);
+    }
+  }
+};
+
+/** A new page in `context`, recorded, nowhere yet. */
+const newPreviewPage = async (
+  context: BrowserContext,
 ): Promise<PreviewPage> => {
   const page = await context.newPage();
   const opened: PreviewPage = {
@@ -225,7 +263,6 @@ export const openPreviewPage = async (
     opened.entries.push(consoleEntryOf(message));
   });
   await page.addInitScript(recorder);
-  await page.goto(address);
   return opened;
 };
 

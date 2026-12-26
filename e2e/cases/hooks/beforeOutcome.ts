@@ -25,7 +25,7 @@ export default testCase({
 import { After, Before, log } from "./api.ts";
 
 Before(() => "<outcome>");
-After((_world, { result }) => log(\`After \${String(result?.status)}\`));
+After(({ result }) => log(\`After \${String(result?.status)}\`));
 `,
     {
       "features/outcome.feature": `

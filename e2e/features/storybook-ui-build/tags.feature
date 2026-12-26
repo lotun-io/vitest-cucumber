@@ -10,7 +10,7 @@ Feature: Tags
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, Then, Before, BeforeStep, AfterStep } = defineSupport((sb) =>
-        sb({ world: () => ({ hooks: [] as string[] }) }),
+        sb.world(() => ({ hooks: [] as string[] })),
       );
       """
     And the file "features/support/expect.ts":
@@ -25,7 +25,7 @@ Feature: Tags
       import { Then } from "../support/api.ts";
       
       Then("a step passes", () => {});
-      Then("the hooks were: {string}", (world, hooks) => {
+      Then("the hooks were: {string}", ({ world }, hooks) => {
         expect(world.hooks.join(", ")).toBe(hooks);
       });
       """
@@ -87,16 +87,16 @@ Feature: Tags
       """ts
       import { Before } from "./api.ts";
       
-      Before({ tags: "@smoke && !@slow" }, (world) => {
+      Before({ tags: "@smoke && !@slow" }, ({ world }) => {
         world.hooks.push("smoke");
       });
-      Before({ tags: "@cart and (@smoke or @ui-*)" }, (world) => {
+      Before({ tags: "@cart and (@smoke or @ui-*)" }, ({ world }) => {
         world.hooks.push("cart");
       });
-      Before({ tags: "@ui-*" }, (world) => {
+      Before({ tags: "@ui-*" }, ({ world }) => {
         world.hooks.push("ui");
       });
-      Before({ tags: "@nowhere" }, (world) => {
+      Before({ tags: "@nowhere" }, ({ world }) => {
         world.hooks.push("nowhere");
       });
       """
@@ -184,13 +184,13 @@ Feature: Tags
       """ts
       import { AfterStep, BeforeStep } from "./api.ts";
       
-      BeforeStep({ tags: "@smoke && !@slow" }, (world) => {
+      BeforeStep({ tags: "@smoke && !@slow" }, ({ world }) => {
         world.hooks.push("before smoke");
       });
-      AfterStep({ tags: "@cart" }, (world) => {
+      AfterStep({ tags: "@cart" }, ({ world }) => {
         world.hooks.push("after cart");
       });
-      BeforeStep({ tags: "@nowhere" }, (world) => {
+      BeforeStep({ tags: "@nowhere" }, ({ world }) => {
         world.hooks.push("nowhere");
       });
       """

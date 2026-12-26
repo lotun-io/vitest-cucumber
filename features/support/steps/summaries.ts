@@ -7,7 +7,7 @@ Given(/^an ambiguous (summary) step$/, () => {});
 
 Given("a pending summary step", () => "pending");
 
-Given("a pending summary step with an attachment", async (world) => {
+Given("a pending summary step with an attachment", async ({ world }) => {
   await world.attach("some text", "text/plain");
   world.log("a log line");
   return "pending" as const;

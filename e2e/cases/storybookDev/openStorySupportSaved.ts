@@ -14,15 +14,12 @@ ${more}`;
 
 /** The step file that imports it, and `more` after its step. */
 const expectedStep = (more = "") => `
-import { getCurrentStory } from "@lotun/storybook-cucumber";
 import { expect } from "storybook/test";
 import { expectedLabel } from "../expected.ts";
 import { Then } from "../support/api.ts";
 
-Then("the button says what's expected", async () => {
-  await expect(
-    getCurrentStory<{ canvasElement: HTMLElement }>()!.canvasElement.textContent,
-  ).toBe(expectedLabel);
+Then("the button says what's expected", async ({ world }) => {
+  await expect(world.story.canvasElement.textContent).toBe(expectedLabel);
 });
 ${more}`;
 

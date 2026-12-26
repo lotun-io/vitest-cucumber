@@ -17,13 +17,12 @@ const greeting = (message: string) => `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 const { Then } = defineSupport((sb) =>
-  sb({
-    context: ({ parameters }) => ({ parameters: parameters as { greeting: string } }),
-    world: (context) => context,
-  }),
+  sb
+    .context(({ parameters }) => ({ parameters: parameters as { greeting: string } }))
+    .world(({ context }) => context),
 );
 
-Then("the greeting is hello", (world) => {
+Then("the greeting is hello", ({ world }) => {
   if (world.parameters.greeting !== "hello") {
     throw new Error(\`${message}: \${world.parameters.greeting}\`);
   }

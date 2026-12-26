@@ -1,15 +1,8 @@
 // The generator on topics of this file's own (`featureFilesOf`: no disk): what it writes for a
 // case, and what it refuses.
 import { expect as assert, describe, test } from "vitest";
-import {
-  byMode,
-  type Case,
-  type Config,
-  config,
-  type Mode,
-  testCase,
-  type Topic,
-} from "../cases.ts";
+import type { Case, Config, Mode, Topic } from "../../types/cases.ts";
+import { byMode, config, testCase } from "../cases.ts";
 import { expect } from "../expect/index.ts";
 import { featureFilesOf } from "../generate.ts";
 
@@ -327,6 +320,51 @@ Feature: The ownConfig config
 `);
   });
 
+  test("runs from Storybook's UI, among a `storybook dev` case's changes: the stories named, or every one", () => {
+    const results = (...checks: Parameters<typeof expect.storybook.ui.run>) => [
+      expect.storybook.ui.run(...checks),
+    ];
+    assert(
+      filesOf(
+        [
+          caseOf({
+            expect: [story],
+            watch: [
+              {
+                run: ["a--one", "a--two"],
+                expect: results(
+                  expect.storyResults({
+                    "a--one": "passed",
+                    "a--two": { status: "failed", error: "nothing there" },
+                  }),
+                ),
+              },
+              {
+                file: "features/a.feature",
+                text: "Feature: B",
+                expect: [story],
+              },
+              { run: "all", expect: results(expect.storyResults({})) },
+            ],
+          }),
+        ],
+        ["storybook-ui-dev"],
+      )
+        .get("storybook-ui-dev/sampleTopic.feature")
+        ?.replace(/    When I save the file[^]*?(?=    When I run every)/, ""),
+    ).toContain(`
+    When I run these stories from Storybook's UI:
+      | a--one |
+      | a--two |
+    Then Storybook shows the results:
+      | STORY  | STATUS | ERROR         |
+      | a--one | passed |               |
+      | a--two | failed | nothing there |
+    When I run every story from Storybook's UI
+    Then Storybook shows no result
+`);
+  });
+
   test("a watched project's changes, each with its run's checks", () => {
     const nothing = [expect.vitest(expect.tests({}))];
     assert(
@@ -574,6 +612,14 @@ describe("what it refuses", () => {
         ["storybook-ui-dev"],
       ),
     ).toThrow("runs in storybook-ui-dev mode (Storybook's own, no Vitest)");
+  });
+
+  test("a run from Storybook's UI anywhere but in `storybook dev`", () => {
+    assert(() =>
+      filesOf([caseOf({ watch: [{ run: "all", expect: [passed] }] })]),
+    ).toThrow(
+      "the case \"a passing scenario\" runs stories from Storybook's UI in node mode: `storybook-ui-dev`'s alone",
+    );
   });
 
   test("an outline's column no mode uses", () => {

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { Given, Then, When } from "@cucumber/cucumber";
 import { createCart, formatPrice } from "../../../src/cart.ts";
-import type { ShopWorld } from "../world.ts";
+import type { ShopWorld } from "../support.ts";
 
 Given("a cart with:", function (this: ShopWorld, docString: string) {
   this.cart = createCart(JSON.parse(docString));

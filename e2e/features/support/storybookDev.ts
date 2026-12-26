@@ -13,7 +13,8 @@
 // watching (`packages/storybook-cucumber/src/core/preset/devWatch.ts`), a server that doesn't
 // follow a feature, its stories file or its support code failing the case's checks. A case may
 // have one of its stories kept open across its saves (`./storybookOpenStory.ts`: what an open page
-// shows, where the stories are each read in a new one). A server is
+// shows, where the stories are each read in a new one), and run its stories' tests as Storybook's UI
+// does (`runServed`: `./storybookRun.ts`). A server is
 // started again (`restartReason`) only when the case's `.storybook/` is another (`config`: Storybook
 // reads it as it starts) or it's gone or its last case failed (`unhealthy`, `caseEnded`: one
 // failure doesn't spread).
@@ -25,7 +26,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
 import { isFeatureFile } from "../../../src/core/utils/featureFile.ts";
 import { slash } from "../../../src/utils/slash.ts";
-import type { Config } from "../../utils/cases.ts";
+import type { Config } from "../../types/cases.ts";
+import type { PreviewRun, Run, StoryRunResult } from "../../types/results.ts";
 import { type SavedKind, seenRoute } from "../../utils/storybookDevSeen.ts";
 import { emptyFolder, filesOf, projectFilesOf, workerDir } from "./harness.ts";
 import { docsPagesOf, openDocsPages } from "./storybookDocs.ts";
@@ -33,11 +35,11 @@ import { openStoryPage } from "./storybookOpenStory.ts";
 import {
   buildEnv,
   featureStoriesOf,
-  type PreviewRun,
   readStories,
   storybookCli,
   type StoryIndex,
 } from "./storybookPreview.ts";
+import { runStories } from "./storybookRun.ts";
 import { writeAtomically } from "./writeAtomically.ts";
 
 const windows = process.platform === "win32";
@@ -552,6 +554,16 @@ const read = async (
   }
 };
 
+/** The kept server, running: a step's after the one that started it. */
+const runningServer = () => {
+  if (!server || server.exited) {
+    throw new Error(
+      "no dev server before this step (`When I start its Storybook dev server`)",
+    );
+  }
+  return server;
+};
+
 /**
  * A file of the served project saved (`text`) or deleted (none) while the kept server runs (a dev
  * `watch` case's change): its stories read again. Throws `IndexFailed` if its index fails.
@@ -560,12 +572,7 @@ export const changeServed = async (
   file: string,
   text: string | undefined,
 ): Promise<PreviewRun> => {
-  const current = server;
-  if (!current || current.exited) {
-    throw new Error(
-      "no dev server before this step (`When I start its Storybook dev server`)",
-    );
-  }
+  const current = runningServer();
   const outputFrom = current.output.length;
   const files = new Map(current.files);
   if (text === undefined) {
@@ -575,4 +582,35 @@ export const changeServed = async (
   }
   const changed = await writeFiles(current, files);
   return read(current, outputFrom, changed);
+};
+
+/**
+ * The served project's stories `storyIds` (none: every one) run as Storybook's UI runs them: the
+ * run, and each story's result in Storybook. Its output is what the server printed so far,
+ * Storybook's own (its Vitest's lines in it, wrapped): for a failed check to show.
+ */
+export const runServed = async (
+  storyIds: readonly string[] | undefined,
+): Promise<{ run: Run; storyResults: Map<string, StoryRunResult> }> => {
+  const current = runningServer();
+  const outputFrom = current.output.length;
+  const { tests, files, storyResults } = await runStories(
+    current.dir,
+    current.url,
+    storyIds,
+  ).catch((error: unknown) => {
+    throw new Error(
+      `the stories' run failed; what storybook dev printed:\n${current.output.slice(outputFrom)}`,
+      { cause: error },
+    );
+  });
+  return {
+    run: {
+      dir: current.dir,
+      tests,
+      files,
+      output: current.output.slice(outputFrom),
+    },
+    storyResults,
+  };
 };

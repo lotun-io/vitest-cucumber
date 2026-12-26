@@ -20,30 +20,30 @@ Feature: Engines
       import { log } from "../support/log.ts";
       
       const { Given, When, Then, Before, After, BeforeAll, AfterAll } = defineSupport((sb) =>
-        sb({ world: () => ({ items: [] as string[] }) }),
+        sb.world(() => ({ items: [] as string[] })),
       );
       
       BeforeAll(() => {
         log("BeforeAll");
       });
-      Before((world, { pickle }) => {
+      Before(({ world, pickle }) => {
         log(`Before ${pickle.name}`);
         world.items.push("bag");
       });
-      After((world) => {
+      After(({ world }) => {
         log(`After ${world.items.join(",")}`);
       });
       AfterAll(() => {
         log("AfterAll");
       });
       
-      Given("a cart with:", (world, { dataTable }) => {
+      Given("a cart with:", ({ world, dataTable }) => {
         world.items.push(...(dataTable?.raw().flat() ?? []));
       });
-      When("I add {int} {string}", (world, count, name) => {
+      When("I add {int} {string}", ({ world }, count, name) => {
         world.items.push(...Array.from({ length: count }, () => name));
       });
-      Then("its note reads:", (world, { docString }) => {
+      Then("its note reads:", ({ world, docString }) => {
         expect(docString?.content).toBe(world.items.join("\n"));
       });
       """

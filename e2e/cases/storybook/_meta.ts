@@ -2,7 +2,7 @@ import { meta } from "../../utils/cases.ts";
 
 export default meta({
   description:
-    "Story tests and the built preview: a feature names its stories file in its Background and a story\nin each scenario (the Storybook steps, the project's own), and each scenario runs as its story's\ntest and plays as its story, on the story, its steps reaching it through `getCurrentStory()`.",
+    "Story tests and the built preview: a feature names its stories file in its Background and a story\nin each scenario (the Storybook steps, the project's own), and each scenario runs as its story's\ntest and plays as its story, on the story, its steps reaching it as the World's\n`story` (`extensions.storybook.story<StoryContext>()` in the World's maker).",
   modes: ["storybook", "storybook-ui-build", "storybook-ui-dev"],
 });
 
@@ -11,11 +11,16 @@ export default meta({
 // feature files'). The steps' `expect` is Storybook's (`storybook/test`, awaited: the preview has
 // no Vitest), as a project's whose steps run in both.
 export const support = `
-import { storybookExtension } from "@lotun/storybook-cucumber";
+import { storybook } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
+import type { StoryContext } from "@storybook/react-vite";
 
-export const { Given, When, Then, Before } =
-  defineSupport((sb) => sb.extend(storybookExtension));
+// Each scenario's World: its story, Storybook's own context.
+export const { Given, When, Then, Before } = defineSupport((sb) =>
+  sb.extend({ storybook }).world(({ extensions }) => ({
+    story: extensions.storybook.story<StoryContext>(),
+  })),
+);
 `;
 
 export const storybookSteps = `
@@ -27,17 +32,11 @@ Given("the unmounted {storybook:storyUnmounted} story", () => {});
 `;
 
 export const steps = `
-import { getCurrentStory } from "@lotun/storybook-cucumber";
 import { expect } from "storybook/test";
 import { Then } from "../support/api.ts";
 
-interface Context {
-  canvasElement: HTMLElement;
-  args: { label?: string };
-}
-
-Then("the button says {string}", async (_world, label) => {
-  await expect(getCurrentStory<Context>()!.canvasElement.textContent).toBe(label);
+Then("the button says {string}", async ({ world }, label) => {
+  await expect(world.story.canvasElement.textContent).toBe(label);
 });
 `;
 

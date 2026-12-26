@@ -16,7 +16,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [
     cucumber({
-      import: ["features/**/*.ts"],
+      import: ["features/support/**/*.ts"],
       worldParameters: { baseUrl: "https://shop.example" },
     }),
     cucumberCompatibility("@cucumber/cucumber"),
@@ -27,10 +27,11 @@ export default defineConfig({
 });
 ```
 
-Cucumber's World and the run's context come from your support code, as the plugin's own do: here
-Cucumber's `World` class, with a cart.
+Cucumber's steps are global, so their World is the project's own, `defineSupport()`'s
+([Global steps](/guides/support-code/world-and-context#global-steps)): here Cucumber's `World` class,
+with a cart.
 
-```ts filename="features/support/world.ts"
+```ts filename="features/support/support.ts"
 import { World } from "@cucumber/cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { createCart } from "../../src/cart.ts";
@@ -53,16 +54,17 @@ export class ShopWorld extends World<WorldParameters> {
 }
 
 export const support = defineSupport((sb) =>
-  sb({
-    context: ({ parameters }) => ({
+  sb
+    .context(({ parameters }) => ({
       parameters: parameters as WorldParameters,
-    }),
-    world: ({ parameters }) =>
-      new ShopWorld({
-        parameters: structuredClone(parameters),
-        ...attachments,
-      }),
-  }),
+    }))
+    .world(
+      ({ context }) =>
+        new ShopWorld({
+          parameters: structuredClone(context.parameters),
+          ...attachments,
+        }),
+    ),
 );
 
 // Types the package's own `Given`, `When`, … everywhere, by what `defineSupport()` was given.
@@ -84,7 +86,7 @@ A step written for Cucumber and one of the plugin's, in one feature, on one Worl
 import { When } from "@cucumber/cucumber";
 import { Then } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
-import type { ShopWorld } from "../world.ts";
+import type { ShopWorld } from "../support.ts";
 
 // Written for Cucumber: the World is `this`.
 When(
@@ -94,8 +96,8 @@ When(
   },
 );
 
-// The plugin's own: the same World, as its first argument.
-Then("the cart has {int} items", (world, items) => {
+// The plugin's own: the same World, in its first argument.
+Then("the cart has {int} items", ({ world }, items) => {
   expect(world.cart.items).toBe(items);
 });
 ```
@@ -112,8 +114,8 @@ Feature: Cart
 ## How it runs
 
 - **One World for both**: Cucumber's functions get it as `this`, the plugin's as their first
-  argument. `BeforeAll` and `AfterAll` get the run's context as `this`. Cucumber's `world` and
-  `context` exports read the same values.
+  object's `world`. Cucumber's `BeforeAll` and `AfterAll` get the run's context as
+  `this`. Cucumber's `world` and `context` exports read the same values.
 - **One order**: definitions run as they're written, Cucumber's and the plugin's alike.
 - **Every way in**: an `import`, a `require`, a package of steps in `node_modules`. Cucumber's other
   exports (`World`, `DataTable`, …) stay its own.
@@ -121,7 +123,11 @@ Feature: Cart
   callbacks, `timeout` and a hook's `name`; `defineStep` works. A wrong call fails with Cucumber's
   check.
 - **Its settings calls are ignored**, with a warning: `setDefaultTimeout`, `setWorldConstructor`,
-  `setParallelCanAssign`. Timeouts are Vitest's, the World `defineSupport()`'s `world` maker's.
+  `setParallelCanAssign`. The World is the support's `.world()` maker's.
+- **Limits are the plugin's**: what has no `timeout` has Vitest's or the project's, not Cucumber's 5
+  seconds: [Timeouts](/guides/support-code/timeouts).
+- **A failed hook skips the hooks of its kind left**, `After` hooks too, where Cucumber runs them
+  all: [When a hook fails](/guides/support-code/hooks#when-a-hook-fails).
 - **A parameter type both define** is the plugin's, with a warning.
 - **Cucumber's worker variables** are set: `CUCUMBER_PARALLEL`, `CUCUMBER_WORKER_ID`,
   `CUCUMBER_TOTAL_WORKERS`.

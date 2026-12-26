@@ -3,9 +3,10 @@
 // (its statements' most). `Then the coverage of "…" is:`, a table.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import type { Check } from "../cases.ts";
+import type { Check } from "../../types/cases.ts";
+import type { VitestSupport } from "../../types/worlds.ts";
 import { quoted, row } from "../gherkin.ts";
-import { checkFailed, type E2ESupport, runOf } from "../world.ts";
+import { checkFailed, runOf } from "../worlds.ts";
 
 /** The coverage of `file` (from the project's root): each statement's line, its hits. */
 export const coverage = (
@@ -26,8 +27,8 @@ interface FileCoverage {
   s: Record<string, number>;
 }
 
-export const defineCoverage = ({ Then }: E2ESupport) => {
-  Then("the coverage of {string} is:", async (world, file, { dataTable }) => {
+export const defineCoverage = ({ Then }: VitestSupport) => {
+  Then("the coverage of {string} is:", async ({ world, dataTable }, file) => {
     const run = runOf(world);
     const report = JSON.parse(
       await readFile(

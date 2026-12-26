@@ -18,7 +18,7 @@ const { Given: pluginGiven } = plugin.defineSupport();
 Given("the items:", function (table: DataTable) {
   log(\`\${JSON.stringify(table.hashes())} \${String(table instanceof DataTable)}\`);
 });
-pluginGiven("the prices:", (_world, { dataTable }) => {
+pluginGiven("the prices:", ({ dataTable }) => {
   log(\`\${JSON.stringify(dataTable?.raw())} \${String(dataTable instanceof plugin.DataTable)}\`);
 });
 Then("the note for {word}:", function (name: string, note: string) {

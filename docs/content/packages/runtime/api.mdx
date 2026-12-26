@@ -37,7 +37,7 @@ const calls: SupportCall[] = [
     convention,
     args: [
       "I add {int} {string}",
-      (world: Cart, count: number) => {
+      ({ world }: { world: Cart }, count: number) => {
         world.items += count;
       },
     ],
@@ -47,7 +47,7 @@ const calls: SupportCall[] = [
     convention,
     args: [
       "the cart has {int} items",
-      (world: Cart, count: number) => {
+      ({ world }: { world: Cart }, count: number) => {
         if (world.items !== count) throw new Error(`the cart has ${world.items} items`);
       },
     ],
@@ -63,7 +63,7 @@ const envelopes = generateMessages(
   feature,
   "features/cart.feature",
   SourceMediaType.TEXT_X_CUCUMBER_GHERKIN_PLAIN,
-  { includeSource: false, includeGherkinDocument: true, includePickles: true, newId: IdGenerator.uuid() },
+  { includeSource: false, includeGherkinDocument: true, includePickles: true, newId: IdGenerator.incrementing() },
 );
 const document = envelopes.find((envelope) => envelope.gherkinDocument)?.gherkinDocument;
 const pickles = envelopes.flatMap((envelope) => (envelope.pickle ? [envelope.pickle] : []));
@@ -129,7 +129,7 @@ interface Preset {
 
 One of the runtime's two conventions and the settings a run in its style starts with, made afresh
 on each call, for the host to give `createRuntime` as they are or changed
-([Presets](/packages/runtime/conventions#presets)). Another name is a `RuntimeError`.
+([Presets](/packages/runtime/conventions#presets)). Another name is an `"internal"` [`RuntimeError`](#errors).
 
 ## `Runtime`
 
@@ -140,15 +140,17 @@ on each call, for the host to give `createRuntime` as they are or changed
 | `runScenario(document, pickle, options?)` | `Promise<ScenarioRun>` | Runs one attempt of a scenario |
 | `afterAll(predicate?, options?)`, `afterAll(options)` | `Promise<Run>` | Runs the `AfterAll` hooks `predicate` takes, in reverse, every one without |
 | `attach(attachment)` | | Adds an attachment to the running step or hook; throws when none is running |
-| `currentDefinition()` | `CurrentDefinition \| undefined` | The code running, from its start until its outcome settles: a step or hook, as its [around](#arounds) is told it, a parameter type's transformer or a World's or context's maker; else `undefined`. For a host's own timeout or abort: where its run was |
 | `parallelCanAssign(pickle, inProgress)` | `boolean` | Whether a scenario may start while others run: the support code's `setParallelCanAssign` function's answer (truthy: `true`; `undefined`: `false`, as Cucumber's coordinator reads it), else `true`. For a host's scheduler: the runtime never asks it |
 
 A predicate is given each hook as `RunHookInfo`, `{ kind, name, on, hook }`: `"BeforeAll"` or
 `"AfterAll"`, its `name` option, its `on`, `"WORKER"` (Cucumber's default) or `"COORDINATOR"`, and
 its `Hook` message (its id and where it was defined). A host with a coordinator runs the
 coordinator's hooks there and the worker's in each worker, as Cucumber's parallel runs do. The
-options' `aroundRunHook`, an [around](#arounds) told the same `RunHookInfo`, runs each hook's code
-inside the host's own.
+options' [`around`](#around), told the same `RunHookInfo`, runs each hook's code inside the host's
+own; its `signal` cancels the `BeforeAll` hooks (and the context's makers) as
+[`runScenario()`](#runscenario)'s cancels a scenario: what's running is stopped, the rest is
+skipped. The `AfterAll` hooks clean up, so they run whatever it says. The others are
+[every run's](#every-runs-options).
 
 ### `runScenario()`
 
@@ -161,35 +163,90 @@ runScenario(
     moreAttemptsRemaining?: boolean;
     testCase?: AssembledTestCase;
     signal?: AbortSignal;
-    aroundStep?: Around<StepInfo>;
-    aroundCaseHook?: Around<CaseHookInfo>;
-    aroundStepHook?: Around<StepHookInfo>;
+    around?: Around<ScenarioInfo>;
+    stepsEnded?: (run: Run) => Promise<void> | void;
+    timeouts?: Timeouts;
+    beforeDefinition?: BeforeDefinition;
+    onTimeout?: OnTimeout;
   },
 ): Promise<ScenarioRun>
 ```
 
 - **`attempt`, `moreAttemptsRemaining`**: for a host that retries. A failed run with attempts
   remaining has `willBeRetried`; the next attempt is given the run's `testCase`.
-- **`signal`**: aborting it fails the hook or step running then with its reason, as a timeout does;
-  the scenario's `After` hooks still run.
-- **`aroundStep`, `aroundCaseHook`, `aroundStepHook`**: [arounds](#arounds) of a Gherkin step's
-  code, a `Before` or `After` hook's, a `BeforeStep` or `AfterStep` hook's.
+- **`signal`**: cancels the scenario. The code running has its own signal aborted and half a second to
+  end; what fails then has the reason, the rest is skipped. The `AfterStep` hooks of a step that
+  began and the `After` hooks still run, never told of the cancel.
+- **`around`**: runs each step's and hook's code [inside the host's own](#around).
+- **`stepsEnded`**: called once as the steps ended, with the run so far (its outcome but for the
+  `After` hooks). The `After` hooks wait for what it returns, however long. If it fails, the run
+  does, and they don't run.
+- **`timeouts`**, **`beforeDefinition`**, **`onTimeout`**: [every run's](#every-runs-options).
 
-### Arounds
+### Every run's options
 
-An around runs a definition's code inside the host's own, for one run: a step of the host's report,
-a span. It's given what it runs and `run`:
+`beforeAll`, `runScenario` and `afterAll` take these three (`RunControl`):
+
+```ts
+interface RunControl {
+  timeouts?: Timeouts;
+  beforeDefinition?: (start: {
+    definition: CurrentDefinition;
+    timeout: number | undefined;
+    signal: AbortSignal;
+  }) => void;
+  onTimeout?: (error: RuntimeError<"timeout">) => ((thrown: unknown) => boolean) | undefined;
+}
+```
+
+- **`timeouts`**: this run's [limits](#timeouts), each over the settings'.
+- **`beforeDefinition`**: called as each function of the support code starts: what runs
+  ([`CurrentDefinition`](#currentdefinition)), its limit in milliseconds (`undefined`: none; what's
+  left of the scenario's time, where it shares that) and its signal.
+- **`onTimeout`**: called as a function's limit passes, before its signal aborts, with its
+  [`RuntimeError`](#errors) of kind `"timeout"`. It may return a function that is asked whether what the code throws as
+  it's stopped is why it timed out (`true`: that's the failure, in place of the timeout).
+
+### `Timeouts`
+
+A run's limits, in milliseconds: none without one, or negative; `0` is at once, as Cucumber's.
+
+| Limit | Of |
+| --- | --- |
+| `hook` | each `Before`, `After`, `BeforeStep` and `AfterStep` hook, each World's maker, each parameter type's transformer |
+| `afterHook` | each `After` hook, in place of `hook` |
+| `globalHook` | each `BeforeAll` and `AfterAll` hook, each context's maker |
+| `step` | each step |
+| `scenario` | what a scenario's functions with no limit of their own have together, spent by their code alone; its `After` hooks have a fresh one between them |
+
+A function's own timeout, its call's, replaces its kind's. When a limit passes, the function's
+signal aborts and its code has half a second to end; it fails with a [`RuntimeError`](#errors)
+of kind `"timeout"`, and the run goes on as after any failure.
+
+### `around`
+
+An around runs the code of each step and hook inside the host's own, for one run: a step of the
+host's report, a span. It's given what it runs, told apart by `kind`, and `run`:
 
 ```ts
 type Around<Info> = (info: Info, run: () => Promise<void>) => Promise<void>;
 ```
 
-| Around | `info` |
+```ts
+await runtime.runScenario(document, pickle, {
+  around: (info, run) =>
+    info.kind === "Step" ? report.step(info.text, run) : run(),
+});
+```
+
+One that has nothing for a kind gives `run()` back.
+
+| Given to | `info` |
 | --- | --- |
-| `aroundStep` | `StepInfo`: `kind` (`"Step"`), `text` (the step as the feature file reads it, keyword first), `keyword`, `pickleStep`, `pickle`, `stepDefinition` (the one it matched), `testStepId`, `testCaseStartedId` |
-| `aroundCaseHook` | `CaseHookInfo`: `kind` (`"Before"`, `"After"`), `hook` (its message), `pickle`, `testStepId`, `testCaseStartedId` |
-| `aroundStepHook` | `StepHookInfo`: `kind` (`"BeforeStep"`, `"AfterStep"`), `tagExpression`, `sourceReference` (a step hook has no message), `pickleStep`, `pickle`, `testStepId`, `testCaseStartedId` |
-| `aroundRunHook` | `RunHookInfo`: `kind` (`"BeforeAll"`, `"AfterAll"`), `name`, `on`, `hook` |
+| `runScenario`, a step | `StepInfo`: `kind` (`"Step"`), `text` (the step as the feature file reads it, keyword first), `keyword`, `pickleStep`, `pickle`, `stepDefinition` (the one it matched), `testStepId`, `testCaseStartedId` |
+| `runScenario`, a `Before` or `After` hook | `CaseHookInfo`: `kind` (`"Before"`, `"After"`), `hook` (its message), `pickle`, `testStepId`, `testCaseStartedId` |
+| `runScenario`, a `BeforeStep` or `AfterStep` hook | `StepHookInfo`: `kind` (`"BeforeStep"`, `"AfterStep"`), `tagExpression`, `sourceReference` (a step hook has no message), `pickleStep`, `pickle`, `testStepId`, `testCaseStartedId` |
+| `beforeAll`, `afterAll` | `RunHookInfo`: `kind` (`"BeforeAll"`, `"AfterAll"`), `name`, `on`, `hook` |
 
 `run` runs the code once (a second call gives the same promise), with everything the runtime puts
 around it: the World's or context's scope, the timeout, the abort, uncaught errors. It resolves if
@@ -207,23 +264,21 @@ The code's outcome is the result, whatever the around does:
 | settles without calling `run` | Failed, with the around's error, or the runtime's naming it; the code never runs |
 | settles before `run` does | The code's, once it settles |
 
-The around itself isn't timed: the code's timeout bounds `run`. What the runtime doesn't run (a step
+The around itself isn't timed: the code's limit bounds `run`. What the runtime doesn't run (a step
 skipped after a failure, an undefined or ambiguous step, a dry run's code) reaches no around.
 
-`currentDefinition()` gives the same info for the code running now, whether the host gave an around
-or not, and for the code no around wraps: `CurrentDefinition`, any of the six, told apart by `kind`.
-A host that reacts to its own timeout, as its abort signal fires, reads it there: the code is still
-running, its failure not yet read. Every call into the support code or the settings' makers is one
-of them, so a host's timeout always finds what it waited for:
+### `CurrentDefinition`
 
-| Running | `CurrentDefinition` |
+What `beforeDefinition` is told, and a timeout's error holds as its `timeout.definition`: every function of the
+support code or the settings that the runtime starts, told apart by `kind`.
+
+| Starting | `CurrentDefinition` |
 | --- | --- |
 | A step, a hook | Its around's info |
 | A parameter type's transformer, making a step's argument | `ParameterTypeInfo`: `kind` (`"ParameterType"`), `name`, `text` (what it transforms), `sourceReference` (none for a built-in or a host's own), `step` (its `StepInfo`) |
-| The World's or the run's context's maker | `SettingInfo`: `kind` (`"World"`, `"Context"`), `sourceReference` (its settings call's; none for the run's settings' own) |
+| The World's or the run's context's maker | `SettingInfo`: `kind` (`"World"`, `"Context"`), `sourceReference` (its call's; none for the run's settings' own) |
 
-A step's transformers start together, as Cucumber's do; the one running is the first not settled
-yet, then the step again, before its own code.
+A step's transformers start together, as Cucumber's do, before its own code.
 
 ### `Run`, `ScenarioRun`
 
@@ -249,8 +304,8 @@ interface SupportCall {
   args: unknown[];
   location?: { uri: string; line: number; column: number };
   stack?: string;
-  label?: string;
   convention: "@lotun/vitest-cucumber" | "@cucumber/cucumber" | (string & {});
+  builder?: object;
 }
 ```
 
@@ -259,16 +314,70 @@ One call of the user's support code, as the host recorded it.
 - **`method`**, **`args`**: Cucumber's method and its arguments as the user gave them: `Given`,
   `When`, `Then`, `defineStep`, `Before`, `After`, `BeforeStep`, `AfterStep`, `BeforeAll`,
   `AfterAll`, `defineParameterType`, `setDefinitionFunctionWrapper`, and the settings calls
-  `setDefaultTimeout`, `setParallelCanAssign`, `setWorldConstructor`. Two more are the runtime's
-  own: `makeWorld`, a function making each scenario's World from the run's context, and
-  `makeContext`, a function making the run's context from `{ parameters }`. Without them each is
-  `undefined`. A settings call is taken or refused by its convention; the last one wins.
+  `setDefaultTimeout`, `setParallelCanAssign`, `setWorldConstructor`, of which the last one wins.
+  Three more are the runtime's own: `makeWorld`, a function making each scenario's World,
+  `makeContext`, a function making the run's context from `{ parameters }`, and `extend`, for
+  [extensions](#extensions). A maker is alone or after its options, `({ timeout }, make)`; without
+  one the World or the context is the settings' (none: `undefined`). Each builder has at most one
+  of each: a second is its call's error, `makeWorld can't be called twice for one builder, call it
+  once`. `setWorldConstructor` sets the World's maker too, as a class, and replaces the one before.
+  A maker's call and a settings call are taken or refused by their convention.
 - **`location`**, **`stack`**: where the call was made, for the messages and for a refused call's
   error.
-- **`label`**: what the user called, where it isn't `method`.
 - **`convention`**: the convention the call was made in: how its arguments are read and its
   code is called: a name of `createRuntime`'s `conventions`. No default: a host names it on
   every call. Each convention's rules: [Conventions](/packages/runtime/conventions).
+- **`builder`**: the extension the call was made for, any object (its identity is the
+  extension). None: the project's own call. See [Extensions](#extensions).
+
+## Extensions
+
+An extension is a group of support code with a World and a context of its own: a step package,
+or a part of a project's support code. The host names it on each of its calls (`builder`), and
+the runtime keeps each one's objects apart.
+
+```ts
+const http = {}; // The extension: any object.
+const calls: SupportCall[] = [
+  { method: "makeContext", convention, builder: http, args: [({ parameters }) => ({ parameters })] },
+  { method: "makeWorld", convention, builder: http, args: [({ context }) => ({ calls: 0 })] },
+  {
+    method: "Given",
+    convention,
+    builder: http,
+    // The plugin's preset: http's own World, in the first argument.
+    args: ["I GET {string}", ({ world }: { world: { calls: number } }) => void (world.calls += 1)],
+  },
+  { method: "extend", convention, args: [http, "http"] }, // The support extends http, as "http".
+];
+```
+
+- **`extend`** `(extension, name)`: the call's builder (none: the support) extends `extension`,
+  named `name` (a string) in that builder. A name twice in one builder is the call's error,
+  `extend's name "http" is this builder's already, give each extension its own name`; one
+  extension under two names is one extension.
+- **`makeContext`** with a `builder`: the extension's context, made once per run, as
+  `make({ parameters, extensions, signal })`.
+- **`makeWorld`** with a `builder`: the extension's World, made for each scenario, its `context` the
+  extension's own. In the plugin's convention it's called as `make({ context, extensions, signal })`.
+
+The extensions' makers run first, in the calls' order, then the project's, each with its own limit
+and signal; a dry run makes none.
+
+A builder's makers get what it extends, `extensions` (`ExtensionObjects`): a plain object, each
+name its `extend` calls gave, its value that extension's World (a World maker's) or context (a
+context maker's), `undefined` for an extension without that maker. An extension's own names are
+never its extender's.
+
+A step's or hook's code gets its builder's own objects, and nothing of what it extends: an
+extension's code its World and context, the project's code the project's. A
+parameter type's transformer gets the World of the builder that defined the parameter type,
+whichever step uses it.
+
+How the code gets its objects is its convention's: `call`, `runHookCall` and `transformerThis`
+([Conventions](/packages/runtime/conventions#a-hosts-conventions)). The plugin's preset gives
+them in the code's first argument, `{ world, …, signal }`, `{ context, signal }`; Cucumber's gives a step's or
+hook's builder's World as `this` (a transformer the scenario's).
 
 ## `RuntimeEnvironment`
 
@@ -300,7 +409,7 @@ A run's messages, read as they arrive: `run.query`.
 | `firstUnexplained()` | The first undefined, pending or ambiguous result |
 | `testStepOf(testStepId)` | A step's text as the feature file reads and its Gherkin location; a hook's title and where it was defined |
 | `testRunFinished()` | The run's `testRunFinished` message |
-| `testRunFailures()` | The real errors behind `testRunFinished`'s `exception`, when the run crashed |
+| `testRunFailures()` | The [failures](#failures) behind `testRunFinished`'s `exception`, when the run crashed |
 
 It also has `parameterTypes()`, `undefinedParameterTypes()`, `testStep()`, `stepOf()`,
 `stepDefinition()`, `hook()` and `pickleStepOf()`. It's read-only: only the runtime writes a
@@ -308,18 +417,55 @@ run's messages into it.
 
 ### Failures
 
-The real errors behind a failed result: what the user's code threw, rejected with or passed its
-callback, or Cucumber's own error (a timeout, a wrong arity). Cucumber's messages carry only their
-text; the query keeps the originals beside each result, in `failures` (empty for a result that
-didn't fail), and a crashed run's in `testRunFailures()`. The messages themselves stay Cucumber's.
+Cucumber's messages carry only an error's text. The query keeps the real errors beside each result, in
+`failures` (empty for a result that didn't fail), and a crashed run's in `testRunFailures()`, each a
+`RunFailure`:
+
+```ts
+interface RunFailure {
+  value: unknown;
+  definition?: CurrentDefinition;
+}
+```
+
+- **`value`**: what the user's code threw, rejected with or passed its callback, or the runtime's own
+  error (a timeout, a wrong arity).
+- **`definition`**: the function that failed, its `kind` and where it was defined: a step, a hook, a
+  transformer, or the World's or context's maker. A thrown string has no stack, so this says where it
+  came from. None when no function failed: a crash of the run, or a step cancelled before it began.
 
 ## Errors
 
-- **`runtimeUserError(message, { stack?, cause? })`**: the user's mistake, its frames the call's
-  recorded `stack` (none without one). A convention's reader throws it for a wrong call.
-- **`RuntimeError`**: a bug of the runtime's own.
-- **`runtimeErrorKind(value)`**: `"user"` for an error the runtime made of the user's mistake (a
-  refused call), `"internal"` for a `RuntimeError`, `undefined` for anything else.
+The runtime's own errors are all a `RuntimeError`, told apart by `kind`:
+
+```ts
+new RuntimeError(message: string, options:
+  | { kind: "user"; stack?: string; cause?: unknown }
+  | { kind: "internal"; cause?: unknown }
+  | { kind: "timeout"; timeout: TimeoutDetails }
+)
+```
+
+| `kind` | | Its `name` |
+| --- | --- | --- |
+| `"user"` | The user's mistake, a refused call: its frames are the call's recorded `stack` (none without one). A convention's reader throws it for a wrong call | `Error` |
+| `"internal"` | A bug of the runtime's own | `RuntimeError` |
+| `"timeout"` | A function that ran out of its limit, with Cucumber's message. Its `timeout` is what a host words its own of | `TimeoutError` |
+
+`timeout`, on a `"timeout"` one alone (`TimeoutDetails`):
+
+- **`limit`**: `"hook"` (a hook's, a maker's or a transformer's), `"step"` or `"scenario"` (the
+  shared time).
+- **`milliseconds`**: the limit's; for `"scenario"`, all the time shared.
+- **`definition`**: what ran, a [`CurrentDefinition`](#currentdefinition).
+
+```ts
+if (error instanceof RuntimeError && error.kind === "timeout") {
+  console.log(error.timeout.limit, error.timeout.milliseconds);
+}
+```
+
+`instanceof` holds across two copies of the runtime, and TypeScript narrows the error by its `kind`.
 
 ## `DataTable`
 
@@ -329,13 +475,17 @@ plugin exports as its own: [`DataTable`](/packages/vitest/api#datatable).
 ## Types
 
 `Runtime`, `RuntimeOptions`, `RuntimeEnvironment`, `Run`, `RunOptions`, `ScenarioRun`, `Query`,
-`Finished`, `SupportCall`, `ConventionName`, `DefinitionLocation`, `DocString`, `Scope`, `Timers`,
-`Uncaught`, `HostParameterType`, `AttachmentBody`, `RecordAttachment`, `RuntimeErrorKind`; an
-around's: `Around`, `StepInfo`, `CaseHookInfo`, `StepHookInfo`, `RunHookInfo` (a run hook as
+`Finished`, `RunFailure`, `SupportCall`, `ConventionName`, `DefinitionLocation`, `DocString`, `Scope`, `Timers`,
+`Uncaught`, `HostParameterType`, `AttachmentBody`, `RecordAttachment`, `RuntimeErrorKind`, `AnyRuntimeError`, `TimeoutDetails`,
+`TimeoutLimit`; a
+run's options: `RunControl`, `ScenarioControl`, `Timeouts`, `BeforeDefinition`, `OnTimeout`,
+`TimeoutCause`; an around's: `Around`, `ScenarioInfo` (`StepInfo`, `CaseHookInfo`,
+`StepHookInfo`), `RunHookInfo` (a run hook as
 `beforeAll`'s and `afterAll`'s predicate sees it too), `CurrentDefinition` (with
 `ParameterTypeInfo`, `SettingInfo`), `RunHooks`,
 `RunHooksOptions`; a preset's: `Preset`, `PresetName`; a convention's: `Conventions`,
 `ConventionRules`, `TagCompiler`, `StepArguments`, `ScenarioHookArguments`, `StepHookArguments`,
-`RunHookArguments`, `RunHookTarget`, `ParameterTypeArguments`, `Invocation`, `CodeCall`, `Code`;
-and what a run starts with: `Settings`, `WorldFactory`, `WorldRun`, `ContextFactory`,
-`DefaultTimeouts`, `ParallelCanAssign`, `MakeSnippet`.
+`RunHookArguments`, `RunHookTarget`, `ParameterTypeArguments`, `WrittenTimeout`, `Invocation`, `CodeCall`, `Code`;
+what a run starts with: `Settings`, `WorldFactory`, `WorldRun`, `ContextFactory`,
+`SkipRemainingHooks`, `ParallelCanAssign`, `MakeSnippet`; and what a maker gets of its
+extensions: `ExtensionObjects`.

@@ -17,11 +17,11 @@ the feature: `Given the stories of "./Cart.stories.tsx"`):
       <FileTree.File name="pricing.feature" />
     </FileTree.Folder>
     <FileTree.Folder name="support" defaultOpen>
-      <FileTree.Folder name="steps" defaultOpen>
+      <FileTree.Folder name="extensions" defaultOpen>
         <FileTree.File name="cart.ts" />
-        <FileTree.File name="stories.ts" />
+        <FileTree.File name="story.ts" />
       </FileTree.Folder>
-      <FileTree.File name="world.ts" />
+      <FileTree.File name="support.ts" />
     </FileTree.Folder>
   </FileTree.Folder>
   <FileTree.Folder name="src" defaultOpen>
@@ -101,16 +101,36 @@ export const WithItems: Story = {
 
 ## The Storybook steps
 
-Two step definitions of yours, worded as you like, with the addon's placeholders, which your support
-defines by `.extend(storybookExtension)` ([Steps for stories](#steps-for-stories)). Their code does
-nothing: the addon reads them to link each scenario to its story.
+Two step definitions of yours, worded as you like, with the addon's placeholders. They go in an
+extension that extends the addon's, `storybook`, which defines the placeholders and has the running
+story. Its World holds that story, for your other steps:
 
-```ts filename="features/support/steps/stories.ts"
-import { Given } from "@lotun/vitest-cucumber";
+```ts filename="features/support/extensions/story.ts"
+import { storybook } from "@lotun/storybook-cucumber";
+import { createExtension } from "@lotun/vitest-cucumber";
+import type { StoryContext } from "@storybook/react-vite";
 
-Given("the stories of {storybook:storiesFile}", () => {});
-Given("the {storybook:story} story", () => {});
+/** Each scenario's World: its story. */
+interface World {
+  /** The running story's context: its `canvas`, `userEvent`, `args`, … */
+  story: StoryContext;
+}
+
+export const story = createExtension((eb) =>
+  eb
+    // The addon's placeholders (`{storybook:story}`, …) and the running story.
+    .extend({ storybook })
+    .world(({ extensions }): World => ({
+      story: extensions.storybook.story<StoryContext>(),
+    }))
+    .define(({ Given }) => {
+      Given("the stories of {storybook:storiesFile}", () => {});
+      Given("the {storybook:story} story", () => {});
+    }),
+);
 ```
+
+The two steps' code does nothing: the addon reads them to link each scenario to its story.
 
 - Write the values **in quotes**: `Given the "WithItems" story`.
 - The **stories file step** goes once in the Background, from the project's root
@@ -123,69 +143,58 @@ All the rules, unmounted stories and the errors:
 ## Steps for stories
 
 Storybook has rendered the story when its steps run, so the steps use it as a user does, through the
-running story's context, from `getCurrentStory()`. Give your World that context:
+running story's context, `world.story`. The cart's steps extend `story` to share its World:
 
-```ts filename="features/support/world.ts"
-import { getCurrentStory, storybookExtension } from "@lotun/storybook-cucumber";
-import { defineSupport } from "@lotun/vitest-cucumber";
-import type { StoryContext } from "@storybook/react-vite";
-
-/** Each scenario's World: its story. */
-interface World {
-  /** The running story's context: its `canvas`, `userEvent`, `args`, … */
-  story: StoryContext;
-}
-
-// The Storybook steps' placeholders (`{storybook:story}`, …) are the addon's extension's.
-export const support = defineSupport((sb) =>
-  sb({
-    world: (): World => {
-      // A World is made in its story's play: there always is one.
-      const story = getCurrentStory<StoryContext>()!;
-      return { story };
-    },
-  }).extend(storybookExtension),
-);
-
-// The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
-declare module "@lotun/vitest-cucumber" {
-  interface Register {
-    support: typeof support;
-  }
-}
-```
-
-```ts filename="features/support/steps/cart.ts"
-import { Then, When } from "@lotun/vitest-cucumber";
+```ts filename="features/support/extensions/cart.ts"
+import { createExtension } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-
-/** The cart's line of `product`. */
-const line = (story: StoryContext, product: string) =>
-  within(story.canvas.getByTestId(`cart-line-${product}`));
+import { story } from "./story.ts";
 
 /** The text of the element with the test id `testId`. */
-const text = (story: StoryContext, testId: string) => story.canvas.getByTestId(testId).textContent;
+const text = ({ canvas }: StoryContext, testId: string) =>
+  canvas.getByTestId(testId).textContent;
 
-When("I change the quantity of {string} to {int}", async (world, product, quantity) => {
-  const { userEvent } = world.story;
-  const input = line(world.story, product).getByTestId("cart-line-quantity");
-  await userEvent.clear(input);
-  await userEvent.type(input, String(quantity));
-  await userEvent.tab();
-});
+export const cart = createExtension((eb) =>
+  eb
+    .extend({ story })
+    // Its World is the story's: `world.story`.
+    .world(({ extensions }) => extensions.story)
+    .define(({ When, Then }) => {
+      When(
+        "I change the quantity of {string} to {int}",
+        async ({ world }, product, quantity) => {
+          const { canvas, userEvent } = world.story;
+          const line = within(canvas.getByTestId(`cart-line-${product}`));
+          const input = line.getByTestId("cart-line-quantity");
+          await userEvent.clear(input);
+          await userEvent.type(input, String(quantity));
+          await userEvent.tab();
+        },
+      );
 
-Then("the subtotal is {}", async (world, price) => {
-  await expect(text(world.story, "cart-subtotal")).toBe(price);
-});
+      Then("the subtotal is {}", async ({ world }, price) => {
+        await expect(text(world.story, "cart-subtotal")).toBe(price);
+      });
 
-Then("shipping is {}", async (world, price) => {
-  await expect(text(world.story, "cart-shipping")).toBe(price);
-});
+      Then("shipping is {}", async ({ world }, price) => {
+        await expect(text(world.story, "cart-shipping")).toBe(price);
+      });
 
-Then("the total is {}", async (world, price) => {
-  await expect(text(world.story, "cart-total")).toBe(price);
-});
+      Then("the total is {}", async ({ world }, price) => {
+        await expect(text(world.story, "cart-total")).toBe(price);
+      });
+    }),
+);
+```
+
+The support adds the cart's steps, and `story` comes with them:
+
+```ts filename="features/support/support.ts"
+import { defineSupport } from "@lotun/vitest-cucumber";
+import { cart } from "./extensions/cart.ts";
+
+defineSupport((sb) => sb.extend({ cart }));
 ```
 
 Import `expect` and `within` from `storybook/test`, not from Vitest: the same steps run in

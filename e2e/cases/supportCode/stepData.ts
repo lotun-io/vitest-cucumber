@@ -4,7 +4,7 @@ import { expectModule } from "../expectModule.ts";
 import { api } from "./_meta.ts";
 
 export default testCase({
-  name: "a step's last argument is its { dataTable, docString }, each undefined when it has none; a doc string's text and media type",
+  name: "a step's first argument has its dataTable and docString, each undefined when it has none, the expression's arguments after it; a doc string's text and media type",
   files: {
     "features/support/api.ts": api(),
     "features/support/expect.ts": expectModule,
@@ -12,21 +12,22 @@ export default testCase({
 import { expect } from "../support/expect.ts";
 import { Given } from "../support/api.ts";
 
-Given("{int} items:", (_world, count, { dataTable, docString }) => {
+Given("{int} items:", ({ dataTable, docString }, count) => {
   expect(count).toBe(2);
   expect(dataTable?.hashes()).toEqual([{ name: "apple" }, { name: "pear" }]);
   expect(docString).toBeUndefined();
 });
-Given("a note:", (_world, { dataTable, docString }) => {
+Given("a note:", ({ dataTable, docString }) => {
   expect(dataTable).toBeUndefined();
   expect(docString?.content).toBe("Deliver\\nby noon");
   expect(docString?.mediaType).toBeUndefined();
 });
-Given("the lines:", (_world, { docString }) => {
+Given("the lines:", ({ docString }) => {
   expect(docString?.mediaType).toBe("json");
   expect(JSON.parse(docString?.content ?? "")).toEqual([{ name: "apple" }]);
 });
-Given("nothing more", (_world, data) => {
+Given("nothing more", ({ world: _world, signal, ...data }) => {
+  expect(signal.aborted).toBe(false);
   expect(data).toEqual({ dataTable: undefined, docString: undefined });
 });
 `,

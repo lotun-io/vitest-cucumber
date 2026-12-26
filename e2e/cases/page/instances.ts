@@ -9,16 +9,16 @@ export default testCase({
     "features/steps/steps.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-const { Given, Before, BeforeAll } = defineSupport((sb) => sb({ world: () => ({ greeting: "" }) }));
+const { Given, Before, BeforeAll } = defineSupport((sb) => sb.world(() => ({ greeting: "" })));
 
 let ready = false;
 BeforeAll(() => {
   ready = true;
 });
-Before((world) => {
+Before(({ world }) => {
   world.greeting = "hello";
 });
-Given("a step", (world) => {
+Given("a step", ({ world }) => {
   if (!ready || world.greeting !== "hello") {
     throw new Error(\`ready: \${String(ready)}, greeting: \${world.greeting}\`);
   }

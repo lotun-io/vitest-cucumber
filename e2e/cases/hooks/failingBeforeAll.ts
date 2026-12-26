@@ -3,7 +3,7 @@ import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
-  name: "a failing BeforeAll hook is its feature file's error, its scenarios skipped, AfterAll still run",
+  name: "a failing BeforeAll hook is its feature file's error, its scenarios skipped, the BeforeAll hooks after it not run, AfterAll still run",
   files: project(
     `
 import { AfterAll, BeforeAll, log } from "./api.ts";
@@ -12,6 +12,7 @@ BeforeAll(() => {
   log("BeforeAll");
   throw new Error("no database");
 });
+BeforeAll(() => log("second BeforeAll"));
 AfterAll(() => log("AfterAll"));
 `,
     {

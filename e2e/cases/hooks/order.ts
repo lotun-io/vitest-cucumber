@@ -12,32 +12,32 @@ import { After, AfterAll, AfterStep, Before, BeforeAll, BeforeStep, log } from "
 // The scenario's run, as its first hook has it: one id for every hook of that run.
 let started = "";
 
-BeforeAll((context) => {
+BeforeAll(({ context }) => {
   log(\`BeforeAll 1 \${JSON.stringify(context)}\`);
   context.opened.push("db");
 });
 BeforeAll(() => log("BeforeAll 2"));
-Before((world, { gherkinDocument, pickle, testCaseStartedId }) => {
+Before(({ world, gherkinDocument, pickle, testCaseStartedId }) => {
   world.name = pickle.name;
   started = testCaseStartedId;
   log(\`Before 1 \${pickle.name} of \${String(gherkinDocument.feature?.name)}\`);
 });
-Before((world) => log(\`Before 2 \${world.name}\`));
-BeforeStep((_world, { pickleStep }) => log(\`BeforeStep 1 \${pickleStep.text}\`));
+Before(({ world }) => log(\`Before 2 \${world.name}\`));
+BeforeStep(({ pickleStep }) => log(\`BeforeStep 1 \${pickleStep.text}\`));
 BeforeStep(() => log("BeforeStep 2"));
-AfterStep((_world, { pickleStep, result, testCaseStartedId }) =>
+AfterStep(({ pickleStep, result, testCaseStartedId }) =>
   log(
     \`AfterStep 1 \${pickleStep.text} \${result?.status}\${testCaseStartedId === started ? "" : " in another run"}\`,
   ),
 );
 AfterStep(() => log("AfterStep 2"));
-After((world, { result, testCaseStartedId }) =>
+After(({ world, result, testCaseStartedId }) =>
   log(
     \`After 1 \${world.name} \${String(result?.status)}, Status.PASSED: \${String(result?.status === Status.PASSED)}\${testCaseStartedId === started ? "" : " in another run"}\`,
   ),
 );
 After(() => log("After 2"));
-AfterAll((context) => log(\`AfterAll 1 \${context.opened.join()}\`));
+AfterAll(({ context }) => log(\`AfterAll 1 \${context.opened.join()}\`));
 AfterAll(() => log("AfterAll 2"));
 `,
     {

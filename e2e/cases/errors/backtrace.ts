@@ -17,7 +17,7 @@ export default testCase({
         "Errors > Failing": { state: "failed", error: "expected 2 to be 3" },
       }),
       expect.output("features/steps/steps.ts:7:13"),
-      expect.output("cucumber-runtime/src/runner/userCode.ts"),
+      expect.output("cucumber-runtime/src/runner/code/userCode.ts"),
     ),
     expect.storybook.ui.build(
       expect.skipped("a static build's frames are its built assets'"),

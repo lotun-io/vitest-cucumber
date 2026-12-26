@@ -1,7 +1,0 @@
-{
-  // Guides › Support code › Annotations' examples as a program of their own: the first registers its
-  // `support` (`Register`), which in `../../../tsconfig.json`'s program would be every snippet's.
-  "extends": "../../../tsconfig.json",
-  "include": ["**/*", "**/.storybook/*"],
-  "exclude": []
-}

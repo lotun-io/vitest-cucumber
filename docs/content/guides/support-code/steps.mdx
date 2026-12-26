@@ -5,26 +5,41 @@ Step definitions, a step's data table or doc string, and your own parameter type
 
 ## Step definitions
 
-```ts filename="features/support/steps/add.ts"
-import { When } from "@lotun/vitest-cucumber";
+Steps are defined in an [extension](/guides/support-code/extensions)'s `.define()`, on its World:
 
-When("I add {int} {string}", (world, quantity, product) => {
-  world.cart.add(product, quantity);
-});
+```ts filename="features/support/extensions/cart.ts"
+import { createExtension } from "@lotun/vitest-cucumber";
+import { expect } from "vitest";
+import { createCart } from "../../../src/cart.ts";
+
+export const cart = createExtension((eb) =>
+  eb
+    .world(() => ({ cart: createCart() }))
+    .define(({ Given, When, Then }) => {
+      When("I add {int} {string}", ({ world }, quantity, product) => {
+        world.cart.add(product, quantity);
+      });
+
+      // … its other steps
+    }),
+);
 ```
 
+- **Its code** gets one object first, `{ world, dataTable, docString, signal }`, then the
+  expression's arguments.
 - **Expressions**: a [Cucumber expression](https://github.com/cucumber/cucumber-expressions#readme)
   or a regular expression. A Cucumber expression written in the call types each argument: `{int}`
   a `number`, `{string}` a `string`, your parameter type its transformer's result. TypeScript can't
   read a regular expression, so its arguments are `unknown`: convert them (`Number(quantity)`).
+- **Options**: `timeout` alone, between the expression and the code:
+  `When("I pay", { timeout: 10_000 }, async () => …)`. [Timeouts](/guides/support-code/timeouts).
 - **Undefined, ambiguous and pending steps** fail their scenario, with Cucumber's snippet for an
   undefined one: [Results and failures](/guides/results#undefined-pending-and-ambiguous-steps).
 
 ## A step's data
 
-A step's data table or doc string is always the last argument, after the expression's:
-`{ dataTable, docString }`. Gherkin gives a step one of them at most, so the other is `undefined`,
-and both are when the step has none. This feature has both kinds:
+A step's data table and doc string are in its first object, with its World, each `undefined` when
+the step doesn't have it. This feature has both kinds:
 
 ```gherkin filename="features/cart.feature"
 Feature: Cart
@@ -63,11 +78,8 @@ Feature: Cart
 by the first row; `rows()`, `rowsHash()` and `raw()` the other ways to read it. Every cell is a
 string:
 
-```ts filename="features/support/steps/lines.ts"
-import { Then } from "@lotun/vitest-cucumber";
-import { expect } from "vitest";
-
-Then("the lines are:", (world, { dataTable }) => {
+```ts
+Then("the lines are:", ({ world, dataTable }) => {
   const lines = dataTable?.hashes().map(({ product, quantity }) => ({
     product,
     quantity: Number(quantity),
@@ -82,11 +94,8 @@ Then("the lines are:", (world, { dataTable }) => {
 opening one (`json` in `"""json`), `undefined` without one
 ([`DocString`](/packages/vitest/api#docstring)):
 
-```ts filename="features/support/steps/receipt.ts"
-import { Then } from "@lotun/vitest-cucumber";
-import { expect } from "vitest";
-
-Then("the receipt is:", (world, { docString }) => {
+```ts
+Then("the receipt is:", ({ world, docString }) => {
   expect(world.cart.receipt()).toBe(docString?.content);
 });
 ```
@@ -96,12 +105,11 @@ Then("the receipt is:", (world, { docString }) => {
 `(:)` is a Cucumber expression's optional text, so one definition matches `Given a cart`, with no
 data, and `Given a cart:`, with a data table or a doc string. It reads whichever the step has:
 
-```ts filename="features/support/steps/cart.ts"
-import { Given } from "@lotun/vitest-cucumber";
-
+```ts
 // `Given a cart`, or `Given a cart:` with a data table or a JSON doc string.
-Given("a cart(:)", (world, { dataTable, docString }) => {
-  const lines = dataTable?.hashes() ?? JSON.parse(docString?.content ?? "[]");
+Given("a cart(:)", ({ world, dataTable, docString }) => {
+  const lines =
+    dataTable?.hashes() ?? JSON.parse(docString?.content ?? "[]");
   for (const { product, quantity } of lines) {
     world.cart.add(product, Number(quantity));
   }
@@ -110,125 +118,51 @@ Given("a cart(:)", (world, { dataTable, docString }) => {
 
 ## Parameter types
 
-Your own parameter types are given to `defineSupport()`'s builder, one `.parameterType()` each,
-after the World: their transformers get the World's type.
+Your own parameter types are the extension's too, one `.parameterType()` each, after its World:
 
-```ts filename="features/support/world.ts"
-import { defineSupport } from "@lotun/vitest-cucumber";
-import { type Cart, createCart } from "../../src/cart.ts";
+```ts filename="features/support/extensions/cart.ts"
+import { createExtension } from "@lotun/vitest-cucumber";
+import { expect } from "vitest";
+import { createCart } from "../../../src/cart.ts";
 
-export interface World {
-  cart: Cart;
-  currency: string;
-}
+export const cart = createExtension((eb) =>
+  eb
+    .world(() => ({ cart: createCart(), currency: "USD" }))
+    .parameterType(
+      "money",
+      { regexp: /\$\d+(?:\.\d{2})?/ },
+      ({ world }, text) => ({
+        amount: Number(text.slice(1)),
+        currency: world.currency,
+      }),
+    )
+    .define(({ Given, Then }) => {
+      Given("a {string} costing {money}", ({ world }, product, price) => {
+        world.cart.add(product, price);
+      });
 
-export const support = defineSupport((sb) =>
-  sb({
-    world: (): World => ({
-      cart: createCart(),
-      currency: "USD",
+      Then("the total is {money}", ({ world }, total) => {
+        // total: { amount: number; currency: string }
+        expect(world.cart.total).toBe(total.amount);
+      });
     }),
-  }).parameterType("money", {
-    regexp: /\$\d+(?:\.\d{2})?/,
-    transformer: (world, text) => ({
-      amount: Number(text.slice(1)),
-      currency: world.currency,
-    }),
-  }),
 );
-
-declare module "@lotun/vitest-cucumber" {
-  interface Register {
-    support: typeof support;
-  }
-}
 ```
 
-```ts
-Then("the total is {money}", (world, total) => {
-  // total: { amount: number; currency: string }
-  expect(world.cart.total).toBe(total.amount);
-});
-```
-
-- **`transformer`** gets the World first, then the match's groups (the whole match when the
-  expression has none); it may return a promise. Without one, the argument is the matched text.
+- **Written like a step**: its name, its options, then its code, the transformer.
+- **The transformer** gets `{ world, signal }` first (its extension's World), then the match's groups
+  (the whole match when the expression has none); it may return a promise. Without one, the argument
+  is the matched text.
 - **`regexp`** can be several (an array); `useForSnippets` and `preferForRegexpMatch` work as in
-  Cucumber.
+  Cucumber; `timeout` is the transformer's limit ([Timeouts](/guides/support-code/timeouts)).
 - **A name defined again**, or one of Cucumber's own (`{int}`, `{word}`, …), is a type error.
-
-Parameter types in a file of their own, with the steps that use them, or in a package:
-[Extensions](/guides/support-code/extensions).
-
-## Timeouts
-
-A scenario is one Vitest test, so Vitest's timeouts apply: `testTimeout` to the scenario as a
-whole (its hooks and steps together), `hookTimeout` to `BeforeAll` and `AfterAll` (Vitest's
-defaults: 5 and 10 seconds in Node.js, 15 and 30 in browser mode; `0` for none). `BeforeAll`'s
-limit covers loading your support code too, and the `BeforeAll` hooks share it, as the `AfterAll`
-hooks share theirs. `hookTimeout` is read from the project's config: a `vi.setConfig()` in a setup
-file doesn't change it. With `isolate: false`, `AfterAll` has no limit:
-[Limitations](/guides/limitations#different-from-cucumbers-cli).
-
-A scenario that times out is reported at what was running: the step's line in the feature file,
-then its definition, or the hook's definition. A parameter type's transformer that times out is
-reported at its step's line, then its own `.parameterType()` call, and the World's maker at
-`sb()`'s call. A `BeforeAll` or `AfterAll` that times out is reported at its definition, and the
-context's maker, made as the first `BeforeAll` runs, at `sb()`'s call. Vitest's message stays as
-it is, and the error's cause names the kind of definition that was still running (`Step`,
-`Before`, `After`, `BeforeStep`, `AfterStep`, `ParameterType`, `World`, `BeforeAll`, `AfterAll`,
-`Context`):
-
-```text
-TestTimeoutError: Test timed out in 5000ms.
-If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
- ❯ features/cart.feature:4:5
- ❯ features/support/world.ts:10:6
-
-Caused by: Error: [@lotun/vitest-cucumber] ParameterType definition was still running
-```
-
-A step or hook has no limit of its own, only its scenario's. For scenarios that need longer, tag
-them and give the tag a `timeout` in Vitest's config ([Tag options](/guides/running#tag-options)):
-
-```ts filename="vitest.config.ts"
-export default defineConfig({
-  plugins: [cucumber({ import: ["features/support/*.ts"] })],
-  test: {
-    include: ["features/**/*.feature"],
-    tags: [{ name: "@slow", timeout: 30_000 }],
-  },
-});
-```
-
-```gherkin filename="features/reports.feature"
-Feature: Reports
-
-  @slow
-  Scenario: The yearly report
-    When the yearly report is made
-```
-
-A scenario tagged `@slow` has 30 seconds for its hooks and steps together; tag the `Feature:` line
-to give every scenario in the file that limit. For one call that should give up sooner, give it a
-signal of its own, `AbortSignal.timeout()`:
-
-```ts
-When("the report is ready", async (world) => {
-  await fetch("https://example.com/report", { signal: AbortSignal.timeout(2_000) });
-});
-```
-
-- Timeouts in story tests and in Storybook's UI:
-  [What differs](/guides/storybook/story-tests#what-differs).
-- Cucumber's own steps and hooks, with
-  [Cucumber compatibility](/guides/support-code/cucumber-compatibility), keep their `timeout`
-  option.
+- **Shared between extensions**: put it in one the others extend,
+  [Shared state and parameter types](/guides/support-code/extensions#shared-state-and-parameter-types).
 
 ## When definitions are made
 
-Steps, hooks and parameter types are defined as the support code loads, at a support file's top
-level. Calling `Given` (or any of them) later, in a step for instance, fails that step:
+Steps, hooks and parameter types are defined as the support code loads. Calling `Given` (or any of
+them) later, in a step for instance, fails that step:
 `[@lotun/vitest-cucumber] Given can only be called while the support code loads (a support file's top level)`.
 
 A support file that throws as it loads fails every feature file, with its error.

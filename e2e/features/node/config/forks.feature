@@ -10,7 +10,9 @@ Feature: The forks config
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, Then } = defineSupport((sb) =>
-        sb({ context: ({ parameters }) => ({ parameters }), world: () => ({ items: [] as string[] }) }),
+        sb
+          .context(({ parameters }) => ({ parameters }))
+          .world(() => ({ items: [] as string[] })),
       );
       """
     And the file "features/steps/plugin.ts":
@@ -18,7 +20,7 @@ Feature: The forks config
       import { expect, vi } from "vitest";
       import { Given, Then } from "../support/api.ts";
       
-      Given("an empty cart", (world) => {
+      Given("an empty cart", ({ world }) => {
         world.items = [];
       });
       Then("the timers are fake", () => {
@@ -64,6 +66,6 @@ Feature: The forks config
       """
     When I run Vitest in node mode
     Then the tests are:
-      | TEST                   | STATE  | ERROR                                                                   |
-      | Cart > Adding          | passed |                                                                         |
-      | Timeout > Never ending | failed | function timed out, ensure the promise resolves within 200 milliseconds |
+      | TEST                   | STATE  | ERROR                    |
+      | Cart > Adding          | passed |                          |
+      | Timeout > Never ending | failed | Step timed out in 200ms. |

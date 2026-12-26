@@ -8,19 +8,16 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
 import { parseCLI, type Vitest } from "vitest/node";
 import { fileEventsHandled } from "../../../src/core/plugin/fileEvents.ts";
-import {
-  type Config,
-  isStorybookVitestProject,
-  type Mode,
-} from "../../utils/cases.ts";
+import type { Config, Mode } from "../../types/cases.ts";
+import type { Run } from "../../types/results.ts";
+import { isStorybookVitestProject } from "../../utils/cases.ts";
+import { resultsOf } from "../../utils/testResults.ts";
 import {
   capture,
   closeVitest,
   collectGarbage,
   filterIn,
   folderOf,
-  resultsOf,
-  type Run,
   startedVitest,
 } from "./harness.ts";
 import { type EndedRun, watchRuns } from "./watchRuns.ts";

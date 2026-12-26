@@ -11,10 +11,9 @@ Feature: The notIsolated config
       
       export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
         defineSupport((sb) =>
-          sb({
-            context: ({ parameters }) => ({ parameters, opened: [] as string[] }),
-            world: () => ({ name: "" }),
-          }),
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
         );
       
       export { log } from "./log.ts";
@@ -39,7 +38,7 @@ Feature: The notIsolated config
       """ts
       import { Given, log } from "../support/api.ts";
       
-      Given("step {word}", (_world, name) => {
+      Given("step {word}", (_, name) => {
         log(`step ${name}`);
       });
       Given("a step fails", () => {
@@ -80,10 +79,9 @@ Feature: The notIsolated config
       
       export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
         defineSupport((sb) =>
-          sb({
-            context: ({ parameters }) => ({ parameters, opened: [] as string[] }),
-            world: () => ({ name: "" }),
-          }),
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
         );
       
       export { log } from "./log.ts";
@@ -109,7 +107,7 @@ Feature: The notIsolated config
       """ts
       import { Given, log } from "../support/api.ts";
       
-      Given("step {word}", (_world, name) => {
+      Given("step {word}", (_, name) => {
         log(`step ${name}`);
       });
       Given("a step fails", () => {
@@ -147,10 +145,9 @@ Feature: The notIsolated config
       
       export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
         defineSupport((sb) =>
-          sb({
-            context: ({ parameters }) => ({ parameters, opened: [] as string[] }),
-            world: () => ({ name: "" }),
-          }),
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
         );
       
       export { log } from "./log.ts";
@@ -176,7 +173,7 @@ Feature: The notIsolated config
       """ts
       import { Given, log } from "../support/api.ts";
       
-      Given("step {word}", (_world, name) => {
+      Given("step {word}", (_, name) => {
         log(`step ${name}`);
       });
       Given("a step fails", () => {

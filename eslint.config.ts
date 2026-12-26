@@ -108,7 +108,6 @@ export default defineConfig(
     files: [
       "src/**/*.ts",
       "e2e/**/*.ts",
-      "compatibility/**/*.ts",
       "packages/*/src/**/*.{ts,tsx}",
       "packages/*/cck/**/*.ts",
     ],

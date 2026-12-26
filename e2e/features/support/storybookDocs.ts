@@ -12,6 +12,7 @@
 // telling whether its page loaded again since it was opened or last read (the addon's hot update
 // never reloads it, nor a dependency Vite finds only as the page first imports it).
 import { setTimeout as sleep } from "node:timers/promises";
+import type { DocsResult } from "../../types/results.ts";
 import {
   eventsOf,
   openPreviewPage,
@@ -21,16 +22,6 @@ import {
   updatesSince,
 } from "./storybookPage.ts";
 import { previewBrowser, type StoryIndex } from "./storybookPreview.ts";
-
-/** A docs page's features. */
-export interface DocsResult {
-  /** Their heading's text, `undefined` without one. */
-  heading: string | undefined;
-  /** Each feature's Gherkin as drawn, its highlights `{<class>:<text>}`, in the page's order. */
-  features: string[];
-  /** Whether the page loaded again since it was opened or last read. */
-  reloaded: boolean;
-}
 
 /** How long a docs page may take to render. */
 const renderTimeout = 15_000;

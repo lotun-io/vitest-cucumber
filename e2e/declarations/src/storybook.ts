@@ -1,10 +1,10 @@
 // The addon's entries, their values exported again: the addon entry with its options (the
-// plugin's `CucumberOptions`), the Storybook steps' extension and the support built on it,
-// `getCurrentStory` and the docs block in a docs page template, as a project writes one (with
+// plugin's `CucumberOptions`), the addon's extension, the support built on it and one whose World
+// holds the story (`BaseStoryContext`, the extension's World), and the docs block in a docs page template, as a project writes one (with
 // addon-docs' `DocsPage` and `Source`, which also has TypeScript resolve addon-docs from the
 // project: under pnpm, a type of a package the project never imports itself, here the block's
 // children's `SourceProps`, can't be named, TS2883), its props.
-import { getCurrentStory, storybookExtension } from "@lotun/storybook-cucumber";
+import { storybook } from "@lotun/storybook-cucumber";
 import {
   type FeatureRender,
   Features,
@@ -17,12 +17,15 @@ import { createElement, Fragment } from "react";
 
 export const addon = cucumber({ import: ["../features/**/*.ts"] });
 export const addonOptions = addon.options;
-export const extension = storybookExtension;
-export const storySupport = defineSupport((sb) =>
-  sb.extend(storybookExtension),
-);
+export const extension = storybook;
+export const storySupport = defineSupport((sb) => sb.extend({ storybook }));
 export const { Given: storyGiven } = storySupport;
-export const currentStory = () => getCurrentStory();
+export const storyWorldSupport = defineSupport((sb) =>
+  sb.extend({ storybook }).world(({ extensions }) => ({
+    story: extensions.storybook.story(),
+    storybook: extensions.storybook,
+  })),
+);
 export const features = Features;
 export const docsPage = () =>
   createElement(

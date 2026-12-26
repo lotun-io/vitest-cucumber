@@ -16,13 +16,11 @@
     "types": ["vite/client", "node"]
   },
   "include": ["**/*", "**/.storybook/*", "../vitest.config.ts"],
-  // Programs of their own: their `Register` would be every snippet's here.
+  // Programs of their own: their `Register` would be every snippet's here (but `extensions`, for
+  // its `paths`).
   "exclude": [
-    "introduction",
-    "guides/storybook/stories-and-steps/story-context",
-    "guides/support-code/annotations",
     "guides/support-code/cucumber-compatibility",
     "guides/support-code/extensions",
-    "guides/support-code/steps"
+    "guides/support-code/world-and-context/global-steps"
   ]
 }

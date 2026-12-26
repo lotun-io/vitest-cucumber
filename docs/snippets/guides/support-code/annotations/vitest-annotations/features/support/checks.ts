@@ -1,18 +1,9 @@
-// What Guides › Support code › Annotations says of `./world.ts` and `./hooks.ts`, checked: not
-// quoted.
-import { After, Then, When } from "@lotun/vitest-cucumber";
+// What Guides › Support code › Annotations says of `./extensions/cart.ts`, checked: not quoted.
+import { After } from "@lotun/vitest-cucumber";
 import { expect, TestRunner } from "vitest";
 
-When("I add {int} {string}", (world, quantity, product) => {
-  world.cart.add(product, quantity);
-});
-
-Then("the cart has {int} items", (world, items) => {
-  expect(world.cart.items).toBe(items);
-});
-
-// Defined before `./hooks.ts`' hook (this file loads first), so it runs after it: `After` hooks run
-// in the reverse order of their definitions.
+// Defined before the extension's hook (this file loads before `./support.ts`), so it runs after it:
+// `After` hooks run in the reverse order of their definitions.
 After(() => {
   expect(TestRunner.getCurrentTest()?.annotations).toEqual([
     expect.objectContaining({

@@ -1,9 +1,10 @@
 // The check of a failed test's error: its message, whole (`Then the test "…" fails with:`, a doc
 // string), or a regular expression it matches (`… fails with an error matching:`, `/…/flags`); or
 // all of its errors, in order, each message whole (`… fails with the errors:`, a table).
-import type { Check } from "../cases.ts";
+import type { Check } from "../../types/cases.ts";
+import type { VitestSupport, VitestWorld } from "../../types/worlds.ts";
 import { docString, quoted, regexOf, row } from "../gherkin.ts";
-import { checkFailed, type E2ESupport, runOf, type World } from "../world.ts";
+import { checkFailed, runOf } from "../worlds.ts";
 
 /** The test named `name` (its full name) failed, an error of it `error` (or matching it). */
 export const testError = (
@@ -33,10 +34,10 @@ export const testErrors = (
   ],
 });
 
-export const defineTestError = ({ Then }: E2ESupport) => {
+export const defineTestError = ({ Then }: VitestSupport) => {
   /** Checks the test `name` failed with an error `matches` accepts (`what` says which). */
   const check = (
-    world: World,
+    world: VitestWorld,
     name: string,
     what: string,
     matches: (message: string) => boolean,
@@ -55,7 +56,7 @@ export const defineTestError = ({ Then }: E2ESupport) => {
   };
   Then(
     "the test {string} fails with the errors:",
-    (world, name, { dataTable }) => {
+    ({ world, dataTable }, name) => {
       const run = runOf(world);
       const result = run.tests.get(name);
       const expected = (dataTable?.raw() ?? [])
@@ -75,7 +76,7 @@ export const defineTestError = ({ Then }: E2ESupport) => {
       }
     },
   );
-  Then("the test {string} fails with:", (world, name, { docString }) => {
+  Then("the test {string} fails with:", ({ world, docString }, name) => {
     const expected = `${docString?.content ?? ""}`;
     check(
       world,
@@ -86,7 +87,7 @@ export const defineTestError = ({ Then }: E2ESupport) => {
   });
   Then(
     "the test {string} fails with an error matching:",
-    (world, name, { docString }) => {
+    ({ world, docString }, name) => {
       const regex = regexOf(docString?.content ?? "");
       check(world, name, `matching ${String(regex)}`, (message) =>
         regex.test(message),

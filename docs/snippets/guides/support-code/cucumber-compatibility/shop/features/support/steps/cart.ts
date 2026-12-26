@@ -1,7 +1,7 @@
 import { When } from "@cucumber/cucumber";
 import { Then } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
-import type { ShopWorld } from "../world.ts";
+import type { ShopWorld } from "../support.ts";
 
 // Written for Cucumber: the World is `this`.
 When(
@@ -11,7 +11,7 @@ When(
   },
 );
 
-// The plugin's own: the same World, as its first argument.
-Then("the cart has {int} items", (world, items) => {
+// The plugin's own: the same World, in its first argument.
+Then("the cart has {int} items", ({ world }, items) => {
   expect(world.cart.items).toBe(items);
 });

@@ -9,10 +9,8 @@ export default testCase({
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 export const { Given, Before, After, BeforeAll } = defineSupport((sb) =>
-  sb({
-    world: (): { cart: string[] } => {
-      throw new Error("no World");
-    },
+  sb.world((): { cart: string[] } => {
+    throw new Error("no World");
   }),
 );
 `,

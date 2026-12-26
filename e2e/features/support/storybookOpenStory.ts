@@ -12,6 +12,7 @@
 // story ended after the last read, or was found unchanged (its events read so far marked:
 // `unreadFrom`), and the page held still (`quietTime`).
 import { setTimeout as sleep } from "node:timers/promises";
+import type { OpenStoryResult } from "../../types/results.ts";
 import {
   endOf,
   eventsOf,
@@ -27,20 +28,8 @@ import {
   type IndexedStory,
   previewBrowser,
   resultOf,
-  type StoryResult,
   storyTimeout,
 } from "./storybookPreview.ts";
-
-/** The story kept open, as read in its page. */
-export interface OpenStoryResult {
-  id: string;
-  /** Its last play in the page; its `console` all the page's since it was opened or last read. */
-  story: StoryResult;
-  /** Whether the page loaded again since it was opened or last read. */
-  reloaded: boolean;
-  /** How many times the story was played since the page was opened or last read. */
-  plays: number;
-}
 
 /** How long the page must hold still (its events, its console, its loads) before it's read. */
 const quietTime = 1_000;

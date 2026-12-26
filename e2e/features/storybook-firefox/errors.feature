@@ -161,7 +161,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {
@@ -225,7 +225,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {
@@ -327,7 +327,7 @@ Feature: Errors
       
       You can implement missing steps with the snippets below:
       
-      Given("a red apple", (world) => {
+      Given("a red apple", ({ world }) => {
         // Write code here that turns the phrase above into concrete actions
         return "pending";
       });
@@ -397,7 +397,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {
@@ -502,7 +502,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {
@@ -560,7 +560,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {
@@ -618,7 +618,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {
@@ -732,7 +732,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {
@@ -810,12 +810,12 @@ Feature: Errors
       
       You can implement missing steps with the snippets below:
       
-      Given("a red pear", (world) => {
+      Given("a red pear", ({ world }) => {
         // Write code here that turns the phrase above into concrete actions
         return "pending";
       });
       
-      Given("a plum", (world) => {
+      Given("a plum", ({ world }) => {
         // Write code here that turns the phrase above into concrete actions
         return "pending";
       });
@@ -838,7 +838,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {
@@ -900,7 +900,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {
@@ -941,6 +941,102 @@ Feature: Errors
       Caused by: boom
       """
 
+  Scenario: a value thrown by a step's hook, a transformer or an AfterAll hook: its name, its step's line, its definition
+    Given the file "features/steps/steps.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      const { BeforeStep, AfterStep, AfterAll } = defineSupport((sb) =>
+        sb
+          .parameterType("item", { regexp: /bag/ }, () => {
+            throw "no item";
+          })
+          .define(({ Given }) => {
+            Given("a step", () => {});
+            Given("a {item}", () => {});
+          }),
+      );
+      
+      BeforeStep({ tags: "@failingBeforeStep" }, () => {
+        throw "not ready";
+      });
+      AfterStep({ tags: "@failingAfterStep" }, () => {
+        throw "not done";
+      });
+      AfterAll(() => {
+        throw "not closed";
+      });
+      """
+    And the file "features/values.feature":
+      """gherkin
+      Feature: Values
+      
+        @failingBeforeStep
+        Scenario: BeforeStep
+          Given a step
+      
+        @failingAfterStep
+        Scenario: AfterStep
+          Given a step
+      
+        Scenario: Transformer
+          Given a bag
+      """
+    When I run Vitest in storybook-firefox mode
+    Then the tests are:
+      | TEST                 | STATE  | ERROR      |
+      | Values > BeforeStep  | failed | BeforeStep |
+      | Values > AfterStep   | failed | AfterStep  |
+      | Values > Transformer | failed | {item}     |
+    And the file "features/values.feature" fails with:
+      """
+      AfterAll
+      """
+    And the output has:
+      """
+      ❯ features/values.feature:5:5
+      """
+    And the output matches:
+      """
+      /❯ (?:module code )?features\/steps\/steps\.ts:14:1\n/
+      """
+    And the output has:
+      """
+      Caused by: not ready
+      """
+    And the output has:
+      """
+      ❯ features/values.feature:9:5
+      """
+    And the output matches:
+      """
+      /❯ (?:module code )?features\/steps\/steps\.ts:17:1\n/
+      """
+    And the output has:
+      """
+      Caused by: not done
+      """
+    And the output has:
+      """
+      ❯ features/values.feature:12:5
+      """
+    And the output matches:
+      """
+      /❯ .*features\/steps\/steps\.ts:5:\d+\n/
+      """
+    And the output has:
+      """
+      Caused by: no item
+      """
+    And the output matches:
+      """
+      /❯ (?:module code )?features\/steps\/steps\.ts:20:1\n/
+      """
+    And the output has:
+      """
+      Caused by: not closed
+      """
+
   Scenario: an undefined step's error is at its line
     Given the file "features/support/expect.ts":
       """ts
@@ -958,7 +1054,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {
@@ -1009,7 +1105,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {
@@ -1051,17 +1147,17 @@ Feature: Errors
       
       You can implement missing steps with the snippets below:
       
-      Given("a step nobody defined", (world) => {
+      Given("a step nobody defined", ({ world }) => {
         // Write code here that turns the phrase above into concrete actions
         return "pending";
       });
       
-      When("I add {int} items:", (world, int, { dataTable }) => {
+      When("I add {int} items:", ({ world, dataTable }, int) => {
         // Write code here that turns the phrase above into concrete actions
         return "pending";
       });
       
-      When("I add {float} items:", (world, float, { dataTable }) => {
+      When("I add {float} items:", ({ world, dataTable }, float) => {
         // Write code here that turns the phrase above into concrete actions
         return "pending";
       });
@@ -1084,7 +1180,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {
@@ -1156,7 +1252,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {

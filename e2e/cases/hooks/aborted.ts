@@ -1,28 +1,32 @@
-// Vitest's timeout aborts the scenario (its test's `signal`, `runScenario`'s): the step that never
-// ends fails at once with Vitest's error, its code left running, the later steps skipped, its
-// AfterStep and After hooks run with that error.
+// A step that never ends runs out of the time its scenario's steps have together (`testTimeout`): its
+// `signal` aborts, the steps after it are skipped, and what cleans up runs: its AfterStep and the After
+// hooks, each given the timeout.
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { shortTimeout } from "../configs.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
-  name: "Vitest's timeout aborts the running step: the later steps skipped, AfterStep and After hooks run with Vitest's error",
+  name: "a step that never ends times out: its signal aborts, no later step runs, its AfterStep and the After hooks do",
   config: shortTimeout,
   files: project(
     `
-import { After, AfterStep, Given, log } from "./api.ts";
+import { After, AfterStep, Before, Given, log } from "./api.ts";
 
-Given("a step that never ends", () => new Promise(() => {}));
+Before(() => log("Before"));
+Given("a step that never ends", ({ signal }) => {
+  signal.addEventListener("abort", () => log(\`aborted: \${shown(signal.reason)}\`));
+  return new Promise(() => {});
+});
 
-/** An error's first line (Vitest's timeout's has a second, its advice). */
+/** An error's first line (a timeout's has a second, its advice). */
 const shown = (error: unknown) =>
   error instanceof Error ? error.message.split("\\n")[0] : "-";
 
-AfterStep((_world, { pickleStep, result, error }) =>
+AfterStep(({ pickleStep, result, error }) =>
   log(\`AfterStep \${pickleStep.text} \${result?.status} \${shown(error)}\`),
 );
-After((_world, { result, error }) =>
+After(({ result, error }) =>
   log(\`After \${String(result?.status)} \${shown(error)}\`),
 );
 `,
@@ -41,19 +45,21 @@ Feature: Aborted
       expect.tests({
         "Aborted > Never ending": {
           state: "failed",
-          error: "Test timed out in 2000ms",
+          error: "Scenario timed out in 2000ms.",
         },
       }),
       expect.written(
         "log.txt",
         `
-AfterStep a step that never ends FAILED Test timed out in 2000ms.
-After FAILED Test timed out in 2000ms.
+Before
+aborted: function timed out, ensure the promise resolves within 2000 milliseconds
+AfterStep a step that never ends FAILED function timed out, ensure the promise resolves within 2000 milliseconds
+After FAILED function timed out, ensure the promise resolves within 2000 milliseconds
 `,
       ),
     ),
     expect.storybook.ui(
-      expect.skipped("Vitest's test timeout, the preview has none"),
+      expect.skipped("the test's time, Storybook's UI has no limit"),
     ),
   ],
 });

@@ -2,8 +2,8 @@ import { FileTree } from "nextra/components";
 
 # Writing features
 
-A feature file, and the support code its steps need: a World, hooks, step definitions, written
-with the plugin's functions: [Support code](/#support-code).
+A feature file, and its support code: steps and hooks with the World they share, in an extension.
+The convention: [Support code](/#support-code).
 
 ## The files
 
@@ -13,11 +13,10 @@ with the plugin's functions: [Support code](/#support-code).
       <FileTree.File name="pricing.feature" />
     </FileTree.Folder>
     <FileTree.Folder name="support" defaultOpen>
-      <FileTree.Folder name="steps" defaultOpen>
+      <FileTree.Folder name="extensions" defaultOpen>
         <FileTree.File name="cart.ts" />
       </FileTree.Folder>
-      <FileTree.File name="hooks.ts" />
-      <FileTree.File name="world.ts" />
+      <FileTree.File name="support.ts" />
     </FileTree.Folder>
   </FileTree.Folder>
   <FileTree.Folder name="src" defaultOpen>
@@ -68,81 +67,76 @@ Feature: Pricing
 
 ## Its support code
 
-Each scenario gets a new World, the first argument of its steps and hooks. Here it holds the cart,
-and [Vitest's `annotate`](/guides/support-code/annotations#your-worlds-annotate) for the
-scenario's test:
+The cart's steps, their World and a hook, in an extension. Each scenario gets a new World: here the
+cart, and [Vitest's `annotate`](/guides/support-code/annotations#your-worlds-annotate) for the
+scenario's test.
 
-```ts filename="features/support/world.ts"
-import { defineSupport } from "@lotun/vitest-cucumber";
-import { type TestContext, TestRunner } from "vitest";
-import { type Cart, createCart } from "../../src/cart.ts";
+```ts filename="features/support/extensions/cart.ts"
+import { createExtension } from "@lotun/vitest-cucumber";
+import { expect, type TestContext, TestRunner } from "vitest";
+import { type Cart, createCart, formatPrice } from "../../../src/cart.ts";
 
 /** Each scenario's World: its cart, and Vitest's `annotate` for its test. */
 interface World {
   cart: Cart;
-  /** An annotation on the scenario's test: Vitest's `annotate`. */
-  readonly annotate: TestContext["annotate"];
+  annotate: TestContext["annotate"];
 }
 
-export const support = defineSupport((sb) =>
-  sb({
-    world: (): World => {
+export const cart = createExtension((eb) =>
+  eb
+    .world((): World => {
       // A World is made in its scenario's test: there always is one.
       const test = TestRunner.getCurrentTest()!;
-      return {
-        cart: createCart(),
-        annotate: test.context.annotate,
-      };
-    },
-  }),
+      return { cart: createCart(), annotate: test.context.annotate };
+    })
+    .define(({ Given, When, Then, After }) => {
+      Given("a cart with:", ({ world, docString }) => {
+        world.cart = createCart(JSON.parse(docString?.content ?? "[]"));
+      });
+
+      When(
+        "I change the quantity of {string} to {int}",
+        ({ world }, product, quantity) => {
+          world.cart.setQuantity(product, quantity);
+        },
+      );
+
+      Then("the subtotal is {}", ({ world }, price) => {
+        expect(formatPrice(world.cart.subtotal)).toBe(price);
+      });
+
+      Then("shipping is {}", ({ world }, price) => {
+        const { shipping } = world.cart;
+        expect(shipping === 0 ? "Free" : formatPrice(shipping)).toBe(price);
+      });
+
+      Then("the total is {}", ({ world }, price) => {
+        expect(formatPrice(world.cart.total)).toBe(price);
+      });
+
+      // After each cart scenario (`@cart`), its cart as it ended, on its test.
+      After({ tags: "@cart" }, async ({ world }) => {
+        await world.annotate("the cart as it ended", "cart", {
+          contentType: "application/json",
+          body: JSON.stringify(world.cart.lines),
+          bodyEncoding: "utf-8",
+        });
+      });
+    }),
 );
-
-// The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
-declare module "@lotun/vitest-cucumber" {
-  interface Register {
-    support: typeof support;
-  }
-}
 ```
 
-```ts filename="features/support/hooks.ts"
-import { After } from "@lotun/vitest-cucumber";
+The support adds it to the project:
 
-// After each cart scenario (`@cart`), its cart as it ended, on its test (a Vitest annotation).
-After({ tags: "@cart" }, async (world) => {
-  await world.annotate("the cart as it ended", "cart", {
-    contentType: "application/json",
-    body: JSON.stringify(world.cart.lines),
-    bodyEncoding: "utf-8",
-  });
-});
+```ts filename="features/support/support.ts"
+import { defineSupport } from "@lotun/vitest-cucumber";
+import { cart } from "./extensions/cart.ts";
+
+defineSupport((sb) => sb.extend({ cart }));
 ```
 
-```ts filename="features/support/steps/cart.ts"
-import { Given, Then, When } from "@lotun/vitest-cucumber";
-import { expect } from "vitest";
-import { createCart, formatPrice } from "../../../src/cart.ts";
-
-Given("a cart with:", (world, { docString }) => {
-  world.cart = createCart(JSON.parse(docString?.content ?? "[]"));
-});
-
-When("I change the quantity of {string} to {int}", (world, product, quantity) => {
-  world.cart.setQuantity(product, quantity);
-});
-
-Then("the subtotal is {}", (world, price) => {
-  expect(formatPrice(world.cart.subtotal)).toBe(price);
-});
-
-Then("shipping is {}", (world, price) => {
-  expect(world.cart.shipping === 0 ? "Free" : formatPrice(world.cart.shipping)).toBe(price);
-});
-
-Then("the total is {}", (world, price) => {
-  expect(formatPrice(world.cart.total)).toBe(price);
-});
-```
+More groups of steps, sharing a World or with their own:
+[Extensions](/guides/support-code/extensions).
 
 ## Cucumber's own support code
 

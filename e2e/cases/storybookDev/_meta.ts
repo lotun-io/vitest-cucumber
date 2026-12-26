@@ -37,11 +37,16 @@ export const pressedStory = "button-feature-button--pressed";
 
 /** The project's support (`project`'s), with the BeforeAll and AfterAll hooks too. */
 export const supportWithHooks = `
-import { storybookExtension } from "@lotun/storybook-cucumber";
+import { storybook } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
+import type { StoryContext } from "@storybook/react-vite";
 
-export const { Given, When, Then, Before, BeforeAll, AfterAll } =
-  defineSupport((sb) => sb.extend(storybookExtension));
+// Each scenario's World: its story, Storybook's own context.
+export const { Given, When, Then, Before, BeforeAll, AfterAll } = defineSupport((sb) =>
+  sb.extend({ storybook }).world(({ extensions }) => ({
+    story: extensions.storybook.story<StoryContext>(),
+  })),
+);
 `;
 
 /** The module the preview config of `hooksProject` imports: its stories' `layout`. */

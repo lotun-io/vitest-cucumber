@@ -11,11 +11,16 @@ export default testCase({
     "features/support/log.ts": logModule,
     ...project({
       "features/support/api.ts": `
-import { storybookExtension } from "@lotun/storybook-cucumber";
+import { storybook } from "@lotun/storybook-cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
+import type { StoryContext } from "@storybook/react-vite";
 
-export const { Given, When, Then, Before, BeforeAll, AfterAll } =
-  defineSupport((sb) => sb.extend(storybookExtension));
+// Each scenario's World: its story, Storybook's own context.
+export const { Given, When, Then, Before, BeforeAll, AfterAll } = defineSupport((sb) =>
+  sb.extend({ storybook }).world(({ extensions }) => ({
+    story: extensions.storybook.story<StoryContext>(),
+  })),
+);
 `,
       "features/support/hooks.ts": `
 import { AfterAll, BeforeAll } from "./api.ts";

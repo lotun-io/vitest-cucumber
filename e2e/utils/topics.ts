@@ -5,7 +5,8 @@
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { camelCase, type Case, type Meta, type Topic } from "./cases.ts";
+import type { Case, Meta, Topic } from "../types/cases.ts";
+import { camelCase } from "./cases.ts";
 
 /** `e2e/cases/`. */
 const casesDir = path.join(path.dirname(import.meta.dirname), "cases");

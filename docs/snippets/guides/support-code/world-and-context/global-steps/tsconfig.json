@@ -1,0 +1,8 @@
+{
+  // Guides › Support code › World and context's global steps as a program of their own: they register
+  // the project's `support` (`Register`), which in `../../../../tsconfig.json`'s program would be every
+  // snippet's.
+  "extends": "../../../../tsconfig.json",
+  "include": ["**/*"],
+  "exclude": []
+}

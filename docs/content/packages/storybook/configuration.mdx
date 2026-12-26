@@ -20,7 +20,7 @@ const config: StorybookConfig = {
   addons: [
     "@storybook/addon-vitest",
     cucumber({
-      import: ["../features/**/*.ts"],
+      import: ["../features/support/**/*.ts"],
     }),
   ],
   framework: "@storybook/react-vite",
@@ -31,7 +31,7 @@ export default config;
 
 - **The options are the plugin's** ([Options](/packages/vitest/options)), for Storybook's preview
   and its story tests alike: the addon has none of its own.
-- **`import` is written from Storybook's config folder**, as `stories` is (`../features/**/*.ts`:
+- **`import` is written from Storybook's config folder**, as `stories` is (`../features/support/**/*.ts`:
   `features/` next to `.storybook`), wherever Storybook or Vitest starts.
 - **Inline, or from a file of yours**: the plugin reads no options file, so a module that exports
   them, imported in `main.ts`, shares them with other projects.

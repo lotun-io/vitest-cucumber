@@ -3,7 +3,7 @@ import { expect } from "../../utils/expect/index.ts";
 import { fakeTimers } from "../configs.ts";
 
 export default testCase({
-  name: "a setup file's fake timers stop neither a cucumber step's timeout nor Vitest's, and stay the steps'",
+  name: "a setup file's fake timers stop neither a step's own timeout nor its scenario's, and stay the steps'",
   config: fakeTimers,
   // A cucumber step's (`cucumberCompatibility()`: node mode's).
   modes: ["node"],
@@ -27,7 +27,7 @@ Feature: Timers
   Scenario: Cucumber's timeout
     Given a cucumber step that never ends
 
-  Scenario: Vitest's timeout
+  Scenario: The scenario's timeout
     Given a step that never ends
 
   Scenario: The steps' timers
@@ -39,12 +39,11 @@ Feature: Timers
       expect.tests({
         "Timers > Cucumber's timeout": {
           state: "failed",
-          error:
-            "function timed out, ensure the promise resolves within 200 milliseconds",
+          error: "Step timed out in 200ms.",
         },
-        "Timers > Vitest's timeout": {
+        "Timers > The scenario's timeout": {
           state: "failed",
-          error: "Test timed out in 500ms",
+          error: "Scenario timed out in 500ms.",
         },
         "Timers > The steps' timers": "passed",
       }),

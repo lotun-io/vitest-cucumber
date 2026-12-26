@@ -37,7 +37,8 @@ More, with retries, bail, watch mode and coverage: [Running and filtering](/guid
 ## Specific to node mode
 
 - **`BeforeAll` and `AfterAll` run once per Vitest worker**: once per feature file with Vitest's
-  default `isolate: true`, once for all a worker's files with `isolate: false`. See
+  default `isolate: true`, once for all a worker's files with `isolate: false` (but in the `vmForks`
+  and `vmThreads` pools, always once per feature file). See
   [BeforeAll and AfterAll](/guides/support-code/hooks#beforeall-and-afterall).
 - **Cucumber's JavaScript API** (`@cucumber/cucumber/api`, e.g. `runCucumber`) works from a step, as
   plain Cucumber.

@@ -17,9 +17,10 @@
 //
 // The story a case's checks name is the one the harness keeps open for it, from its first read
 // (`openStoryIn`: read off the scenario's own steps as it starts). `expect.storybook.ui.dev(…)`'s.
-import type { Check } from "../cases.ts";
+import type { Check } from "../../types/cases.ts";
+import type { StorybookSupport, StorybookWorld } from "../../types/worlds.ts";
 import { docString, quoted } from "../gherkin.ts";
-import { type E2ESupport, previewOf } from "../world.ts";
+import { previewOf } from "../worlds.ts";
 import type { StoryExpected } from "./stories.ts";
 
 /** What a case expects of its open story. */
@@ -95,9 +96,9 @@ export const openStoryIn = (steps: readonly { text: string }[]) => {
   return undefined;
 };
 
-export const defineOpenStory = ({ Then }: E2ESupport) => {
+export const defineOpenStory = ({ Then }: StorybookSupport) => {
   const check = (
-    world: Parameters<typeof previewOf>[0],
+    world: StorybookWorld,
     id: string,
     reloaded: boolean,
     text: string | undefined,
@@ -126,12 +127,12 @@ export const defineOpenStory = ({ Then }: E2ESupport) => {
       );
     }
   };
-  Then("the open story {string} shows:", (world, id, { docString }) => {
+  Then("the open story {string} shows:", ({ world, docString }, id) => {
     check(world, id, false, docString?.content);
   });
   Then(
     "the open story {string}, loaded again, shows:",
-    (world, id, { docString }) => {
+    ({ world, docString }, id) => {
       check(world, id, true, docString?.content);
     },
   );

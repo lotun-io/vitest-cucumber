@@ -14,9 +14,10 @@ A feature file and its steps, as in the other modes, with the page at hand: `doc
       <FileTree.File name="pricing.feature" />
     </FileTree.Folder>
     <FileTree.Folder name="support" defaultOpen>
-      <FileTree.Folder name="steps" defaultOpen>
+      <FileTree.Folder name="extensions" defaultOpen>
         <FileTree.File name="cart.ts" />
       </FileTree.Folder>
+      <FileTree.File name="support.ts" />
     </FileTree.Folder>
   </FileTree.Folder>
   <FileTree.Folder name="src" defaultOpen>
@@ -66,12 +67,12 @@ Feature: Pricing
         |        3 | Free     | $159.95 |
 ```
 
-The cart is the page's, so these steps keep nothing on the World (no `defineSupport`): its first
-argument, `_world`, goes unused. They find the cart's elements by their `data-testid`
+The cart is the page's, so these steps need no World: their first object, `_`, goes unused, but for a
+step's data (`{ docString }`). They find the cart's elements by their `data-testid`
 (`cart-line-<product>`, `cart-line-quantity`, `cart-subtotal`, …), which `src/cart.ts` writes.
 
-```ts filename="features/support/steps/cart.ts"
-import { Given, Then, When } from "@lotun/vitest-cucumber";
+```ts filename="features/support/extensions/cart.ts"
+import { createExtension } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
 import { page } from "vitest/browser";
 import { renderCart } from "../../../src/cart.ts";
@@ -79,26 +80,40 @@ import { renderCart } from "../../../src/cart.ts";
 /** The text of the element with the test id `testId`. */
 const text = (testId: string) => page.getByTestId(testId).element().textContent;
 
-Given("a cart with:", (_world, { docString }) => {
-  renderCart(document.body, JSON.parse(docString?.content ?? "[]"));
-});
+export const cart = createExtension((eb) =>
+  eb.define(({ Given, When, Then }) => {
+    Given("a cart with:", ({ docString }) => {
+      renderCart(document.body, JSON.parse(docString?.content ?? "[]"));
+    });
 
-When("I change the quantity of {string} to {int}", async (_world, product, quantity) => {
-  const line = page.getByTestId(`cart-line-${product}`);
-  await line.getByTestId("cart-line-quantity").fill(String(quantity));
-});
+    When(
+      "I change the quantity of {string} to {int}",
+      async (_, product, quantity) => {
+        const line = page.getByTestId(`cart-line-${product}`);
+        await line.getByTestId("cart-line-quantity").fill(String(quantity));
+      },
+    );
 
-Then("the subtotal is {}", (_world, price) => {
-  expect(text("cart-subtotal")).toBe(price);
-});
+    Then("the subtotal is {}", (_, price) => {
+      expect(text("cart-subtotal")).toBe(price);
+    });
 
-Then("shipping is {}", (_world, price) => {
-  expect(text("cart-shipping")).toBe(price);
-});
+    Then("shipping is {}", (_, price) => {
+      expect(text("cart-shipping")).toBe(price);
+    });
 
-Then("the total is {}", (_world, price) => {
-  expect(text("cart-total")).toBe(price);
-});
+    Then("the total is {}", (_, price) => {
+      expect(text("cart-total")).toBe(price);
+    });
+  }),
+);
+```
+
+```ts filename="features/support/support.ts"
+import { defineSupport } from "@lotun/vitest-cucumber";
+import { cart } from "./extensions/cart.ts";
+
+defineSupport((sb) => sb.extend({ cart }));
 ```
 
 Render your framework's components the same way:

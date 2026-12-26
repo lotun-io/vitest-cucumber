@@ -19,6 +19,9 @@ pages and in Storybook's preview.
 - **Builds the support code from data.** A host records what its users call (`Given`, `Before`,
   a parameter type, the World's function) and gives the runtime the list
   ([`SupportCall`](/packages/runtime/api#supportcall)). The runtime loads no file.
+- **Keeps extensions apart**: a group of support code with a World and a context of its own (a
+  step package), each extension's code given its own objects, its makers what it extends by the
+  names it gave ([Extensions](/packages/runtime/api#extensions)).
 - **Runs what the host asks**: the `BeforeAll` hooks, one attempt of one scenario at a time, the
   `AfterAll` hooks. Which hooks and scenarios run, in which order and how often is the host's.
 - **Gives each run's outcome**: whether it passed as Cucumber counts it, and its Cucumber messages,
@@ -27,7 +30,7 @@ pages and in Storybook's preview.
   timeouts, `"pending"` and `"skipped"`, `strict`, dry runs, snippets for undefined steps. Checked
   with Cucumber's compatibility kit: its samples run in both conventions, their messages compared
   with cucumber-js's own.
-- **Calls a definition either way**: the plugin's (the World is the first argument, no `this`) or
+- **Calls a definition either way**: the plugin's (one object first, `{ world, … }`, no `this`) or
   Cucumber's (`this` is the World), per definition
   ([Conventions](/packages/runtime/conventions)). Both are presets a host takes as they are or
   changed, next to conventions of its own.
@@ -50,7 +53,8 @@ calls change them, each its convention's to take or refuse:
 
 Any environment with ES modules, `structuredClone` and promises: Node.js 24, or 26 and later, and
 current browsers. It imports `@cucumber/core`, `@cucumber/cucumber-expressions`,
-`@cucumber/messages`, `@cucumber/tag-expressions` and `@vitest/utils`; not `@cucumber/cucumber`.
+`@cucumber/messages`, `@cucumber/tag-expressions`, `@vitest/utils` and `uuid`; not
+`@cucumber/cucumber`.
 
 ## Versions
 

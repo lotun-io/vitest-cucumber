@@ -14,7 +14,7 @@ export default testCase({
   name: "without isolate, cucumber's `world` is the running World in every feature file of the worker",
   config: compatibleNotIsolated,
   files: {
-    "features/support/world.ts": cucumberWorld,
+    "features/support/support.ts": cucumberWorld,
     "features/steps/world.ts": `
 import { Given, world } from "@cucumber/cucumber";
 import { expect } from "vitest";

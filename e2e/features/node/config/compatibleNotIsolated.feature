@@ -35,11 +35,11 @@ Feature: The compatibleNotIsolated config
       | B > One | passed |
     And the output matches:
       """
-      /^(?![\s\S]*setDefaultTimeout is ignored[\s\S]*setDefaultTimeout is ignored)[\s\S]*\[@lotun\/vitest-cucumber\] setDefaultTimeout is ignored, set Vitest's testTimeout and hookTimeout instead\n/
+      /^(?![\s\S]*setDefaultTimeout is ignored[\s\S]*setDefaultTimeout is ignored)[\s\S]*\[@lotun\/vitest-cucumber\] setDefaultTimeout is ignored, set defineSupport's \.timeouts\(\), or Vitest's testTimeout and hookTimeout, instead\n/
       """
 
   Scenario: compatibility: without isolate, cucumber's `world` is the running World in every feature file of the worker
-    Given the file "features/support/world.ts":
+    Given the file "features/support/support.ts":
       """ts
       import { World } from "@cucumber/cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
@@ -47,10 +47,9 @@ Feature: The compatibleNotIsolated config
       const attachments = { attach: () => undefined, log: () => undefined, link: () => undefined };
       
       defineSupport((sb) =>
-        sb({
-          context: ({ parameters }) => ({ parameters }),
-          world: ({ parameters }) => new World({ parameters: structuredClone(parameters), ...attachments }),
-        }),
+        sb
+          .context(({ parameters }) => ({ parameters }))
+          .world(({ context: { parameters } }) => new World({ parameters: structuredClone(parameters), ...attachments })),
       );
       """
     And the file "features/steps/world.ts":

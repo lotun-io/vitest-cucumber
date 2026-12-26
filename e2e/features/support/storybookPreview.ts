@@ -14,6 +14,8 @@
 // (`packages/storybook-cucumber/src/worker/preview/consoleGroups.ts`).
 // Measured before choosing it (`notes/packages.md`, "reading
 // without the UI"): 400 story reads, 8 pages at once beside 8 busy processes, every one the same.
+// Each story is left once it ended (`leaveStory`), before its console is read: its After hooks run then,
+// so their lines are in the project's log and their failures in the story's own console.
 // One page per case, on the e2e run's Chromium (`../../utils/browsers.ts`); the case's folder this
 // worker's (`./harness.ts`' `folderOf`), made again for each case. `storybook dev`'s stories are read
 // the same way, from its server (`./storybookDev.ts`).
@@ -27,15 +29,11 @@ import { type Browser, chromium } from "playwright";
 import { preview } from "vite";
 import { inject } from "vitest";
 import { isFeatureFile } from "../../../src/core/utils/featureFile.ts";
+import type { Config } from "../../types/cases.ts";
+import type { PreviewRun, StoryResult } from "../../types/results.ts";
 import type {} from "../../utils/browsers.ts";
-import type { Config } from "../../utils/cases.ts";
 import { folderOf } from "./harness.ts";
-import {
-  docsPagesOf,
-  type DocsResult,
-  openDocsPages,
-} from "./storybookDocs.ts";
-import type { OpenStoryResult } from "./storybookOpenStory.ts";
+import { docsPagesOf, openDocsPages } from "./storybookDocs.ts";
 import {
   type End,
   openPreviewPage,
@@ -65,43 +63,6 @@ export const storyTimeout = 15_000;
 
 /** How long a build may take. */
 const buildTimeout = 120_000;
-
-/** A story's result in the built preview. */
-export interface StoryResult {
-  /**
-   * `failed` if the preview reported an error, `missing` if its module failed to load, `timed out`
-   * if it never finished.
-   */
-  status: "passed" | "failed" | "missing" | "timed out";
-  /** Its tags in the build's index (`dev`: in the sidebar; `test`: a story test). */
-  tags: string[];
-  /** Its top-level steps, in order, each `✓`, `✗` (or the instrumenter's state) and its label. */
-  steps: string[];
-  /**
-   * The errors the preview reported, their messages, in order; a missing or timed-out story's, the
-   * page's `console.error`s as it was read (each its first line: an error's own, its stack left out).
-   */
-  errors: string[];
-  /**
-   * Its console from its selection to its end: a group `▼ <label>`, what's in it two spaces deeper;
-   * an error its header (`Name: <first line>`), each cause's under it (`Caused by: …`).
-   */
-  console: string[];
-}
-
-/**
- * What a preview gives (a build's, a dev server's): its feature stories' results by story id, what
- * Storybook printed.
- */
-export interface PreviewRun {
-  dir: string;
-  stories: Map<string, StoryResult>;
-  /** Its docs pages' features (`<Features />`), by docs entry id (`./storybookDocs.ts`). */
-  docs: Map<string, DocsResult>;
-  /** The story kept open for the case, if it has one (`storybook dev`: `./storybookOpenStory.ts`). */
-  openStory?: OpenStoryResult;
-  output: string;
-}
 
 /** Storybook's index (`index.json`), what the harness reads of it. */
 export interface StoryIndex {
@@ -282,6 +243,26 @@ export const resultOf = (
 };
 
 /**
+ * Leaves the story the page shows, as choosing another does (its cleanups awaited, the addon's After
+ * hooks among them), without one to choose: the preview's own `teardownRender` (called again as the
+ * next story is chosen, it gives the same promise).
+ */
+const leaveStory = ({ page }: PreviewPage) =>
+  page.evaluate(async () => {
+    const preview = (
+      globalThis as unknown as {
+        __STORYBOOK_PREVIEW__: {
+          currentRender?: unknown;
+          teardownRender: (render: unknown) => Promise<void>;
+        };
+      }
+    ).__STORYBOOK_PREVIEW__;
+    if (preview.currentRender) {
+      await preview.teardownRender(preview.currentRender);
+    }
+  });
+
+/**
  * Each of `stories`, read in one page of the preview served at `url`, in order; the project's log
  * written into `dir`.
  */
@@ -315,6 +296,10 @@ export const readStories = async (
         );
       }
       const { events, end, count } = await storyEnded(kept, id, storyTimeout);
+      // One still playing makes the page load again as it's left: its console, its log lost.
+      if (end === "finished") {
+        await leaveStory(kept);
+      }
       // The page's console messages up to its events' read (Playwright gives them in order).
       const read = await takeRead(kept, count);
       stories.set(

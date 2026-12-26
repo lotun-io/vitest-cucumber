@@ -1,7 +1,0 @@
-{
-  // The Introduction's examples as a program of their own: the plugin's side registers its `support`
-  // (`Register`), which in `../tsconfig.json`'s program would be every snippet's.
-  "extends": "../tsconfig.json",
-  "include": ["**/*"],
-  "exclude": []
-}

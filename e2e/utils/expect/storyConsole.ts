@@ -4,9 +4,10 @@
 // an error its header and its causes' `Caused by:` lines), where the addon logs what Storybook's
 // own log of a failure leaves out (an AggregateError's members, a cause chain cut where it
 // repeats). `Then the console of the story "…" shows:`, a doc string.
-import type { Check } from "../cases.ts";
+import type { Check } from "../../types/cases.ts";
+import type { StorybookSupport } from "../../types/worlds.ts";
 import { docString, quoted } from "../gherkin.ts";
-import { type E2ESupport, previewOf } from "../world.ts";
+import { previewOf } from "../worlds.ts";
 
 /** The console of the story `id` is `text`'s lines. */
 export const storyConsole = (id: string, text: string): Check<"storybook"> => ({
@@ -21,10 +22,10 @@ export const storyConsole = (id: string, text: string): Check<"storybook"> => ({
 const indented = (lines: readonly string[]) =>
   lines.map((line) => `    ${line}`).join("\n") || "    (nothing)";
 
-export const defineStoryConsole = ({ Then }: E2ESupport) => {
+export const defineStoryConsole = ({ Then }: StorybookSupport) => {
   Then(
     "the console of the story {string} shows:",
-    (world, id, { docString }) => {
+    ({ world, docString }, id) => {
       const result = previewOf(world).stories.get(id);
       if (!result) {
         throw new Error(`"${id}": no such story`);

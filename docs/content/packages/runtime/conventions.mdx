@@ -11,13 +11,16 @@ own.
 
 | | `"@lotun/vitest-cucumber"` | `"@cucumber/cucumber"` |
 | --- | --- | --- |
-| The World, in a step or hook | The first argument; no `this` | `this` |
-| The run's context, in `BeforeAll` and `AfterAll` | The first argument; no `this` | `this` |
-| A step's data table or doc string | Always the last argument, `{ dataTable, docString }`: a `DataTable`, and the doc string as `{ content, mediaType }` | The last argument, when the step has one |
-| A parameter type's transformer | The World first, then the match's groups; no `this` | `this` is the World |
+| The World, in a step or hook | The first argument's `world`; no `this` | `this` |
+| A hook's parameter (`pickle`, …) | In the first argument, with `world` | The argument after `this` |
+| The run's context, in `BeforeAll` and `AfterAll` | The first argument's `context`; no `this` | `this` |
+| A step's data table or doc string | Always in the first argument, `dataTable` and `docString`: a `DataTable`, and the doc string as `{ content, mediaType }`; the expression's arguments after it | The last argument, when the step has one |
+| A parameter type's transformer | The first argument `{ world, signal }` (its own builder's World), then the match's groups; no `this` | `this` is the World |
+| The World's maker (`makeWorld`) | Given `{ context, extensions, signal }` | — |
+| The code's own `signal`, aborted as its limit or its run's cancel stops it | In the first argument | None |
 | A hook's `tags` | A [Vitest tag expression](https://vitest.dev/guide/test-tags#syntax): `@smoke && !@slow` | A [Cucumber tag expression](https://cucumber.io/docs/cucumber/api/#tag-expressions): `@smoke and not @slow` |
 | Callbacks (`done`) and the arity check | None: a promise is awaited | Cucumber's |
-| How a call is written | A step `(pattern, code)`; a hook `(code)` or `({ tags }, code)`, no other option read; `BeforeAll` and `AfterAll` `(code)`, on each worker. Any other form is the call's error | Cucumber's: a step's options, a hook's tags as a string, its `name`, `timeout` (`0` times out at once, `-1` is no limit), a run hook's `on` |
+| How a call is written | A step `(pattern, code)` or `(pattern, { timeout }, code)`; a hook `(code)` or `({ tags, timeout }, code)`; `BeforeAll` and `AfterAll` `(code)` or `({ timeout }, code)`, on each worker; a maker `(make)` or `({ timeout }, make)`; a parameter type's `timeout` in its options. No other option is read. A `timeout` is milliseconds, `0` for no limit of its own | Cucumber's: a step's options, a hook's tags as a string, its `name`, `timeout` (`0` times out at once, `-1` is no limit), a run hook's `on` |
 
 ## Presets
 
@@ -80,9 +83,9 @@ createRuntime({
       parseArguments: {
         ...readers,
         // Checked as Cucumber checks it, then taken as no default timeout.
-        defaultTimeouts: (method, args) => {
-          readers.defaultTimeouts(method, args);
-          return { defaultTimeouts: { test: -1, hook: -1 } };
+        timeouts: (method, args) => {
+          readers.timeouts(method, args);
+          return { timeouts: {} };
         },
       },
     },
@@ -93,19 +96,21 @@ createRuntime({
 
 | Member | |
 | --- | --- |
-| `parseArguments.step`, `.scenarioHook`, `.stepHook`, `.runHook` | `(method, args)`: what a call's arguments say (its code, its `timeout` in milliseconds with a negative one for none, a hook's `tags` and `name`, a run hook's `on`) |
-| `parseArguments.parameterType` | `(method, args)`: a parameter type as Cucumber takes one, its transformer called with `this` the World |
-| `parseArguments.makeWorld`, `.makeContext`, `.defaultTimeouts`, `.parallelCanAssign` | `(method, args)`: a settings call's value, `{ makeWorld }`, `{ makeContext }`, `{ defaultTimeouts: { test, hook } }` (negative, none) or `{ parallelCanAssign }`; `{}` sets nothing (the call ignored). `makeWorld` reads `makeWorld` and `setWorldConstructor` |
-| `call` | `(code, { parameters, lengths }, world)`: the `args` and `thisArg` a step's or hook's code is called with, or `invalid`, why it can't be |
-| `runHookCall` | `(context)`: the same for a `BeforeAll` or `AfterAll` hook |
-| `stepData` | `(stepArguments)`: what a step's code gets after its expression's arguments, of its data table and doc string. The presets make a table the runtime's `DataTable`; a host's own gives its own (the plugin gives Cucumber's steps the installed `@cucumber/cucumber`'s, so their `instanceof` holds) |
+| `parseArguments.step`, `.scenarioHook`, `.stepHook`, `.runHook` | `(method, args)`: what a call's arguments say (its code, its `timeout` as written, a hook's `tags` and `name`, a run hook's `on`) |
+| `parseArguments.parameterType` | `(method, args)`: a parameter type as Cucumber takes one, its transformer called with `this` the World, and its `timeout` as written |
+| `parseArguments.makeWorld`, `.makeContext`, `.timeouts`, `.parallelCanAssign` | `(method, args)`: a maker's or a settings call's value, `{ makeWorld, timeout }`, `{ makeContext, timeout }`, `{ timeouts }` ([`Timeouts`](/packages/runtime/api#timeouts)) or `{ parallelCanAssign }`; `{}` sets nothing (the call ignored). `makeWorld` reads `makeWorld` and `setWorldConstructor` |
+| `timeoutOf` | `(timeout, method)`: a definition's own `timeout` as written (a number, or a name the convention knows: the plugin's a Vitest tag's), in milliseconds: negative for none of its own, `0` at once, `undefined` for the run's limit. Asked each time the definition runs |
+| `call` | `(code, { parameters, data, lengths }, world, signal)`: the `args` and `thisArg` a step's or hook's code is called with, or `invalid`, why it can't be. `parameters` are a step's expression's arguments (a hook has none), `data` what Cucumber passes after them (a step's `stepData`, a hook's parameter `{ pickle, … }`), `lengths` how many arguments its code may take. `world` is its builder's World (the support's: the scenario's; [Extensions](/packages/runtime/api#extensions)). The presets put `data` after the expression's arguments |
+| `runHookCall` | `(context, signal)`: the same for a `BeforeAll` or `AfterAll` hook, with its builder's context (the support's: the run's), without `world` |
+| `transformerThis` | Optional, `(world, signal)`: what a parameter type's transformer gets as `this`, given the World of the builder that defined the parameter type, whichever step uses it. The plugin's preset gives `{ world, signal }`, which its transformers get as their first argument. None (Cucumber's): the scenario's World |
+| `stepData` | `(stepArguments)`: what a step's code gets of its data table and doc string, placed by `call`. The presets make a table the runtime's `DataTable`; a host's own gives its own (the plugin gives Cucumber's steps the installed `@cucumber/cucumber`'s, so their `instanceof` holds) |
 | `callback` | Whether the code may take Cucumber's callback |
 | `wrapped` | Whether `setDefinitionFunctionWrapper`'s wrapper applies |
 | `compileTags` | `(expression)`: a hook's `tags`, compiled |
 
-A reader throws `runtimeUserError(message, { cause })` for a wrong call, or for a call its
+A reader throws `new RuntimeError(message, { kind: "user", cause })` for a wrong call, or for a call its
 convention doesn't take; the error gets the call's frames. Anything else a reader throws is a bug
-of the reader's: a `RuntimeError` naming the convention and the reader, its cause what was
+of the reader's: an `"internal"` one naming the convention and the reader, its cause what was
 thrown. Cucumber's convention takes `setWorldConstructor`, `setDefaultTimeout` (one number for
 steps and hooks) and `setParallelCanAssign`; the plugin's takes `makeWorld` and `makeContext`.
 Each refuses the others: `<method> isn't supported`.
@@ -113,15 +118,16 @@ Each refuses the others: `<method> isn't supported`.
 ## What a run starts with
 
 A run starts with `createRuntime`'s `settings`: a preset's, changed or not, or the host's own.
-A settings call replaces one of them, whatever its convention; the last call wins. Every setting
+A call of the project's own replaces one of them, whatever its convention. Every setting
 is required but `makeWorld` and `makeContext`, whose absence means no World or no context
 (`undefined`, no code run to make it). Each preset's:
 
 | Setting | Changed by | Cucumber's | The plugin's |
 | --- | --- | --- | --- |
-| `makeWorld` `(context, { parameters, attach })` | `makeWorld`, `setWorldConstructor` | Cucumber's `World`: `attach`, `log` and `link` Cucumber's attachment manager on `attach`, `parameters` a clone of the world parameters | None: the World is `undefined` |
-| `makeContext` `({ parameters })` | `makeContext` | `{ parameters }` | None: the context is `undefined` |
-| `defaultTimeouts` `{ test, hook }` | `setDefaultTimeout` | 5000 ms | No limit (`-1`) |
+| `makeWorld` `(context, { parameters, attach, extensions })` | `makeWorld`, `setWorldConstructor` | Cucumber's `World`: `attach`, `log` and `link` Cucumber's attachment manager on `attach`, `parameters` a clone of the world parameters | None: the World is `undefined` |
+| `makeContext` `({ parameters, extensions })` | `makeContext` | `{ parameters }` | None: the context is `undefined` |
+| `timeouts` | `setDefaultTimeout` | 5000 ms for `hook`, `globalHook` and `step` | None (`{}`): the host's |
+| `skipRemainingHooks` `{ beforeAll, before, beforeStep, afterStep, after, afterAll }` | No call | `before` alone | All six |
 | `parallelCanAssign` `(pickle, inProgress)` | `setParallelCanAssign` | Always `true` | Always `true` |
 | `makeSnippet` `(functionName, expression, pickleStep)` | No call | Cucumber's snippet | A step as the plugin's API writes it |
 | `coordinator` | No call | `true` | `false`: a `BeforeAll` or `AfterAll` hook with `on: "COORDINATOR"` is refused at its call: `BeforeAll({ on: "COORDINATOR" }) isn't supported` |
@@ -129,15 +135,16 @@ is required but `makeWorld` and `makeContext`, whose absence means no World or n
 `Runtime.parallelCanAssign` reads the function's answer as Cucumber's coordinator does: a truthy
 one is yes, `undefined` no, and it always returns a boolean.
 
-A default timeout is in milliseconds, negative for none; `test` is a scenario's steps' and hooks',
-`hook` `BeforeAll`'s and `AfterAll`'s. A host that wants another starting value spreads the
-preset's settings:
+`timeouts` are a run's limits ([`Timeouts`](/packages/runtime/api#timeouts)), unless the host gives a
+run its own. `skipRemainingHooks` says, for each group of hooks, whether a failed one skips the ones
+left in it; the groups after it never depend on it: a failed `Before` hook still skips the steps, and
+the `After` hooks run. A host that wants another starting value spreads the preset's settings:
 
 ```ts
 createRuntime({
   calls,
   conventions: { "@cucumber/cucumber": cucumber.convention },
-  settings: { ...cucumber.settings, defaultTimeouts: { test: 10_000, hook: 10_000 } },
+  settings: { ...cucumber.settings, timeouts: { hook: 10_000, globalHook: 10_000, step: 10_000 } },
 });
 ```
 

@@ -48,12 +48,12 @@ These parameters are missing a parameter type definition:
 
 You can implement missing steps with the snippets below:
 
-Given("a red pear", (world) => {
+Given("a red pear", ({ world }) => {
   // Write code here that turns the phrase above into concrete actions
   return "pending";
 });
 
-Given("a plum", (world) => {
+Given("a plum", ({ world }) => {
   // Write code here that turns the phrase above into concrete actions
   return "pending";
 });`,

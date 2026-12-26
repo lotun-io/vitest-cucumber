@@ -1,4 +1,4 @@
-// Runs Vitest on an e2e case's project (`../../utils/cases.ts`, written by its steps, `./steps/`)
+// Runs Vitest on an e2e case's project (`../../utils/cases.ts`, written by its steps, `./extensions/`)
 // nested, in this worker's process, and gives its results (each check, `../../utils/expect/`, reads
 // them). At most one Vitest open in a worker: each feature file runs in a process of its own
 // (`isolate`), so a Vitest is kept while a file's consecutive cases have its mode and config, and
@@ -35,26 +35,26 @@ import {
   type CliOptions,
   createVitest,
   parseCLI,
-  type TestModule,
   type Vitest,
 } from "vitest/node";
 import {
   defaultLinks as linksTo,
   setLinksTransform,
 } from "../../../packages/storybook-cucumber/src/core/stories/linksTransform.ts";
+import { withGlobPath } from "../../../src/core/utils/negatedGlob.ts";
 import { slash } from "../../../src/utils/slash.ts";
 import { sourcePattern } from "../../../vitest.utils.ts";
+import type { Config, Engine, Mode } from "../../types/cases.ts";
+import type { Run } from "../../types/results.ts";
 import type {} from "../../utils/browsers.ts";
 import {
-  type Config,
-  type Engine,
   engineOf,
   hostOf,
   isStorybookProject,
   isStorybookVitestProject,
-  type Mode,
   textIn,
 } from "../../utils/cases.ts";
+import { resultsOf, withoutDebugLinks } from "../../utils/testResults.ts";
 
 const repository = path.resolve(import.meta.dirname, "../../..");
 
@@ -84,6 +84,11 @@ const linksTransformModule = path.join(
  */
 const devSeenPreset = slash(
   path.join(repository, "e2e/utils/storybookDevSeen.ts"),
+);
+
+/** The plugin telling what a run from Storybook's UI ran (`vitestConfig`). */
+const runResultsModule = slash(
+  path.join(repository, "e2e/utils/storybookRunResults.ts"),
 );
 
 /** This worker's folders (`tmp/e2e/<worker>/`): no other worker's file writes there meanwhile. */
@@ -222,11 +227,19 @@ const storybookTest = async (configDir: string) => {
   if (process.env.NODE_V8_COVERAGE) {
     await import("../../utils/sourceLoader.ts");
   }
-  const entry = createRequire(
+  const { resolve } = createRequire(
     path.join(storybookWorkspace, "package.json"),
-  ).resolve("@storybook/addon-vitest/vitest-plugin");
-  const { storybookTest: plugin } = (await import(
-    pathToFileURL(entry).href
+  );
+  const load = (entry: string): Promise<unknown> =>
+    import(pathToFileURL(resolve(entry)).href);
+  // Its warnings and errors alone: it says of each project made here that it wrote its
+  // `storybook.lock`, to be committed.
+  const { logger } = (await load("storybook/internal/node-logger")) as {
+    logger: { setLogLevel: (level: "warn") => void };
+  };
+  logger.setLogLevel("warn");
+  const { storybookTest: plugin } = (await load(
+    "@storybook/addon-vitest/vitest-plugin",
   )) as {
     storybookTest: (options: { configDir: string }) => Promise<PluginOption>;
   };
@@ -283,7 +296,7 @@ const storybookFiles = (
         ...plugin,
         import: globs.map((glob: unknown) =>
           typeof glob === "string" && !path.isAbsolute(glob)
-            ? `../${glob}`
+            ? withGlobPath(glob, (from) => `../${from}`)
             : glob,
         ),
       }
@@ -312,6 +325,36 @@ export default {
     [emptyStories]: `export default { title: "Empty", render: () => null };\nexport const ${emptyStory} = {};\n`,
   };
 };
+
+/**
+ * A kept `storybook dev`'s project's `vitest.config.ts` (in `dir`), as Storybook's Vitest addon has a
+ * user write it, which Storybook's own Vitest runs on as stories are run from its UI
+ * (`./storybookRun.ts`; nothing else reads it): the run's browser server, and the harness' plugin.
+ */
+const vitestConfig = (
+  dir: string,
+) => `import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
+import { playwright } from "@vitest/browser-playwright";
+import { runResults } from ${JSON.stringify(runResultsModule)};
+
+export default {
+  plugins: [
+    storybookTest({ configDir: ${JSON.stringify(path.join(dir, ".storybook"))} }),
+    runResults(${JSON.stringify(dir)}),
+  ],
+  test: {
+    browser: {
+      enabled: true,
+      headless: true,
+      screenshotFailures: false,
+      provider: playwright({
+        connectOptions: { wsEndpoint: ${JSON.stringify(endpointOf("chromium"))} },
+      }),
+      instances: [{ browser: "chromium" }],
+    },
+  },
+};
+`;
 
 /** A folder's own files in `mode` (the config's, `package.json`, a Storybook project's): every other one is a case's. */
 const ownFilesOf = (mode: Mode, config: Config | undefined) => [
@@ -389,7 +432,10 @@ export const projectFilesOf = (
   files: Record<string, string>,
   /** Whether its `main.ts` sets the default links (Storybook's own process: `storybookFiles`). */
   defaultLinks = false,
-  /** Whether its addons end with the harness' preset (a kept `storybook dev`: `storybookFiles`). */
+  /**
+   * Whether it's a kept `storybook dev`'s: its addons end with the harness' preset
+   * (`storybookFiles`), and it has a `vitest.config.ts` (`vitestConfig`).
+   */
   devSeen = false,
 ): Record<string, string> => ({
   ...(isStorybookProject(mode)
@@ -403,6 +449,7 @@ export const projectFilesOf = (
         devSeen,
       )
     : {}),
+  ...(devSeen && { "vitest.config.ts": vitestConfig(dir) }),
   ...Object.fromEntries(
     Object.entries(config?.files ?? {}).map(([name, text]) => [
       name,
@@ -607,72 +654,6 @@ const writeCase = async (current: Open, files: Record<string, string>) => {
     changed(current, file);
   }
 };
-
-/** A test's result. */
-export interface TestResult {
-  state: string;
-  /** Its errors' messages, without colors. */
-  errors: string[];
-  /** Its line in its file (the plugin's: a scenario's, an example's). */
-  line: number | undefined;
-  tags: readonly string[];
-  /** A skipped test's note (`ctx.skip(note)`), if it has one. */
-  note: string | undefined;
-}
-
-/** A test file's result: its own errors (one that couldn't run: a parse error, …). */
-export interface FileResult {
-  state: string;
-  /** Its errors' messages, without colors. */
-  errors: string[];
-}
-
-/**
- * `text` without the link Storybook's addon writes before a failed story test's message (its setup
- * file's `afterEach`: "Click to debug the error directly in Storybook: <url>", then an empty
- * line), so it reads as a feature file's test's in every mode.
- */
-const withoutDebugLinks = (text: string) =>
-  text.replaceAll(
-    /\nClick to debug the error directly in Storybook: [^\n]*\n\n/g,
-    "",
-  );
-
-/** An error's message, without colors (nor a story test's debug link). */
-const messageOf = ({ message }: { message: string }) =>
-  withoutDebugLinks(stripVTControlCharacters(message));
-
-/** The results of `modules` (this run's): each test's by its full name, each file's by its path. */
-export const resultsOf = (modules: readonly TestModule[]) => {
-  const tests = new Map<string, TestResult>();
-  const files = new Map<string, FileResult>();
-  for (const module of modules) {
-    files.set(slash(module.relativeModuleId), {
-      state: module.state(),
-      errors: module.errors().map(messageOf),
-    });
-    for (const test of module.children.allTests()) {
-      const result = test.result();
-      tests.set(test.fullName, {
-        state: result.state,
-        errors: (result.errors ?? []).map(messageOf),
-        line: test.location?.line,
-        tags: test.tags,
-        note: result.state === "skipped" ? result.note : undefined,
-      });
-    }
-  }
-  return { tests, files };
-};
-
-/** What a project's run gives: its tests' and files' results, what Vitest printed (no colors). */
-export interface Run {
-  /** The project's folder (what the run wrote: `../../utils/expect/written.ts`). */
-  dir: string;
-  tests: Map<string, TestResult>;
-  files: Map<string, FileResult>;
-  output: string;
-}
 
 /** A command's filter as the project's: a path from its root made absolute (`file:line` too). */
 export const filterIn = (dir: string, filter: string) => {

@@ -16,13 +16,13 @@ import { expect } from "../support/expect.ts";
 import { Before, BeforeAll, Given } from "../support/api.ts";
 
 const seen: unknown[] = [];
-BeforeAll((context) => {
+BeforeAll(({ context }) => {
   seen.push(context);
 });
-Before((world) => {
+Before(({ world }) => {
   seen.push(world);
 });
-Given("nothing was made", (world) => {
+Given("nothing was made", ({ world }) => {
   expect([...seen, world]).toEqual([undefined, undefined, undefined]);
 });
 `,

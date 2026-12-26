@@ -4,16 +4,36 @@ Your steps, hooks, World and parameter types, written with the plugin's function
 `@lotun/vitest-cucumber`. The convention in short, and how it differs from Cucumber's:
 [Support code](/#support-code) in the Introduction.
 
+## Where it goes
+
+All of it goes in one folder, `features/support/`: each group of steps in an extension of its own,
+and `support.ts`, which adds them to the project.
+
+```text
+features/
+  cart.feature
+  support/
+    support.ts        defineSupport((sb) => sb.extend({ cart, payment }))
+    extensions/
+      cart.ts         createExtension(…): its World, steps and hooks
+      payment.ts
+```
+
+For a small project, or steps moving from Cucumber, one World and steps in plain files work too:
+[Global steps](/guides/support-code/world-and-context#global-steps).
+
 ## The pages
 
-- [World and context](/guides/support-code/world-and-context): `defineSupport()`, World
-  parameters, Vitest's test context, its abort signal.
-- [Steps](/guides/support-code/steps): step definitions, a step's data, parameter types,
-  timeouts, when definitions are made.
-- [Extensions](/guides/support-code/extensions): steps, hooks and parameter types in a file of
-  their own or a package, shared parameter types, how the files import each other.
+- [Extensions](/guides/support-code/extensions): a group of steps with its own World, state shared
+  between groups, packages of steps.
+- [World and context](/guides/support-code/world-and-context): each scenario's World, the run's
+  context, World parameters, `defineSupport()`, global steps.
+- [Steps](/guides/support-code/steps): step definitions, a step's data, parameter types, when
+  definitions are made.
 - [Hooks](/guides/support-code/hooks): `Before`, `After`, `BeforeStep`, `AfterStep`, `BeforeAll`
   and `AfterAll`.
+- [Timeouts](/guides/support-code/timeouts): how long each step and hook may take, how to change
+  it, what happens when the time runs out or the run is cancelled.
 - [Annotations](/guides/support-code/annotations): what Cucumber calls attachments.
 - [Cucumber compatibility](/guides/support-code/cucumber-compatibility): support code written for
   `@cucumber/cucumber`, in node mode, next to the plugin's.

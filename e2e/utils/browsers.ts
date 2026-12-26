@@ -12,7 +12,7 @@
 // thread, 2026-11-24).
 import { chromium, firefox, webkit } from "playwright";
 import type { TestProject } from "vitest/node";
-import type { Engine } from "./cases.ts";
+import type { Engine } from "../types/cases.ts";
 
 declare module "vitest" {
   interface ProvidedContext {

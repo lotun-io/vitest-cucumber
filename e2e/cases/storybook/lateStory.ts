@@ -1,4 +1,4 @@
-// A story test that times out before its play (its story still loading): Vitest goes on, to its
+// A story test whose loader times out (a hook's limit: `src/worker/vitest/hostParts.ts`): Vitest goes on, to its
 // next attempt and the next scenario's test, and the first attempt's story ends its loading while
 // that one runs. Its play is its own attempt's, whose test is over: it plays nothing.
 import { testCase } from "../../utils/cases.ts";
@@ -27,12 +27,12 @@ let loads = 0;
 
 export const Slow = {
   args: { label: "Slow" },
-  // Its first load alone outlasts the test's timeout (2000 ms).
+  // Its first load alone outlasts its limit (2000 ms), and the half second it has to end.
   loaders: [
     async () => {
       loads += 1;
       if (loads === 1) {
-        await new Promise((resolve) => setTimeout(resolve, 2500));
+        await new Promise((resolve) => setTimeout(resolve, 3500));
       }
     },
   ],
@@ -41,18 +41,13 @@ export const Slow = {
 export const Quick = { args: { label: "Quick" } };
 `,
       "features/steps/look.ts": `
-import { getCurrentStory } from "@lotun/storybook-cucumber";
 import { When } from "../support/api.ts";
 import { log } from "../support/log.ts";
 
-interface Context {
-  args: { label: string };
-}
-
-When("I look at it", () => {
-  log(\`looked at \${getCurrentStory<Context>()!.args.label}\`);
+When("I look at it", ({ world }) => {
+  log(\`looked at \${String(world.story.args.label)}\`);
 });
-When("I wait {int} ms", async (_world, time) => {
+When("I wait {int} ms", async (_, time) => {
   log("waiting");
   await new Promise((resolve) => setTimeout(resolve, time));
   log("waited");

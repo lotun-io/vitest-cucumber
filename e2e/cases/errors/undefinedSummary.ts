@@ -30,17 +30,17 @@ Undefined steps:
 
 You can implement missing steps with the snippets below:
 
-Given("a step nobody defined", (world) => {
+Given("a step nobody defined", ({ world }) => {
   // Write code here that turns the phrase above into concrete actions
   return "pending";
 });
 
-When("I add {int} items:", (world, int, { dataTable }) => {
+When("I add {int} items:", ({ world, dataTable }, int) => {
   // Write code here that turns the phrase above into concrete actions
   return "pending";
 });
 
-When("I add {float} items:", (world, float, { dataTable }) => {
+When("I add {float} items:", ({ world, dataTable }, float) => {
   // Write code here that turns the phrase above into concrete actions
   return "pending";
 });

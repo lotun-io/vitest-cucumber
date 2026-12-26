@@ -16,7 +16,7 @@ Feature: The shortHookTimeout config
       """ts
       import { Given, log } from "../support/api.ts";
       
-      Given("step {word}", (_world, name) => {
+      Given("step {word}", (_, name) => {
         log(`step ${name}`);
       });
       Given("a step fails", () => {
@@ -31,17 +31,16 @@ Feature: The shortHookTimeout config
           Given step a
       """
 
-  Scenario: hooks: an AfterAll hook that times out is reported at its definition, its cause the AfterAll definition
+  Scenario: hooks: an AfterAll hook that times out is reported at its definition
     Given the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
         defineSupport((sb) =>
-          sb({
-            context: ({ parameters }) => ({ parameters, opened: [] as string[] }),
-            world: () => ({ name: "" }),
-          }),
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
         );
       
       export { log } from "./log.ts";
@@ -64,26 +63,105 @@ Feature: The shortHookTimeout config
       """
       /❯ features\/support\/hooks\.ts:3:1\n(?: +\d*\|.*\n)*? +3\| AfterAll\(/
       """
-    And the output matches:
+    And the output doesn't have:
       """
-      /Caused by: Error: \[@lotun\/vitest-cucumber\] AfterAll definition was still running\n/
+      Caused by:
       """
     And the output doesn't have:
       """
       worker/vitest/workerFixture.ts
       """
 
-  Scenario: hooks: a BeforeAll hook that times out is reported at its definition, its cause the BeforeAll definition
+  Scenario: hooks: an AfterAll hook that times out: the AfterAll hooks after it (defined before it) don't run
     Given the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
         defineSupport((sb) =>
-          sb({
-            context: ({ parameters }) => ({ parameters, opened: [] as string[] }),
-            world: () => ({ name: "" }),
-          }),
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
+        );
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/hooks.ts":
+      """ts
+      import { AfterAll, log } from "./api.ts";
+      
+      AfterAll(() => log("first AfterAll"));
+      AfterAll(() => { log("second AfterAll"); return new Promise<void>(() => {}); });
+      """
+    When I run Vitest in browser mode
+    Then the tests are:
+      | TEST      | STATE  |
+      | Run > One | passed |
+    And the file "features/run.feature" fails with an error matching:
+      """
+      /^Hook timed out in 2000ms\./
+      """
+    And the output matches:
+      """
+      /❯ features\/support\/hooks\.ts:4:1\n(?: +\d*\|.*\n)*? +4\| AfterAll\(/
+      """
+    And the file "log.txt" is:
+      """
+      step a
+      second AfterAll
+      """
+
+  Scenario: hooks: a BeforeAll hook that ends after its timeout runs nothing more: the hook after it never runs
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport((sb) =>
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
+        );
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/hooks.ts":
+      """ts
+      import { AfterAll, BeforeAll, log } from "./api.ts";
+      
+      const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      
+      BeforeAll(() => log("first BeforeAll"));
+      BeforeAll(async () => { await wait(3000); log("second BeforeAll ended"); });
+      BeforeAll(() => log("third BeforeAll"));
+      AfterAll(async () => { log("AfterAll started"); await wait(1500); log("AfterAll ended"); });
+      """
+    When I run Vitest in browser mode
+    Then the tests are:
+      | TEST      | STATE   |
+      | Run > One | skipped |
+    And the file "features/run.feature" fails with an error matching:
+      """
+      /^Hook timed out in 2000ms\./
+      """
+    And the file "log.txt" is:
+      """
+      first BeforeAll
+      AfterAll started
+      second BeforeAll ended
+      AfterAll ended
+      """
+
+  Scenario: hooks: a BeforeAll hook that times out is reported at its definition
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport((sb) =>
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
         );
       
       export { log } from "./log.ts";
@@ -106,25 +184,63 @@ Feature: The shortHookTimeout config
       """
       /❯ features\/support\/hooks\.ts:3:1\n(?: +\d*\|.*\n)*? +3\| BeforeAll\(/
       """
-    And the output matches:
+    And the output doesn't have:
       """
-      /Caused by: Error: \[@lotun\/vitest-cucumber\] BeforeAll definition was still running\n/
+      Caused by:
       """
     And the output doesn't have:
       """
       worker/vitest/workerFixture.ts
       """
 
-  Scenario: hooks: a context definition that times out is reported at sb()'s call, its cause the Context definition
+  Scenario: hooks: a BeforeAll hook that times out: the BeforeAll hooks after it don't run, AfterAll still run
     Given the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
         defineSupport((sb) =>
-          sb({
-            context: () => new Promise<object>(() => {}),
-          }),
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
+        );
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/hooks.ts":
+      """ts
+      import { AfterAll, BeforeAll, log } from "./api.ts";
+      
+      BeforeAll(() => { log("first BeforeAll"); return new Promise<void>(() => {}); });
+      BeforeAll(() => log("second BeforeAll"));
+      AfterAll(() => log("AfterAll"));
+      """
+    When I run Vitest in browser mode
+    Then the tests are:
+      | TEST      | STATE   |
+      | Run > One | skipped |
+    And the file "features/run.feature" fails with an error matching:
+      """
+      /^Hook timed out in 2000ms\./
+      """
+    And the output matches:
+      """
+      /❯ features\/support\/hooks\.ts:3:1\n(?: +\d*\|.*\n)*? +3\| BeforeAll\(/
+      """
+    And the file "log.txt" is:
+      """
+      first BeforeAll
+      AfterAll
+      """
+
+  Scenario: hooks: a context definition that times out is reported at .context()'s call
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport((sb) =>
+          sb.context(() => new Promise<object>(() => {})),
         );
       
       export { log } from "./log.ts";
@@ -143,11 +259,86 @@ Feature: The shortHookTimeout config
       """
     And the output matches:
       """
-      /❯ features\/support\/api\.ts:5:\d+\n(?: +\d*\|.*\n)*? +5\| +sb\(\{/
+      /❯ features\/support\/api\.ts:5:\d+\n(?: +\d*\|.*\n)*? +5\| +sb\.context\(/
+      """
+    And the output doesn't have:
+      """
+      Caused by:
+      """
+    And the output doesn't have:
+      """
+      worker/vitest/workerFixture.ts
+      """
+
+  Scenario: hooks: a context definition that times out: no BeforeAll or AfterAll hook runs
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport((sb) =>
+          sb
+            .context(() => new Promise<object>(() => {})),
+        );
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/hooks.ts":
+      """ts
+      import { AfterAll, BeforeAll, log } from "./api.ts";
+      
+      log("support loaded");
+      BeforeAll(() => log("BeforeAll"));
+      AfterAll(() => log("AfterAll"));
+      """
+    When I run Vitest in browser mode
+    Then the tests are:
+      | TEST      | STATE   |
+      | Run > One | skipped |
+    And the file "features/run.feature" fails with an error matching:
+      """
+      /^Hook timed out in 2000ms\./
+      """
+    And the file "log.txt" is:
+      """
+      support loaded
+      """
+
+  Scenario: hooks: a support file that never finishes loading times out at that file, saying the support code was still loading
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport((sb) =>
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
+        );
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/hooks.ts":
+      """ts
+      import "./api.ts";
+      
+      await new Promise<void>(() => {});
+      """
+    When I run Vitest in browser mode
+    Then the tests are:
+      | TEST      | STATE   |
+      | Run > One | skipped |
+    And the file "features/run.feature" fails with an error matching:
+      """
+      /^Hook timed out in 2000ms\./
       """
     And the output matches:
       """
-      /Caused by: Error: \[@lotun\/vitest-cucumber\] Context definition was still running\n/
+      /❯ features\/support\/hooks\.ts:1:1\n/
+      """
+    And the output has:
+      """
+      The support code was still loading, if it takes long configure its limit with "hookTimeout".
       """
     And the output doesn't have:
       """

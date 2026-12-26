@@ -13,7 +13,7 @@ import { defineSupport } from "@lotun/vitest-cucumber";
 
 const { Given } = defineSupport();
 
-Given("a step in {word}", (_world, where) => {
+Given("a step in {word}", (_, where) => {
   const inPage = typeof document !== "undefined";
   if (inPage !== (where === "browser")) {
     throw new Error(\`ran in the \${inPage ? "page" : "worker"}\`);

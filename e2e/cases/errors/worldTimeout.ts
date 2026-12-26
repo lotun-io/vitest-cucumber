@@ -1,22 +1,19 @@
-// The World's maker that never ends (`sb({ world })`, made before each scenario's hooks): Vitest's
-// test timeout reported at `sb()`'s call, its cause the World's definition
-// (`src/worker/vitest/timeoutFrames.ts`). `sb()` on `defineSupport()`'s line: Safari has no frame of
-// a function whose last act is a call, its place then `defineSupport()`'s
+// The World's maker that never ends (`sb.world()`, made before each scenario's hooks): a hook's
+// timeout, at `.world()`'s call (`src/worker/scenario/timeoutError.ts`). `.world()` on `defineSupport()`'s line: Safari has no
+// frame of a function whose last act is a call, its place then `defineSupport()`'s
 // (`src/worker/support/recording.ts`).
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { shortTimeout } from "../configs.ts";
 
 export default testCase({
-  name: "a World definition that times out is reported at sb()'s call, its cause the World definition",
+  name: "a World definition that times out is reported at .world()'s call",
   config: shortTimeout,
   files: {
-    "features/support/world.ts": `
+    "features/support/support.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
-const { Given } = defineSupport((sb) => sb({
-  world: () => new Promise<object>(() => {}),
-}));
+const { Given } = defineSupport((sb) => sb.world(() => new Promise<object>(() => {})));
 
 Given("a step", () => {});
 `,
@@ -32,20 +29,17 @@ Feature: World
       expect.tests({
         "World > A scenario": {
           state: "failed",
-          error: "Test timed out in 2000ms",
+          error: "Hook timed out in 2000ms.",
         },
       }),
       expect.output(
-        /❯ .*features\/support\/world\.ts:3:\d+\n(?: +\d*\|.*\n)*? +3\| const \{ Given \} = defineSupport\(\(sb\) => sb\(\{/,
+        /❯ .*features\/support\/support\.ts:3:\d+\n(?: +\d*\|.*\n)*? +3\| const \{ Given \} = defineSupport\(\(sb\) => sb\.world\(/,
       ),
-      expect.output(
-        /Caused by: Error: \[@lotun\/vitest-cucumber\] World definition was still running\n/,
-      ),
+      expect.outputWithout("Caused by:"),
       expect.outputWithout("worker/vitest/feature.ts"),
-      expect.outputWithout("worker/vitest/timeoutCause.ts"),
     ),
     expect.storybook.ui(
-      expect.skipped("Vitest's test timeout, the preview has none"),
+      expect.skipped("the project's hookTimeout, Storybook's UI has no limit"),
     ),
   ],
 });

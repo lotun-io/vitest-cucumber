@@ -4,9 +4,9 @@
 // index fails with:`, a doc string), or a regular expression it matches (`Then storybook dev's index
 // fails matching:`, `/…/flags`). Compared flat, as `./buildFailed.ts` compares a build's output: each
 // run of whitespace one space.
-import type { Check } from "../cases.ts";
+import type { Check } from "../../types/cases.ts";
+import type { StorybookSupport, StorybookWorld } from "../../types/worlds.ts";
 import { docString, regexOf } from "../gherkin.ts";
-import type { E2ESupport, World } from "../world.ts";
 
 /** `storybook dev`'s index failed, its answer having `text` (or matching it), both flat. */
 export const indexFailed = (text: string | RegExp): Check<"index"> => ({
@@ -21,7 +21,7 @@ export const indexFailed = (text: string | RegExp): Check<"index"> => ({
 const flat = (text: string) => text.replace(/\s+/g, " ").trim();
 
 /** What the failed index answered (it didn't fail: the stories it read, as the failure). */
-const failedIndexOf = ({ indexError: answer, preview }: World) => {
+const failedIndexOf = ({ indexError: answer, preview }: StorybookWorld) => {
   if (answer === undefined) {
     throw new Error(
       preview
@@ -32,8 +32,8 @@ const failedIndexOf = ({ indexError: answer, preview }: World) => {
   return { answer, flatAnswer: flat(answer) };
 };
 
-export const defineIndexFailed = ({ Then }: E2ESupport) => {
-  Then("storybook dev's index fails with:", (world, { docString }) => {
+export const defineIndexFailed = ({ Then }: StorybookSupport) => {
+  Then("storybook dev's index fails with:", ({ world, docString }) => {
     const { answer, flatAnswer } = failedIndexOf(world);
     if (!flatAnswer.includes(flat(docString?.content ?? ""))) {
       throw new Error(
@@ -41,7 +41,7 @@ export const defineIndexFailed = ({ Then }: E2ESupport) => {
       );
     }
   });
-  Then("storybook dev's index fails matching:", (world, { docString }) => {
+  Then("storybook dev's index fails matching:", ({ world, docString }) => {
     const { answer, flatAnswer } = failedIndexOf(world);
     const regex = regexOf(docString?.content ?? "");
     if (!regex.test(flatAnswer)) {

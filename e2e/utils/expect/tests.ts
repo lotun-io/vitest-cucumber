@@ -4,9 +4,10 @@
 // `Then the tests are:`, a table with only the columns some test of it gives (none: `Then no test
 // ran`).
 import type { DataTable } from "@lotun/vitest-cucumber";
-import type { Check, Placeholder, State } from "../cases.ts";
+import type { Check, Placeholder, State } from "../../types/cases.ts";
+import type { VitestSupport } from "../../types/worlds.ts";
 import { errorCells, hasError, row, tagsCell, tagsOf } from "../gherkin.ts";
-import { checkFailed, type E2ESupport, runOf } from "../world.ts";
+import { checkFailed, runOf } from "../worlds.ts";
 
 /** What a case expects of a test: its state, or its state and more. */
 export type TestExpected =
@@ -126,14 +127,14 @@ const differencesOf = (table: DataTable, run: ReturnType<typeof runOf>) => {
   return differences;
 };
 
-export const defineTests = ({ Then }: E2ESupport) => {
-  Then("no test ran", (world) => {
+export const defineTests = ({ Then }: VitestSupport) => {
+  Then("no test ran", ({ world }) => {
     const run = runOf(world);
     if (run.tests.size > 0) {
       throw checkFailed(`tests ran: ${[...run.tests.keys()].join(", ")}`, run);
     }
   });
-  Then("the tests are:", (world, { dataTable }) => {
+  Then("the tests are:", ({ world, dataTable }) => {
     const run = runOf(world);
     if (!dataTable) {
       throw new Error("the step needs a data table");

@@ -2,11 +2,8 @@ import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { compatible } from "../configs.ts";
 
-const timedOut =
-  "function timed out, ensure the promise resolves within 100 milliseconds";
-
 export default testCase({
-  name: "a cucumber step's or hook's own `timeout` is its limit (cucumber's error), `-1` none",
+  name: "a cucumber step's or hook's own `timeout` is its limit, `-1` none",
   config: compatible,
   files: {
     "features/steps/steps.ts": `
@@ -39,10 +36,16 @@ Feature: Timeout
   expect: [
     expect.vitest(
       expect.tests({
-        "Timeout > A step's": { state: "failed", error: timedOut },
+        "Timeout > A step's": {
+          state: "failed",
+          error: "Step timed out in 100ms.",
+        },
         "Timeout > In its limit": "passed",
         "Timeout > No limit": "passed",
-        "Timeout > A hook's": { state: "failed", error: timedOut },
+        "Timeout > A hook's": {
+          state: "failed",
+          error: "Hook timed out in 100ms.",
+        },
       }),
     ),
   ],

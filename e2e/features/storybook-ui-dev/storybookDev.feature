@@ -10,17 +10,11 @@ Feature: Storybook dev
   Background:
     Given the file "features/steps/steps.ts":
       """ts
-      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
       import { Then } from "../support/api.ts";
       
-      interface Context {
-        canvasElement: HTMLElement;
-        args: { label?: string };
-      }
-      
-      Then("the button says {string}", async (_world, label) => {
-        await expect(getCurrentStory<Context>()!.canvasElement.textContent).toBe(label);
+      Then("the button says {string}", async ({ world }, label) => {
+        await expect(world.story.canvasElement.textContent).toBe(label);
       });
       """
     And the file "src/Button.ts":
@@ -48,11 +42,16 @@ Feature: Storybook dev
   Scenario: a feature saved plays its new steps, a feature added is indexed and plays, deleted it's gone
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -124,11 +123,16 @@ Feature: Storybook dev
   Scenario: a module a support file imports saved: the steps run with it
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -144,15 +148,12 @@ Feature: Storybook dev
       """
     And the file "features/steps/expected.ts":
       """ts
-      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
       import { expectedLabel } from "../expected.ts";
       import { Then } from "../support/api.ts";
       
-      Then("the button says what's expected", async () => {
-        await expect(
-          getCurrentStory<{ canvasElement: HTMLElement }>()!.canvasElement.textContent,
-        ).toBe(expectedLabel);
+      Then("the button says what's expected", async ({ world }) => {
+        await expect(world.story.canvasElement.textContent).toBe(expectedLabel);
       });
       """
     And the file "features/button.feature":
@@ -185,11 +186,16 @@ Feature: Storybook dev
   Scenario: an open story's page runs AfterAll, then BeforeAll again, as Storybook sets its annotations up again
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before, BeforeAll, AfterAll } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before, BeforeAll, AfterAll } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -249,14 +255,19 @@ Feature: Storybook dev
         BeforeAll ran
       """
 
-  Scenario: AfterAll hooks that fail in an open story's page: their errors logged in a group, then Storybook's own log
+  Scenario: an AfterAll hook that fails in an open story's page: Storybook's own log of its error, the AfterAll hook after it not run
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before, BeforeAll, AfterAll } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before, BeforeAll, AfterAll } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -281,7 +292,7 @@ Feature: Storybook dev
       import { AfterAll } from "../support/api.ts";
       
       AfterAll(() => {
-        throw new Error("the first AfterAll hook failed");
+        console.error("the first AfterAll hook ran");
       });
       
       AfterAll(() => {
@@ -312,21 +323,101 @@ Feature: Storybook dev
     Then the open story "button-feature-button--pressed" shows:
       """
       console:
-        ▼ AggregateError: AfterAll failed with 2 errors
-          TypeError: the second AfterAll hook failed
-          Error: the first AfterAll hook failed
         Error in beforeAll hook:
-        AggregateError: AfterAll failed with 2 errors
+        TypeError: the second AfterAll hook failed
+      """
+
+  Scenario: an open story's After hooks run as its feature is saved, not as its play ends, then it plays again
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybook } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
+      
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before, After, BeforeAll, AfterAll } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
+      """
+    And the file "features/steps/storybook.ts":
+      """ts
+      import { Given } from "../support/api.ts";
+      
+      Given("the stories of {storybook:storiesFile}", () => {});
+      Given("the {storybook:story} story", () => {});
+      Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file "features/steps/hooks.ts":
+      """ts
+      import { After, Before } from "../support/api.ts";
+      
+      Before(({ world }) => {
+        console.error(`Before ${String(world.story.args.label)}`);
+      });
+      After(({ world, result }) => {
+        console.error(`After ${String(world.story.args.label)} ${String(result?.status)}`);
+      });
+      """
+    And the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Pressed
+          Given the "Primary" story
+          Then the button says "Primary"
+      """
+    When I start its Storybook dev server
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      plays: 1
+      story: passed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Primary" story
+        ✓ Then the button says "Primary"
+      console:
+        Before Primary
+      """
+    When I save the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Pressed
+          Given the "Secondary" story
+          Then the button says "Secondary"
+      """
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      plays: 1
+      story: passed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Secondary" story
+        ✓ Then the button says "Secondary"
+      console:
+        After Primary PASSED
+        Before Secondary
       """
 
   Scenario: a feature saved while its story is open: the page plays the story once, its new steps at its new line, in place
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -433,11 +524,16 @@ Feature: Storybook dev
   Scenario: a support file saved, or a module one imports: an open story's page loads again, with all its support code
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before, BeforeAll, AfterAll } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before, BeforeAll, AfterAll } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -461,15 +557,12 @@ Feature: Storybook dev
       """
     And the file "features/steps/expected.ts":
       """ts
-      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
       import { expectedLabel } from "../expected.ts";
       import { Then } from "../support/api.ts";
       
-      Then("the button says what's expected", async () => {
-        await expect(
-          getCurrentStory<{ canvasElement: HTMLElement }>()!.canvasElement.textContent,
-        ).toBe(expectedLabel);
+      Then("the button says what's expected", async ({ world }) => {
+        await expect(world.story.canvasElement.textContent).toBe(expectedLabel);
       });
       """
     And the file "features/button.feature":
@@ -496,15 +589,12 @@ Feature: Storybook dev
       """
     When I save the file "features/steps/expected.ts":
       """ts
-      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
       import { expectedLabel } from "../expected.ts";
       import { Then } from "../support/api.ts";
       
-      Then("the button says what's expected", async () => {
-        await expect(
-          getCurrentStory<{ canvasElement: HTMLElement }>()!.canvasElement.textContent,
-        ).toBe(expectedLabel);
+      Then("the button says what's expected", async ({ world }) => {
+        await expect(world.story.canvasElement.textContent).toBe(expectedLabel);
       });
       
       Then("the button says something", () => {});
@@ -539,11 +629,16 @@ Feature: Storybook dev
   Scenario: a feature out of date whose stories module is the same: its open story isn't rendered again
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -611,11 +706,16 @@ Feature: Storybook dev
   Scenario: a stories file added after the feature naming it: the feature, which couldn't be linked, plays on it; deleted, it can't be linked again
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -669,11 +769,16 @@ Feature: Storybook dev
   Scenario: a stories file saved: its story renamed fails the feature naming it, which, saved naming the new one, plays it
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -738,11 +843,16 @@ Feature: Storybook dev
   Scenario: a stories file's title saved: its features' stories are under the new one
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -792,11 +902,16 @@ Feature: Storybook dev
   Scenario: a Storybook step saved: the features using the old one can't be linked, saved with the new one they play
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -853,11 +968,16 @@ Feature: Storybook dev
   Scenario: a support file added defines its steps in every story, deleted they're undefined again
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/steps/storybook.ts":
       """ts
@@ -907,11 +1027,16 @@ Feature: Storybook dev
   Scenario: a feature file Storybook doesn't list, saved: none of its stories, so a listed feature with its label and stories file still plays
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/steps/storybook.ts":
       """ts

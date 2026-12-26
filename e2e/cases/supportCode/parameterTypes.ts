@@ -4,45 +4,36 @@ import { expectModule } from "../expectModule.ts";
 import { api } from "./_meta.ts";
 
 export default testCase({
-  name: "parameter types: a transformer gets the World first; without one, the match itself; several regular expressions; the one a regular expression's group prefers",
+  name: "parameter types: a transformer gets { world } first; without one, the match itself; several regular expressions; the one a regular expression's group prefers",
   files: {
-    "features/support/api.ts": api(`({ world: () => ({ shop: "fruit" }) })
-    .parameterType("color", {
-      regexp: /red|green/,
-      transformer: (world, name) => \`\${world.shop}:\${name}\`,
-    })
+    "features/support/api.ts": api(`
+    .world(() => ({ shop: "fruit" }))
+    .parameterType("color", { regexp: /red|green/ }, ({ world }, name) => \`\${world.shop}:\${name}\`)
     // No transformer: the match itself.
     .parameterType("size", { regexp: /small|large/ })
     // Several regular expressions: any of them matches.
-    .parameterType("fruit", {
-      regexp: [/apples?/, /pears?/],
-      transformer: (_world, name) => name.replace(/s$/, ""),
-    })
+    .parameterType("fruit", { regexp: [/apples?/, /pears?/] }, (_, name) => name.replace(/s$/, ""))
     // Two types of one regular expression: a regular expression step's group is the preferred one's.
     .parameterType("currency", {
       regexp: /[A-Z]{3}/,
-      transformer: (_world, code) => ({ currency: code }),
       preferForRegexpMatch: true,
-    })
-    .parameterType("airport", {
-      regexp: /[A-Z]{3}/,
-      transformer: (_world, code) => ({ airport: code }),
-    })`),
+    }, (_, code) => ({ currency: code }))
+    .parameterType("airport", { regexp: /[A-Z]{3}/ }, (_, code) => ({ airport: code }))`),
     "features/support/expect.ts": expectModule,
     "features/steps/steps.ts": `
 import { expect } from "../support/expect.ts";
 import { Given } from "../support/api.ts";
 
-Given("a {color} apple", (_world, color) => {
+Given("a {color} apple", (_, color) => {
   expect(color).toBe("fruit:red");
 });
-Given("{int} {size} {fruit}", (_world, count, size, fruit) => {
+Given("{int} {size} {fruit}", (_, count, size, fruit) => {
   expect([count, size, fruit]).toEqual([2, "large", "pear"]);
 });
-Given(/^I pay in ([A-Z]{3})$/, (_world, paid) => {
+Given(/^I pay in ([A-Z]{3})$/, (_, paid) => {
   expect(paid).toEqual({ currency: "EUR" });
 });
-Given("I fly to {airport}", (_world, airport) => {
+Given("I fly to {airport}", (_, airport) => {
   expect(airport).toEqual({ airport: "VIE" });
 });
 `,

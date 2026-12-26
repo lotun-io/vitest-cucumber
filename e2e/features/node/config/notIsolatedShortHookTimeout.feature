@@ -3,18 +3,15 @@ Feature: The notIsolatedShortHookTimeout config
 
   Background:
     Given the config "notIsolatedShortHookTimeout"
-
-  Scenario: hooks: without isolate, a BeforeAll hook that times out is reported at its definition, its cause the BeforeAll definition
-    Given the file "features/support/api.ts":
+    And the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
       export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
         defineSupport((sb) =>
-          sb({
-            context: ({ parameters }) => ({ parameters, opened: [] as string[] }),
-            world: () => ({ name: "" }),
-          }),
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
         );
       
       export { log } from "./log.ts";
@@ -30,22 +27,63 @@ Feature: The notIsolatedShortHookTimeout config
         appendFileSync(logFile, `${line}\n`);
       };
       """
-    And the file "features/support/hooks.ts":
-      """ts
-      import { BeforeAll } from "./api.ts";
-      
-      BeforeAll(() => new Promise(() => {}));
-      """
     And the file "features/steps/steps.ts":
       """ts
       import { Given, log } from "../support/api.ts";
       
-      Given("step {word}", (_world, name) => {
+      Given("step {word}", (_, name) => {
         log(`step ${name}`);
       });
       Given("a step fails", () => {
         throw new Error("the step failed");
       });
+      """
+
+  Scenario: hooks: without isolate, an AfterAll hook that times out is reported at its definition
+    Given the file "features/support/hooks.ts":
+      """ts
+      import { AfterAll } from "./api.ts";
+      
+      AfterAll(() => new Promise<void>(() => {}));
+      """
+    And the file "features/a.feature":
+      """gherkin
+      Feature: A
+      
+        Scenario: One
+          Given step a
+      """
+    And the file "features/b.feature":
+      """gherkin
+      Feature: B
+      
+        Scenario: Two
+          Given step b
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST    | STATE  |
+      | A > One | passed |
+      | B > Two | passed |
+    And the output matches:
+      """
+      /Hook timed out in 2000ms\./
+      """
+    And the output matches:
+      """
+      /❯ features\/support\/hooks\.ts:3:1\n(?: +\d*\|.*\n)*? +3\| AfterAll\(/
+      """
+    And the output doesn't have:
+      """
+      Caused by:
+      """
+
+  Scenario: hooks: without isolate, a BeforeAll hook that times out is reported at its definition
+    Given the file "features/support/hooks.ts":
+      """ts
+      import { BeforeAll } from "./api.ts";
+      
+      BeforeAll(() => new Promise(() => {}));
       """
     And the file "features/run.feature":
       """gherkin
@@ -66,11 +104,48 @@ Feature: The notIsolatedShortHookTimeout config
       """
       /❯ features\/support\/hooks\.ts:3:1\n(?: +\d*\|.*\n)*? +3\| BeforeAll\(/
       """
-    And the output matches:
+    And the output doesn't have:
       """
-      /Caused by: Error: \[@lotun\/vitest-cucumber\] BeforeAll definition was still running\n/
+      Caused by:
       """
     And the output doesn't have:
       """
       worker/vitest/workerFixture.ts
+      """
+
+  Scenario: hooks: without isolate, a BeforeAll hook that times out skips every file's scenarios, AfterAll still run
+    Given the file "features/support/hooks.ts":
+      """ts
+      import { AfterAll, BeforeAll, log } from "./api.ts";
+      
+      BeforeAll(() => { log("BeforeAll"); return new Promise<void>(() => {}); });
+      AfterAll(() => log("AfterAll"));
+      """
+    And the file "features/a.feature":
+      """gherkin
+      Feature: A
+      
+        Scenario: One
+          Given step a
+      """
+    And the file "features/b.feature":
+      """gherkin
+      Feature: B
+      
+        Scenario: Two
+          Given step b
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST    | STATE   |
+      | A > One | skipped |
+      | B > Two | skipped |
+    And the output matches:
+      """
+      /Hook timed out in 2000ms\./
+      """
+    And the file "log.txt" is:
+      """
+      BeforeAll
+      AfterAll
       """

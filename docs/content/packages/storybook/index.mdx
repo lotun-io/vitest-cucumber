@@ -13,7 +13,8 @@ in static builds, and as a story test in Vitest. To set it up: [Storybook mode](
 | Import from | What it gives | Where you use it |
 | --- | --- | --- |
 | `@lotun/storybook-cucumber/config` | `cucumber()`, the addon with the plugin's options | `.storybook/main.ts` |
-| `@lotun/storybook-cucumber` | `storybookExtension`, the Storybook steps' placeholders; `getCurrentStory()`, the running story's context | Your support code, in the page |
+| `@lotun/storybook-cucumber` | `storybook`, the addon's extension: the Storybook steps' placeholders and the running story | Your support code, in the page |
+| `@lotun/storybook-cucumber/preview` | `cucumber()`, the addon's annotations | `.storybook/preview.ts` with CSF factories |
 | `@lotun/storybook-cucumber/blocks` | `<Features />`, a stories file's features on its docs page | Your docs page template |
 
 Your steps and hooks are written with the plugin's functions (`Given`, `defineSupport`, … from
@@ -31,7 +32,7 @@ Your steps and hooks are written with the plugin's functions (`Given`, `defineSu
 - Node.js 24, or 26 and later.
 - Storybook 11, with its Vitest addon (`@storybook/addon-vitest`), on a
   [framework that addon supports](#frameworks).
-- `@lotun/vitest-cucumber` of the same version, and Vitest 5.1.2 or later: peer dependencies.
+- `@lotun/vitest-cucumber` of the same version, and Vitest 5: peer dependencies.
 - `@storybook/addon-docs`, an optional peer: only `/blocks` needs it.
 
 What the addon doesn't do: [Limitations](/guides/limitations#storybook).

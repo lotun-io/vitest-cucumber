@@ -1,48 +1,48 @@
 import { DataTable, Given, Then, When } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
 
-Given("a value of {int}", (world, n) => {
+Given("a value of {int}", ({ world }, n) => {
   world.value = n;
 });
 
-When("I double it", (world) => {
+When("I double it", ({ world }) => {
   world.value *= 2;
 });
 
-When("I add {int}", (world, n) => {
+When("I add {int}", ({ world }, n) => {
   world.value += n;
 });
 
-Then("the value should be {int}", (world, expected) => {
+Then("the value should be {int}", ({ world }, expected) => {
   expect(world.value).toBe(expected);
 });
 
-Then("the world value should be {int}", (world, expected) => {
+Then("the world value should be {int}", ({ world }, expected) => {
   expect(world.value).toBe(expected);
 });
 
 // `When` and `Then` are `Given`'s aliases: they register too.
-When("the value is doubled", (world) => {
+When("the value is doubled", ({ world }) => {
   world.value *= 2;
 });
 
-Then("the value is incremented", (world) => {
+Then("the value is incremented", ({ world }) => {
   world.value += 1;
 });
 
-Given("an arrow value of {int}", (world, n) => {
+Given("an arrow value of {int}", ({ world }, n) => {
   world.value = n;
 });
 
-// A real DataTable instance, the step's last argument.
-Given("the following values:", (world, { dataTable }) => {
+// A real DataTable instance, in the step's first argument.
+Given("the following values:", ({ world, dataTable }) => {
   expect(dataTable).toBeInstanceOf(DataTable);
   const [row] = dataTable?.hashes() ?? [];
   world.value = Number(row?.value);
 });
 
 // Every DataTable accessor (raw, rows, hashes, rowsHash, transpose).
-Given("a table with every accessor:", (_world, { dataTable }) => {
+Given("a table with every accessor:", ({ dataTable }) => {
   const table = dataTable ?? new DataTable([]);
   expect(table.raw()).toEqual([
     ["key", "value"],

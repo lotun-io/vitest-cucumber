@@ -10,7 +10,7 @@ export default testCase({
     `
 import { Given, log } from "./api.ts";
 
-Given("a slow step named {word}", async (_world, name) => {
+Given("a slow step named {word}", async (_, name) => {
   log(\`start \${name}\`);
   await new Promise((resolve) => setTimeout(resolve, 50));
   log(\`end \${name}\`);

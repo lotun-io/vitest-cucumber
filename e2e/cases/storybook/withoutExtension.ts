@@ -10,7 +10,7 @@ const missingTypes = `These parameters are missing a parameter type definition:
 export default testCase({
   name: "support code without the addon's extension: the stories still linked, the Storybook steps undefined, the summary naming the placeholders",
   files: project({
-    // No `.extend(storybookExtension)`: no host defines the placeholders.
+    // No `.extend({ storybook })`: no host defines the placeholders.
     "features/support/api.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
@@ -40,12 +40,12 @@ ${missingTypes}
 
 You can implement missing steps with the snippets below:
 
-Given("the stories of {string}", (world, string) => {
+Given("the stories of {string}", ({ world }, string) => {
   // Write code here that turns the phrase above into concrete actions
   return "pending";
 });
 
-Given("the {string} story", (world, string) => {
+Given("the {string} story", ({ world }, string) => {
   // Write code here that turns the phrase above into concrete actions
   return "pending";
 });`,

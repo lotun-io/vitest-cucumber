@@ -1,118 +1,130 @@
 # Extensions
 
-Steps, hooks and parameter types in a file of their own, or in a package shared between projects,
-which the support adds with `.extend()`. Each names the World it needs, checked where it's added.
-The convention: [Support code](/#support-code).
+A group of steps, hooks and parameter types with the state they share, in a file of its own or in a
+package. Your project is made of them. The convention: [Support code](/#support-code).
 
 ## `createExtension()`
 
 An extension is `createExtension()`'s, given its builder, `eb`:
 
-```ts filename="features/support/payment/extension.ts"
+```ts filename="features/support/extensions/payment.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
-import type { World } from "../world.ts";
+import { expect } from "vitest";
 
-export const paymentExtension = createExtension((eb) =>
-  eb<World>()
-    .parameterType("card", {
-      regexp: /(Visa|Mastercard) (\d{4})/,
-      transformer: (_world, brand, last4) => ({ brand, last4 }),
-    })
-    .define(({ When }) => {
-      When("I pay with {card}", (world, card) => {
-        world.cart.pay(card);
+/** Each scenario's World: the card it paid with. */
+interface World {
+  card?: { brand: string; last4: string };
+}
+
+export const payment = createExtension((eb) =>
+  eb
+    .world((): World => ({}))
+    .parameterType(
+      "card",
+      { regexp: /(Visa|Mastercard) (\d{4})/ },
+      (_, brand, last4) => ({ brand, last4 }),
+    )
+    .define(({ When, Then }) => {
+      When("I pay with {card}", ({ world }, card) => {
+        world.card = card;
+      });
+
+      Then("it's paid with {card}", ({ world }, card) => {
+        expect(world.card).toEqual(card);
       });
     }),
 );
 ```
 
-The support adds it with `.extend()`, after its own parameter types:
+The support adds it to the project with `.extend()`:
 
-```ts filename="features/support/world.ts"
+```ts filename="features/support/support.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { type Cart, createCart } from "../../src/cart.ts";
-import { paymentExtension } from "./payment/extension.ts";
+import { payment } from "./extensions/payment.ts";
 
-export interface World {
-  cart: Cart;
-  currency: string;
-}
+defineSupport((sb) => sb.extend({ payment }));
+```
 
-export const support = defineSupport((sb) =>
-  sb({
-    world: (): World => ({
-      cart: createCart(),
-      currency: "USD",
-    }),
-  })
-    .parameterType("money", {
-      regexp: /\$\d+(?:\.\d{2})?/,
-      transformer: (world, text) => ({
+- **In stages**: `.extend()`s, then `.context()`, then `.world()`, then `.parameterType()`s, then
+  `.define()`s, each optional. Each call returns only what may follow it, so TypeScript offers only
+  those, and a call out of order fails as the support code loads (`… is not a function`).
+- **`.world()`** makes the extension's own World, for each scenario, and `.context()` its own
+  context, once per run: [World and context](/guides/support-code/world-and-context).
+- **`.define()`** gets `Given`, `When`, `Then` and the hooks, typed by the extension's World and its
+  parameter types.
+- **Steps, hooks and parameter types are the whole project's**: a feature may use every added
+  extension's steps, and a hook runs for every scenario (give it `tags` to choose:
+  [Hooks](/guides/support-code/hooks)).
+- **An extension not added** isn't part of the project: its steps are undefined.
+
+## Shared state and parameter types
+
+State and parameter types several groups use go in an extension of their own, which each group
+extends:
+
+```ts filename="features/support/extensions/shop.ts"
+import { createExtension } from "@lotun/vitest-cucumber";
+import { createCart } from "../../../src/cart.ts";
+
+export const shop = createExtension((eb) =>
+  eb
+    .world(() => ({ cart: createCart(), currency: "USD" }))
+    .parameterType(
+      "money",
+      { regexp: /\$\d+(?:\.\d{2})?/ },
+      ({ world }, text) => ({
         amount: Number(text.slice(1)),
         currency: world.currency,
       }),
-    })
-    // The payment's steps, with a parameter type of their own.
-    .extend(paymentExtension),
-);
-
-declare module "@lotun/vitest-cucumber" {
-  interface Register {
-    support: typeof support;
-  }
-}
-```
-
-- **`eb<World>()`** names the World it needs, a type alone: an interface of the support's `world.ts`,
-  imported with `import type`. Without it, the World is `unknown`.
-- **`.parameterType()`** and **`.extend()`** as on the support's builder, **`.define()`** its steps
-  and hooks: it gets the support's functions, typed by the extension's World and its parameter
-  types (its own and those of the extensions it extends), never the support's own.
-- **Checked where you extend**: a World without what the extension needs is a type error on
-  `.extend()`.
-- **Added once**: an extension extended again, by the support or another extension, adds nothing:
-  its function runs once, the first time it's reached.
-- **Your other support files' steps** see every parameter type, the extensions' too, through
-  `Register`.
-
-## Shared parameter types
-
-An extension sees its own parameter types and those of the extensions it extends. Those several
-extensions use go in an extension of their own, which each of them extends:
-
-```ts filename="features/support/types.ts"
-import { createExtension } from "@lotun/vitest-cucumber";
-import type { World } from "./world.ts";
-
-export const shopTypes = createExtension((eb) =>
-  eb<World>().parameterType("money", {
-    regexp: /\$\d+(?:\.\d{2})?/,
-    transformer: (world, text) => ({
-      amount: Number(text.slice(1)),
-      currency: world.currency,
-    }),
-  }),
+    ),
 );
 ```
 
-```ts filename="features/support/payment.ts"
+The cart's steps, and the payment's:
+
+```ts filename="features/support/extensions/cart.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
-import { shopTypes } from "./types.ts";
-import type { World } from "./world.ts";
+import { shop } from "./shop.ts";
 
-export const paymentSteps = createExtension((eb) =>
-  eb<World>()
-    .extend(shopTypes)
-    .parameterType("card", {
-      regexp: /(Visa|Mastercard) (\d{4})/,
-      transformer: (_world, brand, last4) => ({ brand, last4 }),
-    })
+export const cart = createExtension((eb) =>
+  eb
+    .extend({ shop })
+    // Its World is the shop's.
+    .world(({ extensions }) => extensions.shop)
+    .define(({ Given, Then }) => {
+      Given("a {string} costing {money}", ({ world }, product, price) => {
+        world.cart.add(product, price);
+      });
+
+      Then("the total is {money}", ({ world }, total) => {
+        expect(world.cart.total).toBe(total.amount);
+      });
+    }),
+);
+```
+
+```ts filename="features/support/extensions/payment.ts"
+import { createExtension } from "@lotun/vitest-cucumber";
+import { expect } from "vitest";
+import { shop } from "./shop.ts";
+
+export const payment = createExtension((eb) =>
+  eb
+    .extend({ shop })
+    // The same World: each scenario has one shop.
+    .world(({ extensions }) => extensions.shop)
+    .parameterType(
+      "card",
+      { regexp: /(Visa|Mastercard) (\d{4})/ },
+      (_, brand, last4) => ({ brand, last4 }),
+    )
     .define(({ When, Then }) => {
-      When("I pay with {card}", (world, card) => {
+      When("I pay with {card}", ({ world }, card) => {
         world.cart.pay(card);
       });
-      Then("{money} is paid with {card}", (world, paid, card) => {
+
+      Then("{money} is paid with {card}", ({ world }, paid, card) => {
         expect(world.cart.total).toBe(paid.amount);
         expect(world.cart.paidWith).toEqual(card);
       });
@@ -120,68 +132,60 @@ export const paymentSteps = createExtension((eb) =>
 );
 ```
 
-```ts filename="features/support/world.ts"
+The support adds the groups. The shop comes with them:
+
+```ts filename="features/support/support.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { type Cart, createCart } from "../../src/cart.ts";
-import { cartSteps } from "./cart.ts";
-import { paymentSteps } from "./payment.ts";
+import { cart } from "./extensions/cart.ts";
+import { payment } from "./extensions/payment.ts";
 
-export interface World {
-  cart: Cart;
-  currency: string;
-}
-
-export const support = defineSupport((sb) =>
-  sb({
-    world: (): World => ({
-      cart: createCart(),
-      currency: "USD",
-    }),
-  })
-    .extend(cartSteps)
-    .extend(paymentSteps),
-);
+defineSupport((sb) => sb.extend({ cart, payment }));
 ```
 
-`cart.ts` extends `shopTypes` too: the support has `{money}` once.
+- **`.extend({ name: extension })`** gives each extension a name, by which this builder's makers
+  read it: `.world(({ extensions }) => …)` its World (`extensions.shop`, this scenario's), and
+  `.context(({ extensions }) => …)` its context, this run's.
+- **Return it, or put it in your own**: `extensions.shop` as it is makes the shop's World the
+  group's own; `{ shop: extensions.shop, coupons: [] }` adds to it.
+- **Only the makers get `extensions`**. A step or hook has its `world`: what it needs of another
+  extension, its World holds.
+- **Added once**: however many extensions extend the shop, under whatever names, each scenario has
+  one shop World, and the project one `{money}`.
+- **Names are the builder's own**: to read an extension that another one extends, extend it too. A
+  name given twice in one builder is an error, as is an array index (`0`).
+- **A name never read** still brings its extension's steps, hooks and parameter types.
 
 ## How the files import each other
 
-- **An extension never imports the support's file** but for the World's type (`import type`): its
-  functions (`support.Given`) aren't made yet as the extension runs, inside `defineSupport()`, and
-  the support's type is made of the extension's own. As the support code loads, it fails with
-  `.extend's argument should be an extension` or `Given is not a function`
+- **An extension never imports `support.ts`**, which imports the extensions. As the support code
+  loads, that fails with `.extend's argument should be an extension` or `Given is not a function`
   ([Troubleshooting](/guides/troubleshooting#an-extension-is-undefined-or-given-is-not-a-function)).
-- **Imports between extensions point one way**: the shared types' extension imports none of the
-  others. Two extensions that import and extend each other run, but TypeScript types both `any` (an
-  error under `strict`). Two that need each other's steps needn't extend each other: steps are
-  global, and the support adds both.
+- **Imports between extensions point one way**: the shop imports none of the groups. Two extensions
+  that import and extend each other run, but TypeScript types both `any` (an error under `strict`).
+  Two that only need each other's steps needn't: every step is the whole project's.
 
 ## Extension package
 
-An extension can be a package of its own, shared between projects: the same `createExtension()`,
-its World an interface of its own.
+An extension can be a package of its own, shared between projects:
 
 ```ts filename="cart-steps/index.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 
-/** What the package needs of a project's World. */
-interface World {
+/** The package's own state: each scenario's cart. */
+interface Cart {
   currency: string;
   total: number;
 }
 
-export const cartExtension = createExtension((eb) =>
-  eb<World>()
-    .parameterType("money", {
-      regexp: /\$\d+/,
-      transformer: (world, text) => ({
-        amount: Number(text.slice(1)),
-        currency: world.currency,
-      }),
-    })
+export const cartSteps = createExtension((eb) =>
+  eb
+    .world((): Cart => ({ currency: "USD", total: 0 }))
+    .parameterType("money", { regexp: /\$\d+/ }, ({ world }, text) => ({
+      amount: Number(text.slice(1)),
+      currency: world.currency,
+    }))
     .define(({ Then }) => {
-      Then("the total is {money}", (world, total) => {
+      Then("the total is {money}", ({ world }, total) => {
         if (world.total !== total.amount) {
           throw new Error(`the total is ${world.total}`);
         }
@@ -190,24 +194,34 @@ export const cartExtension = createExtension((eb) =>
 );
 ```
 
-The project extends its support with it:
+A project adds it to `defineSupport()` as it does its own. To use the package's World in your own
+steps, extend it:
 
-```ts filename="features/support/world.ts"
-import { defineSupport } from "@lotun/vitest-cucumber";
-import { cartExtension } from "cart-steps";
+```ts filename="features/support/extensions/cart.ts"
+import { createExtension } from "@lotun/vitest-cucumber";
+import { cartSteps } from "cart-steps";
+import { expect } from "vitest";
 
-export const support = defineSupport((sb) =>
-  sb({
-    world: () => ({
-      currency: "USD",
-      total: 0,
-    }), // what the package needs, and more
-  }).extend(cartExtension),
+export const cart = createExtension((eb) =>
+  eb
+    .extend({ cartSteps })
+    // The package's World, in this one's.
+    .world(({ extensions }) => ({ cart: extensions.cartSteps }))
+    .define(({ Given, Then }) => {
+      Given("{int} dollars in the cart", ({ world }, dollars) => {
+        world.cart.total += dollars;
+      });
+
+      Then("the cart is in {word}", ({ world }, currency) => {
+        expect(world.cart.currency).toBe(currency);
+      });
+    }),
 );
 ```
 
 - **`@lotun/vitest-cucumber`** goes in the package's `peerDependencies`: it imports
   `createExtension`, and uses the project's copy.
-- **Checked on `.extend()`**: a World without what the package needs is a type error there.
+- **Leave out a `timeout`**, or name a Vitest tag: the project can then set it. A number you write
+  in the package can't be changed by the project: [Timeouts](/guides/support-code/timeouts).
 - **Two packages defining one name**, `{money}` in each, fail as the support code loads: TypeScript
   sees each one alone.

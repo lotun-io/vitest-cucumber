@@ -41,7 +41,7 @@ const installed: Record<string, Record<string, string>> = {
 /**
  * The project of `example` (its folder in `./snippets/`) in `mode`: its own `vitest.config.ts` where
  * it has one (a page quotes it), else node and browser mode's with the plugin, its support code
- * `features/**\/*.ts`; story tests' by the Vitest addon (the plugin from the addon,
+ * `features/support/**\/*.ts`; story tests' by the Vitest addon (the plugin from the addon,
  * `.storybook/main.ts`); `cucumber-js`'s its `cucumber.test.ts` alone, no plugin.
  */
 const snippetProject = (
@@ -71,7 +71,7 @@ const snippetProject = (
     };
   }
   return {
-    plugins: [cucumber({ import: ["features/**/*.ts"] })],
+    plugins: [cucumber({ import: ["features/support/**/*.ts"] })],
     resolve: {
       alias: Object.fromEntries(
         Object.entries(installed[example] ?? {}).map(([name, entry]) => [
@@ -93,33 +93,37 @@ const snippetProject = (
 const snippets: Record<string, readonly Mode[]> = {
   // Getting started, and the plugin's README.
   "getting-started/cart": ["node"],
-  // Guides › Support code › World and context, "Vitest's test context".
-  "guides/support-code/world-and-context/vitest-world": ["node", "browser"],
-  // Guides › Support code › Steps, "A step's data".
-  "guides/support-code/steps/cart": ["node", "browser"],
-  // Guides › Support code › Steps, "Parameter types": `.parameterType()`, typed through `Register`.
-  "guides/support-code/steps/money": ["node", "browser"],
-  // Guides › Support code › Steps, "Timeouts": a tag's `timeout`, the tagged scenario's limit.
-  "guides/support-code/steps/slow": ["node", "browser"],
-  // Guides › Support code › Extensions, "createExtension()": an extension in a file of its own,
-  // its World's type imported from the support's file.
-  "guides/support-code/extensions/shop": ["node", "browser"],
-  // Guides › Support code › Extensions, "Shared parameter types": an extension of the types two
-  // groups extend, no `Register`.
+  // Guides › Support code › Extensions, "createExtension()".
+  "guides/support-code/extensions/payment": ["node", "browser"],
+  // Guides › Support code › Extensions, "Shared state": one extension two others extend.
   "guides/support-code/extensions/groups": ["node", "browser"],
-  // Guides › Support code › Extensions, "Extension package": a package's extension, the project's
-  // World with what it needs.
+  // Guides › Support code › Extensions, "Extension package".
   "guides/support-code/extensions/package": ["node", "browser"],
+  // Guides › Support code › World and context: the World, the context and `worldParameters`.
+  "guides/support-code/world-and-context/shop": ["node", "browser"],
+  // Guides › Support code › World and context, "Global steps": typed through `Register`.
+  "guides/support-code/world-and-context/global-steps": ["node", "browser"],
+  // Guides › Support code › Steps, "Step definitions" and "A step's data".
+  "guides/support-code/steps/cart": ["node", "browser"],
+  // Guides › Support code › Steps, "Parameter types".
+  "guides/support-code/steps/money": ["node", "browser"],
+  // Guides › Support code › Hooks.
+  "guides/support-code/hooks/shop": ["node", "browser"],
+  // Guides › Support code › Timeouts: a `timeout` option, a tag's name one, a tag's `timeout`.
+  "guides/support-code/timeouts/reports": ["node", "browser"],
+  // Guides › Support code › Timeouts, "The project's defaults": `.timeouts()`.
+  "guides/support-code/timeouts/defaults": ["node", "browser"],
   // Guides › Support code › Cucumber compatibility: steps written for Cucumber next to the
   // plugin's, one World (its own `vitest.config.ts`, the page's).
   "guides/support-code/cucumber-compatibility/shop": ["node"],
   // Guides › Support code › Annotations, "Your World's annotate".
   "guides/support-code/annotations/vitest-annotations": ["node", "browser"],
-  // Guides › Storybook › Stories and steps, "Storybook's story context": the World holding the
-  // story, a step reading its `canvas`, the story's spy called.
+  // Guides › Storybook › Stories and steps: the Storybook steps, the story as a World, mounting.
   "guides/storybook/stories-and-steps/story-context": ["storybook"],
-  // Guides › Storybook › Stories and steps, "The abort signal".
-  "guides/storybook/stories-and-steps/abort-signal": ["storybook"],
+  // Modes: each one's "Writing features".
+  "modes/node/pricing": ["node"],
+  "modes/browser/pricing": ["browser"],
+  "modes/storybook/pricing": ["storybook"],
   // Introduction, "Support code" and "Feature files": the plugin's side of each pair, and
   // Cucumber's, run by cucumber-js on the same feature file.
   "introduction/plugin": ["node", "browser"],

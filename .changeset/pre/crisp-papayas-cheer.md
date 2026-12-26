@@ -3,5 +3,5 @@
 ---
 
 `createPreset(name)` gives a convention and its settings; `createRuntime` takes them as given.
-A step's data comes from its convention's `stepData`; `currentDefinition()` also reports transformers and makers.
-A hook's tag expression over several lines no longer hangs.
+Extensions have their own World and context; each function has its own limit and `signal`.
+One `around` per run, one `RuntimeError` told apart by `kind`; `currentDefinition()` is removed. After hooks always get `result`.

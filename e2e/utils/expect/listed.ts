@@ -2,9 +2,10 @@
 // full name, and, if a case gives them, each one's line and tags. `Then the listed tests are:`, a
 // table with only the columns some test of it gives.
 import type { DataTable } from "@lotun/vitest-cucumber";
-import type { Check, Placeholder } from "../cases.ts";
+import type { Check, Placeholder } from "../../types/cases.ts";
+import type { VitestSupport } from "../../types/worlds.ts";
 import { row, tagsCell, tagsOf } from "../gherkin.ts";
-import { checkFailed, type E2ESupport, runOf } from "../world.ts";
+import { checkFailed, runOf } from "../worlds.ts";
 
 /**
  * What a case expects of a listed test: its line, its tags (in Vitest's order; `[]`: it has none),
@@ -75,8 +76,8 @@ const differencesOf = (table: DataTable, run: ReturnType<typeof runOf>) => {
   return differences;
 };
 
-export const defineListed = ({ Then }: E2ESupport) => {
-  Then("the listed tests are:", (world, { dataTable }) => {
+export const defineListed = ({ Then }: VitestSupport) => {
+  Then("the listed tests are:", ({ world, dataTable }) => {
     const run = runOf(world);
     if (!dataTable) {
       throw new Error("the step needs a data table");

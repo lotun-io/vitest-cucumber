@@ -8,10 +8,11 @@
 // other rows its other steps. Storybook's UI's (`expect.storybook.ui(…)`, `.ui.build(…)`), never
 // Vitest's: a case's story tests are its `expect.tests`.
 import type { DataTable } from "@lotun/vitest-cucumber";
-import type { StoryResult } from "../../features/support/storybookPreview.ts";
-import type { Check, Placeholder } from "../cases.ts";
+import type { Check, Placeholder } from "../../types/cases.ts";
+import type { StoryResult } from "../../types/results.ts";
+import type { StorybookSupport } from "../../types/worlds.ts";
 import { errorCells, hasError, row } from "../gherkin.ts";
-import { type E2ESupport, previewOf } from "../world.ts";
+import { previewOf } from "../worlds.ts";
 
 /** What a case expects of a story. */
 export interface StoryExpected {
@@ -133,8 +134,8 @@ const asRows = (id: string, { status, tags, steps, errors }: StoryResult) =>
     ),
   ].join("\n");
 
-export const defineStories = ({ Then }: E2ESupport) => {
-  Then("its stories show:", (world, { dataTable }) => {
+export const defineStories = ({ Then }: StorybookSupport) => {
+  Then("its stories show:", ({ world, dataTable }) => {
     const preview = previewOf(world);
     if (!dataTable) {
       throw new Error("`its stories show:` takes a table");

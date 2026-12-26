@@ -31,7 +31,7 @@ Feature: B
     expect.vitest(
       expect.tests({ "A > One": "passed", "B > One": "passed" }),
       expect.output(
-        /^(?![\s\S]*setDefaultTimeout is ignored[\s\S]*setDefaultTimeout is ignored)[\s\S]*\[@lotun\/vitest-cucumber\] setDefaultTimeout is ignored, set Vitest's testTimeout and hookTimeout instead\n/,
+        /^(?![\s\S]*setDefaultTimeout is ignored[\s\S]*setDefaultTimeout is ignored)[\s\S]*\[@lotun\/vitest-cucumber\] setDefaultTimeout is ignored, set defineSupport's \.timeouts\(\), or Vitest's testTimeout and hookTimeout, instead\n/,
       ),
     ),
   ],

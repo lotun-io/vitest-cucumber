@@ -1,4 +1,4 @@
-// A step's write on `getCurrentStory()` is Storybook's: the context is the story's own, never a
+// A step's write on the World's `story` is Storybook's: the context is the story's own, never a
 // copy. An unmounted story renders the args a step set before its mount; a mounted story's own
 // `afterEach` (Storybook's, given its context) sees the args a step set.
 import { testCase } from "../../utils/cases.ts";
@@ -6,7 +6,7 @@ import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
-  name: "getCurrentStory() is Storybook's own context: args a step sets are the ones the story renders and its afterEach sees",
+  name: "the story is Storybook's own context: args a step sets are the ones the story renders and its afterEach sees",
   files: project({
     "src/Args.stories.ts": `
 import { createElement } from "react";
@@ -28,20 +28,13 @@ export const Mounted = {
 };
 `,
     "features/steps/args.ts": `
-import { getCurrentStory } from "@lotun/storybook-cucumber";
 import { When } from "../support/api.ts";
 
-interface Context {
-  args: { label: string };
-  mount: () => Promise<unknown>;
-}
-
-When("I set its label arg to {string}", (_world, label) => {
-  const story = getCurrentStory<Context>()!;
-  story.args = { ...story.args, label };
+When("I set its label arg to {string}", ({ world }, label) => {
+  world.story.args = { ...world.story.args, label };
 });
-When("I mount it", async () => {
-  await getCurrentStory<Context>()!.mount();
+When("I mount it", async ({ world }) => {
+  await world.story.mount();
 });
 `,
     "features/args.feature": `

@@ -74,7 +74,7 @@ const config: StorybookConfig = {
   addons: [
     "@storybook/addon-vitest",
     cucumber({
-      import: ["../features/**/*.ts"],
+      import: ["../features/support/**/*.ts"],
     }),
   ],
   framework: "@storybook/react-vite",

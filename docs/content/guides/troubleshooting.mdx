@@ -37,22 +37,22 @@ test: { include: ["features/**/*.feature"] },
 
 You can implement missing steps with the snippets below:
 
-Given("an empty cart", (world) => {
+Given("an empty cart", ({ world }) => {
   // Write code here that turns the phrase above into concrete actions
   return "pending";
 });
 
-When("I add {string}", (world, string) => {
+When("I add {string}", ({ world }, string) => {
   // Write code here that turns the phrase above into concrete actions
   return "pending";
 });
 
-Then("the cart has {int} item", (world, int) => {
+Then("the cart has {int} item", ({ world }, int) => {
   // Write code here that turns the phrase above into concrete actions
   return "pending";
 });
 
-Then("the cart has {float} item", (world, float) => {
+Then("the cart has {float} item", ({ world }, float) => {
   // Write code here that turns the phrase above into concrete actions
   return "pending";
 });[0m
@@ -60,10 +60,17 @@ Then("the cart has {float} item", (world, float) => {
 
 No support code was loaded: the [`import`](/packages/vitest/options#import) globs match no file (a
 typo, or the step definitions are in another folder), so no step has a definition. Point `import`
-at your step definitions:
+at your support code:
 
 ```ts filename="vitest.config.ts"
-plugins: [cucumber({ import: ["features/**/*.ts"] })],
+plugins: [cucumber({ import: ["features/support/**/*.ts"] })],
+```
+
+If only some steps are undefined, their extension isn't added: its file loads, but its steps are
+defined once `defineSupport()` reaches it. Add it to `.extend()`, there or in another extension:
+
+```ts filename="features/support/support.ts"
+defineSupport((sb) => sb.extend({ cart, payment }));
 ```
 
 In a Storybook project, `import` is the addon entry's, written from `.storybook` as `stories` is.
@@ -71,7 +78,7 @@ There a glob that matches no file shows first as the features' link errors
 (`the feature names no stories file`): the Storybook steps are in your support code too.
 
 ```ts filename=".storybook/main.ts"
-addons: [cucumber({ import: ["../features/**/*.ts"] })],
+addons: [cucumber({ import: ["../features/support/**/*.ts"] })],
 ```
 
 ### A feature file without scenarios
@@ -92,6 +99,34 @@ test: { passWithNoTests: true },
 
 ## Support code
 
+### A step or hook times out
+
+```text
+TimeoutError: Scenario timed out in 5000ms.
+If this is a long-running scenario, give it a tag with a timeout or configure it globally with "testTimeout".
+```
+
+The message says which limit ran out:
+
+| Message | The limit | To raise it |
+| --- | --- | --- |
+| `Scenario timed out in …` | what the scenario's steps have together | a tag with a `timeout`, `testTimeout`, or a `timeout` on the slow step |
+| `Step timed out in …` | that step's own, or the project's `step` | the step's `timeout`, or `.timeouts()` |
+| `Hook timed out in …` | that hook's, maker's or transformer's | its `timeout`, `.timeouts()`, or `hookTimeout` |
+
+[Timeouts](/guides/support-code/timeouts). If the message says the support code was still loading,
+importing it took longer than `hookTimeout`: raise that.
+
+### `world` is unknown
+
+TypeScript says `'world' is of type 'unknown'` in a step:
+
+- **In an extension**: it has no `.world()`. What it extends isn't its World: its own `.world()` maker
+  takes what its steps need
+  ([Shared state and parameter types](/guides/support-code/extensions#shared-state-and-parameter-types)).
+- **With the package's own `Given`**: its types come from `Register`, in the file calling
+  `defineSupport()`: [Global steps](/guides/support-code/world-and-context#global-steps).
+
 ### An extension is undefined, or Given is not a function
 
 ```text
@@ -105,8 +140,8 @@ TypeError: Given is not a function
 Either one, as the support code loads: an extension imports a value from the file that calls
 `defineSupport()` (its functions, `support.Given`), which imports the extension. Whichever file
 loads first, the other isn't made yet: the support's `.extend()` gets `undefined`, or the
-extension's `Given` is. Import the World's type alone from there (`import type { World }`), and
-define the extension's steps with `.define()`'s functions:
+extension's `Given` is. An extension imports nothing of the support's file: its World is its own,
+and its steps are `.define()`'s functions:
 [How the files import each other](/guides/support-code/extensions#how-the-files-import-each-other).
 
 ## Cucumber's own code
@@ -167,8 +202,8 @@ These parameters are missing a parameter type definition:
 ```
 
 Cucumber's undefined steps, in a story's test or its Interactions panel: your support code doesn't
-define the Storybook steps' placeholders. Add `.extend(storybookExtension)` to its
-`defineSupport()`: [Storybook steps](/guides/storybook/stories-and-steps#storybook-steps).
+define the Storybook steps' placeholders. Add `.extend({ storybook })`, the addon's
+extension, to the extension with your Storybook steps: [Storybook steps](/guides/storybook/stories-and-steps#storybook-steps).
 
 ### A stories file isn't one of Storybook's stories
 

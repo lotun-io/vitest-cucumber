@@ -9,7 +9,7 @@ The Vitest plugin: Cucumber feature files as Vitest tests, in [node mode](/modes
 | Import from | What it gives | Where you use it |
 | --- | --- | --- |
 | `@lotun/vitest-cucumber/config` | `cucumber()`, the plugin, and `cucumberCompatibility()` | Your Vitest config |
-| `@lotun/vitest-cucumber` | `Given`, `When`, `Then`, the hooks, `defineSupport`, `DataTable`, `Status` | Your support code |
+| `@lotun/vitest-cucumber` | `Given`, `When`, `Then`, the hooks, `defineSupport`, `createExtension`, `DataTable`, `Status` | Your support code |
 
 Every function and type of both: [API](/packages/vitest/api). What `cucumber()` takes:
 [Options](/packages/vitest/options). What it doesn't take from Cucumber:
@@ -18,7 +18,7 @@ Every function and type of both: [API](/packages/vitest/api). What `cucumber()` 
 ## Requirements
 
 - Node.js 24, or 26 and later.
-- Vitest 5.1.2 or later, a peer dependency.
+- Vitest 5, a peer dependency.
 - `@cucumber/cucumber` 13.3 or later, an optional peer: only a project that runs code written for
   it needs it ([`cucumberCompatibility()`](/guides/support-code/cucumber-compatibility)).
 

@@ -3,9 +3,10 @@ import { expect } from "../../utils/expect/index.ts";
 import { expectModule } from "../expectModule.ts";
 
 export default testCase({
-  name: "a step package: an extension, its parameter types and its steps, that the project's support extends, its parameter types usable in the project's steps",
+  name: "a step package: an extension, its own World (each scenario's), its parameter types and its steps, that the project's support extends, its parameter types usable in the project's steps, its World placed in the project's by its name",
   files: {
-    // The package: an extension (`createExtension`'s), its steps `.define()`'s functions.
+    // The package: an extension (`createExtension`'s), its World its own, its steps `.define()`'s
+    // functions.
     "packages/cart-steps/index.ts": `
 import { createExtension } from "@lotun/vitest-cucumber";
 
@@ -15,20 +16,18 @@ export interface Cart {
 }
 
 export const cartExtension = createExtension((eb) =>
-  eb<{ cart: Cart }>()
-    .parameterType("money", {
-      regexp: /\\$\\d+/,
-      transformer: (world, text) => ({
-        amount: Number(text.slice(1)),
-        currency: world.cart.currency,
-      }),
-    })
+  eb
+    .world(() => ({ cart: { currency: "USD", items: [] } as Cart }))
+    .parameterType("money", { regexp: /\\$\\d+/ }, ({ world }, text) => ({
+      amount: Number(text.slice(1)),
+      currency: world.cart.currency,
+    }))
     .parameterType("sku", { regexp: /[A-Z]{3}-\\d+/ })
     .define(({ Given, Then }) => {
-      Given("the item {sku} costing {money}", (world, sku, price) => {
+      Given("the item {sku} costing {money}", ({ world }, sku, price) => {
         world.cart.items.push({ sku, price: price.amount });
       });
-      Then("the cart's total is {money}", (world, total) => {
+      Then("the cart's total is {money}", ({ world }, total) => {
         const sum = world.cart.items.reduce((all, item) => all + item.price, 0);
         if (sum !== total.amount) {
           throw new Error(
@@ -41,15 +40,13 @@ export const cartExtension = createExtension((eb) =>
 `,
     "features/support/api.ts": `
 import { defineSupport } from "@lotun/vitest-cucumber";
-import { type Cart, cartExtension } from "../../packages/cart-steps/index.ts";
+import { cartExtension } from "../../packages/cart-steps/index.ts";
 
 export const { Given, Then } = defineSupport((sb) =>
-  sb({ world: () => ({ cart: { currency: "USD", items: [] } as Cart, coupon: 0 }) })
-    .extend(cartExtension)
-    .parameterType("percent", {
-      regexp: /\\d+%/,
-      transformer: (_world, text) => Number(text.slice(0, -1)),
-    }),
+  sb
+    .extend({ cartExtension })
+    .world(({ extensions }) => ({ coupon: 0, cart: extensions.cartExtension.cart }))
+    .parameterType("percent", { regexp: /\\d+%/ }, (_, text) => Number(text.slice(0, -1))),
 );
 `,
     "features/support/expect.ts": expectModule,
@@ -57,11 +54,11 @@ export const { Given, Then } = defineSupport((sb) =>
 import { expect } from "../support/expect.ts";
 import { Given, Then } from "../support/api.ts";
 
-Given("a {percent} coupon", (world, percent) => {
+Given("a {percent} coupon", ({ world }, percent) => {
   world.coupon = percent;
 });
-// The package's parameter type in the project's own step.
-Then("I pay {money}", (world, price) => {
+// The package's parameter type in the project's own step, the package's cart in the project's World.
+Then("I pay {money}", ({ world }, price) => {
   const total = world.cart.items.reduce((all, item) => all + item.price, 0);
   expect(price).toEqual({
     amount: total * (1 - world.coupon / 100),

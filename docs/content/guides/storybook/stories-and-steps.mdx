@@ -35,23 +35,34 @@ Feature: Pricing
 
 The steps that link a feature to its stories are your own, worded as you like, with one of the
 addon's placeholders ([the placeholders](/packages/storybook/api#the-storybook-steps-placeholders)).
-Their code does nothing: the addon reads them before anything runs. Your support defines the
-placeholders by the addon's `storybookExtension`, which types each one a `string`:
+Their code does nothing: the addon reads them before anything runs. The addon's extension,
+`storybook`, defines the placeholders, each a `string`, and has the running story. Extend it once, in
+an extension the ones that use the story share:
 
-```ts filename="features/support/world.ts"
-import { storybookExtension } from "@lotun/storybook-cucumber";
-import { defineSupport } from "@lotun/vitest-cucumber";
+```ts filename="features/support/extensions/story.ts"
+import { storybook } from "@lotun/storybook-cucumber";
+import { createExtension } from "@lotun/vitest-cucumber";
+import type { StoryContext } from "@storybook/react-vite";
 
-// After your `sb({ context, world })`, if any
-export const support = defineSupport((sb) => sb.extend(storybookExtension));
-```
+/** Each scenario's World: its story. */
+interface World {
+  /** The running story's context: its `canvas`, `userEvent`, `args`, … */
+  story: StoryContext;
+}
 
-```ts filename="features/support/steps/stories.ts"
-import { Given } from "@lotun/vitest-cucumber";
-
-Given("the stories of {storybook:storiesFile}", () => {});
-Given("the {storybook:story} story", () => {});
-Given("the unmounted {storybook:storyUnmounted} story", () => {});
+export const story = createExtension((eb) =>
+  eb
+    // The addon's placeholders (`{storybook:story}`, …) and the running story.
+    .extend({ storybook })
+    .world(({ extensions }): World => ({
+      story: extensions.storybook.story<StoryContext>(),
+    }))
+    .define(({ Given }) => {
+      Given("the stories of {storybook:storiesFile}", () => {});
+      Given("the {storybook:story} story", () => {});
+      Given("the unmounted {storybook:storyUnmounted} story", () => {});
+    }),
+);
 ```
 
 - **Quote the value** in the feature (`Given the "WithItems" story`), as cucumber's `{string}`.
@@ -62,19 +73,23 @@ Given("the unmounted {storybook:storyUnmounted} story", () => {});
   code.
 
 A link the plugin can't make (no stories file step, a story the file doesn't have, …) fails the
-feature, its error saying what to fix. Without `.extend(storybookExtension)`, a step with a
+feature, its error saying what to fix. Without the addon's extension, a step with a
 placeholder is undefined, and its scenario fails with cucumber's undefined steps and
 `These parameters are missing a parameter type definition`.
 
-**Node and browser projects running the same features** link no stories. Either their support
-extends with `storybookExtension` too, the Storybook steps then matching there and doing nothing,
-or give them the same wording with `{string}`, in a file only their `import` globs load:
+**Node and browser projects running the same features** have no stories. Give them a support folder of
+their own, with the same wording on `{string}`, and each project's `import` its own folder alone (two
+`defineSupport()` in one project are an error):
 
-```ts filename="features/steps-vitest/stories.ts"
-import { Given } from "@lotun/vitest-cucumber";
+```ts filename="features/support-vitest/extensions/story.ts"
+import { createExtension } from "@lotun/vitest-cucumber";
 
-Given("the stories of {string}", () => {});
-Given("the {string} story", () => {});
+export const story = createExtension((eb) =>
+  eb.define(({ Given }) => {
+    Given("the stories of {string}", () => {});
+    Given("the {string} story", () => {});
+  }),
+);
 ```
 
 ## A scenario's story
@@ -93,54 +108,36 @@ Given("the {string} story", () => {});
 
 ## Storybook's story context
 
-Each scenario runs as its story's `play`, and `getCurrentStory()` gives your steps and hooks
-Storybook's own context of that story: its `canvas`, `userEvent`, `args`, `mount`, `abortSignal`, …
-Give your World what your steps use of it:
+Each scenario runs as its story's `play`, and the addon's extension has Storybook's own context of
+that story: its `canvas`, `userEvent`, `args`, `mount`, … The World's maker above takes it,
+`extensions.storybook.story<StoryContext>()`, and an extension that extends `story` has it in its
+steps, `world.story`:
 
-```ts filename="features/support/world.ts"
-import { getCurrentStory, storybookExtension } from "@lotun/storybook-cucumber";
-import { defineSupport } from "@lotun/vitest-cucumber";
-import type { StoryContext } from "@storybook/react-vite";
+```ts filename="features/support/extensions/payment.ts"
+import { createExtension } from "@lotun/vitest-cucumber";
+import { story } from "./story.ts";
 
-/** Each scenario's World: its story. */
-interface World {
-  /** The running story's context: its `canvas`, `userEvent`, `args`, … */
-  story: StoryContext;
-}
-
-export const support = defineSupport((sb) =>
-  sb({
-    world: (): World => {
-      // A World is made in its story's play: there always is one.
-      const story = getCurrentStory<StoryContext>()!;
-      return {
-        story,
-      };
-    },
-  })
-    // The Storybook steps' placeholders.
-    .extend(storybookExtension),
+export const payment = createExtension((eb) =>
+  eb
+    .extend({ story })
+    // Its World is the story's: `world.story`.
+    .world(({ extensions }) => extensions.story)
+    .define(({ When }) => {
+      When("I pay", async ({ world }) => {
+        const { canvas, userEvent } = world.story;
+        await userEvent.click(canvas.getByRole("button", { name: "Pay" }));
+      });
+    }),
 );
-
-// The World's type for every step and hook, imported from `@lotun/vitest-cucumber`.
-declare module "@lotun/vitest-cucumber" {
-  interface Register {
-    support: typeof support;
-  }
-}
 ```
 
-```ts filename="features/support/steps/pay.ts"
-import { When } from "@lotun/vitest-cucumber";
-
-When("I pay", async (world) => {
-  const { canvas, userEvent } = world.story;
-  await userEvent.click(canvas.getByRole("button", { name: "Pay" }));
-});
-```
-
-- **A World is made in its story's play**, so there always is one (`getCurrentStory()` is
-  `undefined` only outside a scenario's steps and hooks).
+- **`story<StoryContext>()`** is your framework's `StoryContext` (`@storybook/react-vite`'s, …):
+  the addon knows no renderer, so the type is your word. A type without what every story context
+  has (`id`, `name`, `title`, `args`, `abortSignal`, `canvasElement`) is a type error; without one,
+  it's that much.
+- **A World is made in its story's play**, so `story()` always has one there. Where no story runs
+  (a node or browser project sharing the support), `story()` throws:
+  `[@lotun/storybook-cucumber] the story is read in a scenario no story runs, read it in story tests or Storybook's preview`.
 - **It's Storybook's own context**, not a copy: `args` set on it before `mount` are the ones
   Storybook renders ([With args of the scenario's own](#with-args-of-the-scenarios-own)).
 - **Import `expect`, `fn` and `userEvent` from `storybook/test`**, not from Vitest: the same steps
@@ -150,42 +147,17 @@ When("I pay", async (world) => {
 
 ### The abort signal
 
-Vitest gives a scenario's test an abort signal
-([The abort signal](/guides/support-code/world-and-context#the-abort-signal)), but Storybook's own
-preview (`storybook dev`, a static build) has no Vitest: a support file that imports `vitest` fails
-to load there, and every scenario fails before its first step. Give the World the story's own abort
-signal instead, `getCurrentStory()`'s `abortSignal`, which story tests and the preview both have:
+Use the step's or hook's own `signal`, as in every mode
+([Stop when the time is up](/guides/support-code/timeouts#stop-when-the-time-is-up)):
 
-```ts filename="features/support/world.ts"
-import { getCurrentStory, storybookExtension } from "@lotun/storybook-cucumber";
-import { defineSupport } from "@lotun/vitest-cucumber";
-import type { StoryContext } from "@storybook/react-vite";
-
-interface World {
-  // … the rest of your World
-  /** Aborted as Vitest cancels the scenario's test, or as Storybook tears its story down. */
-  readonly signal: AbortSignal;
-}
-
-export const support = defineSupport((sb) =>
-  sb({
-    world: (): World => {
-      // A World is made in its story's play: there always is one.
-      const story = getCurrentStory<StoryContext>()!;
-      return {
-        signal: story.abortSignal,
-      };
-    },
-  })
-    // The Storybook steps' placeholders.
-    .extend(storybookExtension),
-);
+```ts
+When("the report is ready", async ({ signal }) => {
+  await fetch("/api/report", { signal });
+});
 ```
 
-- Your steps and hooks stay the same in every mode: `world.signal`.
-- In story tests, the story's signal aborts as Vitest cancels the scenario's test (its timeout,
-  Ctrl+C, `--bail`); in Storybook's preview, as Storybook tears the story down (another story
-  chosen, a remount, a hot update while it plays).
+In story tests it aborts when the step's time is up or Vitest cancels the run; in Storybook's UI,
+when you leave the story, play it again or save its files while the step runs.
 
 ## Mounting
 
@@ -201,10 +173,10 @@ Scenario: An error from the API
   Then I see the error message
 ```
 
-```ts filename="features/support/steps/stories.ts"
-import { When } from "@lotun/vitest-cucumber";
+In the `.define()` of `story` above:
 
-When("I mount the story", async (world) => {
+```ts
+When("I mount the story", async ({ world }) => {
   await world.story.mount();
 });
 ```
@@ -227,16 +199,16 @@ Scenario: A cart with lines of its own
   Then the cart has 2 items
 ```
 
-```ts filename="features/support/steps/stories.ts"
-import { When } from "@lotun/vitest-cucumber";
-import { createElement } from "react";
+With `createElement` from `react`:
 
-When("I mount the story with the args:", async (world, { docString }) => {
+```ts
+When("I mount the story with the args:", async ({ world, docString }) => {
   const { mount, component, args } = world.story;
   if (!component) {
     throw new Error("The story has no component to mount");
   }
-  await mount(createElement(component, { ...args, ...JSON.parse(docString?.content ?? "{}") }));
+  const own = JSON.parse(docString?.content ?? "{}");
+  await mount(createElement(component, { ...args, ...own }));
 });
 ```
 

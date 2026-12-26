@@ -1,8 +1,8 @@
 // The check of a Vitest that didn't start (a wrong option: the plugin throws as it's made): its
 // error's message, whole (`Then Vitest fails to start with:`, a doc string).
-import type { Check } from "../cases.ts";
+import type { Check } from "../../types/cases.ts";
+import type { VitestSupport } from "../../types/worlds.ts";
 import { docString } from "../gherkin.ts";
-import type { E2ESupport } from "../world.ts";
 
 /** Vitest didn't start, its error `error`. */
 export const startError = (error: string): Check<"vitest"> => ({
@@ -10,10 +10,10 @@ export const startError = (error: string): Check<"vitest"> => ({
   step: ["Vitest fails to start with:", ...docString(error)],
 });
 
-export const defineStarted = ({ Then }: E2ESupport) => {
+export const defineStarted = ({ Then }: VitestSupport) => {
   Then(
     "Vitest fails to start with:",
-    ({ startError: actual }, { docString }) => {
+    ({ world: { startError: actual }, docString }) => {
       const expected = docString?.content ?? "";
       if (actual === undefined) {
         throw new Error(

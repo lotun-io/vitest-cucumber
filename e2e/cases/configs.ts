@@ -87,12 +87,29 @@ export const bailOne = config("bailOne", {
   vitest: { bail: 1, maxWorkers: 1 },
 });
 
+/** That `bail`, two workers: a file fails while the other's scenario runs. */
+export const bailTwoWorkers = config("bailTwoWorkers", {
+  vitest: { bail: 1, maxWorkers: 2 },
+});
+
 /** Cucumber's `backtrace`: errors with every frame, the plugin's too. */
 export const backtrace = config("backtrace", { plugin: { backtrace: true } });
 
 /** No `import` (the base config's taken away): the plugin's error as it's made. */
 export const missingImport = config("missingImport", {
   plugin: untyped({ import: undefined }),
+});
+
+/** `import` with negated globs: a folder, first in the list, and a pattern, last. */
+export const negatedImport = config("negatedImport", {
+  plugin: {
+    import: [
+      "!features/support/old",
+      "features/support/**/*.ts",
+      "features/steps/**/*.ts",
+      "!**/*.draft.ts",
+    ],
+  },
 });
 
 /** `import` a glob, not a list of them. */
@@ -166,12 +183,17 @@ export const concurrentSequence = config("concurrentSequence", {
   vitest: { sequence: { concurrent: true } },
 });
 
-/** A short Vitest test timeout: a step that never ends is aborted by it. */
+/** Short Vitest test and hook timeouts: what a scenario's steps have together, what each hook has. */
 export const shortTimeout = config("shortTimeout", {
-  vitest: { testTimeout: 2000 },
+  vitest: { testTimeout: 2000, hookTimeout: 2000 },
 });
 
-/** A short Vitest hook timeout: a BeforeAll or AfterAll hook that never ends is aborted by it. */
+/** A Gherkin tag with a Vitest `timeout` of its own. */
+export const slowTag = config("slowTag", {
+  vitest: { tags: [{ name: "@slow", timeout: 5000 }] },
+});
+
+/** A short Vitest hook timeout: a BeforeAll or AfterAll hook that never ends is stopped by it. */
 export const shortHookTimeout = config("shortHookTimeout", {
   vitest: { hookTimeout: 2000 },
 });
@@ -184,9 +206,9 @@ export const notIsolatedShortHookTimeout = config(
   },
 );
 
-/** That timeout and one retry: a story test that times out as its story loads, then runs again. */
+/** That hook timeout and one retry: a story that times out as it loads, its test then run again. */
 export const timeoutRetried = config("timeoutRetried", {
-  vitest: { testTimeout: 2000, retry: 1 },
+  vitest: { hookTimeout: 2000, retry: 1 },
 });
 
 /** Vitest's `environment` for the whole run: a DOM. */
@@ -442,6 +464,43 @@ export default defineConfig(() => ({
     ],
   },
 }));
+`,
+  },
+});
+
+/**
+ * One `cucumber()` value in three projects' own plugins: two in node mode, one in the browser,
+ * whatever the run's mode (its own Chromium), each with a root of its own.
+ */
+export const sharedPlugin = config("sharedPlugin", {
+  configFile: "vitest.config.ts",
+  files: {
+    "vitest.config.ts": `
+import { cucumber } from "@lotun/vitest-cucumber/config";
+import { playwright } from "@vitest/browser-playwright";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig(() => {
+  const features = cucumber({ import: ["features/**/*.ts"] });
+  const include = ["features/**/*.feature"];
+  return {
+    test: {
+      projects: [
+        { plugins: [features], test: { name: "a", root: "packages/a", include } },
+        { plugins: [features], test: { name: "b", root: "packages/b", include } },
+        {
+          plugins: [features],
+          test: {
+            name: "page",
+            root: "packages/page",
+            include,
+            browser: ${ownBrowser},
+          },
+        },
+      ],
+    },
+  };
+});
 `,
   },
 });

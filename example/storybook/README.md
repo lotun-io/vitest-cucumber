@@ -32,7 +32,7 @@ pnpm storybook                # Storybook's UI on http://localhost:6006
 ## Setup
 
 - [`.storybook/main.ts`](.storybook/main.ts): the feature files in `stories`, and the plugin in
-  `addons`, next to `@storybook/addon-vitest`: `cucumber({ import: ["../features/**/*.ts"] })` from
+  `addons`, next to `@storybook/addon-vitest`: `cucumber({ import: ["../features/support/**/*.ts"] })` from
   `@lotun/storybook-cucumber/config`, with its options, for Storybook and its story tests.
   `import` lists the support code (steps, the World), from `.storybook/` as `stories` does.
 - [`.storybook/preview.tsx`](.storybook/preview.tsx): Chakra's provider around every story, and
@@ -42,57 +42,57 @@ pnpm storybook                # Storybook's UI on http://localhost:6006
 
 ## The support code
 
-[`features/`](features/) holds the support code too, as `import` in `.storybook/main.ts` lists it
-(`features/**/*.ts`): the step definitions in [`features/support/steps/`](features/support/steps/), the World in
-[`features/support/`](features/support/). The Storybook steps
-([`features/support/steps/stories.ts`](features/support/steps/stories.ts)) link a feature to its stories file and a
-scenario to its story with the addon's placeholders (`{storybook:story}`, which `.extend(storybookExtension)` defines); their code
-does nothing.
-Storybook has already rendered the story when its steps run, so steps don't render anything (but an
-unmounted story's, which a step mounts). They use the running story's context (`canvas`,
-`userEvent`, `args`) through the World:
+[`features/support/`](features/support/) holds the support code, as `import` in `.storybook/main.ts`
+lists it: a group of steps in each file of
+[`features/support/extensions/`](features/support/extensions/), an extension with its own World, and
+[`support.ts`](features/support/support.ts), which adds them to the project:
 
 ```ts
-// features/support/world.ts
-import { getCurrentStory, storybookExtension } from "@lotun/storybook-cucumber";
-import { defineSupport } from "@lotun/vitest-cucumber";
-import type { StoryContext } from "@storybook/react-vite";
-
-/** Each scenario's World: its story. */
-interface World {
-  /** The running story's context: its `canvas`, `userEvent`, `args`, … */
-  story: StoryContext;
-}
-
-// The Storybook steps' placeholders (`{storybook:story}`, …) are the addon's extension's.
-export const support = defineSupport((sb) =>
-  sb({
-    world: (): World => {
-      // A World is made in its story's play: there always is one.
-      const story = getCurrentStory<StoryContext>()!;
-      return { story };
-    },
-  }).extend(storybookExtension),
-);
-
-declare module "@lotun/vitest-cucumber" {
-  interface Register {
-    support: typeof support;
-  }
-}
+// features/support/support.ts
+defineSupport((sb) => sb.extend({ buttons, cart, payment }));
 ```
 
-```ts
-// features/support/steps/cart.ts
-/** The cart's line of `product`. */
-const line = (story: StoryContext, product: string) =>
-  within(story.canvas.getByRole("listitem", { name: product }));
+The Storybook steps ([`story.ts`](features/support/extensions/story.ts)) link a feature to its
+stories file and a scenario to its story with the addon's placeholders (`{storybook:story}`, which
+`.extend({ storybook })` defines); their code does nothing. Its World is the running story:
 
-When("I remove {string}", async (world, product) => {
-  await world.story.userEvent.click(
-    line(world.story, product).getByRole("button", { name: "Remove" }),
-  );
-});
+```ts
+// features/support/extensions/story.ts
+export const story = createExtension((eb) =>
+  eb
+    // The addon's extension: the placeholders (`{storybook:story}`, …) and the running story.
+    .extend({ storybook })
+    .world(({ extensions }): World => ({
+      story: extensions.storybook.story<StoryContext>(),
+    }))
+    .define(({ Given, When }) => {
+      Given("the stories of {storybook:storiesFile}", () => {});
+      Given("the {storybook:story} story", () => {});
+      // …
+    }),
+);
+```
+
+Storybook has already rendered the story when its steps run, so steps don't render anything (but an
+unmounted story's, which a step mounts). The other groups extend `story`, and use the running story's
+context (`canvas`, `userEvent`, `args`) through their World:
+
+```ts
+// features/support/extensions/cart.ts
+export const cart = createExtension((eb) =>
+  eb
+    // Its World is the story's: `world.story`.
+    .extend({ story })
+    .world(({ extensions }) => extensions.story)
+    .define(({ When, Then }) => {
+      When("I remove {string}", async ({ world }, product) => {
+        await world.story.userEvent.click(
+          line(world.story, product).getByTestId("cart-line-remove"),
+        );
+      });
+      // …
+    }),
+);
 ```
 
 ## Docs

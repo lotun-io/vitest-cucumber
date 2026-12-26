@@ -29,7 +29,7 @@ const { Given, Before, After } = defineSupport();
 Given("a step that fails", () => {
   expect(2).toBe(3);
 });
-Given("the total is {int}", (_world, total) => {
+Given("the total is {int}", (_, total) => {
   expect(3).toBe(total);
 });
 Given("a step that throws a string", () => {

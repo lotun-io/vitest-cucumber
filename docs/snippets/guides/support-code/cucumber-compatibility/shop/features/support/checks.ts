@@ -8,11 +8,11 @@ import {
 import { After, BeforeAll as pluginBeforeAll } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
 
-// "`BeforeAll` and `AfterAll` get the run's context as `this`": the plugin's own gets it as its
-// argument, its `parameters` typed by `.context()`.
+// "`BeforeAll` and `AfterAll` get the run's context as `this`": the plugin's own gets it in its
+// argument, `{ context }`, its `parameters` typed by `.context()`.
 let runParameters: unknown;
 let runContext: unknown;
-pluginBeforeAll((context) => {
+pluginBeforeAll(({ context }) => {
   const baseUrl: string = context.parameters.baseUrl;
   expect(baseUrl).toBe("https://shop.example");
   runContext = context;
@@ -24,13 +24,13 @@ BeforeAll(function (this: unknown) {
   expect(cucumberContext.parameters).toBe(runParameters);
 });
 
-// "One World for both": Cucumber's hook gets it as `this`, the plugin's as its first argument,
-// and Cucumber's `world` export reads the same value.
+// "One World for both": Cucumber's hook gets it as `this`, the plugin's in its argument,
+// `{ world }`, and Cucumber's `world` export reads the same value.
 let cucumberThis: unknown;
 Before(function (this: unknown) {
   cucumberThis = this;
 });
-After((world) => {
+After(({ world }) => {
   expect(world).toBe(cucumberThis);
   // Cucumber's `world` export: a proxy reading that same World.
   expect(cucumberWorld.cart).toBe(world.cart);

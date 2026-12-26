@@ -1,13 +1,12 @@
-// The run's context's maker that never ends (`sb({ context })`, made as the BeforeAll hooks first
-// run, in the file's `beforeAll`): the plugin's hook timeout reported at `sb()`'s call, its cause
-// the context's definition (`src/worker/vitest/runHookTimeouts.ts`).
+// The run's context's maker that never ends (`sb.context()`, made as the BeforeAll hooks first
+// run, in the file's `beforeAll`): a hook's timeout, at `.context()`'s call.
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { shortHookTimeout } from "../configs.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
-  name: "a context definition that times out is reported at sb()'s call, its cause the Context definition",
+  name: "a context definition that times out is reported at .context()'s call",
   config: shortHookTimeout,
   files: project(
     `
@@ -19,9 +18,7 @@ import { defineSupport } from "@lotun/vitest-cucumber";
 
 export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
   defineSupport((sb) =>
-    sb({
-      context: () => new Promise<object>(() => {}),
-    }),
+    sb.context(() => new Promise<object>(() => {})),
   );
 
 export { log } from "./log.ts";
@@ -39,15 +36,13 @@ Feature: Run
       expect.tests({ "Run > One": "skipped" }),
       expect.fileError("features/run.feature", /^Hook timed out in 2000ms\./),
       expect.output(
-        /❯ features\/support\/api\.ts:5:\d+\n(?: +\d*\|.*\n)*? +5\| +sb\(\{/,
+        /❯ features\/support\/api\.ts:5:\d+\n(?: +\d*\|.*\n)*? +5\| +sb\.context\(/,
       ),
-      expect.output(
-        /Caused by: Error: \[@lotun\/vitest-cucumber\] Context definition was still running\n/,
-      ),
+      expect.outputWithout("Caused by:"),
       expect.outputWithout("worker/vitest/workerFixture.ts"),
     ),
     expect.storybook.ui(
-      expect.skipped("Vitest's hook timeout, the preview has none"),
+      expect.skipped("the project's hookTimeout, Storybook's UI has no limit"),
     ),
   ],
 });

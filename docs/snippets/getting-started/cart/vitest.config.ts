@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [
     cucumber({
       // Your step definitions, hooks and World
-      import: ["features/**/*.ts"],
+      import: ["features/support/**/*.ts"],
     }),
   ],
   test: {

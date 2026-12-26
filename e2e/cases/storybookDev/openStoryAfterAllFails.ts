@@ -3,12 +3,12 @@ import { expect } from "../../utils/expect/index.ts";
 import { hooksProject, layoutModule, pressedStory } from "./_meta.ts";
 
 export default testCase({
-  name: "AfterAll hooks that fail in an open story's page: their errors logged in a group, then Storybook's own log",
+  name: "an AfterAll hook that fails in an open story's page: Storybook's own log of its error, the AfterAll hook after it not run",
   files: hooksProject(`
 import { AfterAll } from "../support/api.ts";
 
 AfterAll(() => {
-  throw new Error("the first AfterAll hook failed");
+  console.error("the first AfterAll hook ran");
 });
 
 AfterAll(() => {
@@ -24,11 +24,8 @@ AfterAll(() => {
         expect.storybook.ui.dev(
           expect.openStory(pressedStory, {
             console: `
-▼ AggregateError: AfterAll failed with 2 errors
-  TypeError: the second AfterAll hook failed
-  Error: the first AfterAll hook failed
 Error in beforeAll hook:
-AggregateError: AfterAll failed with 2 errors
+TypeError: the second AfterAll hook failed
 `,
           }),
         ),

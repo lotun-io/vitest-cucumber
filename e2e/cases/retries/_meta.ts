@@ -23,7 +23,7 @@ import { log } from "../support/log.ts";
 
 const attempts = new Map<string, number>();
 
-Given("{string} passes on attempt {int}", (_world, name, passing) => {
+Given("{string} passes on attempt {int}", (_, name, passing) => {
   const attempt = (attempts.get(name) ?? 0) + 1;
   attempts.set(name, attempt);
   log(\`\${name} \${String(attempt)}\`);

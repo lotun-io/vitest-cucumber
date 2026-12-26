@@ -110,7 +110,8 @@ features run on `Cart.stories.tsx`, each naming it with a
 />
 
 A failed scenario's error is in the Interactions panel and the browser's console, in a console
-group named after the scenario.
+group named after the scenario. A failed `After` hook's is in the console alone: it runs as you leave
+the story.
 
 ### As tests
 
@@ -130,7 +131,8 @@ The same scenarios, in two hosts:
 | --- | --- | --- |
 | `BeforeAll` | once per page, as in [browser mode](/modes/browser) | once, when the preview loads |
 | `AfterAll` | when the page is done | only when Storybook sets its preview up again in place, not when you reload or close the tab |
-| [Timeouts](/guides/support-code/steps#timeouts) | Vitest's `testTimeout` for the scenario as a whole | none |
+| `After` hooks | as the scenario ends | as you leave the story, so what they clean up stays while you look at it |
+| [Timeouts](/guides/support-code/timeouts) | as in the other modes; the story's own loaders, `beforeEach`, render and `afterEach` have a hook's limit each | none while the story plays; an `After` hook has its own `timeout`, else the project's `hook` default, else 30 seconds |
 | [Annotations](/guides/support-code/annotations) | the test's annotations, without their attachment (below) | none: there's no Vitest ([no `vitest` import there](/guides/limitations#storybook)) |
 | A skipped scenario | a skipped test | a passed story, with a "Skipped" step |
 

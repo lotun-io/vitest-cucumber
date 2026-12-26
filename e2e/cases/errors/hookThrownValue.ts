@@ -29,11 +29,19 @@ Feature: Hooks
     expect.storybook.ui(
       expect.stories({
         "empty-feature-hooks--a-throwing-hook": {
-          status: "failed",
+          status: "passed",
           steps: ["✓ Given a basket"],
-          error: "After",
         },
       }),
+      // Run as the story is left, once its play ended.
+      expect.storyConsole(
+        "empty-feature-hooks--a-throwing-hook",
+        `
+▼ Scenario: A throwing hook
+  Error: After
+    Caused by: closed
+`,
+      ),
     ),
   ],
 });

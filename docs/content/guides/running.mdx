@@ -9,7 +9,7 @@ tests, and its tags: [Feature files](/guides/feature-files).
 ```bash
 npx vitest run features/cart/pricing.feature      # one feature file
 npx vitest run features/cart/pricing.feature:15   # the scenario, outline or example row at line 15
-npx vitest run --tagsFilter "@smoke && !@slow"    # by Gherkin tag expression
+npx vitest run --tagsFilter "@smoke"              # by Gherkin tag
 npx vitest run -t "Pricing > Shipping"            # by name: feature > rule > outline > scenario
 ```
 
@@ -24,11 +24,13 @@ npx vitest run -t "Pricing > Shipping"            # by name: feature > rule > ou
   [Plain tag names](/guides/feature-files#plain-tag-names). `--tagsFilter` takes
   [Vitest's syntax](https://vitest.dev/guide/test-tags#syntax), which has Cucumber's tag
   expression words too: `"@smoke and not @slow"` is the same as `"@smoke && !@slow"`, and works as
-  it is in a hook's `tags` ([Hooks](/guides/support-code/hooks)).
+  it is in a hook's `tags` ([Hooks](/guides/support-code/hooks)). Each tag you name must be in one
+  of your feature files or in `test.tags`, or the run fails with
+  `The tag pattern "@slow" is not defined in the configuration`.
 - **[By name](https://vitest.dev/guide/filtering#filtering-by-test-name)**: `-t` matches the full
   name, so `-t "Pricing > Shipping"` runs every scenario of the rule "Shipping is free from $100".
 
-To list the scenarios without running them, each at its line, with the same filters:
+To list the scenarios without running them, with the same filters (`--json` adds each one's line):
 
 ```bash
 npx vitest list
@@ -51,8 +53,8 @@ test: {
 ```
 
 `retry`, `timeout`, `skip` and the others apply to the tagged scenarios. `concurrent` doesn't: a
-worker always runs its scenarios one at a time. A tag's `timeout` times the whole scenario:
-[Timeouts](/guides/support-code/steps#timeouts).
+worker always runs its scenarios one at a time. A tag's `timeout` is the scenario's steps' time,
+all together: [Timeouts](/guides/support-code/timeouts).
 
 ## Retries
 
@@ -106,6 +108,6 @@ Vitest's coverage works as usual and counts your support code and what it import
 
 ```ts
 test: {
-  coverage: { provider: "v8", include: ["src/**/*.ts", "features/**/*.ts"] },
+  coverage: { provider: "v8", include: ["src/**/*.ts", "features/support/**/*.ts"] },
 },
 ```

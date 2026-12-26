@@ -20,7 +20,7 @@ export const support = `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 export const { Given, Then, Before, BeforeStep, AfterStep } = defineSupport((sb) =>
-  sb({ world: () => ({ hooks: [] as string[] }) }),
+  sb.world(() => ({ hooks: [] as string[] })),
 );
 `;
 
@@ -29,7 +29,7 @@ import { expect } from "../support/expect.ts";
 import { Then } from "../support/api.ts";
 
 Then("a step passes", () => {});
-Then("the hooks were: {string}", (world, hooks) => {
+Then("the hooks were: {string}", ({ world }, hooks) => {
   expect(world.hooks.join(", ")).toBe(hooks);
 });
 `;

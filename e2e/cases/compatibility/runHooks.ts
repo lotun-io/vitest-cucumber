@@ -12,10 +12,9 @@ export default testCase({
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 export const { AfterAll } = defineSupport((sb) =>
-  sb({
-    context: ({ parameters }) => ({ parameters }),
-    world: (context) => ({ parameters: structuredClone(context.parameters) }),
-  }),
+  sb
+    .context(({ parameters }) => ({ parameters }))
+    .world(({ context }) => ({ parameters: structuredClone(context.parameters) })),
 );
 `,
     "features/support/hooks.ts": `
@@ -34,7 +33,7 @@ cucumber.AfterAll(function (this: Context) {
   log(\`AfterAll \${JSON.stringify(this.parameters)} \${String(this.opened)}\`);
 });
 // \`defineSupport\`'s \`context\`: the same object as cucumber's hooks' \`this\`.
-AfterAll((context: unknown) => log(\`plugin AfterAll \${JSON.stringify(context)}\`));
+AfterAll(({ context }) => log(\`plugin AfterAll \${JSON.stringify(context)}\`));
 `,
     "features/steps/cart.ts": `
 import { Given } from "@cucumber/cucumber";

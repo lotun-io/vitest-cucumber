@@ -10,7 +10,7 @@ export default testCase({
 import { expect } from "../support/expect.ts";
 import { Given } from "@lotun/vitest-cucumber";
 
-Given("{int} apples", (world, count) => {
+Given("{int} apples", ({ world }, count) => {
   expect(world).toBeUndefined();
   expect(count).toBe(2);
 });

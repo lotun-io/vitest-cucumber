@@ -37,7 +37,7 @@ import { cucumber } from "@lotun/vitest-cucumber/config";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  plugins: [cucumber({ import: ["features/**/*.ts"] })],
+  plugins: [cucumber({ import: ["features/support/**/*.ts"] })],
   test: {
     include: ["features/**/*.feature"],
   },
@@ -45,9 +45,7 @@ export default defineConfig({
 ```
 
 Both are required: `test.include` lists your feature files,
-[`import`](/packages/vitest/options#import) your support code. Support files load in order: each
-glob's matches sorted, globs in your order, so put your World and hooks first if your steps depend
-on them.
+[`import`](/packages/vitest/options#import) your support code.
 
 ### TypeScript
 

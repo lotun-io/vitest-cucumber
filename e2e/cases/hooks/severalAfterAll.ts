@@ -3,15 +3,14 @@ import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
-  name: "several failing AfterAll hooks: each one's error, every hook run",
+  name: "a failing AfterAll hook: its error, the AfterAll hooks after it (defined before it) don't run",
   files: project(
     `
-import { AfterAll } from "./api.ts";
+import { AfterAll, log } from "./api.ts";
 
+AfterAll(() => log("first AfterAll"));
 AfterAll(() => {
-  throw new Error("first AfterAll failed");
-});
-AfterAll(() => {
+  log("second AfterAll");
   throw new RangeError("second AfterAll failed");
 });
 `,
@@ -27,8 +26,8 @@ Feature: Run
   expect: [
     expect.vitest(
       expect.tests({ "Run > One": "passed" }),
-      expect.output("Error: first AfterAll failed"),
       expect.output("RangeError: second AfterAll failed"),
+      expect.written("log.txt", "step a\nsecond AfterAll"),
     ),
     expect.storybook.ui(
       expect.skipped(

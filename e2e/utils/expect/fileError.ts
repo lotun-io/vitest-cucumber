@@ -1,9 +1,10 @@
 // The check of a test file that failed on its own (a feature file that doesn't parse, its support
 // code throwing as it loads, …): one of its errors' messages, whole (`Then the file "…" fails
 // with:`, a doc string), or a regular expression it matches (`… fails with an error matching:`).
-import type { Check } from "../cases.ts";
+import type { Check } from "../../types/cases.ts";
+import type { VitestSupport, VitestWorld } from "../../types/worlds.ts";
 import { docString, quoted, regexOf } from "../gherkin.ts";
-import { checkFailed, type E2ESupport, runOf, type World } from "../world.ts";
+import { checkFailed, runOf } from "../worlds.ts";
 
 /** The file `file` (from the project's root) failed, an error of its own `error` (or matching it). */
 export const fileError = (
@@ -20,10 +21,10 @@ export const fileError = (
         ],
 });
 
-export const defineFileError = ({ Then }: E2ESupport) => {
+export const defineFileError = ({ Then }: VitestSupport) => {
   /** Checks the file `file` failed with an error `matches` accepts (`what` says which). */
   const check = (
-    world: World,
+    world: VitestWorld,
     file: string,
     what: string,
     matches: (message: string) => boolean,
@@ -43,7 +44,7 @@ export const defineFileError = ({ Then }: E2ESupport) => {
       );
     }
   };
-  Then("the file {string} fails with:", (world, file, { docString }) => {
+  Then("the file {string} fails with:", ({ world, docString }, file) => {
     const expected = `${docString?.content ?? ""}`;
     check(
       world,
@@ -54,7 +55,7 @@ export const defineFileError = ({ Then }: E2ESupport) => {
   });
   Then(
     "the file {string} fails with an error matching:",
-    (world, file, { docString }) => {
+    ({ world, docString }, file) => {
       const regex = regexOf(docString?.content ?? "");
       check(world, file, `matching ${String(regex)}`, (message) =>
         regex.test(message),

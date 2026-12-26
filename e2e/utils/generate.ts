@@ -9,8 +9,9 @@
 // its Storybook dev server`;
 // a `watch` case's `When I start Vitest in watch mode in <mode> mode` (`When I start "<command>" in
 // watch mode in <mode> mode` with its filters), then each change, `When I
-// save the file "…":` or `When I delete the file "…"`, with its own checks) and its checks
-// (`Then …`, `And …`: `./expect/`), the steps (`../features/support/steps/`) doing each. A case a
+// save the file "…":` or `When I delete the file "…"`, with its own checks; `storybook dev`'s runs
+// from its UI too, `When I run these stories from Storybook's UI:`) and its checks
+// (`Then …`, `And …`: `./expect/`), the steps (`../features/support/extensions/`) doing each. A case a
 // mode can't check (`expect.skipped`) isn't written in that mode, and a file left without a
 // scenario isn't written either. Printed by
 // Cucumber's formatter, as `pnpm lint:prettier` checks them. Committed; `pnpm e2e:generate` writes
@@ -29,18 +30,17 @@ import { fileURLToPath } from "node:url";
 import { isFeatureFile } from "../../src/core/utils/featureFile.ts";
 import { slash } from "../../src/utils/slash.ts";
 import * as configs from "../cases/configs.ts";
-import {
-  type Case,
-  type Change,
-  type Check,
-  type Config,
-  type Group,
-  type Mode,
-  modes,
-  runsVitest,
-  textIn,
-  type Topic,
-} from "./cases.ts";
+import type {
+  Case,
+  Change,
+  Check,
+  Config,
+  Group,
+  Mode,
+  StoryRun,
+  Topic,
+} from "../types/cases.ts";
+import { isStoryRun, modes, runsVitest, textIn } from "./cases.ts";
 import { docString, quoted, row } from "./gherkin.ts";
 import { loadTopics } from "./topics.ts";
 
@@ -52,8 +52,21 @@ type ModeCase = Omit<Case, "files" | "added" | "expect" | "watch"> & {
   files: Record<string, string>;
   added?: Record<string, string>;
   expect: readonly Check[];
-  watch?: (Omit<Change, "expect"> & { expect: readonly Check[] })[];
+  watch?: (InMode<Change> | InMode<StoryRun>)[];
 };
+
+/** A `watch` case's step in a mode: its checks the mode's. */
+type InMode<T> = Omit<T, "expect"> & { expect: readonly Check[] };
+
+/** The texts a `watch` case's steps save. */
+const savedTexts = (
+  watch: readonly (
+    Pick<Change, "text" | "whileItRuns"> | { run: unknown }
+  )[] = [],
+) =>
+  watch.flatMap((step) =>
+    "run" in step ? [] : [step.text ?? "", step.whileItRuns?.text ?? ""],
+  );
 
 /**
  * The checks of `groups` in `mode`, in order (`what`: whose, for its errors): one or more, a skip
@@ -113,7 +126,9 @@ const caseIn = (testCase: Case, mode: Mode): ModeCase => {
         expect: checksIn(
           change.expect,
           mode,
-          `${what}'s change of ${change.file}`,
+          isStoryRun(change)
+            ? `${what}'s run from Storybook's UI`
+            : `${what}'s change of ${change.file}`,
         ),
       })),
     }),
@@ -164,6 +179,31 @@ const checkSteps = (checks: readonly Check[]) =>
     ...data,
   ]);
 
+/** A change as steps: the file saved or deleted. */
+const changeSteps = ({ file, text, whileItRuns }: InMode<Change>) =>
+  text === undefined
+    ? [`When I delete the file ${quoted(file)}`]
+    : whileItRuns
+      ? [
+          `When I save the file ${quoted(file)}, its run not waited for:`,
+          ...docString(text, mediaTypeOf(file)),
+          `And I save the file ${quoted(whileItRuns.file)} while that run runs:`,
+          ...docString(whileItRuns.text, mediaTypeOf(whileItRuns.file)),
+        ]
+      : [
+          `When I save the file ${quoted(file)}:`,
+          ...docString(text, mediaTypeOf(file)),
+        ];
+
+/** A run from Storybook's UI as a step: its stories' ids, a row each. */
+const storyRunStep = ({ run }: InMode<StoryRun>) =>
+  run === "all"
+    ? ["When I run every story from Storybook's UI"]
+    : [
+        "When I run these stories from Storybook's UI:",
+        ...run.map((id) => row([id])),
+      ];
+
 /** A scenario's steps after the Background's (`shared` files it has there). */
 const scenarioSteps = (
   { testCase }: Scenario,
@@ -179,10 +219,15 @@ const scenarioSteps = (
     (testCase.command !== undefined ||
       added.length > 0 ||
       (testCase.watch && mode !== "storybook-ui-dev") ||
-      testCase.watch?.some(({ whileItRuns }) => whileItRuns))
+      testCase.watch?.some((step) => !isStoryRun(step) && step.whileItRuns))
   ) {
     throw new Error(
       `the case "${testCase.name}" runs in ${mode} mode (Storybook's own, no Vitest): no command, no file added, no watching but \`storybook dev\`'s, no change during a run`,
+    );
+  }
+  if (mode !== "storybook-ui-dev" && testCase.watch?.some(isStoryRun)) {
+    throw new Error(
+      `the case "${testCase.name}" runs stories from Storybook's UI in ${mode} mode: \`storybook-ui-dev\`'s alone`,
     );
   }
   return [
@@ -205,21 +250,9 @@ const scenarioSteps = (
             ? `When I run Vitest in ${mode} mode`
             : `When I run ${quoted(testCase.command)} in ${mode} mode`,
     ...checkSteps(testCase.expect),
-    ...(testCase.watch ?? []).flatMap(({ file, text, whileItRuns, expect }) => [
-      ...(text === undefined
-        ? [`When I delete the file ${quoted(file)}`]
-        : whileItRuns
-          ? [
-              `When I save the file ${quoted(file)}, its run not waited for:`,
-              ...docString(text, mediaTypeOf(file)),
-              `And I save the file ${quoted(whileItRuns.file)} while that run runs:`,
-              ...docString(whileItRuns.text, mediaTypeOf(whileItRuns.file)),
-            ]
-          : [
-              `When I save the file ${quoted(file)}:`,
-              ...docString(text, mediaTypeOf(file)),
-            ]),
-      ...checkSteps(expect),
+    ...(testCase.watch ?? []).flatMap((step) => [
+      ...(isStoryRun(step) ? storyRunStep(step) : changeSteps(step)),
+      ...checkSteps(step.expect),
     ]),
   ];
 };
@@ -243,10 +276,7 @@ const caseText = (testCase: Case) =>
       ...testCase.expect,
       ...(testCase.watch ?? []).flatMap(({ expect }) => expect),
     ].flatMap(({ checks }) => checks.flatMap(({ step }) => step)),
-    ...(testCase.watch ?? []).flatMap(({ text = "", whileItRuns }) => [
-      text,
-      whileItRuns?.text ?? "",
-    ]),
+    ...savedTexts(testCase.watch),
   ].join("\n");
 
 /** Checks that each of an outline case's columns is used in some mode (its name, its files, `expect`). */
@@ -289,11 +319,10 @@ const examplesOf = ({ name, testCase }: Scenario) => {
     ...Object.values(testCase.files),
     ...Object.values(testCase.added ?? {}),
     ...testCase.expect.flatMap(({ step }) => step),
-    ...(testCase.watch ?? []).flatMap(({ text = "", whileItRuns, expect }) => [
-      text,
-      whileItRuns?.text ?? "",
-      ...expect.flatMap(({ step }) => step),
-    ]),
+    ...savedTexts(testCase.watch),
+    ...(testCase.watch ?? []).flatMap(({ expect }) =>
+      expect.flatMap(({ step }) => step),
+    ),
   ].join("\n");
   const shown = columns.filter((column) => used.includes(`<${column}>`));
   for (const [file, content] of Object.entries({

@@ -12,7 +12,7 @@ Before(() => {
   log("Before");
   throw new Error("the cart is gone");
 });
-After((_world, { result }) => log(\`After \${String(result?.status)}\`));
+After(({ result }) => log(\`After \${String(result?.status)}\`));
 `,
     {
       "features/before.feature": `

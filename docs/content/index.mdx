@@ -46,7 +46,7 @@ All three use the same plugin, the same support code and the same Gherkin.
   ```bash
   npx vitest run features/cart.feature             # one feature file
   npx vitest run features/cart.feature:3           # the scenario, outline or example row at line 3
-  npx vitest run --tagsFilter "@smoke && !@slow"   # by Gherkin tag expression
+  npx vitest run --tagsFilter "@smoke"             # by Gherkin tag
   npx vitest run -t "Cart > Removing a line"       # by name: feature > rule > outline > scenario
   ```
 
@@ -70,7 +70,10 @@ Code written for `@cucumber/cucumber` runs as it is in [Node](/modes/node) mode,
 plugin's, so a project can move one file at a time:
 [Cucumber compatibility](/guides/support-code/cucumber-compatibility).
 
-### The World comes from `defineSupport`
+### The World comes from an extension
+
+A group of steps and hooks is an extension, with the World they share, which `defineSupport` adds
+to the project:
 
 ```ts
 // @cucumber/cucumber
@@ -80,26 +83,23 @@ export class CartWorld extends World {
 
 setWorldConstructor(CartWorld);
 
-// @lotun/vitest-cucumber
-export const support = defineSupport((sb) =>
-  sb({
-    world: () => ({
-      cart: createCart(),
+// @lotun/vitest-cucumber: features/support/extensions/cart.ts
+export const cart = createExtension((eb) =>
+  eb
+    .world(() => ({ cart: createCart() }))
+    .define(({ When }) => {
+      // Its steps and hooks
     }),
-  }),
 );
 
-declare module "@lotun/vitest-cucumber" {
-  interface Register {
-    support: typeof support;
-  }
-}
+// features/support/support.ts
+defineSupport((sb) => sb.extend({ cart }));
 ```
 
-A plain object, made for each scenario. Registering `support` is what types every `Given`, `When`,
-… in the project: [World and context](/guides/support-code/world-and-context#definesupport).
+The World is a plain object, made for each scenario. An extension's steps and hooks are typed by it,
+with nothing to declare: [Extensions](/guides/support-code/extensions).
 
-### The World is the first argument
+### The World is in the first argument
 
 ```ts
 // @cucumber/cucumber
@@ -107,17 +107,19 @@ When("I add {int} {string}", function (this: CartWorld, quantity: number, produc
   this.cart.add(product, quantity);
 });
 
-// @lotun/vitest-cucumber: world: { cart: Cart }, quantity: number and product: string are typed
-When("I add {int} {string}", (world, quantity, product) => {
+// @lotun/vitest-cucumber, in the extension
+// Typed: world: { cart: Cart }, quantity: number, product: string
+When("I add {int} {string}", ({ world }, quantity, product) => {
   world.cart.add(product, quantity);
 });
 ```
 
-Never `this`: in steps, hooks and parameter type transformers alike, so arrow functions work. The
-arguments are typed by the expression and the registered World, with nothing written by hand.
+Never `this`: steps, hooks and parameter type transformers alike get one object first, the World
+its `world` (a step's data table and doc string in it too), so arrow functions work. The arguments
+are typed by the expression, the World by the extension, with nothing written by hand.
 
-The rest of what differs (a step's data table and doc string, hooks' tag expressions, annotations,
-timeouts): [Support code](/guides/support-code).
+The rest of what differs (a step's data, hooks' tag expressions, annotations, timeouts):
+[Support code](/guides/support-code).
 
 ## Feature files
 

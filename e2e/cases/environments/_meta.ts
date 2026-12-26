@@ -11,7 +11,7 @@ export const support = `
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 export const { Before, Given, When, Then } = defineSupport((sb) =>
-  sb({ world: () => ({ items: 0, clicks: 0 }) }),
+  sb.world(() => ({ items: 0, clicks: 0 })),
 );
 `;
 
@@ -19,10 +19,10 @@ export const steps = `
 import { expect } from "vitest";
 import { Before, Given, Then, When } from "../support/api.ts";
 
-Given("{int} items in the cart", (world, items) => {
+Given("{int} items in the cart", ({ world }, items) => {
   world.items += items;
 });
-Then("the cart has {int} items", (world, items) => {
+Then("the cart has {int} items", ({ world }, items) => {
   expect(world.items).toBe(items);
 });
 Then("there is no document", () => {
@@ -32,7 +32,7 @@ Then("there is no document", () => {
 Before({ tags: "@page" }, () => {
   document.body.replaceChildren();
 });
-Given("a button on the page", (world) => {
+Given("a button on the page", ({ world }) => {
   const button = document.createElement("button");
   button.textContent = "Add";
   button.addEventListener("click", () => {
@@ -40,12 +40,12 @@ Given("a button on the page", (world) => {
   });
   document.body.append(button);
 });
-When("I click it {int} times", (_world, times) => {
+When("I click it {int} times", (_, times) => {
   for (let click = 0; click < times; click += 1) {
     document.querySelector("button")?.click();
   }
 });
-Then("it was clicked {int} times", (world, times) => {
+Then("it was clicked {int} times", ({ world }, times) => {
   expect(world.clicks).toBe(times);
   expect(document.querySelectorAll("button")).toHaveLength(1);
 });

@@ -139,8 +139,14 @@ Feature: Errors
       """
     When I start its Storybook dev server
     Then its stories show:
-      | STORY                                | STATUS | STEPS            | ERROR |
-      | empty-feature-hooks--a-throwing-hook | failed | ✓ Given a basket | After |
+      | STORY                                | STATUS | STEPS            |
+      | empty-feature-hooks--a-throwing-hook | passed | ✓ Given a basket |
+    And the console of the story "empty-feature-hooks--a-throwing-hook" shows:
+      """
+      ▼ Scenario: A throwing hook
+        Error: After
+          Caused by: closed
+      """
 
   Scenario: an undefined step an expression with a missing parameter type could match: the summary names the type
     Given the file "features/steps/steps.ts":
@@ -221,7 +227,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {
@@ -302,7 +308,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {
@@ -353,7 +359,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {
@@ -383,13 +389,13 @@ Feature: Errors
       """
     When I start its Storybook dev server
     Then its stories show:
-      | STORY                          | STATUS | STEPS                     | ERROR                             |
-      | empty-feature-after--both-fail | failed | ✗ Given a step that fails | the scenario failed with 2 errors |
+      | STORY                          | STATUS | STEPS                     | ERROR                                    |
+      | empty-feature-after--both-fail | failed | ✗ Given a step that fails | expected 2 to be 3 // Object.is equality |
     And the console of the story "empty-feature-after--both-fail" shows:
       """
       ▼ Scenario: Both fail
-        AggregateError: the scenario failed with 2 errors
         AssertionError: expected 2 to be 3 // Object.is equality
+      ▼ Scenario: Both fail
         Error: the After hook failed
       """
 
@@ -459,7 +465,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {
@@ -503,10 +509,10 @@ Feature: Errors
   Scenario: a support file's AggregateError as it loads is its story's failure, its errors in the scenario's console group
     Given the file "features/steps/steps.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      const { Given } = defineSupport((sb) => sb.extend(storybookExtension));
+      const { Given } = defineSupport((sb) => sb.extend({ storybook }));
       
       Given("the stories of {storybook:storiesFile}", () => {});
       Given("the {storybook:story} story", () => {});
@@ -557,7 +563,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {
@@ -589,6 +595,54 @@ Feature: Errors
       | STORY                          | STATUS | STEPS                               | ERROR                             |
       | empty-feature-thrown--a-string | failed | ✗ Given a step that throws a string | Given a step that throws a string |
 
+  Scenario: a value thrown by a step's hook, a transformer or an AfterAll hook: its name, its step's line, its definition
+    Given the file "features/steps/steps.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      const { BeforeStep, AfterStep, AfterAll } = defineSupport((sb) =>
+        sb
+          .parameterType("item", { regexp: /bag/ }, () => {
+            throw "no item";
+          })
+          .define(({ Given }) => {
+            Given("a step", () => {});
+            Given("a {item}", () => {});
+          }),
+      );
+      
+      BeforeStep({ tags: "@failingBeforeStep" }, () => {
+        throw "not ready";
+      });
+      AfterStep({ tags: "@failingAfterStep" }, () => {
+        throw "not done";
+      });
+      AfterAll(() => {
+        throw "not closed";
+      });
+      """
+    And the file "features/values.feature":
+      """gherkin
+      Feature: Values
+      
+        @failingBeforeStep
+        Scenario: BeforeStep
+          Given a step
+      
+        @failingAfterStep
+        Scenario: AfterStep
+          Given a step
+      
+        Scenario: Transformer
+          Given a bag
+      """
+    When I start its Storybook dev server
+    Then its stories show:
+      | STORY                             | STATUS | STEPS          | ERROR      |
+      | empty-feature-values--before-step | failed |                | BeforeStep |
+      | empty-feature-values--after-step  | failed | ✓ Given a step | AfterStep  |
+      | empty-feature-values--transformer | failed | ✗ Given a bag  | {item}     |
+
   Scenario: an undefined step's error is its text, then cucumber's summary and the plugin's snippets
     Given the file "features/support/expect.ts":
       """ts
@@ -606,7 +660,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {
@@ -658,7 +712,7 @@ Feature: Errors
       Given("a step that fails", () => {
         expect(2).toBe(3);
       });
-      Given("the total is {int}", (_world, total) => {
+      Given("the total is {int}", (_, total) => {
         expect(3).toBe(total);
       });
       Given("a step that throws a string", () => {

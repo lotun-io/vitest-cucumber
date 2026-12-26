@@ -16,7 +16,9 @@ export class Cart {
 }
 
 export const { Given } = defineSupport((sb) =>
-  sb({ context: ({ parameters }) => ({ parameters }), world: () => new Cart() }),
+  sb
+    .context(({ parameters }) => ({ parameters }))
+    .world(() => new Cart()),
 );
 `,
     "features/support/hooks.ts": `

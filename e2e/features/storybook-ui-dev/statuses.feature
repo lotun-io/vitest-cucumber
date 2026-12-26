@@ -8,7 +8,7 @@ Feature: Statuses
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
-      export const { Given, When, Then } = defineSupport((sb) => sb({ world: () => ({ total: 0 }) }));
+      export const { Given, When, Then } = defineSupport((sb) => sb.world(() => ({ total: 0 })));
       """
     And the file "features/support/expect.ts":
       """ts
@@ -21,13 +21,13 @@ Feature: Statuses
       import { expect } from "../support/expect.ts";
       import { Given, Then, When } from "../support/api.ts";
       
-      Given("an empty cart", (world) => {
+      Given("an empty cart", ({ world }) => {
         world.total = 0;
       });
-      When("I add {int} items", (world, count) => {
+      When("I add {int} items", ({ world }, count) => {
         world.total += count;
       });
-      Then("the cart holds {int} items", (world, total) => {
+      Then("the cart holds {int} items", ({ world }, total) => {
         expect(world.total).toBe(total);
       });
       Then("it isn't done yet", () => "pending");

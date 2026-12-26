@@ -15,7 +15,7 @@ cucumber(options: CucumberOptions): { name: string; options: object }
 
 The addon as an entry of `.storybook/main.ts`'s `addons`, with the plugin's
 [options](/packages/vitest/options) (`CucumberOptions`, a type of `@lotun/vitest-cucumber/config`):
-`cucumber({ import: ["../features/**/*.ts"] })`, its `import` written from `.storybook` as
+`cucumber({ import: ["../features/support/**/*.ts"] })`, its `import` written from `.storybook` as
 `stories` is. It gives Storybook and its story tests the plugin: a Storybook project has no
 `cucumber()` of the plugin's in its Vitest config.
 
@@ -40,47 +40,56 @@ itself: list them only in a `definePreview` preview.
 
 What support code uses, in the page:
 
-### `storybookExtension`
+### `storybook`
 
 ```ts
-const storybookExtension: Extension<unknown, {
+const storybook: Extension<unknown, StorybookWorld, {
   "storybook:story": string;
   "storybook:storyUnmounted": string;
   "storybook:storiesFile": string;
 }>
+
+interface StorybookWorld {
+  story<Story extends BaseStoryContext = BaseStoryContext>(): Story;
+}
 ```
 
-The [Storybook steps' placeholders](#the-storybook-steps-placeholders) as parameter types, an
-extension ([`createExtension()`](/packages/vitest/api#createextension)'s) for your support's
-`.extend()`, with any World: each one Cucumber's `{string}` under another name, not in snippets, a
-step's argument a `string`. A parameter type of yours by one of its names is a type error on its
-`.parameterType()`, and fails as the support code loads. How to use it:
-[Storybook steps](/guides/storybook/stories-and-steps#storybook-steps).
+The addon's extension ([`createExtension()`](/packages/vitest/api#createextension)'s), for the
+`.extend({ storybook })` of whichever builder writes Storybook steps, your own extension's or your
+support's: the [Storybook steps' placeholders](#the-storybook-steps-placeholders) as parameter types,
+and a World, the running story.
 
-### `getCurrentStory()`
+- **The placeholders**: each one Cucumber's `{string}` under another name, not in snippets, a
+  step's argument a `string`. A parameter type of yours by one of its names is a type error on its
+  `.parameterType()`, and fails as the support code loads. How to use them:
+  [Storybook steps](/guides/storybook/stories-and-steps#storybook-steps).
+- **Its World's `story()`** is the running story's context, Storybook's own (the one a story's
+  `play` gets: a property set on it reaches Storybook, an unmounted story's `args` set before its
+  `mount` the ones it renders). That builder's World maker takes it, by the name it gave the extension,
+  `extensions.storybook.story<StoryContext>()`:
+  [Storybook's story context](/guides/storybook/stories-and-steps#storybooks-story-context).
+- **`Story`** is your framework's `StoryContext` (`canvas`, `userEvent`, `args`, `mount`, …), your
+  word: the addon knows no renderer. It must have what every story context has
+  (`BaseStoryContext`: `id`, `name`, `title`, `args`, `abortSignal`, `canvasElement`).
+- **Outside a story** (a node or browser project sharing the support), `story()` throws:
+  `[@lotun/storybook-cucumber] the story is read in a scenario no story runs, read it in story tests or Storybook's preview`.
+- **Its `abortSignal`** is the story's, for its whole play. A step or hook has a `signal` of its own,
+  the one to use:
+  [The abort signal](/guides/storybook/stories-and-steps#the-abort-signal).
 
-```ts
-getCurrentStory<Context = unknown>(): Context | undefined
-```
+### Types
 
-The running story's context, in a scenario's step or hook; `Context` is your framework's
-`StoryContext` (`canvas`, `userEvent`, `args`, `mount`, …). Outside one, `undefined` (as Vitest's
-`TestRunner.getCurrentTest()`). A World holding it gives every step the story:
-[Storybook's story context](/guides/storybook/stories-and-steps#storybooks-story-context).
-
-- **Its `abortSignal`** aborts as Storybook tears the story down (in its preview) and, in story
-  tests, as Vitest cancels the scenario's test (its timeout, Ctrl+C, `--bail`): a World's signal in
-  every mode of a Storybook project
-  ([The abort signal](/guides/storybook/stories-and-steps#the-abort-signal)).
-- **It's Storybook's own context**, the one a story's `play` gets: a property set on it reaches
-  Storybook (an unmounted story's `args`, set before its `mount`, are the ones it renders).
+| Type | |
+| --- | --- |
+| `StorybookWorld` | `storybook`'s World, a World maker's `extensions.storybook` |
+| `BaseStoryContext` | What every framework's story context has: what `story()` is without a type argument |
 
 ## The Storybook steps' placeholders
 
 Names in a step definition's expression, which the addon reads in your support files to link each
 feature to its stories file and each scenario to its story
 ([Storybook steps](/guides/storybook/stories-and-steps#storybook-steps)), defined by
-[`storybookExtension`](#storybookextension).
+[`storybook`](#storybook).
 
 | Placeholder | Names | Links |
 | --- | --- | --- |

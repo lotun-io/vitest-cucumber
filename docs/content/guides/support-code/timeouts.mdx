@@ -1,0 +1,162 @@
+# Timeouts
+
+How long your steps and hooks may take, how to change it, and what happens when the time runs out or
+the run is cancelled.
+
+## The limits
+
+With nothing set, Vitest's options are the limits:
+
+| What | Its limit |
+| --- | --- |
+| A scenario's steps, all together | [`testTimeout`](https://vitest.dev/config/testtimeout) |
+| Each `Before`, `After`, `BeforeStep` and `AfterStep` hook, each World's maker, each parameter type's transformer | [`hookTimeout`](https://vitest.dev/config/hooktimeout), each its own |
+| Each `BeforeAll` and `AfterAll` hook, each context's maker, loading your support code | `hookTimeout`, each its own |
+
+Vitest's defaults are 5 seconds for `testTimeout` and 10 for `hookTimeout` in node mode, 15 and 30 in
+a browser. A hook takes nothing of the steps' time, so a scenario may run longer than its
+`testTimeout`.
+
+## A slow scenario
+
+Tag it, and give the tag a `timeout` in Vitest's config ([Tag options](/guides/running#tag-options)):
+its steps have that time together, instead of `testTimeout`.
+
+```ts filename="vitest.config.ts"
+import { cucumber } from "@lotun/vitest-cucumber/config";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  plugins: [cucumber({ import: ["features/support/**/*.ts"] })],
+  test: {
+    include: ["features/**/*.feature"],
+    tags: [{ name: "@slow", timeout: 30_000 }],
+  },
+});
+```
+
+```gherkin filename="features/reports.feature"
+Feature: Reports
+
+  @slow
+  Scenario: Three monthly reports
+    When the monthly report is made
+    And the monthly report is made
+    And the monthly report is made
+
+  @archive
+  Scenario: The yearly report
+    When the yearly report is made
+```
+
+Tag the `Feature:` line to give it to every scenario in the file.
+
+## One slow step or hook
+
+Every step, hook, maker and parameter type takes a `timeout` of its own:
+
+```ts filename="features/support/extensions/reports.ts"
+import { createExtension } from "@lotun/vitest-cucumber";
+import { makeReport } from "../../../src/reports.ts";
+
+export const reports = createExtension((eb) =>
+  eb.define(({ Before, When }) => {
+    // Shares the scenario's time with its other steps
+    When("the monthly report is made", async ({ signal }) => {
+      await makeReport("monthly", { signal });
+    });
+
+    // A minute of its own
+    When(
+      "the yearly report is made",
+      { timeout: 60_000 },
+      async ({ signal }) => {
+        await makeReport("yearly", { signal });
+      },
+    );
+
+    // The `timeout` of Vitest's tag `@slow`
+    Before({ tags: "@archive", timeout: "@slow" }, async ({ signal }) => {
+      await makeReport("archive", { signal });
+    });
+  }),
+);
+```
+
+- **Milliseconds, or a tag's name**: the tag's `timeout` in Vitest's config, `@` included if it's
+  written with one.
+- **It always wins**, longer or shorter, and spends none of the scenario's time.
+- **`0`** is no limit of its own: inside a scenario, it shares the scenario's time (`testTimeout`, or
+  its tag's); a `BeforeAll`, an `AfterAll` or a context's maker then has no limit.
+- **Where it's written**: a step's between its expression and its code, a hook's with its `tags`, a
+  maker's first (`.world({ timeout: 30_000 }, async () => …)`), a parameter type's in its options.
+
+## The project's defaults
+
+`defineSupport()`'s `.timeouts()` sets the limits of whatever has no `timeout` of its own, your
+extensions' too:
+
+```ts filename="features/support/support.ts"
+import { defineSupport } from "@lotun/vitest-cucumber";
+import { reports } from "./extensions/reports.ts";
+
+defineSupport((sb) =>
+  sb.extend({ reports }).timeouts({
+    // Each step, on its own
+    step: 5_000,
+    // Each Before, After, BeforeStep and AfterStep hook, World maker and transformer
+    hook: 10_000,
+    // Each BeforeAll and AfterAll hook and context maker
+    globalHook: 60_000,
+  }),
+);
+```
+
+- **Left out**, `step` is `0` (the steps share the scenario's time), `hook` and `globalHook` are
+  Vitest's `hookTimeout`.
+- **A scenario whose tag has a `timeout`** has that for its steps, instead of `step`.
+
+## Stop when the time is up
+
+JavaScript can't stop running code. Your code gets a `signal` in its first object, an
+[`AbortSignal`](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal) of its own: steps,
+hooks, makers and transformers alike. It aborts when that code runs out of time, or when the run is
+cancelled while it runs. Give it to what takes one:
+
+```ts
+When("the report is ready", async ({ signal }) => {
+  await fetch("https://example.com/report", { signal });
+});
+```
+
+What a step leaves running once it returned isn't aborted: stop it in an `After` hook.
+
+## When the time runs out
+
+The step or hook fails with a `TimeoutError`. Its `signal` aborts, and it has half a second to end.
+Then the scenario goes on as after any failure: the steps left are skipped, the `AfterStep` and
+`After` hooks run, each with its own limit.
+
+The error is at the step's line in the feature file, then at its definition; a hook's or a maker's at
+its definition:
+
+```text
+TimeoutError: Scenario timed out in 30000ms.
+If this is a long-running scenario, give it a tag with a timeout or configure it globally with "testTimeout".
+ ❯ features/reports.feature:5:5
+ ❯ features/support/extensions/reports.ts:7:5
+```
+
+It says `Step timed out in …` for a step's own limit, `Hook timed out in …` for a hook, a maker or a
+transformer.
+
+## When the run is cancelled
+
+With [`--bail`](/guides/running#bail), Vitest cancels the scenarios still running once enough have
+failed. The running step's or hook's `signal` aborts, and it has half a second to end. The steps left
+don't run, the `After` hooks do, and the scenario is reported as skipped.
+
+## In Storybook
+
+Story tests have the same limits. In Storybook's UI nothing is timed while a story plays:
+[What differs](/guides/storybook/story-tests#what-differs).

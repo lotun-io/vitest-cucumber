@@ -19,10 +19,10 @@ Feature: Page
           output.textContent = String(Number(output.textContent) + 1);
         });
       });
-      When("I click {string}", async (_world, name) => {
+      When("I click {string}", async (_, name) => {
         await userEvent.click(page.getByRole("button", { name }));
       });
-      Then("the count is {int}", async (_world, count) => {
+      Then("the count is {int}", async (_, count) => {
         await expect.element(page.getByRole("status")).toHaveTextContent(String(count));
       });
       """

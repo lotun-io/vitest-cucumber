@@ -4,9 +4,10 @@
 // `log.txt` once its stories are read: `../../features/support/storybookPreview.ts`).
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import type { Check } from "../cases.ts";
+import type { Check } from "../../types/cases.ts";
+import type { StorybookSupport } from "../../types/worlds.ts";
 import { docString, fileTextOf, quoted } from "../gherkin.ts";
-import { checkFailed, type E2ESupport, previewOf, runOf } from "../world.ts";
+import { checkFailed, previewOf, runOf } from "../worlds.ts";
 
 /** The file `file` (from the project's root) the run wrote is `text`. */
 export const written = (file: string, text: string): Check<"any"> => ({
@@ -17,12 +18,12 @@ export const written = (file: string, text: string): Check<"any"> => ({
   ],
 });
 
-export const defineWritten = ({ Then }: E2ESupport) => {
-  Then("the file {string} is:", async (world, file, { docString }) => {
+export const defineWritten = ({ Then }: StorybookSupport) => {
+  Then("the file {string} is:", async ({ world, docString }, file) => {
     // A Vitest run's (or its start's error), else the built Storybook's.
     const run =
-      world.run !== undefined || world.startError !== undefined
-        ? runOf(world)
+      world.vitest.run !== undefined || world.vitest.startError !== undefined
+        ? runOf(world.vitest)
         : undefined;
     const dir = run?.dir ?? previewOf(world).dir;
     const expected = fileTextOf(docString?.content);

@@ -40,7 +40,7 @@ the code frame points at the step's line in the feature file before your own fra
     [90m   |[39m     [31m^[39m
     [90m  6|[39m
     [90m  7|[39m   Scenario: Adding pears
-[90m [2m❯[22m features/support/steps/cart.ts:[2m11:29[22m[39m[0m
+[90m [2m❯[22m features/support/extensions/cart.ts:[2m11:29[22m[39m[0m
 ```
 
 - The test's header is the scenario's line (an example's: its row's line).
@@ -69,7 +69,7 @@ formatter prints it.
 
 You can implement missing steps with the snippets below:
 
-When("I pay with {string}", (world, string) => {
+When("I pay with {string}", ({ world }, string) => {
   // Write code here that turns the phrase above into concrete actions
   return "pending";
 });[0m
@@ -82,7 +82,7 @@ When("I pay with {string}", (world, string) => {
 [31m[1mError[22m: When I apply the coupon "SAVE10"
 
 [36mPending steps:[31m
-  [36m[1mWhen [22mI apply the coupon [1m"SAVE10"[22m[31m [90m# features/support/steps/checkout.ts:5[31m[39m[0m
+  [36m[1mWhen [22mI apply the coupon [1m"SAVE10"[22m[31m [90m# features/support/extensions/checkout.ts:5[31m[39m[0m
 ```
 
 **An ambiguous step**: more than one definition matches.
@@ -94,8 +94,8 @@ When("I pay with {string}", (world, string) => {
 [35mAmbiguous steps:[31m
   [35m[1mThen [22mthe total is 5[31m
       Multiple matching step definitions found:
-        • the total is {int} [90m# features/support/steps/checkout.ts:9[31m
-        • ^the total is (\d+)$ [90m# features/support/steps/checkout.ts:11[31m[39m[0m
+        • the total is {int} [90m# features/support/extensions/checkout.ts:9[31m
+        • ^the total is (\d+)$ [90m# features/support/extensions/checkout.ts:11[31m[39m[0m
 ```
 
 **An undefined parameter type**: a definition uses `{currency}`, which nothing defines.
@@ -112,7 +112,7 @@ When("I pay with {string}", (world, string) => {
 
 You can implement missing steps with the snippets below:
 
-When("I pay in euro", (world) => {
+When("I pay in euro", ({ world }) => {
   // Write code here that turns the phrase above into concrete actions
   return "pending";
 });[0m

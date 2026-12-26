@@ -8,12 +8,11 @@ export default testCase({
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 export const { Given, BeforeAll, AfterAll } = defineSupport((sb) =>
-  sb({
-    context: (): { db: string } => {
+  sb
+    .context((): { db: string } => {
       throw new Error("no database");
-    },
-    world: (context) => ({ db: context.db }),
-  }),
+    })
+    .world(({ context }) => ({ db: context.db })),
 );
 `,
     "features/steps/steps.ts": `

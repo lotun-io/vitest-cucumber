@@ -2,7 +2,8 @@
 Feature: Storybook
   Story tests and the built preview: a feature names its stories file in its Background and a story
   in each scenario (the Storybook steps, the project's own), and each scenario runs as its story's
-  test and plays as its story, on the story, its steps reaching it through `getCurrentStory()`.
+  test and plays as its story, on the story, its steps reaching it as the World's
+  `story` (`extensions.storybook.story<StoryContext>()` in the World's maker).
 
   Background:
     Given the file "features/steps/storybook.ts":
@@ -15,17 +16,11 @@ Feature: Storybook
       """
     And the file "features/steps/steps.ts":
       """ts
-      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
       import { Then } from "../support/api.ts";
       
-      interface Context {
-        canvasElement: HTMLElement;
-        args: { label?: string };
-      }
-      
-      Then("the button says {string}", async (_world, label) => {
-        await expect(getCurrentStory<Context>()!.canvasElement.textContent).toBe(label);
+      Then("the button says {string}", async ({ world }, label) => {
+        await expect(world.story.canvasElement.textContent).toBe(label);
       });
       """
     And the file "src/Button.ts":
@@ -53,11 +48,16 @@ Feature: Storybook
   Scenario: an ambiguous step fails its test and its story naming each definition it matches: its source line, in a build the built asset's
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/steps/ambiguous.ts":
       """ts
@@ -92,11 +92,16 @@ Feature: Storybook
   Scenario: each scenario runs on the story it names, of the stories file its feature names
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/button.feature":
       """gherkin
@@ -122,11 +127,16 @@ Feature: Storybook
   Scenario: an outline's examples, each on the story its row names, and a rule's scenarios are story tests
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/button.feature":
       """gherkin
@@ -160,11 +170,16 @@ Feature: Storybook
   Scenario: each scenario plays on its story, each step a step of it, a failing step failing it and its test
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/button.feature":
       """gherkin
@@ -191,11 +206,16 @@ Feature: Storybook
   Scenario: a stories file starting with "./" or "../" is from its feature's folder
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/ui/button.feature":
       """gherkin
@@ -240,11 +260,16 @@ Feature: Storybook
   Scenario: two features on one stories file each run on its stories
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/button.feature":
       """gherkin
@@ -279,31 +304,31 @@ Feature: Storybook
       | Labels > Primary   | passed |    6 |
       | Labels > Secondary | passed |   10 |
 
-  Scenario: getCurrentStory() gives a step or a hook the running story's context, its args the story's
+  Scenario: the World's story is the running story's context in a step and a hook, its args the story's
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/steps/args.ts":
       """ts
-      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
       import { Before, Then } from "../support/api.ts";
       
-      interface Context {
-        args: { label: string };
-      }
-      
-      let before = "";
-      Before(() => {
-        before = getCurrentStory<Context>()!.args.label;
+      let before: unknown;
+      Before(({ world }) => {
+        before = world.story.args.label;
       });
-      Then("its label arg is {string}", async (_world, label) => {
-        await expect([before, getCurrentStory<Context>()!.args.label]).toEqual([label, label]);
+      Then("its label arg is {string}", async ({ world }, label) => {
+        await expect([before, world.story.args.label]).toEqual([label, label]);
       });
       """
     And the file "features/button.feature":
@@ -322,14 +347,19 @@ Feature: Storybook
       | TEST             | STATE  | LINE |
       | Button > Primary | passed |    6 |
 
-  Scenario: getCurrentStory() is Storybook's own context: args a step sets are the ones the story renders and its afterEach sees
+  Scenario: the story is Storybook's own context: args a step sets are the ones the story renders and its afterEach sees
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "src/Args.stories.ts":
       """ts
@@ -353,20 +383,13 @@ Feature: Storybook
       """
     And the file "features/steps/args.ts":
       """ts
-      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { When } from "../support/api.ts";
       
-      interface Context {
-        args: { label: string };
-        mount: () => Promise<unknown>;
-      }
-      
-      When("I set its label arg to {string}", (_world, label) => {
-        const story = getCurrentStory<Context>()!;
-        story.args = { ...story.args, label };
+      When("I set its label arg to {string}", ({ world }, label) => {
+        world.story.args = { ...world.story.args, label };
       });
-      When("I mount it", async () => {
-        await getCurrentStory<Context>()!.mount();
+      When("I mount it", async ({ world }) => {
+        await world.story.mount();
       });
       """
     And the file "features/args.feature":
@@ -396,11 +419,16 @@ Feature: Storybook
   Scenario: a story test's tags are its meta's, its story's, then its scenario's, without Storybook's built-in ones; @tag(!test) skips it
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "src/Tagged.stories.ts":
       """ts
@@ -442,11 +470,16 @@ Feature: Storybook
   Scenario: a support file throwing as it loads is every feature file's error, and fails every story with it before any step
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/support/config.ts":
       """ts
@@ -489,11 +522,16 @@ Feature: Storybook
   Scenario: an undefined step fails its test and its story with the summary and its snippet
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/button.feature":
       """gherkin
@@ -514,28 +552,27 @@ Feature: Storybook
   Scenario: an unmounted story's steps run before its render, a step mounting it
     Given the file "features/support/api.ts":
       """ts
-      import { storybookExtension } from "@lotun/storybook-cucumber";
+      import { storybook } from "@lotun/storybook-cucumber";
       import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
       
-      export const { Given, When, Then, Before } =
-        defineSupport((sb) => sb.extend(storybookExtension));
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
       """
     And the file "features/steps/mount.ts":
       """ts
-      import { getCurrentStory } from "@lotun/storybook-cucumber";
       import { expect } from "storybook/test";
       import { Then, When } from "../support/api.ts";
       
-      interface Context {
-        canvasElement: HTMLElement;
-        mount: () => Promise<unknown>;
-      }
-      
-      Then("nothing is rendered", async () => {
-        await expect(getCurrentStory<Context>()!.canvasElement.textContent).toBe("");
+      Then("nothing is rendered", async ({ world }) => {
+        await expect(world.story.canvasElement.textContent).toBe("");
       });
-      When("I mount it", async () => {
-        await getCurrentStory<Context>()!.mount();
+      When("I mount it", async ({ world }) => {
+        await world.story.mount();
       });
       """
     And the file "features/button.feature":
@@ -588,12 +625,12 @@ Feature: Storybook
       
       You can implement missing steps with the snippets below:
       
-      Given("the stories of {string}", (world, string) => {
+      Given("the stories of {string}", ({ world }, string) => {
         // Write code here that turns the phrase above into concrete actions
         return "pending";
       });
       
-      Given("the {string} story", (world, string) => {
+      Given("the {string} story", ({ world }, string) => {
         // Write code here that turns the phrase above into concrete actions
         return "pending";
       });

@@ -5,9 +5,10 @@
 // `… shows, without a heading:`, a doc string, the features apart by a `---` line; `… shows no
 // features`), and its page not reloaded since its last read (`storybook dev`: a save reaches an
 // open docs page by a hot update). Storybook's UI's (`expect.storybook.ui(…)`, `.ui.dev(…)`).
-import type { Check } from "../cases.ts";
+import type { Check } from "../../types/cases.ts";
+import type { StorybookSupport, StorybookWorld } from "../../types/worlds.ts";
 import { docString, quoted } from "../gherkin.ts";
-import { type E2ESupport, previewOf } from "../world.ts";
+import { previewOf } from "../worlds.ts";
 
 /** The line between two features in the step's doc string. */
 const between = "\n---\n";
@@ -37,9 +38,9 @@ export const docs = (
         ],
 });
 
-export const defineDocs = ({ Then }: E2ESupport) => {
+export const defineDocs = ({ Then }: StorybookSupport) => {
   const check = (
-    world: Parameters<typeof previewOf>[0],
+    world: StorybookWorld,
     id: string,
     expected: readonly string[],
     heading?: string,
@@ -70,17 +71,17 @@ export const defineDocs = ({ Then }: E2ESupport) => {
   };
   Then(
     "its docs page {string} shows, under {string}:",
-    (world, id, heading, { docString }) => {
+    ({ world, docString }, id, heading) => {
       check(world, id, (docString?.content ?? "").split(between), heading);
     },
   );
   Then(
     "its docs page {string} shows, without a heading:",
-    (world, id, { docString }) => {
+    ({ world, docString }, id) => {
       check(world, id, (docString?.content ?? "").split(between));
     },
   );
-  Then("its docs page {string} shows no features", (world, id) => {
+  Then("its docs page {string} shows no features", ({ world }, id) => {
     check(world, id, []);
   });
 };

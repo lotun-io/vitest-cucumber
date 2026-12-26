@@ -5,9 +5,9 @@
 // width behind a `│` gutter (`can't be linked to\n│  stories`; on Windows an ASCII `|` starting the
 // line), a wrap no different from a line break, so the output's and the text's every gutter and
 // run of whitespace is one space.
-import type { Check } from "../cases.ts";
+import type { Check } from "../../types/cases.ts";
+import type { StorybookSupport, StorybookWorld } from "../../types/worlds.ts";
 import { docString, regexOf } from "../gherkin.ts";
-import type { E2ESupport, World } from "../world.ts";
 
 /** `storybook build` failed, its output having `text` (or matching it), both flat. */
 export const buildFailed = (text: string | RegExp): Check<"build"> => ({
@@ -26,7 +26,7 @@ const flat = (text: string) =>
     .trim();
 
 /** What the failed build printed (it built: the stories it read, as the failure). */
-const failedBuildOf = ({ buildError: output, preview }: World) => {
+const failedBuildOf = ({ buildError: output, preview }: StorybookWorld) => {
   if (output === undefined) {
     throw new Error(
       preview
@@ -37,8 +37,8 @@ const failedBuildOf = ({ buildError: output, preview }: World) => {
   return { output, flatOutput: flat(output) };
 };
 
-export const defineBuildFailed = ({ Then }: E2ESupport) => {
-  Then("storybook build fails with:", (world, { docString }) => {
+export const defineBuildFailed = ({ Then }: StorybookSupport) => {
+  Then("storybook build fails with:", ({ world, docString }) => {
     const { output, flatOutput } = failedBuildOf(world);
     if (!flatOutput.includes(flat(docString?.content ?? ""))) {
       throw new Error(
@@ -46,7 +46,7 @@ export const defineBuildFailed = ({ Then }: E2ESupport) => {
       );
     }
   });
-  Then("storybook build fails matching:", (world, { docString }) => {
+  Then("storybook build fails matching:", ({ world, docString }) => {
     const { output, flatOutput } = failedBuildOf(world);
     const regex = regexOf(docString?.content ?? "");
     if (!regex.test(flatOutput)) {

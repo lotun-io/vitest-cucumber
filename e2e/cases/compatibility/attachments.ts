@@ -4,11 +4,11 @@ import { compatible } from "../configs.ts";
 import { log } from "./_meta.ts";
 
 export default testCase({
-  name: "cucumber's `attach`, `log` and `link`: the project's own, given to cucumber's World by defineSupport's world maker",
+  name: "cucumber's `attach`, `log` and `link`: the project's own, given to cucumber's World by defineSupport's .world()",
   config: compatible,
   files: {
     "features/support/log.ts": log,
-    "features/support/world.ts": `
+    "features/support/support.ts": `
 import { World } from "@cucumber/cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { log } from "./log.ts";
@@ -19,7 +19,7 @@ const attachments = {
   link: (...urls: string[]) => log(\`link \${urls.join(" ")}\`),
 };
 
-defineSupport((sb) => sb({ world: () => new World({ parameters: {}, ...attachments }) }));
+defineSupport((sb) => sb.world(() => new World({ parameters: {}, ...attachments })));
 `,
     "features/steps/cart.ts": `
 import { Before, Given, World } from "@cucumber/cucumber";

@@ -21,16 +21,14 @@ import { createExtension } from "@lotun/vitest-cucumber";
 export { createExtension };
 
 export const cartExtension = createExtension((eb) =>
-  eb()
-    .parameterType("money", {
-      regexp: /\\$\\d+/,
-      transformer: (world, text) => ({
-        amount: Number(text.slice(1)),
-        currency: world.currency,
-      }),
-    })
+  eb
+    .world(() => ({ currency: "USD", total: 0 }))
+    .parameterType("money", { regexp: /\\$\\d+/ }, ({ world }, text) => ({
+      amount: Number(text.slice(1)),
+      currency: world.currency,
+    }))
     .define(({ Then }) => {
-      Then("the total is {money}", (world, total) => {
+      Then("the total is {money}", ({ world }, total) => {
         if (world.total !== total.amount) {
           throw new Error("the total is $" + String(world.total));
         }
@@ -39,17 +37,17 @@ export const cartExtension = createExtension((eb) =>
 );
 `,
     "features/support/expect.ts": expectModule,
-    "features/support/world.ts": `
+    "features/support/support.ts": `
 import { createExtension, defineSupport } from "@lotun/vitest-cucumber";
 import { cartExtension, createExtension as packageCreateExtension } from "cart-steps";
 import { expect } from "./expect.ts";
 
 export const { Given, Then } = defineSupport((sb) =>
-  sb({ world: () => ({ currency: "USD", total: 0 }) }).extend(cartExtension),
+  sb.extend({ cartExtension }).world(({ extensions }) => ({ cart: extensions.cartExtension })),
 );
 
-Given("{int} dollars in the cart", (world, dollars) => {
-  world.total += dollars;
+Given("{int} dollars in the cart", ({ world }, dollars) => {
+  world.cart.total += dollars;
 });
 Then("the package's plugin is the project's", () => {
   expect(packageCreateExtension).toBe(createExtension);

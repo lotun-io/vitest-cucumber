@@ -1,6 +1,6 @@
 // After's error is the failing step's, a step skipped after it keeping it: cucumber-js#3032's fix of
 // cucumber-js#3029 (cucumber 13.3.0 gives the last step's, a skipped one's none), ported before its
-// release (`packages/cucumber-runtime/src/runner/testCaseRunner.ts`).
+// release (`packages/cucumber-runtime/src/runner/scenario/testCaseRunner.ts`).
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
@@ -11,10 +11,10 @@ export default testCase({
     `
 import { After, AfterStep, log } from "./api.ts";
 
-AfterStep((_world, { pickleStep, result, error }) =>
+AfterStep(({ pickleStep, result, error }) =>
   log(\`AfterStep \${pickleStep.text} \${result?.status} \${error instanceof Error ? error.message : "-"}\`),
 );
-After((_world, { result, error }) =>
+After(({ result, error }) =>
   log(\`After \${String(result?.status)} \${error instanceof Error ? error.message : "-"}\`),
 );
 `,

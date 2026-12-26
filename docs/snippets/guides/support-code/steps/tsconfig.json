@@ -1,8 +1,0 @@
-{
-  // Guides › Support code › Steps' examples as a program of their own: `./cart/` registers its
-  // `support` (`Register`), which in `../../../tsconfig.json`'s program would be every snippet's.
-  "extends": "../../../tsconfig.json",
-  "include": ["**/*"],
-  // A program of its own: it registers its `support` too.
-  "exclude": ["money"]
-}

@@ -1,13 +1,12 @@
-// A BeforeAll hook that never ends: the plugin's hook timeout (Vitest's message) reported at the
-// hook's definition, not at the plugin's `beforeAll`, its cause the hook's kind
-// (`src/worker/vitest/runHookTimeouts.ts`).
+// A BeforeAll hook that never ends: its timeout, at the hook's definition, not at the plugin's
+// `beforeAll` (`src/worker/scenario/timeoutError.ts`).
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { shortHookTimeout } from "../configs.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
-  name: "a BeforeAll hook that times out is reported at its definition, its cause the BeforeAll definition",
+  name: "a BeforeAll hook that times out is reported at its definition",
   config: shortHookTimeout,
   files: project(
     `
@@ -31,13 +30,11 @@ Feature: Run
       expect.output(
         /❯ features\/support\/hooks\.ts:3:1\n(?: +\d*\|.*\n)*? +3\| BeforeAll\(/,
       ),
-      expect.output(
-        /Caused by: Error: \[@lotun\/vitest-cucumber\] BeforeAll definition was still running\n/,
-      ),
+      expect.outputWithout("Caused by:"),
       expect.outputWithout("worker/vitest/workerFixture.ts"),
     ),
     expect.storybook.ui(
-      expect.skipped("Vitest's hook timeout, the preview has none"),
+      expect.skipped("the project's hookTimeout, Storybook's UI has no limit"),
     ),
   ],
 });
