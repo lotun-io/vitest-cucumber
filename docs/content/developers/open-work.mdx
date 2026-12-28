@@ -13,7 +13,6 @@ Each has a number that never changes. The two pages have numbers of their own: 8
 
 | No. | The problem | Who meets it | When |
 |---|---|---|---|
-| [8](#no-8) | a table in `.feature.md` is ignored if it isn't indented, and the run is green | Markdown features | first |
 | [17](#no-17) | `storybook dev` misses files saved outside its own folder | monorepos | first |
 | [10](#no-10) | a wide `import` glob loads steps from `node_modules` | monorepos | next |
 | [23](#no-23) | an error whose own `toJSON` throws hides what failed | very few | small |
@@ -36,18 +35,6 @@ you've only read the code and not run it, say that too.
 First look at [what stays as it is](#stays-as-it-is). It may be known already.
 
 ## Details
-
-### 8. A Markdown table that isn't indented [#no-8]
-
-In a `.feature.md`, Gherkin reads a table only if it's indented by 2 to 5 spaces. Prettier takes
-that indent away. Then a Scenario Outline has **no scenarios**, a step's `dataTable` is `undefined`,
-and the run is **green**.
-
-- **Why:** it's Gherkin's own rule. The rows end up in the description of `Examples`.
-- **Fix:** in `checkedPlan.ts`, make an `Examples` without a table, but with a `|` line in its
-  description, an error at that line. For a step's table we don't know yet if the parser tells. Say
-  the indent in [Feature files](/guides/feature-files) too.
-- **See it:** the same file with and without the indent.
 
 ### 10. Steps from `node_modules` [#no-10]
 
@@ -160,6 +147,7 @@ These were looked at and decided. They aren't bugs to report or to fix again.
 | What | Good to know |
 |---|---|
 | **7.** A docs page can reload itself, even forever, with a scenario that isn't the feature's first | [Storybook's bug](/developers/issues#no-55) |
+| **8.** In a `.feature.md`, a table that isn't indented by 2 to 5 spaces is ignored | we use Cucumber's official Gherkin parser, and it's [its own rule](https://github.com/cucumber/gherkin/blob/main/MARKDOWN_WITH_GHERKIN.md): there's nothing we can do |
 | **12.** A step's regular expression with the flag `g` or `y` matches only every second time | it's how JavaScript works, and Cucumber has it too. `d` and `v` are refused, `i`, `m`, `s` and `u` work |
 | A failed `After` hook skips the other `After` hooks | [our rule](/guides/support-code/hooks#when-a-hook-fails) |
 | A stop at a `debugger` counts as time, in every mode | nothing tells us it's one: [turn the limits off](/developers/debugging#stop-the-code-with-a-debugger) |
@@ -168,7 +156,6 @@ These were looked at and decided. They aren't bugs to report or to fix again.
 | In watch mode, a second Ctrl+C kills node mode's worker | the first one is a cancel, and the hooks run |
 | With `retry`, the error of a cancelled attempt isn't printed | it's in the attempt's data |
 | An `After` hook that waits for something the step's `signal` aborted fails with that error | |
-| A `timeout` with the name of an unknown tag is ignored, without a warning | as if it weren't written. It was an error once |
 | A doc string with the line `//# sourceMappingURL=…` | Vite prints a warning, the test passes |
 | A new feature file outside the project's root doesn't start a run in watch mode | probably Vitest's own limit |
 | Two features with one name on one stories file: only the later one fails | in story tests it can be either |

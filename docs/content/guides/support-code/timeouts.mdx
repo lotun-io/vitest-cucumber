@@ -85,7 +85,13 @@ export const reports = createExtension((eb) =>
 ```
 
 - **Milliseconds, or a tag's name**: the tag's `timeout` in Vitest's config, `@` included if it's
-  written with one. Without that tag, or its `timeout`, the default applies, as if you gave none.
+  written with one. If there's no such tag, or it has no `timeout`, the support code doesn't load:
+
+  ```text
+  [@lotun/vitest-cucumber] Before's timeout option "@slow" should be a tag with a timeout.
+    Add it to `tags` in your Vitest config: { name: "@slow", timeout: 30_000 }
+  ```
+
 - **It always wins**, longer or shorter, and spends none of the scenario's time.
 - **`0`** is no limit of its own: inside a scenario, it shares the scenario's time (`testTimeout`,
   or its tag's); a `BeforeAll`, an `AfterAll` or a context's maker then has no limit.

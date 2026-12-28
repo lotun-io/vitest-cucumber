@@ -241,7 +241,7 @@ The option of every step, hook, maker and parameter type: its own limit, instead
 | Value | |
 | --- | --- |
 | Milliseconds | Its limit, spending none of its scenario's time |
-| A Vitest tag's name (`"@slow"`) | That tag's `timeout` in Vitest's config; without that tag, or its `timeout`, the default, as if left out |
+| A Vitest tag's name (`"@slow"`) | That tag's `timeout` in Vitest's config. No such tag, or one without a `timeout`, is an error as the support code loads |
 | `0` | None of its own: inside a scenario it shares the scenario's time (`testTimeout`, or its tag's `timeout`); a `BeforeAll`, an `AfterAll` or a context's maker has no limit |
 
 ### `signal`

@@ -221,7 +221,8 @@ export const cart = createExtension((eb) =>
 
 - **`@lotun/vitest-cucumber`** goes in the package's `peerDependencies`: it imports
   `createExtension`, and uses the project's copy.
-- **Leave out a `timeout`**, or name a Vitest tag: the project can then set it. A number you write
-  in the package can't be changed by the project: [Timeouts](/guides/support-code/timeouts).
+- **Leave out a `timeout`**: the project then sets it, with its [defaults](/guides/support-code/timeouts).
+  If you name a Vitest tag, every project has to define that tag with a `timeout`. A number you write
+  in the package can't be changed by the project.
 - **Two packages defining one name**, `{money}` in each, fail as the support code loads: TypeScript
   sees each one alone.

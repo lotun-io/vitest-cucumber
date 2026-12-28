@@ -629,6 +629,33 @@ Feature: Support code
       | empty-feature-a--one | failed |       | no shop configured |
       | empty-feature-b--two | failed |       | no shop configured |
 
+  Scenario Outline: a timeout naming no tag with a timeout, an unknown one or a feature's own, is its feature file's error, at the call: <what>
+    Given the file "features/steps/steps.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      defineSupport((sb) => {
+        <call>;
+      });
+      """
+    And the file "features/any.feature":
+      """gherkin
+      Feature: Any
+      
+        @plain
+        Scenario: One
+          Given anything
+      """
+    When I build its Storybook
+    Then its stories show:
+      | STORY                  | STATUS | STEPS | ERROR                                                                   |
+      | empty-feature-any--one | failed |       | [@lotun/vitest-cucumber] <what> "<tag>" should be a tag with a timeout. |
+
+    Examples:
+      | what                    | tag      | call                                                                    |
+      | timeouts' step          | @unknown | sb.timeouts({ step: "@unknown" })                                       |
+      | Before's timeout option | @plain   | sb.define(({ Before }) => { Before({ timeout: "@plain" }, () => {}); }) |
+
   Scenario: an expression with an undefined parameter type matches nothing: its step is undefined
     Given the file "features/support/api.ts":
       """ts

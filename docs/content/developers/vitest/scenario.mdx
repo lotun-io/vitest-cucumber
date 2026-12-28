@@ -110,6 +110,10 @@ Vitest's runner, only to remember the runner itself. The settings are then read 
 
 A tag's timeout is chosen as Vitest does it: the tag with the highest priority wins.
 
+A `timeout` that's a tag's name is checked as the support code loads. An unknown tag and a tag without
+a `timeout` give the same error, on purpose: we declare every tag of your features to Vitest, so which
+of the two it is depends only on whether a feature happens to use the tag.
+
 ### A cancelled test
 
 It's cancelled by `bail`, or by someone stopping the run.

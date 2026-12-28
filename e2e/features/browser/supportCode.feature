@@ -754,6 +754,42 @@ Feature: Support code
       no shop configured
       """
 
+  Scenario Outline: a timeout naming no tag with a timeout, an unknown one or a feature's own, is its feature file's error, at the call: <what>
+    Given the file "features/steps/steps.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      defineSupport((sb) => {
+        <call>;
+      });
+      """
+    And the file "features/any.feature":
+      """gherkin
+      Feature: Any
+      
+        @plain
+        Scenario: One
+          Given anything
+      """
+    When I run Vitest in browser mode
+    Then the tests are:
+      | TEST      | STATE   |
+      | Any > One | skipped |
+    And the file "features/any.feature" fails with:
+      """
+      [@lotun/vitest-cucumber] <what> "<tag>" should be a tag with a timeout.
+        Add it to `tags` in your Vitest config: { name: "<tag>", timeout: 30_000 }
+      """
+    And the output has:
+      """
+       ❯ features/steps/steps.ts:4:
+      """
+
+    Examples:
+      | what                    | tag      | call                                                                    |
+      | timeouts' step          | @unknown | sb.timeouts({ step: "@unknown" })                                       |
+      | Before's timeout option | @plain   | sb.define(({ Before }) => { Before({ timeout: "@plain" }, () => {}); }) |
+
   Scenario: an expression with an undefined parameter type matches nothing: its step is undefined
     Given the file "features/support/api.ts":
       """ts
