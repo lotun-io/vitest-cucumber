@@ -61,6 +61,7 @@ export const previewRuntime = ({ support, locate }: PreviewSource) => {
         console.warn(message);
       },
       conventions: limits.withTagTimeouts,
+      checkDefaults: limits.checkDefaults,
     },
     owner: packageName,
     support: async () => {

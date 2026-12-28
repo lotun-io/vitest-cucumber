@@ -202,6 +202,27 @@ describe("limits, the project's Vitest settings", () => {
     }
   });
 
+  test("a tag's name with no such tag, a definition's or the project's default: each story's error, nothing run", async () => {
+    const ran: string[] = [];
+    const support = ({ Given, Before }: Support) => {
+      Given("a cart", () => {
+        ran.push("a cart");
+      });
+      Before({ timeout: "@slow" }, passes);
+    };
+    for (const [preview, what] of [
+      [previewOf(support, undefined, { tags: [] }), "Before's timeout option"],
+      [previewOf(support, { step: "@slow" }, { tags: [] }), "timeouts' step"],
+    ] as const) {
+      for (const line of [empty, empty]) {
+        expect(messageOf(await preview.play(line))).toBe(
+          `[@lotun/vitest-cucumber] ${what} "@slow" should be a tag with a timeout.`,
+        );
+      }
+    }
+    expect(ran).toEqual([]);
+  });
+
   test("none: `0`, a tag's `0`, and `Infinity`, `null` in the page (JSON)", async () => {
     const slow = () => new Promise<void>((resolve) => setTimeout(resolve, 40));
     const none = null as unknown as number;
