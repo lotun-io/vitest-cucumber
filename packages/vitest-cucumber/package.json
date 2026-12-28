@@ -71,6 +71,7 @@
   },
   "files": [
     "dist",
+    "skills",
     "THIRD-PARTY-LICENSES.md"
   ],
   "scripts": {
