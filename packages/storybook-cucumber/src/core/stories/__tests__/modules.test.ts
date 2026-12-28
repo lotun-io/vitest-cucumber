@@ -13,16 +13,16 @@ import {
 
 /** A stories module's own code: its import of the feature, then the rest. */
 const storiesCode = [
-  `import __cucumberFeature from "${featureImport}";`,
+  `import __storybookCucumberFeature from "${featureImport}";`,
   "the code",
 ].join("\n");
 
 /** A stories module's runtime in story tests, in place of its import of the feature. */
 const runtime = [
-  'import * as __cucumberTestUtils from "@storybook/addon-vitest/internal/test-utils";',
-  `import { storyTestsModule as __cucumberStoryTestsModule } from ${JSON.stringify(ownModule("worker/vitest/tests"))};`,
-  "const __cucumberFeatureModule = __cucumberStoryTestsModule(__cucumberTestUtils);",
-  "const __cucumberFeature = __cucumberFeatureModule.feature;",
+  'import * as __storybookCucumberTestUtils from "@storybook/addon-vitest/internal/test-utils";',
+  `import { storyTestsModule as __storybookCucumberStoryTestsModule } from ${JSON.stringify(ownModule("worker/vitest/tests"))};`,
+  "const __storybookCucumberFeatureModule = __storybookCucumberStoryTestsModule(__storybookCucumberTestUtils);",
+  "const __storybookCucumberFeature = __storybookCucumberFeatureModule.feature;",
 ];
 
 test("a stories module in story tests: its stories' code, its runtime made first, then the feature's tests as calls, each at its Gherkin line by its map; a broken feature's: the plugin's failing module, then its own story alone, hidden", () => {
@@ -45,9 +45,18 @@ test("a stories module in story tests: its stories' code, its runtime made first
     // The plan's Vitest tags: `!dev` is its story's (Storybook's own), not its test's.
     tree: {
       name: "A",
+      keyword: "Feature",
       line: 1,
       column: 1,
-      children: [{ name: "One", line: 4, column: 3, tags: ["@smoke"] }],
+      children: [
+        {
+          name: "One",
+          keyword: "Scenario",
+          line: 4,
+          column: 3,
+          tags: ["@smoke"],
+        },
+      ],
     },
     feature,
     supportFiles: ["/p/steps.ts"],
@@ -58,7 +67,7 @@ test("a stories module in story tests: its stories' code, its runtime made first
     [
       ...runtime,
       "the code",
-      `const { describe, storyTest } = __cucumberFeatureModule.storyTests({ feature: ${JSON.stringify(feature)}, importSupport: async (loading) => { loading?.("/p/steps.ts"); await import("/p/steps.ts"); } });`,
+      `const { describe, storyTest } = __storybookCucumberFeatureModule.storyTests({ feature: JSON.parse(${JSON.stringify(JSON.stringify(feature))}), importSupport: async (loading) => { loading?.("/p/steps.ts"); await import("/p/steps.ts"); } });`,
       'describe("A", { line: 1, column: 1 }, () => {',
       "",
       "",
@@ -83,7 +92,7 @@ test("a stories module in story tests: its stories' code, its runtime made first
     [
       "the failing suite",
       'export default { tags: ["!dev","!test","!autodocs","!manifest"] };',
-      "export const __vitestCucumberFeature = {};",
+      "export const __storybookCucumberBrokenFeature = {};",
     ].join("\n"),
   );
 });
@@ -94,16 +103,16 @@ test("a stories module's runtime in story tests: its import of the feature repla
 
 test("a stories module in Storybook's preview: its import of the feature replaced by the feature itself, made as the module loads", () => {
   const code = [
-    "import * as __cucumberStories from './Login.stories';",
-    `import __cucumberFeature from "${featureImport}";`,
+    "import * as __storybookCucumberStories from './Login.stories';",
+    `import __storybookCucumberFeature from "${featureImport}";`,
     "export const _Log_in = {};",
   ].join("\n");
   const feature = { uri: "a.feature" };
   expect(inPreview(code, feature)).toBe(
     [
-      "import * as __cucumberStories from './Login.stories';",
-      `import { previewFeature as __cucumberPreviewFeature } from ${JSON.stringify(ownModule("worker/preview/feature"))};`,
-      `const __cucumberFeature = __cucumberPreviewFeature(${JSON.stringify(feature)});`,
+      "import * as __storybookCucumberStories from './Login.stories';",
+      `import { previewFeature as __storybookCucumberPreviewFeature } from ${JSON.stringify(ownModule("worker/preview/feature"))};`,
+      `const __storybookCucumberFeature = __storybookCucumberPreviewFeature(JSON.parse(${JSON.stringify(JSON.stringify(feature))}));`,
       "export const _Log_in = {};",
     ].join("\n"),
   );
@@ -111,11 +120,11 @@ test("a stories module in Storybook's preview: its import of the feature replace
 
 test("the feature's text as it is in its module: `$` patterns are text (`$$`, `$&`, `` $` ``, `$'`)", () => {
   const code = [
-    `import __cucumberFeature from "${featureImport}";`,
+    `import __storybookCucumberFeature from "${featureImport}";`,
     "export const _Log_in = {};",
   ].join("\n");
   const feature = { step: "I pay $$10 for $& and $` and $'" };
   expect(inPreview(code, feature)).toContain(
-    `const __cucumberFeature = __cucumberPreviewFeature(${JSON.stringify(feature)});\nexport const _Log_in = {};`,
+    `const __storybookCucumberFeature = __storybookCucumberPreviewFeature(JSON.parse(${JSON.stringify(JSON.stringify(feature))}));\nexport const _Log_in = {};`,
   );
 });

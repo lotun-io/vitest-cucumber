@@ -13,6 +13,7 @@ import {
   fileCache,
 } from "@lotun/vitest-cucumber/internal/core";
 import { readFile } from "node:fs/promises";
+import { untitled } from "../../utils/names.ts";
 import type { PresetOptions } from "../project.ts";
 import { Tag } from "../storybook.ts";
 import type { Indexer } from "./indexEntries.ts";
@@ -48,33 +49,25 @@ export const storiesIndexersOf = (options: PresetOptions): StoriesIndexers => {
       }));
 };
 
-/** The title a stories file without a literal one is read with (Storybook's automatic one is the caller's). */
-const untitled = "vitest-cucumber-untitled";
-
 /** A cache of stories files' stories, each kept by its file's text. */
 export const storiesByText = () => fileCache<Promise<StoriesOf>>();
 
 /**
- * Stories file `file` as it is on disk: its text, and its stories as the first of `indexers`
- * that takes it reads them, from `cache` while the text is the same (none: read). A read that
- * fails isn't kept: the next one reads again.
+ * The stories of stories file `file` as it is on disk, as the first of `indexers` that takes it reads
+ * them, from `cache` while its text is the same (none: a new one). A read that fails isn't kept: the next
+ * one reads again.
  */
 export const readStoriesFile = async (
   file: string,
   indexers: StoriesIndexers,
-  cache?: ReturnType<typeof storiesByText>,
-) => {
-  const content = await readFile(file, "utf8");
-  const read = () => storiesOfIndexers(file, indexers);
-  const stories = cache
-    ? cache(file, content, () =>
-        read().catch((error: unknown) => {
-          cache.drop(file);
-          throw error;
-        }),
-      )
-    : read();
-  return { content, stories: await stories };
+  cache = storiesByText(),
+): Promise<StoriesOf> => {
+  return cache(file, await readFile(file, "utf8"), () =>
+    storiesOfIndexers(file, indexers).catch((error: unknown) => {
+      cache.drop(file);
+      throw error;
+    }),
+  );
 };
 
 /**
@@ -103,6 +96,7 @@ const storiesOfIndexers = async (
   }
   const inputs = (
     await indexer.createIndex(file, {
+      // Storybook's automatic title is the caller's.
       makeTitle: (title?: string) => title ?? untitled,
     })
   ).filter((input) => input.type === "story" && input.subtype !== "test");

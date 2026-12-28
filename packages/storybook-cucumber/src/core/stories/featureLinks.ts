@@ -1,14 +1,15 @@
 // Storybook: which story each scenario of a feature file runs on, from its Storybook steps
-// (`./storybookSteps.ts`; `notes/packages.md`, "Scenarios as tests of stories"). Nothing is taken
-// for granted (no stories file found next to the feature, no default story). Each scenario (or Outline row: a pickle, its Backgrounds' steps included)
-// names its stories file and its story, once each. A feature file has one stories file step, so
+// (`./storybookSteps.ts`; how the parts work together: `docs/content/developers/storybook/stories.mdx`).
+// Nothing is taken for granted (no stories file found next to the feature, no default story). Each
+// scenario (or Outline row: a pickle, its Backgrounds' steps included) names its stories file and its
+// story, once each. A feature file has one stories file step, so
 // it's written in its Background (it reaches each scenario), naming its stories file from the
 // project's root, or from the feature file's folder with `./` or `../`: a feature runs on one (its
 // module, which Storybook indexes and tests, has one meta: the stories file's). The story is one of
 // the stories file's exports, mounted or not; scenarios may name others. A scenario without steps of its own gets
 // no Background steps, so it names neither: an error.
 // What can be checked from the feature file and the file system is checked here (the export, against
-// the stories file's stories: `./linkedFeature.ts`).
+// the stories file's stories: `./linkedFeature.ts`). Main only.
 import type {
   GherkinDocument,
   Pickle,

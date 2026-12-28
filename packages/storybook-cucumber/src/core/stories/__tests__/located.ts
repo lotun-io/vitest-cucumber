@@ -1,3 +1,4 @@
+// The stories' unit tests' errors as they compare them: each with its places as `path:line`.
 import type { Position } from "@lotun/vitest-cucumber/internal/core";
 import { slash } from "../../../utils/slash.ts";
 import type { Located } from "../../utils/errors.ts";

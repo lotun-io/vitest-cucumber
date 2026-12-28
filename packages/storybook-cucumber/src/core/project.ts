@@ -36,8 +36,9 @@ export type PresetOptions = Pick<Options, "configDir" | "presets"> &
  * Storybook's Vitest addon gives story tests too). The entry writes them from the config folder,
  * as Storybook reads `stories` (`normalizeStoriesEntry`: resolved from the config folder, then
  * relative to its working folder), so `main.ts` has one rule; not with Storybook's function, which
- * adds its stories pattern to a glob without wildcards. A negated glob stays one. Anything else as written (the plugin's
- * plans check it: `createFeaturePlans`).
+ * adds its stories pattern to a glob without wildcards. A negated glob stays one, and an empty entry
+ * is left out, as the plugin leaves it. Anything else as written (the plugin's plans check it:
+ * `createFeaturePlans`).
  */
 export const cucumberOptionsOf = (options: PresetOptions): CucumberOptions => {
   const cucumber = options[addonOptionsKey] ?? ({} as CucumberOptions);
@@ -47,10 +48,11 @@ export const cucumberOptionsOf = (options: PresetOptions): CucumberOptions => {
   const root = path.dirname(configDir);
   return {
     ...cucumber,
-    import: globs.map((glob: unknown) =>
+    import: globs.filter(Boolean).map((glob: unknown) =>
       typeof glob === "string"
         ? withGlobPath(glob, (from) =>
-            slash(path.relative(root, path.resolve(configDir, from))),
+            // `..`, the root itself: `.`, not nothing.
+            slash(path.relative(root, path.resolve(configDir, from)) || "."),
           )
         : glob,
     ) as string[],
@@ -112,13 +114,16 @@ const createProject = (options: PresetOptions) => {
      * (`./stories/gherkinTokens.ts`).
      */
     featuresMap: createFeaturesMap(async () => {
-      const features: Record<string, FeatureSource[]> = {};
+      const features = new Map<string, FeatureSource[]>();
       for (const [feature] of storybookPlans.links
         .linked()
         .sort(([a], [b]) => a.localeCompare(b))) {
         const plan = await storybookPlans.storybookPlanOf(feature);
         if (!("error" in plan)) {
-          (features[plan.stories.storiesFileId] ??= []).push({
+          const { storiesFileId } = plan.stories;
+          const linked = features.get(storiesFileId) ?? [];
+          features.set(storiesFileId, linked);
+          linked.push({
             uri: plan.uri,
             source: plan.content,
             spans: gherkinSpans(plan.content, plan.gherkin.document),

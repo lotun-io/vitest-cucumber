@@ -1,5 +1,8 @@
 import { defineSupport } from "@lotun/vitest-cucumber";
-import type { Feature } from "@lotun/vitest-cucumber/internal/platform";
+import type {
+  Feature,
+  VitestTimeouts,
+} from "@lotun/vitest-cucumber/internal/platform";
 import { STORY_RENDER_PHASE_CHANGED } from "storybook/internal/core-events";
 import { addons } from "storybook/preview-api";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -78,21 +81,34 @@ const empty = 7;
 
 type Support = ReturnType<typeof defineSupport>;
 
+/** The project's Vitest settings, but what a test sets. */
+const settings: VitestTimeouts = {
+  testTimeout: 15_000,
+  hookTimeout: 30_000,
+  tags: [
+    { name: "@slow", timeout: 60 },
+    { name: "@none", timeout: 0 },
+  ],
+};
+
 /**
  * A preview's runtime whose support code is `define`'s calls (none without it: the preset's
- * module not served), how often it was loaded, and a story playing a scenario on it: its steps as
+ * module not served), its default limits `timeouts`, its project's Vitest settings `vitest`, how often it was loaded, and a story playing a scenario on it: its steps as
  * the Interactions panel has them (`✓`, `✗`), what its play threw.
  */
 const previewOf = (
   define?: (support: Support) => void,
-  timeouts?: { hook: number },
+  timeouts?: { hook?: number | string; step?: number | string },
+  vitest: Partial<VitestTimeouts> | { error: string } = {},
 ) => {
   let loads = 0;
+  let paused = false;
   const runtime = previewRuntime({
     support: () =>
       Promise.resolve(
         define && {
           run: feature,
+          vitest: "error" in vitest ? vitest : { ...settings, ...vitest },
           importSupport: () => {
             loads += 1;
             if (timeouts) {
@@ -116,6 +132,7 @@ const previewOf = (
           column: 1,
         })),
       ),
+    isPaused: () => paused,
   });
   const play = async (line: number, more: Partial<StoryContextLike> = {}) => {
     const steps: string[] = [];
@@ -136,7 +153,7 @@ const previewOf = (
       ...more,
     };
     let thrown: unknown;
-    const leave = runtime.enterStory(context);
+    const leave = runtime.enterStory();
     await runStory(context, (around) =>
       runtime.runScenario(feature, line, context, around),
     ).catch((error: unknown) => {
@@ -144,10 +161,20 @@ const previewOf = (
     });
     return { steps, thrown, context, leave };
   };
-  return { ...runtime, play, loads: () => loads };
+  return {
+    ...runtime,
+    play,
+    loads: () => loads,
+    /** Whether Storybook's panel holds the play. */
+    hold: (held: boolean) => {
+      paused = held;
+    },
+  };
 };
 
 const passes = () => {};
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 test("a scenario that passes: its steps the story's steps, nothing thrown, no console group", async () => {
   const preview = previewOf(({ Given }) => {
@@ -161,15 +188,113 @@ test("a scenario that passes: its steps the story's steps, nothing thrown, no co
   expect(logged).toEqual([]);
 });
 
-test("no limits while it plays: a definition's own `timeout`, a number or a tag's name, isn't one", async () => {
-  const slow = () => new Promise<void>((resolve) => setTimeout(resolve, 20));
-  const preview = previewOf(({ Given, Before, AfterStep }) => {
-    Before({ timeout: 1 }, slow);
-    AfterStep({ timeout: "slowHook" }, slow);
-    Given("a cart", passes);
-    Given("a card", passes);
+describe("limits, the project's Vitest settings", () => {
+  const never = () => new Promise<void>(() => {});
+  const messageOf = ({ thrown }: { thrown: unknown }) =>
+    (thrown as Error | undefined)?.message.split("\n")[0];
+
+  test("the steps share `testTimeout`, a scenario's tag's timeout instead; `.timeouts()`' step before it", async () => {
+    const hangs = ({ Given }: Support) => {
+      Given("a cart", never);
+    };
+    const preview = previewOf(hangs, undefined, { testTimeout: 30 });
+    expect(messageOf(await preview.play(empty))).toBe(
+      "Scenario timed out in 30ms.",
+    );
+    expect(
+      messageOf(await preview.play(empty, { tags: ["test", "@slow"] })),
+    ).toBe("Scenario timed out in 60ms.");
+    expect(messageOf(await previewOf(hangs, { step: 20 }).play(empty))).toBe(
+      "Step timed out in 20ms.",
+    );
   });
-  expect(await preview.play(paying)).toMatchObject({ thrown: undefined });
+
+  test("a hook: its own, a number or a tag's name, else the project's, else `hookTimeout`; BeforeAll's too", async () => {
+    const hanging =
+      (method: "Before" | "BeforeAll", timeout?: number | string) =>
+      (support: Support) => {
+        support.Given("a cart", passes);
+        const options = timeout === undefined ? {} : { timeout };
+        if (method === "Before") {
+          support.Before(options, never);
+        } else {
+          support.BeforeAll(options, never);
+        }
+      };
+    const hookTimeout = 40;
+    for (const [preview, ms] of [
+      [previewOf(hanging("Before", 20), { hook: 30 }), 20],
+      [previewOf(hanging("Before", "@slow"), { hook: 30 }), 60],
+      [previewOf(hanging("Before"), { hook: 30 }), 30],
+      [previewOf(hanging("Before"), undefined, { hookTimeout }), 40],
+      [previewOf(hanging("BeforeAll"), undefined, { hookTimeout }), 40],
+    ] as const) {
+      expect(((await preview.play(empty)).thrown as Error).message).toBe(
+        `Hook timed out in ${String(ms)}ms.\nIf this is a long-running hook, give it a timeout option or configure it globally with "hookTimeout".`,
+      );
+    }
+  });
+
+  test("none: `0`, a tag's `0`, and `Infinity`, `null` in the page (JSON)", async () => {
+    const slow = () => new Promise<void>((resolve) => setTimeout(resolve, 40));
+    const none = null as unknown as number;
+    for (const [vitest, tags] of [
+      [{ testTimeout: 0, hookTimeout: 0 }, []],
+      [{ testTimeout: none, hookTimeout: none }, []],
+      [{ testTimeout: 20, hookTimeout: 0 }, ["@none"]],
+    ] as const) {
+      const preview = previewOf(
+        ({ Given, Before }) => {
+          Before(slow);
+          Given("a cart", slow);
+        },
+        undefined,
+        vitest,
+      );
+      expect(await preview.play(empty, { tags })).toMatchObject({
+        thrown: undefined,
+      });
+    }
+  });
+
+  test("a hook held by the panel past its limit: it has it again once it goes on", async () => {
+    const preview = previewOf(
+      ({ Given, Before }) => {
+        Before(() => wait(300));
+        Given("a cart", passes);
+      },
+      { hook: 200 },
+    );
+    const played = preview.play(empty);
+    await wait(50);
+    preview.hold(true);
+    await wait(200);
+    preview.hold(false);
+    expect(await played).toMatchObject({ thrown: undefined });
+    expect(messageOf(await preview.play(empty))).toBe(
+      "Hook timed out in 200ms.",
+    );
+  });
+
+  test("not read (`storybook dev`): main's error each story's, no support code loaded", async () => {
+    const error = "[@lotun/storybook-cucumber] no Vitest config found";
+    const preview = previewOf(
+      ({ Given }) => {
+        Given("a cart", passes);
+      },
+      undefined,
+      { error },
+    );
+    for (const line of [paying, empty]) {
+      const { thrown, steps } = await preview.play(line);
+      expect(thrown).toMatchObject({
+        message: error,
+        stack: `Error: ${error}`,
+      });
+      expect(steps).toEqual([]);
+    }
+    expect(preview.loads()).toBe(0);
+  });
 });
 
 test("the support code is loaded once and BeforeAll runs once, whichever comes first: the project's `beforeAll` or a story", async () => {
@@ -347,37 +472,57 @@ test("no scenario at the line: the addon's error, the support code not loaded", 
   expect(preview.loads()).toBe(0);
 });
 
-describe("a story left", () => {
-  const wait = (ms: number) =>
-    new Promise<void>((resolve) => setTimeout(resolve, ms));
-  const never = () => new Promise<void>(() => undefined);
-  const hung = Symbol("hung");
-  const within = <T>(ms: number, promise: Promise<T>) =>
-    Promise.race([promise, wait(ms).then(() => hung)]);
-
-  test("its After hooks run then, once however often Storybook asks, each waited for; not as its play ends", async () => {
+describe("After hooks", () => {
+  test("run in the play, right after the steps, each waited for: the play ends after them", async () => {
     const ran: string[] = [];
     const preview = previewOf(({ Given, After }) => {
       Given("a cart", () => {
         ran.push("step");
       });
+      After(() => {
+        ran.push("After 1");
+      });
       After(async () => {
-        ran.push("After starts");
-        await wait(20);
-        ran.push("After ends");
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        ran.push("After 2");
       });
     });
-    const { leave, thrown } = await preview.play(empty);
-    await wait(20);
-    expect([thrown, ran]).toEqual([undefined, ["step"]]);
-    await Promise.all([leave(), leave(), leave()]);
-    expect(ran).toEqual(["step", "After starts", "After ends"]);
-    await leave();
-    expect(ran).toHaveLength(3);
+    const { steps, thrown } = await preview.play(empty);
+    expect(ran).toEqual(["step", "After 2", "After 1"]);
+    // No row of theirs in the Interactions panel.
+    expect(steps).toEqual(["✓ Given a cart"]);
+    expect(thrown).toBeUndefined();
     expect(logged).toEqual([]);
   });
 
-  test("as its step runs: the step's signal aborts, its play ends half a second later at most, then the After hooks run", async () => {
+  test("one that fails fails the story, with its step's failure if one failed too", async () => {
+    const boom = new Error("boom");
+    const stepFailure = new Error("the step's");
+    const failing = (step: () => void) =>
+      previewOf(({ Given, After }) => {
+        Given("a cart", step);
+        After(() => {
+          throw boom;
+        });
+      });
+    const alone = await failing(passes).play(empty);
+    expect(alone.thrown).toBe(boom);
+    expect(alone.steps).toEqual(["✓ Given a cart"]);
+    expect(logged).toEqual([["group", "Scenario: Empty"]]);
+    const both = await failing(() => {
+      throw stepFailure;
+    }).play(empty);
+    expect((both.thrown as AggregateError).errors).toEqual([stepFailure, boom]);
+  });
+});
+
+describe("a story left", () => {
+  const never = () => new Promise<void>(() => undefined);
+  const hung = Symbol("hung");
+  const within = <T>(ms: number, promise: Promise<T>) =>
+    Promise.race([promise, wait(ms).then(() => hung)]);
+
+  test("as its step runs: the step's signal aborts, its After hooks run once it ended, in its play; leaving it waits for them, another render's cleanup too", async () => {
     const ran: string[] = [];
     const abort = new AbortController();
     const preview = previewOf(({ Given, After }) => {
@@ -386,74 +531,48 @@ describe("a story left", () => {
         setTimeout(() => {
           abort.abort();
         }, 10);
-        return never();
+        return wait(700).then(() => {
+          ran.push("ended");
+        });
       });
-      After(() => {
+      After(async () => {
+        await wait(20);
         ran.push("After");
       });
     });
-    const started = performance.now();
-    const { steps, thrown, leave } = await preview.play(empty, {
-      abortSignal: abort.signal,
+    const played = preview.play(empty, { abortSignal: abort.signal });
+    await vi.waitFor(() => {
+      expect(ran).toEqual(["aborted"]);
     });
-    expect(performance.now() - started).toBeLessThan(900);
+    await Promise.all([preview.enterStory()(), preview.enterStory()()]);
+    expect(ran).toEqual(["aborted", "ended", "After"]);
+    const { steps, thrown } = await played;
     expect(steps).toEqual(["✗ Given a cart"]);
     expect(thrown).toBeInstanceOf(Error);
-    await leave();
-    expect(ran).toEqual(["aborted", "After"]);
   });
 
-  test("its After hooks' failures are the console's, in its scenario's group, a step's not logged again; one that hangs is stopped by its own limit, else the project's", async () => {
-    const boom = new Error("boom");
-    const stepFailure = new Error("the step's");
-    const preview = previewOf(({ Given, After }) => {
-      Given("a cart", () => {
-        throw stepFailure;
+  test("a hook held by the panel as it's left: no pause gives it more time, it's left at its limit", async () => {
+    const after = vi.fn();
+    const abort = new AbortController();
+    const preview = previewOf(({ Given, Before, After }) => {
+      Before({ timeout: 200 }, () => {
+        preview.hold(true);
+        setTimeout(() => {
+          abort.abort();
+        }, 100);
+        return never();
       });
+      Given("a cart", passes);
       After(() => {
-        throw boom;
+        after();
       });
     });
-    const { leave, thrown, context } = await preview.play(empty);
-    expect(thrown).toBe(stepFailure);
-    phase(context.id ?? "", "completing");
-    logged = [];
-    await leave();
-    expect(logged).toEqual([
-      ["group", "Scenario: Empty"],
-      ["error", boom],
-      ["end"],
-    ]);
-
-    logged = [];
-    const hanging = previewOf(
-      ({ Given, After }) => {
-        Given("a cart", passes);
-        After({ timeout: 20 }, never);
-      },
-      { hook: 30 },
-    );
-    await (await hanging.play(empty)).leave();
-    const project = previewOf(
-      ({ Given, After }) => {
-        Given("a cart", passes);
-        After({ timeout: "@slow" }, never);
-      },
-      { hook: 30 },
-    );
-    await (await project.play(empty)).leave();
-    const messages = logged.flatMap(([kind, value]) =>
-      kind === "error" ? [(value as Error).message] : [],
-    );
-    expect(messages).toEqual(
-      [20, 30].map(
-        (ms) =>
-          `Hook timed out in ${String(ms)}ms.\nIf this is a long-running hook, give it a timeout option or configure it globally with defineSupport's timeouts.`,
-      ),
-    );
+    const played = preview.play(empty, { abortSignal: abort.signal });
+    expect(await within(1000, played)).not.toBe(hung);
+    expect(after).toHaveBeenCalledTimes(1);
   });
 
-  test("rendered again as it is (its args changed, no play): that render's cleanup, the first Storybook runs, ends the scenario", async () => {
+  test("once its scenario ended: nothing to wait for, no hook runs again", async () => {
     const after = vi.fn();
     const preview = previewOf(({ Given, After }) => {
       Given("a cart", passes);
@@ -461,13 +580,8 @@ describe("a story left", () => {
         after();
       });
     });
-    const { context, leave } = await preview.play(empty);
-    const again = preview.enterStory({ ...context });
-    const another = preview.enterStory({ ...context, id: "another" });
-    await another();
-    expect(after).not.toHaveBeenCalled();
-    await again();
-    await leave();
+    const { leave } = await preview.play(empty);
+    expect(await within(50, leave())).not.toBe(hung);
     expect(after).toHaveBeenCalledTimes(1);
   });
 
@@ -492,21 +606,18 @@ describe("a story left", () => {
     expect(step).not.toHaveBeenCalled();
   });
 
-  test("steps that never end (an AfterStep hook that hangs) are waited for an After hook's time, no longer", async () => {
-    const preview = previewOf(
-      ({ Given, AfterStep }) => {
-        Given("a cart", passes);
-        AfterStep(never);
-      },
-      { hook: 50 },
-    );
-    const context: StoryContextLike = {
-      abortSignal: new AbortController().signal,
-      id: "hung",
-    };
-    const leave = preview.enterStory(context);
-    void preview.runScenario(feature, empty, context, (_info, run) => run());
-    await wait(30);
-    expect(await within(400, leave())).not.toBe(hung);
+  test("an After hook that hangs: waited for until its limit", async () => {
+    const abort = new AbortController();
+    const preview = previewOf(({ Given, After }) => {
+      Given("a cart", () => {
+        abort.abort();
+      });
+      After({ timeout: 50 }, never);
+    });
+    const played = preview.play(empty, { abortSignal: abort.signal });
+    await wait(20);
+    expect(await within(10, preview.enterStory()())).toBe(hung);
+    expect(await within(1000, preview.enterStory()())).not.toBe(hung);
+    await played;
   });
 });

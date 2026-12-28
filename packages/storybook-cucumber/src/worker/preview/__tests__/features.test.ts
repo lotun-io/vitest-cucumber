@@ -2,27 +2,28 @@ import { expect, test } from "vitest";
 import { featuresIn, featuresOf, onFeaturesChange } from "../features.ts";
 
 /** A map as the preset serves it in Storybook's preview (`core/preset/featuresModule.ts`). */
-const features = {
-  header: [
-    {
-      uri: "features/Session.feature",
-      source: "Feature: Session\n",
-      spans: [],
-    },
-    {
-      uri: "src/Header.feature",
-      source: "Feature: Header\n",
-      spans: [],
-    },
-  ],
-};
+const header = [
+  {
+    uri: "features/Session.feature",
+    source: "Feature: Session\n",
+    spans: [],
+  },
+  {
+    uri: "src/Header.feature",
+    source: "Feature: Header\n",
+    spans: [],
+  },
+];
+const features = new Map([["header", header]]);
 
 test("a stories file's features, by its meta's id", () => {
-  expect(featuresIn(features, "header")).toEqual(features.header);
+  expect(featuresIn(features, "header")).toEqual(header);
 });
 
 test("a stories file no feature runs on: none", () => {
   expect(featuresIn(features, "page")).toEqual([]);
+  // A stories file titled `Constructor`: a name every object has.
+  expect(featuresIn(features, "constructor")).toEqual([]);
 });
 
 test("a stories file's features: the same array at each ask (what React's `useSyncExternalStore` compares), none too", () => {

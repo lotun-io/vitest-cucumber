@@ -6,25 +6,27 @@
 // the same module: its generated code's `test` and `testStory` are the ones `cucumberTests` gives
 // (`../../core/stories/featureRuntimeModule.ts`, `../../core/vitest/vitestImport.ts`).
 //
-// - `testStory` gives a scenario's story a test function of its own, marked with its story's export
+// - `testStory` gives a scenario's story a test function of its own, kept with its story's export
 //   (every story of a feature's stories module is a scenario's, or Outline row's): each run of it
 //   (an attempt of its test) is the addon's story test of the story with a `mount` of ours on its meta
 //   (`./storyMount.ts`), which Storybook calls before anything of the story runs: it writes that run
-//   (`runIn`: its scenario's runner, its test's signal) on the story's context (`cucumberRun`,
+//   (`runIn`: its scenario's runner, its test's signal) on the story's context (`runKey`,
 //   `../feature.ts`), where the module's own play reads it, and times each part of the story.
 // - Vitest times no scenario's test (`timeout: 0`): the runtime times the scenario, the run's `parts`
 //   the rest (the plugin's `worker/vitest/hostParts.ts`): what comes before the story's loaders (the
 //   viewport, the last story's cleanup), its loaders, `beforeEach`, render and `afterEach`. A cancel
-//   ends the test at once, its story still ending: `finished` waits for it (an `afterEach`'s).
+//   ends the test at once: its scenario is waited for, its errors shown (the plugin's
+//   `worker/vitest/feature.ts`), what Storybook does after it isn't.
 // - `test` collects such a test by its story's export instead of declaring it.
 // - A `storyTest`'s test runs the one collected for its story's export (looked up as it runs: the addon's
-//   calls come after the feature's), with its Gherkin tags as Vitest tags, never concurrent (the
+//   calls come after the feature's), with its story's tags as Vitest tags, never concurrent (the
 //   support code's module state is shared by every scenario the page runs); a scenario without one
 //   (left out by Storybook's tag filter) skips itself, as the addon's own story tests do for its
 //   `skip` tags.
 //
 // Places. Each suite and test is put at its Gherkin place, the one its call carries (`locate`),
-// which works around Vitest's page (its bug, `notes/issues.md` 32; plain Storybook has it too,
+// which works around Vitest's page (its bug, `docs/content/developers/issues.mdx` 32; plain
+// Storybook has it too,
 // `vitest run Cart.stories.ts:5` finds no test where `vitest list` shows one): it puts a task
 // where its call is in the module the page was served, and applies a `file:line` filter to that
 // before it reads the module's map; the addon prints the module again, so its lines aren't the
@@ -35,6 +37,7 @@
 // The tests are declared on the addon's `test`, not the plugin's worker fixture's: the addon's
 // setup file has an `afterEach((ctx) => …)`, which Vitest rejects for a test using fixtures. Any
 // other test is the addon's, as it is. Nothing here needs a page (its unit test runs in Node).
+// Vitest's hosts only.
 import type { HostParts } from "@lotun/vitest-cucumber/internal/worker";
 import type { RunnerTask, SuiteCollector, TestAPI, TestContext } from "vitest";
 import * as vitestModule from "vitest";
@@ -58,8 +61,6 @@ export type RunIn = (test: TestContext) => TimedRun;
 export interface TimedRun extends StoryRun {
   parts: HostParts;
 }
-
-const scenarioTest = Symbol("storybook-cucumber scenario test");
 
 /** A suite's or a test's Gherkin place, as its call carries it. */
 export interface GherkinPlace {
@@ -87,9 +88,9 @@ export const cucumberTests = (
   testStory: TestStory,
   runIn: RunIn,
 ) => {
+  /** Each scenario's test function, with its story's export: `testStory`'s, for `test` to collect. */
+  const exportNames = new Map<unknown, string>();
   const collected = new Map<string, TestFunction>();
-  /** The running test's story, which a cancel leaves running. */
-  let running: Promise<unknown> | undefined;
   const declare = test as (...args: unknown[]) => unknown;
   return {
     testStory: (options: Parameters<TestStory>[0]) => {
@@ -97,8 +98,10 @@ export const cucumberTests = (
       if (exportName === undefined) {
         return testStory(options);
       }
-      const run: TestFunction = async (context, ...rest) => {
+      const storyTest: TestFunction = async (context, ...rest) => {
         const storyRun = runIn(context as TestContext);
+        // Cancelled already: its story isn't started.
+        storyRun.signal.throwIfAborted();
         const { mount, loading } = storyMount(storyRun, options.meta);
         const test = Promise.resolve(
           testStory({ ...options, meta: { ...options.meta, mount } })(
@@ -111,27 +114,22 @@ export const cucumberTests = (
         await storyRun.parts.run("Story", () => Promise.race([loading, test]));
         await test;
       };
-      return Object.assign(run, { [scenarioTest]: exportName });
-    },
-    /** Waits for the last test's story to end, however it does. */
-    finished: async () => {
-      await running?.catch(() => undefined);
-      running = undefined;
+      exportNames.set(storyTest, exportName);
+      return storyTest;
     },
     test: (name: string, ...rest: unknown[]) => {
-      const fn = rest.at(-1) as
-        ({ [scenarioTest]?: string } & TestFunction) | undefined;
-      const exportName = fn?.[scenarioTest];
-      if (fn && exportName !== undefined) {
-        collected.set(exportName, fn);
+      const fn = rest.at(-1);
+      const exportName = exportNames.get(fn);
+      if (exportName !== undefined) {
+        collected.set(exportName, fn as TestFunction);
         return undefined;
       }
       return declare(name, ...rest);
     },
     /**
-     * Declares the test of the scenario, or example, at Gherkin `place`, with its Gherkin tags: the
-     * addon's story test collected for its story's export (`exportName`), or, none collected (or
-     * no export: the plan names one for each test), skipped.
+     * Declares the test of the scenario, or example, at Gherkin `place`, with its story's tags (`tags`):
+     * it runs the addon's story test collected for its story's export (`exportName`), or, none
+     * collected (or no export: the plan names one for each test), skips itself.
      */
     storyTest: (
       name: string,
@@ -145,7 +143,7 @@ export const cucumberTests = (
         (context: TestContext) => {
           const fn =
             exportName === null ? undefined : collected.get(exportName);
-          return fn ? (running = Promise.resolve(fn(context))) : context.skip();
+          return fn ? fn(context) : context.skip();
         },
       );
       locate(vitestModule.TestRunner.getCurrentSuite().tasks.at(-1), place);

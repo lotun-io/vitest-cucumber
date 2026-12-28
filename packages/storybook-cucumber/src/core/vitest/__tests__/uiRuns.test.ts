@@ -169,6 +169,21 @@ test("an unnamed feature has no suite: its scenario's own name", async () => {
   ]);
 });
 
+test("names of symbols alone, their keywords in the title: the test's own names still", async () => {
+  const file = writeFeature(
+    "features/pay.feature",
+    "Pay",
+    "  Rule: !!!\n    Scenario: ???\n",
+  );
+  const manager = new StorybookManager([
+    { id: "shop-cart-feature-pay--rule-scenario", name: "Scenario" },
+  ]);
+  configure([reporterOf(manager)], [file]);
+  expect(
+    await filtersOf(manager, "shop-cart-feature-pay--rule-scenario"),
+  ).toEqual(["^Pay > !!! > ???$"]);
+});
+
 test("an ordinary story is given as it is, next to a scenario and a broken feature too", async () => {
   const files = [
     writeFeature("features/pay.feature", "Pay", "  Scenario: By card\n"),

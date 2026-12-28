@@ -5,9 +5,9 @@
 // saved) is made again and compared with each, and only what's another is made again there: its
 // module reloaded, Storybook's index told.
 // Each of those renders an open story again, and the two together can meet Storybook's race
-// (`notes/issues.md` 47): a change that leaves the module as it was touches no page. The two are
-// recorded apart, each as it's made: a page may load the module, or the index read the feature,
-// at any time. One not made yet, or whose plan failed, is another. Main only.
+// (`docs/content/developers/issues.mdx` 47): a change that leaves the module as it was touches no
+// page. The two are recorded apart, each as it's made: a page may load the module, or the index read
+// the feature, at any time. One not made yet, or whose plan failed, is another. Main only.
 import { slash } from "../../utils/slash.ts";
 
 /** What a feature's index entries are made of: its stories module's code and titles. */
@@ -58,6 +58,3 @@ export const createMadeStories = () => {
       another(indexed, feature, stories && indexedText(stories)),
   };
 };
-
-/** Each feature's stories module as last made (`createMadeStories`). */
-export type MadeStories = ReturnType<typeof createMadeStories>;

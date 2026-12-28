@@ -1,11 +1,14 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test } from "vitest";
 import { addonOptionsKey } from "../addonOptions.ts";
 import {
   cucumberOptionsOf,
   type PresetOptions,
   projectOf,
 } from "../project.ts";
+import { csfIndexer } from "../stories/__tests__/csfIndexer.ts";
 
 /** Storybook's options to a preset's functions, `cucumber` the addon entry's options. */
 const presetOptions = (configDir: string, cucumber?: object): PresetOptions =>
@@ -43,6 +46,21 @@ describe("the addon entry's `import` globs, written from the config folder as `s
     expect(
       cucumberOptionsOf(presetOptions(configDir, { import: [glob] })).import,
     ).toEqual(["features/**/*.ts"]);
+  });
+
+  test("the project's folder is `.`, never an empty glob (the disk's root)", () => {
+    expect(
+      cucumberOptionsOf(presetOptions(configDir, { import: ["..", "../"] }))
+        .import,
+    ).toEqual([".", "."]);
+  });
+
+  test("an empty one is left out, not made the config folder", () => {
+    expect(
+      cucumberOptionsOf(
+        presetOptions(configDir, { import: ["", "../features/support"] }),
+      ).import,
+    ).toEqual(["features/support"]);
   });
 
   test("a negated glob stays one, its `!` in front", () => {
@@ -105,5 +123,55 @@ describe("a Storybook project's plans", () => {
     const second = projectOf(optionsOf([], "../new/*.ts"));
     expect(second).not.toBe(first);
     expect(second.configuration.import).toEqual(["new/*.ts"]);
+  });
+
+  test("have the preview's features map: each stories file's features by its meta's id, one titled as what every object has (`Constructor`) too", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "storybook-project-"));
+    onTestFinished(() => {
+      rmSync(root, { recursive: true, force: true });
+    });
+    const file = (name: string, content: string) => {
+      const written = path.join(root, name);
+      mkdirSync(path.dirname(written), { recursive: true });
+      writeFileSync(written, content);
+      return written;
+    };
+    const config = path.join(root, ".storybook");
+    mkdirSync(config);
+    file(
+      "support/storybook.ts",
+      [
+        'Given("the stories of {storybook:storiesFile}", () => {});',
+        'Given("the {storybook:story} story", () => {});',
+      ].join("\n"),
+    );
+    file(
+      "src/A.stories.ts",
+      'export default { title: "Constructor" };\nexport const Default = {};\n',
+    );
+    const feature = file(
+      "src/A.feature",
+      'Feature: A\n  Scenario: s\n    Given the stories of "src/A.stories.ts"\n    And the "Default" story\n',
+    );
+    /** What Storybook's presets give: its `stories`, its own indexers. */
+    const given: Record<string, unknown> = {
+      stories: ["../src/*.stories.ts", "../src/*.feature"],
+      experimental_indexers: [csfIndexer],
+    };
+    const { storybookPlans, featuresMap } = projectOf({
+      ...presetOptions(config, { import: ["../support"] }),
+      presets: {
+        apply: (key: string, initial: unknown) =>
+          Promise.resolve(given[key] ?? initial),
+      },
+      presetsList: [],
+    } as unknown as PresetOptions);
+    // As Storybook's index asks for it: linked to its stories file.
+    expect(await storybookPlans.storybookPlanOf(feature)).not.toHaveProperty(
+      "error",
+    );
+    expect(await featuresMap.load()).toContain(
+      '[["constructor",[{"uri":"src/A.feature"',
+    );
   });
 });

@@ -7,24 +7,20 @@
 // so an open page reads the new map and a docs block that listens renders again. Browser-safe.
 import type { FeatureSource } from "../../utils/featureSource.ts";
 
-/**
- * Each stories file's features, by its import path as Storybook's index has it
- * (`./src/Header.stories.ts`: from the folder Storybook runs in).
- */
-export const features: Record<string, readonly FeatureSource[]> = {};
+/** Each stories file's features, by its meta's id (`header`, as its title or `id` gives it). */
+export const features = new Map<string, readonly FeatureSource[]>();
 
 /** Who's told as the map is filled again. */
 const listeners = new Set<() => void>();
 
-/** The map as main made it (`linked`: each stories file's features): `features` filled with it, the listeners told. */
+/** The map as main made it (`linked`: each stories file's id and features): `features` filled with it, the listeners told. */
 export const fillFeatures = (
-  linked: Readonly<Record<string, readonly FeatureSource[]>>,
+  linked: Iterable<readonly [string, readonly FeatureSource[]]>,
 ) => {
-  for (const storiesFile of Object.keys(features)) {
-    // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- the map's keys are its entries
-    delete features[storiesFile];
+  features.clear();
+  for (const [metaId, each] of linked) {
+    features.set(metaId, each);
   }
-  Object.assign(features, linked);
   for (const listener of [...listeners]) {
     listener();
   }

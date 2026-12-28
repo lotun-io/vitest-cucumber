@@ -2,7 +2,7 @@
 // `storybookPlanOf`): linked to its stories file (`./linkedFeature.ts`, by the support files'
 // Storybook steps) and its stories module written (`./featureStories.ts`), or, its links failing,
 // what stops it (the plugin's error, every one listed). A hook writes the module its plan gives
-// (`./featureStoriesModule.ts`).
+// (`./featureStoriesModule.ts`). Main only.
 import type {
   FeatureSuite,
   FeatureTest,

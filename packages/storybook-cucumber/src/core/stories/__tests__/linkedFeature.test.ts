@@ -93,8 +93,7 @@ const linkedOf = async (
       Promise.resolve(
         autoTitle === false ? undefined : (userTitle ?? autoTitle),
       ),
-    storiesOf: async (file) =>
-      (await readStoriesFile(file, csfIndexers)).stories,
+    storiesOf: async (file) => await readStoriesFile(file, csfIndexers),
   });
   // Its errors' places as lines (`./located.ts`).
   return "errors" in linked

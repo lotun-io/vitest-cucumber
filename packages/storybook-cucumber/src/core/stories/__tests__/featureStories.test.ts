@@ -2,6 +2,7 @@ import { readTagsOf } from "@lotun/vitest-cucumber/internal/core";
 import { Script } from "node:vm";
 import { expect, test } from "vitest";
 import { planOf } from "../../../__tests__/planOf.ts";
+import { titleToPath } from "../../storybook.ts";
 import {
   exportNameOf,
   featureLabelOf,
@@ -81,7 +82,9 @@ const storiesOf = (
 
 test("the meta is the stories file's (its parameters spread with it), its id and title the feature's, nothing else of the plugin's added", () => {
   const { code } = storiesOf("Feature: Login\n");
-  expect(code).toContain("  ...__cucumberFeature.metaOf(__cucumberStories),");
+  expect(code).toContain(
+    "  ...__storybookCucumberFeature.metaOf(__storybookCucumberStories),",
+  );
   expect(code).toContain('  id: "example-login-feature-login",');
   expect(code).toContain('  title: "Example/Login/Feature: Login",');
   expect(code).not.toContain("parameters");
@@ -90,10 +93,10 @@ test("the meta is the stories file's (its parameters spread with it), its id and
 test("a scenario's play: the feature's play of its line, an unmounted one's destructuring `mount` in its parameter (Storybook doesn't render first), any other's not", () => {
   const source = "Feature: Login\n\n  Scenario: Log in\n    Given a step\n";
   expect(storiesOf(source).code).toContain(
-    "  play: (context) => __cucumberFeature.play(3, context),",
+    "  play: (context) => __storybookCucumberFeature.play(3, context),",
   );
   expect(storiesOf(source, undefined, true).code).toContain(
-    "  play: ({ mount, context }) => __cucumberFeature.play(3, context),",
+    "  play: ({ mount, context }) => __storybookCucumberFeature.play(3, context),",
   );
 });
 
@@ -173,6 +176,44 @@ test("each story's title its place in Vitest's tree, its name its test's (a scen
   );
 });
 
+test("a name of symbols alone: its keyword in the title, as an unnamed one's (Storybook's sidebar would throw), an emoji's name kept", () => {
+  const { scenarios } = storiesOf(`Feature: Login
+
+  Scenario: ???
+    Given a step
+
+  Scenario: 🎉
+    Given a step
+
+  Rule: !!!
+
+    Scenario: Log out
+      Given a step
+
+    Scenario Outline: ...
+      Given a step
+
+      Examples:
+        | n |
+        | 1 |
+`);
+  expect(
+    scenarios.map(({ export: exportName, name, title }) => [
+      exportName,
+      name,
+      title,
+    ]),
+  ).toEqual([
+    ["_Scenario", "Scenario", "Example/Login/Feature: Login/Scenario"],
+    ["Scenario", "🎉", "Example/Login/Feature: Login/🎉"],
+    ["_Rule_Log_out", "Log out", "Example/Login/Feature: Login/Rule/Log out"],
+    ["_Rule", "...", "Example/Login/Feature: Login/Rule/Scenario Outline"],
+  ]);
+  for (const { title } of scenarios) {
+    expect(() => titleToPath(title)).not.toThrow();
+  }
+});
+
 test.for([
   ["Log in|out", "_Log_in_out", "log-in-out"],
   ["HTTP request", "_HTTP_request", "http-request"],
@@ -240,16 +281,16 @@ test("a story's export: its rule's name before its own, so one name in two rules
 
 test("the stories file's import: a relative path, in a folder named with a dot too (not a package's name)", () => {
   expect(storiesOf("Feature: Login\n").code).toContain(
-    'import * as __cucumberStories from "./Login.stories.ts";',
+    'import * as __storybookCucumberStories from "./Login.stories.ts";',
   );
   expect(
     storiesOf("Feature: Login\n", "/p/src/.design/Login.stories.ts").code,
   ).toContain(
-    'import * as __cucumberStories from "./.design/Login.stories.ts";',
+    'import * as __storybookCucumberStories from "./.design/Login.stories.ts";',
   );
   expect(
     storiesOf("Feature: Login\n", "/p/shared/Login.stories.ts").code,
   ).toContain(
-    'import * as __cucumberStories from "../shared/Login.stories.ts";',
+    'import * as __storybookCucumberStories from "../shared/Login.stories.ts";',
   );
 });

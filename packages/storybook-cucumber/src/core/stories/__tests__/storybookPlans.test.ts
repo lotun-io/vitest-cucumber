@@ -175,7 +175,7 @@ test("storybookPlanOf: a feature on its stories file: its plan from the parts as
   const { plans, storybook, counted, fileChanged } = project();
   const plan = await storybook.storybookPlanOf(id);
   expect("error" in plan ? textOf(plan.error) : plan.stories.code).toContain(
-    'import * as __cucumberStories from "./Login.stories.ts";',
+    'import * as __storybookCucumberStories from "./Login.stories.ts";',
   );
   expect(plan).toMatchObject({ uri: "src/Login.feature" });
   expect(await storybook.storybookPlanOf(id)).toEqual(plan);
@@ -201,11 +201,11 @@ test("storybookPlanOf: a feature on its stories file: its plan from the parts as
   stories("src/Login.stories.ts", ["LogIn"]);
   expect(await storybook.storybookPlanOf(id)).toEqual(plan);
   plans.cache.clear();
-  expect(storybook.links.features()).toEqual([id]);
+  expect(storybook.links.has(id)).toBe(true);
   expect(await storybook.storybookPlanOf(id)).toEqual(plan);
   // Deleted: forgotten, its host told.
   await fileChanged("unlink", id);
-  expect(storybook.links.features()).toEqual([]);
+  expect(storybook.links.has(id)).toBe(false);
   expect(counted.linkedChanges).toBe(2);
 });
 
@@ -289,7 +289,8 @@ test("a stories file's event: really changed, or deleted, the features that run 
   // A feature deleted: forgotten, not out of date.
   rmSync(other);
   expect(await staleAfter("unlink", "watch/Other.feature")).toEqual([]);
-  expect(storybook.links.features()).toEqual([id]);
+  expect(storybook.links.has(id)).toBe(true);
+  expect(storybook.links.has(other)).toBe(false);
 });
 
 test("storybookIndexPlanOf: its Storybook plan and its index entries, with the titles its module writes; its feature read at each ask", async () => {

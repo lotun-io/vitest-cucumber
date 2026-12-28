@@ -11,6 +11,7 @@ import type {
 } from "@lotun/vitest-cucumber/internal/core";
 import {
   importSupportCode,
+  parsedJson,
   stringify,
   treeCalls,
 } from "@lotun/vitest-cucumber/internal/core";
@@ -23,7 +24,7 @@ import { brokenFeatureStories } from "./featureStories.ts";
  * story's export by its Gherkin line), its feature's tests as the feature's text gives them:
  *
  *   <its stories module: its stories file's meta, a story per scenario, its runtime made first>
- *   const { describe, storyTest } = __cucumberFeatureModule.storyTests({ feature, importSupport });
+ *   const { describe, storyTest } = __storybookCucumberFeatureModule.storyTests({ feature, importSupport });
  *   describe("Cart", { line: 1, column: 1 }, () => {
  *   storyTest("Adding an item", { tags: ["@smoke"] }, { line: 2, column: 3 }, "AddingAnItem");
  *   … });
@@ -37,7 +38,7 @@ import { brokenFeatureStories } from "./featureStories.ts";
  * where Vitest places every suite and test as it lists them without running (`vitest list`). Each
  * call also carries that place, for a run: Vitest's page applies a `file:line` filter to where a
  * call is in the module it was served, before the map is read, and the addon prints the module
- * again, its lines its own (`notes/issues.md` 32).
+ * again, its lines its own (`docs/content/developers/issues.mdx` 32).
  */
 export const storiesModule = ({
   file,
@@ -71,7 +72,7 @@ export const storiesModule = ({
   code.prepend(
     [
       inStoryTests(stories),
-      `const { describe, storyTest } = __cucumberFeatureModule.storyTests({ feature: ${stringify(feature)}, importSupport: ${importSupportCode(supportFiles)} });`,
+      `const { describe, storyTest } = __storybookCucumberFeatureModule.storyTests({ feature: ${parsedJson(feature)}, importSupport: ${importSupportCode(supportFiles)} });`,
       "",
     ].join("\n"),
   );

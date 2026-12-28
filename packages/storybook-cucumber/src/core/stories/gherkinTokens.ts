@@ -8,7 +8,7 @@
 // - it gives each token's line and column, not LSP's relative encoding;
 // - its walk is its own (the original's is `@cucumber/gherkin-utils`' `walkGherkinDocument`);
 // - it marks no step parameters (main has no step definitions' expressions).
-// Its tokens are the original's on the same files (the comparison: `notes/packages.md`). Main only.
+// Its tokens are the original's on the same files. Main only.
 import type {
   Background,
   DocString,

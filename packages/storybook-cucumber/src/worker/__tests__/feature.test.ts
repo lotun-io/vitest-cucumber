@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { createFeature, cucumberRun, type RunAt } from "../feature.ts";
+import { runKey } from "../../utils/names.ts";
+import { createFeature, type RunAt } from "../feature.ts";
 import { currentStory } from "../story.ts";
 
 /** A story's context: Storybook's signal, never aborted (all a play's context needs). */
@@ -22,7 +23,7 @@ const withRun = <Context extends object>(
   context: Context,
   runAt: RunAt,
   signal: AbortSignal,
-) => ({ ...context, [cucumberRun]: { runAt, signal } });
+) => ({ ...context, [runKey]: { runAt, signal } });
 
 describe("a feature's play of a scenario, or Outline row, at its line", () => {
   test("by the host's `runAt`: the scenario at that line, the story running as it runs", async () => {

@@ -1,5 +1,6 @@
 import { describe, expect, test, type TestAPI } from "vitest";
-import { cucumberRun, type StoryRun } from "../../feature.ts";
+import { runKey } from "../../../utils/names.ts";
+import type { StoryRun } from "../../feature.ts";
 import { cucumberTests, type RunIn, type TestStory } from "../cucumberTests.ts";
 import type { StoryMeta } from "../storyMount.ts";
 
@@ -189,38 +190,26 @@ describe("each run of a scenario's story test", () => {
         StoryRun | undefined
       >;
       own?.mount?.call({ usesMount: true } as never, context as never);
-      return context[cucumberRun]?.signal;
+      return context[runKey]?.signal;
     });
     expect(written).toEqual(runs);
     expect(meta).toEqual({ title: "Cart" });
   });
 
-  test("a test cancelled as its story runs: `finished` waits for the story to end, whatever its end", async () => {
-    let fail: (error: Error) => void = () => undefined;
-    const declared: unknown[][] = [];
+  test("cancelled before: its story isn't started, the cancel's reason thrown as it is", async () => {
+    const { ran, testStoryOf } = recording();
     const tests = cucumberTests(
-      ((...args: unknown[]) => declared.push(args)) as unknown as TestAPI,
-      () => () =>
-        new Promise((_, reject) => {
-          fail = reject;
-        }),
+      (() => undefined) as unknown as TestAPI,
+      testStoryOf,
       runIn,
     );
-    tests.storyTest("Plain", { tags: [] }, { line: 3, column: 3 }, "Plain");
-    tests.test("Plain", tests.testStory({ story: {}, exportName: "Plain" }));
-    await tests.finished();
-    const run = declared[0]?.[2] as (context: object) => Promise<void>;
-    const ended = run({ signal: new AbortController().signal });
-    ended.catch(() => undefined);
-    let finished = false;
-    const waiting = tests.finished().then(() => {
-      finished = true;
-    });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(finished).toBe(false);
-    fail(new Error("the story's own"));
-    await waiting;
-    await expect(ended).rejects.toThrow("the story's own");
+    const reason = new Error("cancelled");
+    await expect(
+      tests.testStory({ story: {}, exportName: "Plain" })({
+        signal: AbortSignal.abort(reason),
+      }),
+    ).rejects.toBe(reason);
+    expect(ran).toEqual([]);
   });
 
   test("a story test without an export (not a stories module's story): the addon's as it is", () => {

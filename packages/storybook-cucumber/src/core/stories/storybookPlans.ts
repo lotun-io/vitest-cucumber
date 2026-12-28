@@ -38,7 +38,7 @@
 // (Storybook's index links every one; a run of some files sees theirs). A feature's label is kept
 // as the others' plans read it: another at its event, the feature deleted, or on another stories
 // file, the others that read it, or are on its stories file, old and new, are made again (the
-// error is theirs to drop, or to have).
+// error is theirs to drop, or to have). Main only.
 import type { GherkinDocument } from "@lotun/vitest-cucumber/@cucumber/messages";
 import type {
   FeaturePlans,
@@ -141,7 +141,6 @@ export const createStorybookPlans = ({
    */
   onLinkedFeaturesChanged?: () => void;
 }) => {
-  type StoriesFile = Awaited<ReturnType<typeof readStoriesFile>>;
   /** A feature file's plan (thrown if it fails), from its text if given, else from disk. */
   const featurePlanOf = featurePlansOn(plans);
   /** A feature file's plan, or what stops it. */
@@ -161,9 +160,9 @@ export const createStorybookPlans = ({
 
   // What a file's text alone decides (the plugin's `fileCache`): not cleared.
   /** Each support file's scan for the Storybook steps, by its text. */
-  const scans = plans.cache.keep(scansByText());
+  const scans = scansByText();
   /** Each stories file's stories, by its text. */
-  const storiesRead = plans.cache.keep(storiesByText());
+  const storiesRead = storiesByText();
 
   // The parts, as read from disk.
   /** The Storybook steps of the support files (each file read). */
@@ -180,8 +179,8 @@ export const createStorybookPlans = ({
     same: (a, b) => a.join("\n") === b.join("\n"),
   });
   /** Each stories file read: another only if its stories are (a comment edited: the same). */
-  const stories = plans.cache.of<StoriesFile>({
-    same: (a, b) => JSON.stringify(a.stories) === JSON.stringify(b.stories),
+  const stories = plans.cache.of<StoriesOf>({
+    same: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   });
   /** The preview's tags (none without a preview to read). */
   const preview = plans.cache.single({
@@ -189,12 +188,12 @@ export const createStorybookPlans = ({
     same: (a, b) => a.join("\n") === b.join("\n"),
   });
   /** Which feature file runs on which stories file, both ways (their paths with `/`). */
-  const links = plans.cache.keep(createStoriesLinks(onLinkedFeaturesChanged));
+  const links = createStoriesLinks(onLinkedFeaturesChanged);
   /**
    * What each Storybook feature file's last plan was made from (`./planReads.ts`: with `/`),
    * which a file's event looks up. Kept across `clear()`, as what their hosts hold is.
    */
-  const reads = plans.cache.keep(createPlanReads());
+  const reads = createPlanReads();
   /**
    * Each Storybook feature file's label (`Feature: <name>`), as it was first read: kept until the
    * file's own event (`onFileChange`, which compares it) or the cache's clearing.
@@ -245,12 +244,10 @@ export const createStorybookPlans = ({
   };
 
   /** Stories file `file`'s stories, as Storybook reads them. */
-  const storiesOf = async (file: string): Promise<StoriesOf> =>
-    (
-      await stories(slash(file), () =>
-        readStoriesFile(slash(file), indexers, storiesRead),
-      )
-    ).stories;
+  const storiesOf = (file: string): Promise<StoriesOf> =>
+    stories(slash(file), () =>
+      readStoriesFile(slash(file), indexers, storiesRead),
+    );
 
   /**
    * Feature file `file` linked (its text `content`, else read): its plan, the Storybook steps, its links; the stories file

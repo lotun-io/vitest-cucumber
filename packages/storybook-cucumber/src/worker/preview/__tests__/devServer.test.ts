@@ -1,8 +1,8 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { devServerAsker } from "../devServer.ts";
 
-const asked = "storybook-cucumber:locate";
-const answered = "storybook-cucumber:locate:answer";
+const asked = "@lotun/storybook-cucumber:locate";
+const answered = "@lotun/storybook-cucumber:locate:answer";
 const disconnected = "vite:ws:disconnect";
 
 /** Vite's HMR connection as the requests use it: what the page sent, its listeners, an event given. */

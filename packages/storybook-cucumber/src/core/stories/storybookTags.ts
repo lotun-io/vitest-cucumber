@@ -15,7 +15,7 @@
 // `isValidTest`, `testStory`'s `skip`). `autodocs` and
 // `manifest` are always taken off a scenario's story after its tags (`./featureStories.ts`).
 // Storybook's tags are its own constants, `Tag` (`storybook/preview-api`, public API), never
-// written here; Svelte's are its prefix (no constant of Storybook's).
+// written here; Svelte's are its prefix (no constant of Storybook's). Main only.
 import { combineTags, Tag } from "../storybook.ts";
 
 /** Storybook tag `tag`, taken off (`!dev`). */

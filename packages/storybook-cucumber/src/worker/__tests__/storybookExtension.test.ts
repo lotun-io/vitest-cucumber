@@ -1,71 +1,28 @@
 // `storybook`: the Storybook steps' placeholders as the support code defines them, each
-// `{string}` under another name, and its World, the running story. Its types: each case a TypeScript program of its own (a `Register`
-// in the repo's program would type every file of it), the two packages their sources.
+// `{string}` under another name, and its World, the running story. Its types: each case a TypeScript
+// program of its own (the plugin's `src/__tests__/typeErrors.ts`), the two packages their sources.
 import { builtInParameterType } from "@lotun/vitest-cucumber/internal/platform";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
-import { afterAll, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+import { typeErrorsOf } from "../../../../../src/__tests__/typeErrors.ts";
 import { runStory } from "../story.ts";
 import { storybook, type StorybookWorld } from "../storybookExtension.ts";
 
-// Each case compiles the plugin's whole `src/` (seconds on a busy CI runner, the first one cold).
+// The first case reads TypeScript's libraries and the packages' `src/` (seconds on a busy CI runner).
 vi.setConfig({ testTimeout: 30_000 });
 
 const sourceOf = (file: string) =>
   fileURLToPath(new URL(file, import.meta.url));
-const pluginSource = sourceOf("../../../../../src/");
-const folders: string[] = [];
 
-afterAll(() => {
-  for (const folder of folders) {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
-
-/** The type errors of a program of `files` (name → text), each `file(line): TScode`. */
-const typeErrors = (files: Record<string, string>) => {
-  const folder = mkdtempSync(path.join(tmpdir(), "storybook-extension-"));
-  folders.push(folder);
-  for (const [name, text] of Object.entries(files)) {
-    writeFileSync(path.join(folder, name), text);
-  }
-  const program = ts.createProgram(
-    Object.keys(files).map((name) => path.join(folder, name)),
-    {
-      strict: true,
-      noEmit: true,
-      module: ts.ModuleKind.NodeNext,
-      moduleResolution: ts.ModuleResolutionKind.NodeNext,
-      target: ts.ScriptTarget.ES2024,
-      allowImportingTsExtensions: true,
-      skipLibCheck: true,
-      paths: {
-        "@lotun/vitest-cucumber": [path.join(pluginSource, "index.ts")],
-        "@lotun/vitest-cucumber/internal/platform": [
-          path.join(pluginSource, "worker/platform/internal.ts"),
-        ],
-        "@lotun/storybook-cucumber": [sourceOf("../../worker/index.ts")],
-      },
-    },
-  );
-  return ts.getPreEmitDiagnostics(program).flatMap(({ file, start, code }) => {
-    // The program's own files only (TypeScript's names have `/`, Windows' folder `\`: compared as paths).
-    const relative = file && path.relative(folder, file.fileName);
-    if (
-      !file ||
-      !relative ||
-      relative.startsWith("..") ||
-      path.isAbsolute(relative)
-    ) {
-      return [];
-    }
-    const { line } = file.getLineAndCharacterOfPosition(start ?? 0);
-    return [`${path.basename(file.fileName)}(${line + 1}): TS${code}`];
+/** The type errors of a program of `files`, the two packages their sources. */
+const typeErrors = (files: Record<string, string>) =>
+  typeErrorsOf(files, {
+    "@lotun/vitest-cucumber": sourceOf("../../../../../src/index.ts"),
+    "@lotun/vitest-cucumber/internal/platform": sourceOf(
+      "../../../../../src/worker/platform/internal.ts",
+    ),
+    "@lotun/storybook-cucumber": sourceOf("../index.ts"),
   });
-};
 
 /**
  * What `extension` defines as a support adds it: each `.parameterType()` call's arguments, and its
@@ -94,7 +51,7 @@ const definedBy = (extension: object) => {
   };
   // Its function, under the plugin's registered key (`createExtension`'s).
   (extension as Record<symbol, (builder: unknown) => unknown>)[
-    Symbol.for("@lotun/vitest-cucumber.extension")
+    Symbol.for("@lotun/vitest-cucumber:extension")
   ](eb);
   return Object.assign(calls, { world: () => world?.() as StorybookWorld });
 };
@@ -254,9 +211,9 @@ Given("the total", ({ world, extensions }) => {
 `,
       }),
     ).toEqual([
-      "steps.ts(4): TS2339",
       "support.ts(22): TS2339",
       "support.ts(23): TS2344",
+      "steps.ts(4): TS2339",
     ]);
   });
 

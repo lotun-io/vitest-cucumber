@@ -22,7 +22,7 @@ import {
   type PluginExtension,
 } from "@lotun/vitest-cucumber/internal/core";
 import type { Plugin } from "vitest/config";
-import { packageName } from "../../utils/packageName.ts";
+import { docsBlockPluginName, packageName } from "../../utils/names.ts";
 import { docsBlockInclude } from "../docsBlock.ts";
 import { cucumberOptionsOf, type PresetOptions } from "../project.ts";
 import { runtimeLine, testUtils } from "../stories/featureRuntimeModule.ts";
@@ -113,7 +113,7 @@ const storyTestsExtension = (options: PresetOptions): PluginExtension => ({
  * annotations, a `preview.ts` importing the block for its docs page.
  */
 const docsBlockPlugin = (options: PresetOptions): Plugin => ({
-  name: "storybook-cucumber:docs-block",
+  name: docsBlockPluginName,
   config: async () => ({
     optimizeDeps: { include: await docsBlockInclude(options) },
   }),

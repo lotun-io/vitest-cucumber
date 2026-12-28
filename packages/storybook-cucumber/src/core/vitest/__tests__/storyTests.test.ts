@@ -20,7 +20,7 @@ const docsBlockIncludeIn = async (name: string, addonsInclude: string[]) => {
     [addonOptionsKey]: { import: ["../features/**/*.ts"] },
   } as unknown as PresetOptions;
   const plugin = storyTestsPlugins(options).find(
-    ({ name: each }: Plugin) => each === "storybook-cucumber:docs-block",
+    ({ name: each }: Plugin) => each === "@lotun/storybook-cucumber:docs-block",
   );
   const config = plugin?.config;
   if (typeof config !== "function") {

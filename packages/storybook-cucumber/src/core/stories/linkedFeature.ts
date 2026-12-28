@@ -1,5 +1,5 @@
-// Storybook: a feature file, linked to its stories file (`notes/packages.md`, "The feature file as
-// the CSF module"): its scenarios linked (`./featureLinks.ts`, by the support files' Storybook
+// Storybook: a feature file, linked to its stories file
+// (`docs/content/developers/storybook/stories.mdx`): its scenarios linked (`./featureLinks.ts`, by the support files' Storybook
 // steps: `./supportSteps.ts`), each linked story checked here against the stories file's stories
 // as Storybook reads them (`./storiesFile.ts`: by the project's indexers, CSF, Svelte CSF, …), and
 // its stories file's title taken, as Storybook titles it (`./storiesTitle.ts`). A feature file a
@@ -8,7 +8,7 @@
 // docs page, where the docs block lists them), and a label whose id no other feature on it has
 // (two would share their stories' ids in Storybook: Storybook's ids ignore case and punctuation).
 // The feature's module (its scenarios as stories, its stories file's meta, its title) is made
-// from this, or it's stopped by every error in its links, which are the feature file's.
+// from this, or it's stopped by every error in its links, which are the feature file's. Main only.
 import path from "node:path";
 import { slash } from "../../utils/slash.ts";
 import { sanitize } from "../storybook.ts";

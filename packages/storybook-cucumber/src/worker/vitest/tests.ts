@@ -1,12 +1,12 @@
 // A stories module's runtime in story tests: the feature's story tests' calls
 // (`./cucumberTests.ts`: how a scenario's story test is collected and run as the feature file's
 // own test, at its Gherkin place), its feature's `play` and the rest (`../feature.ts`), on the
-// plugin's feature runtime with browser mode's host (`../story.ts`). The file's `beforeAll` sets up the
+// plugin's feature runtime with browser mode's host. The file's `beforeAll` sets up the
 // plugin's worker fixture (the support code, BeforeAll and AfterAll), whose runtime runs each
 // scenario (`runScenario`) in the test whose run its story's context carries: that test's abort and
 // skip, each step's code a step of the playing story (`../story.ts`), what Storybook does around it
-// timed as a part of the story (`./cucumberTests.ts`). After each test, a cancelled one's story is
-// waited for. Browser-safe.
+// timed as a part of the story (`./cucumberTests.ts`). A cancelled test's scenario is waited for, its
+// errors shown, by the plugin's feature runtime. Browser-safe.
 import {
   browserHost,
   featureRuntime,
@@ -81,7 +81,6 @@ export const storyTestsModule = ({
       importSupport: Parameters<typeof runtimeOf>[0]["importSupport"];
     }) => {
       runtime = runtimeOf({ feature, importSupport });
-      vitestModule.afterEach(() => tests.finished(), 0);
       return {
         /** A suite of the feature's (the feature, a rule, an outline), at its Gherkin `place`. */
         describe: (name: string, place: GherkinPlace, body: () => void) => {

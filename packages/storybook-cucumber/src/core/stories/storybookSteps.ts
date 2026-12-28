@@ -3,15 +3,14 @@
 // (`../../utils/storybookPlaceholders.ts`: `{string}` under other names, the support code's by
 // `.extend({ storybook })`):
 //
-//   Given("the {storybook:story} story", (_world, story) => {});
-//   Given("the unmounted {storybook:storyUnmounted} story", (_world, story) => {});
-//   Given("the stories of {storybook:storiesFile}", (_world, file) => {});
+//   Given("the {storybook:story} story", () => {});
+//   Given("the unmounted {storybook:storyUnmounted} story", () => {});
+//   Given("the stories of {storybook:storiesFile}", () => {});
 //
 // Main needs the links before anything runs (Storybook's index, the story tests), and the support
 // code runs only in the page. So a step is found in each support file's syntax tree:
 // - what it is: a string literal with one of the plugin's placeholders, the first argument of a
-//   step definition (`Given(`, `When(`, `Then(`, `defineStep(`, with TypeScript's type arguments
-//   or not: `Given<StoryWorld>(`);
+//   step definition (`Given(`, `When(`, `Then(`), whatever name the file gives it;
 // - how it's read: `oxc-parser`, Vite 8's parser (TypeScript and JSX by the file's extension; a
 //   comment is no code, an old copy commented out no step cucumber defines; a file it can't parse
 //   is the features' error), its value the literal's;
@@ -20,7 +19,7 @@
 //   here), matching a step's text exactly as cucumber will, and refused as cucumber refuses it
 //   there (its error quoting the expression as written).
 // A Storybook step has one of the plugin's placeholders, once; another parameter type in it (the
-// user's own) is an error: main doesn't know its pattern.
+// user's own) is an error: main doesn't know its pattern. Main only.
 import { CucumberExpression } from "@cucumber/cucumber-expressions";
 import {
   createParameterTypeRegistry,
@@ -73,7 +72,7 @@ const kinds = new Map<string, keyof typeof storybookPlaceholders>(
 );
 
 /** The names a step is defined with. */
-const definitions = new Set(["Given", "When", "Then", "defineStep"]);
+const definitions = new Set(["Given", "When", "Then"]);
 
 /** One of the plugin's placeholders, in a literal's text. */
 const placeholder = new RegExp(

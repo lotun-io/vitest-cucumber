@@ -41,9 +41,5 @@ export const createPlanReads = () => {
       [...reads].flatMap(([feature, read]) =>
         keys.some((key) => read.has(key)) ? [feature] : [],
       ),
-    /** Forgets everything. */
-    clear: () => {
-      reads.clear();
-    },
   };
 };

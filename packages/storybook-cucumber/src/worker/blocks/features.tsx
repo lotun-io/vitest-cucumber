@@ -2,12 +2,14 @@
 // `useOf("meta")`'s, as main's map keys them: `../../core/project.ts`), a heading (its `title`, as
 // Storybook's `<Stories />` takes its own: a string a `<Heading>`, an element drawn as it is;
 // "Behavior" unless given, none for a falsy one, `false` or `""`) then each feature's Gherkin as
-// written, in their paths' order, highlighted (`./gherkin.ts`), each by addon-docs' `Source`, or
-// by the project's own function (its children: the feature and the block's `Source` props); nothing
-// if none runs on it. A feature whose plan failed isn't there (the map's,
-// `../../core/project.ts`). In `storybook dev` it follows the features as they're saved, without a
-// reload (`../preview/features.ts`' `onFeaturesChange`, React's `useSyncExternalStore`).
-// Storybook's preview only.
+// written, in their paths' order, highlighted (`./gherkin.ts`), each by addon-docs' `Source`, or by
+// the project's own function (its children: the feature and the block's `Source` props); nothing if
+// none runs on it. A feature whose plan failed isn't there (the map's, `../../core/project.ts`). In
+// `storybook dev` it follows the features as they're saved, without a reload
+// (`../preview/features.ts`' `onFeaturesChange`, React's `useSyncExternalStore`). A block of its
+// own, not Storybook's replaced through `parameters.docs.components`: undocumented, and the last
+// one to set it wins. `./gherkin.ts` is imported with it, never lazily: our language has to be
+// registered before `Source` draws. The preview only.
 import {
   Heading,
   Source,

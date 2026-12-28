@@ -12,9 +12,9 @@ const none: readonly FeatureSource[] = [];
 
 /** The features of the stories file whose meta's id is `metaId` in map `map`; none if none runs on it. */
 export const featuresIn = (
-  map: Readonly<Record<string, readonly FeatureSource[]>>,
+  map: ReadonlyMap<string, readonly FeatureSource[]>,
   metaId: string,
-): readonly FeatureSource[] => map[metaId] ?? none;
+): readonly FeatureSource[] => map.get(metaId) ?? none;
 
 /**
  * The feature files of the stories file whose meta's id is `metaId` (as Storybook's preview has

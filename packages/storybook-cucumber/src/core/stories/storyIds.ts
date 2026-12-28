@@ -5,6 +5,7 @@
 // rows its name doesn't tell apart) would be one story. Each is an error naming them and the id (a
 // name to change, not a number added; node and browser mode run them as cucumber does). The ids
 // are made by Storybook's own functions (`storybook/internal/csf`), as Storybook will make them.
+// Main only.
 import type {
   GherkinDocument,
   Scenario,

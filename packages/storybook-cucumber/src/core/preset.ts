@@ -4,7 +4,7 @@
 // runs load presets too: there, its `viteFinal` gives the Storybook project's story tests' plugins
 // (`./vitest/storyTests.ts`). The preview's annotations are the package's `/preview`
 // (`../worker/preview/index.ts`), which Storybook finds by the entry's name. Storybook loads this
-// module, no one else: its imports of Storybook's are static.
+// module, no one else: its imports of Storybook's are static. Main only.
 import { featureIndexer } from "./preset/indexer.ts";
 import { previewPlugin } from "./preset/previewPlugin.ts";
 import type { PresetOptions } from "./project.ts";

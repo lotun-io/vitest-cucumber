@@ -1,5 +1,6 @@
 // The code of Storybook's preview's support module: the support files' import, and the run they're
-// loaded for (the project's root, the run's options), written in as Storybook builds (the preview,
+// loaded for (the project's root, the run's options), and the project's Vitest timeouts and tags
+// (`./vitestSettings.ts`), written in as Storybook builds (the preview,
 // dev or a static build, needs no server). The page imports the placeholder module
 // (`../../worker/preview/support.ts`, its exports' types); the preset's Vite plugin resolves that
 // import to an id of its own (`previewSupportId`) and serves this code for it (`./placeholder.ts`:
@@ -14,11 +15,9 @@ import {
   importSupportCode,
   stringify,
 } from "@lotun/vitest-cucumber/internal/core";
-import type { FeatureRun } from "@lotun/vitest-cucumber/internal/platform";
+import { previewSupportId } from "../../utils/names.ts";
+import type { PreviewSupport } from "../../worker/preview/support.ts";
 import { placeholderOf } from "./placeholder.ts";
-
-/** The preview's support module's id (`./placeholder.ts`). */
-export const previewSupportId = "\0storybook-cucumber:preview-support";
 
 /** The preview's support module, in place of its placeholder (`worker/preview/support`). */
 export const previewSupportPlaceholder = placeholderOf(
@@ -31,18 +30,18 @@ const reloadOnUpdate =
   "if (import.meta.hot) import.meta.hot.accept(() => location.reload());";
 
 /**
- * The support module's code: the support files (absolute, in order), the run they're loaded for,
- * and the page reloaded as it's updated.
+ * The support module's code: the support files (absolute, in order), the run they're loaded for, the
+ * project's Vitest settings (`Infinity` as `null`, JSON's: no limit, as in a page Vitest runs), and the page reloaded as it's updated.
  */
 export const supportModuleCode = ({
   supportFiles,
   run,
+  vitest,
 }: {
   supportFiles: readonly string[];
-  run: FeatureRun;
-}) =>
+} & Pick<PreviewSupport, "run" | "vitest">) =>
   [
-    `export const support = { importSupport: ${importSupportCode(supportFiles)}, run: ${stringify(run)} };`,
+    `export const support = { importSupport: ${importSupportCode(supportFiles)}, run: ${stringify(run)}, vitest: ${stringify(vitest)} };`,
     reloadOnUpdate,
     "",
   ].join("\n");

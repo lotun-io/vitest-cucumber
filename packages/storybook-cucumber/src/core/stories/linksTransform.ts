@@ -4,7 +4,7 @@
 // (`storybook/suite/.storybook/main.ts`, `storybook/.storybook/main.ts`) and the e2e cases
 // (`e2e/features/support/harness.ts`) run in story tests as written, without the Storybook steps,
 // on the stories file it gives them. A module variable: whoever sets it reaches the copy
-// Storybook's loader loads (there is one copy).
+// Storybook's loader loads (there is one copy). Main only.
 import type { Pickle } from "@lotun/vitest-cucumber/@cucumber/messages";
 
 /** A scenario (or an Outline row: a pickle) as its Storybook steps link it, unchecked. */

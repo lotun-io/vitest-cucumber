@@ -6,7 +6,7 @@
 // type is the plugin's public one (`@lotun/vitest-cucumber/config`): a project emitting
 // declarations names it there. Main only.
 import type { CucumberOptions } from "@lotun/vitest-cucumber/config";
-import { packageName } from "../utils/packageName.ts";
+import { packageName } from "../utils/names.ts";
 import { addonOptionsKey, type AddonOptions } from "./addonOptions.ts";
 
 /** The addon as an entry of Storybook's `addons`, with the plugin's options. */

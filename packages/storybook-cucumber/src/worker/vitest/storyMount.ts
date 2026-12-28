@@ -2,7 +2,7 @@
 // `mount(context)` once a run, as it makes the story's context, before anything of the story runs, on
 // the story it prepared for that run (`this`), its own object: the one way to both from outside (a
 // story's own `mount` is dropped, a meta's kept). So it:
-// - writes the run on the context (`cucumberRun`, `../feature.ts`), and the story's `abortSignal`:
+// - writes the run on the context (`runKey`, read by `../feature.ts`), and the story's `abortSignal`:
 //   Storybook's (which never aborts there) and the run's, aborted by the test's cancel and by a part's
 //   timeout, so the story's loaders get it too;
 // - times each part of the story, the prepared story's own functions wrapped: its loaders, its
@@ -11,7 +11,8 @@
 // - gives back Storybook's own `mount`: the meta's, else the project's, else the default.
 // Browser-safe.
 import type { HostParts } from "@lotun/vitest-cucumber/internal/worker";
-import { cucumberRun, type StoryRun } from "../feature.ts";
+import { runKey } from "../../utils/names.ts";
+import type { StoryRun } from "../feature.ts";
 
 /** What a story's context has that's read or written here. */
 type MountContext = {
@@ -59,7 +60,7 @@ export const storyMount = (
   const { parts } = run;
   const { promise: loading, resolve } = Promise.withResolvers<undefined>();
   const mount = function (this: PreparedStory, context: MountContext): Render {
-    context[cucumberRun] = run;
+    context[runKey] = run;
     context.abortSignal = AbortSignal.any([context.abortSignal, parts.signal]);
     const { applyLoaders, applyBeforeEach, applyAfterEach } = this;
     this.applyLoaders = (storyContext) => {

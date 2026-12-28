@@ -3,6 +3,7 @@
 // Each a request event and its answer's, the request's id in both. The page's side
 // `../worker/preview/devServer.ts`, the server's `../core/preset/pageAnswers.ts`. Anywhere.
 import type { DefinitionLocation } from "@lotun/vitest-cucumber/internal/platform";
+import { named } from "./names.ts";
 
 /** Each request: what the page sends, what the server answers. */
 export interface DevServerRequests {
@@ -27,6 +28,6 @@ export type Answered<K extends DevServerRequest> =
 
 /** Request `kind`'s events: the page's, the server's answer's. */
 export const eventsOf = (kind: DevServerRequest) => ({
-  asked: `storybook-cucumber:${kind}`,
-  answered: `storybook-cucumber:${kind}:answer`,
+  asked: named(kind),
+  answered: named(`${kind}:answer`),
 });

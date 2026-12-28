@@ -42,12 +42,15 @@ test("a request's answer is sent to its page on the answer's event, with the req
     asked.push(given);
     return [location, null];
   });
-  expect(events()).toEqual(["storybook-cucumber:locate"]);
-  await request("storybook-cucumber:locate", { id: 7, stacks: ["a", "b"] });
+  expect(events()).toEqual(["@lotun/storybook-cucumber:locate"]);
+  await request("@lotun/storybook-cucumber:locate", {
+    id: 7,
+    stacks: ["a", "b"],
+  });
   expect(asked).toEqual([{ id: 7, stacks: ["a", "b"] }]);
   expect(sent).toEqual([
     {
-      event: "storybook-cucumber:locate:answer",
+      event: "@lotun/storybook-cucumber:locate:answer",
       response: { id: 7, answer: [location, null] },
     },
   ]);
@@ -56,7 +59,7 @@ test("a request's answer is sent to its page on the answer's event, with the req
 test("an answer made later (a promise) is sent once it's made", async () => {
   const { server, sent, request } = fakeServer();
   answerPage(server, "locate", () => Promise.resolve([location]));
-  await request("storybook-cucumber:locate", { id: 1, stacks: ["a"] });
+  await request("@lotun/storybook-cucumber:locate", { id: 1, stacks: ["a"] });
   expect(sent.map(({ response }) => response)).toEqual([
     { id: 1, answer: [location] },
   ]);
@@ -71,9 +74,9 @@ test("a handler that throws, or rejects: its error sent back as text, the page n
     }
     throw new Error("no source map");
   });
-  await request("storybook-cucumber:locate", { id: 1, stacks: ["a"] });
+  await request("@lotun/storybook-cucumber:locate", { id: 1, stacks: ["a"] });
   rejects = true;
-  await request("storybook-cucumber:locate", { id: 2, stacks: ["a"] });
+  await request("@lotun/storybook-cucumber:locate", { id: 2, stacks: ["a"] });
   expect(sent.map(({ response }) => response)).toEqual([
     { id: 1, error: "Error: no source map" },
     { id: 2, error: "TypeError: no module graph" },

@@ -4,8 +4,8 @@
 // scenario, two features' labels), each place what's there and its position. A list of reasons
 // under a sentence (`locatedErrors`: a feature that can't be linked to its stories, every reason
 // listed) is the addon's AggregateError, each reason a member: one at a place, an error there (its
-// frame the place's); one about several, a list of its own, each place a member at its position
-// (`notes/rewrite.md`, "Plugin errors as trees"). Main only.
+// frame the place's); one about several, a list of its own, each place a member at its position. Main
+// only.
 import {
   errorList,
   placeError,
@@ -13,7 +13,7 @@ import {
   pluginErrors,
   type Position,
 } from "@lotun/vitest-cucumber/internal/core";
-import { packageName } from "../../utils/packageName.ts";
+import { packageName } from "../../utils/names.ts";
 
 /** The addon's error: the plugin's (`pluginError`), the addon's name its prefix. */
 export const addonError = (

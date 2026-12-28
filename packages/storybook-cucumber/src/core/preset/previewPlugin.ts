@@ -8,7 +8,9 @@
 //   and a save one hot update (two, the stories module's and a module of the feature's, rendered
 //   an open story twice, the second render clearing it under the first play's steps).
 // - The support module, the placeholder's import (`./supportModule.ts`): the support files and the
-//   run.
+//   run, and the project's Vitest timeouts and tags (`./vitestSettings.ts`), read once, as the dev
+//   server or the build starts: a build that can't read them stops, `storybook dev` serves the error,
+//   each feature's story's.
 // - The features map, the placeholder's import (`./featuresModule.ts`): each stories file's
 //   features for its docs page (a static build's made once Storybook's index is: its
 //   `storyIndexGenerator`).
@@ -31,21 +33,26 @@ import {
   pagePackages,
 } from "@lotun/vitest-cucumber/internal/core";
 import type { Plugin } from "vite";
-import { packageName } from "../../utils/packageName.ts";
+import {
+  featuresMapId,
+  packageName,
+  previewPluginName,
+  previewSupportId,
+} from "../../utils/names.ts";
 import { docsBlockInclude } from "../docsBlock.ts";
 import { type PresetOptions, projectOf } from "../project.ts";
 import { inPreview } from "../stories/featureRuntimeModule.ts";
 import type { StorybookPlan } from "../stories/storybookPlans.ts";
 import { ownRoot } from "../utils/ownModule.ts";
 import { type IndexGenerator, watchDevServer } from "./devWatch.ts";
-import { featuresMapId, featuresMapPlaceholder } from "./featuresModule.ts";
+import { featuresMapPlaceholder } from "./featuresModule.ts";
 import { answerPage } from "./pageAnswers.ts";
 import { rootedGlob } from "./rootedGlob.ts";
 import {
-  previewSupportId,
   previewSupportPlaceholder,
   supportModuleCode,
 } from "./supportModule.ts";
+import { vitestSettingsOf } from "./vitestSettings.ts";
 
 /** The preview's Vite plugin, for the Storybook project of `options`. */
 export const previewPlugin = (options: PresetOptions): Plugin => {
@@ -77,12 +84,15 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
       gherkin: plan.gherkin,
       options: runOptions,
     });
+  /** The project's Vitest timeouts and tags, read once. */
+  let vitest: ReturnType<typeof vitestSettingsOf> | undefined;
+  const vitestSettings = () => (vitest ??= vitestSettingsOf(options.configDir));
   /** Storybook's index generator (its `storyIndexGenerator` preset: internal). */
   const indexGenerator = () =>
     options.presets.apply<IndexGenerator | undefined>("storyIndexGenerator");
 
   return {
-    name: "storybook-cucumber:preview",
+    name: previewPluginName,
     enforce: "pre",
     config: async () => ({
       optimizeDeps: {
@@ -104,6 +114,11 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
     // (the plugin's `devServerLocate`); the watcher's events followed, Storybook's index by its
     // `storyIndexGenerator` preset (internal: its `invalidate`).
     configureServer: (server) => {
+      void vitestSettings().then((read) => {
+        if ("error" in read) {
+          server.config.logger.error(read.error.message);
+        }
+      });
       const locate = devServerLocate(server, root);
       answerPage(server, "locate", ({ stacks }) => locate(stacks));
       watchDevServer({
@@ -112,6 +127,9 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
         indexGenerator,
         servedOf,
       });
+    },
+    buildStart: () => {
+      void vitestSettings();
     },
     // A placeholder's import (`./placeholder.ts`): its module's id.
     async resolveId(source, importer) {
@@ -140,9 +158,15 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
         return featuresMap.load();
       }
       if (id === previewSupportId) {
+        const read = await vitestSettings();
+        if ("error" in read && building) {
+          throw read.error;
+        }
         return supportModuleCode({
           supportFiles: await plans.supportFiles(),
           run: { cwd: cwd(), options: runOptions },
+          vitest:
+            "error" in read ? { error: read.error.message } : read.settings,
         });
       }
       return undefined;

@@ -359,7 +359,7 @@ describe("Storybook steps, from the support code", () => {
     const code = [
       `import { Given as Step, "When" as Act } from "@cucumber/cucumber";`,
       `import { Then as Outcome } from "./support";`,
-      `const { defineStep: define = () => {} } = require("@cucumber/cucumber");`,
+      `const { Given: define = () => {} } = require("@cucumber/cucumber");`,
       `Step("the {storybook:story} story", () => {});`,
       `Act("the unmounted {storybook:storyUnmounted} story", () => {});`,
       `define("the stories of {storybook:storiesFile}", () => {});`,
@@ -382,7 +382,7 @@ describe("Storybook steps, from the support code", () => {
       },
       {
         at: "/p/steps.ts:6",
-        method: "defineStep",
+        method: "Given",
         source: "the stories of {storybook:storiesFile}",
       },
       {

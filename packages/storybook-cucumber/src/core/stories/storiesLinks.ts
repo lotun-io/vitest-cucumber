@@ -4,7 +4,7 @@
 // the ones naming it (a loop over what's kept, no feature linked again). What it's for: a stories
 // file's event leaves its features out of date (`./storybookPlans.ts`'s `onFileChange`), and the
 // features map is written from the linked ones (`../project.ts`). `onChange` is called as
-// anything in it changes.
+// anything in it changes. Main only.
 
 /** The stories links of a project. */
 export const createStoriesLinks = (onChange: () => void = () => undefined) => {
@@ -38,16 +38,10 @@ export const createStoriesLinks = (onChange: () => void = () => undefined) => {
       [...storiesFiles].flatMap(([feature, its]) =>
         its === storiesFile ? [feature] : [],
       ),
-    /** Every feature file asked for. */
-    features: (): string[] => [...storiesFiles.keys()],
     /** The feature files that name a stories file, each with it. */
     linked: (): [feature: string, storiesFile: string][] =>
       [...storiesFiles].flatMap(([feature, storiesFile]) =>
         storiesFile === undefined ? [] : [[feature, storiesFile]],
       ),
-    /** Forgets everything. */
-    clear: () => {
-      storiesFiles.clear();
-    },
   };
 };

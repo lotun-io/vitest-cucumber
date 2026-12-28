@@ -3,12 +3,12 @@ import { vitestFromFeature } from "../vitestImport.ts";
 
 const testUtils = "@storybook/addon-vitest/internal/test-utils";
 const runtimeLine =
-  "const __cucumberFeature = __cucumberFeatureModule.feature;";
+  "const __storybookCucumberFeature = __storybookCucumberFeatureModule.feature;";
 
 /** A stories module's runtime, as the module makes it (`inStoryTests`). */
 const runtime = [
-  `import * as __cucumberTestUtils from "${testUtils}";`,
-  "const __cucumberFeatureModule = make(__cucumberTestUtils);",
+  `import * as __storybookCucumberTestUtils from "${testUtils}";`,
+  "const __storybookCucumberFeatureModule = make(__storybookCucumberTestUtils);",
   runtimeLine,
 ];
 
@@ -40,8 +40,8 @@ describe("a feature's stories module after the addon's transform: the addon's im
         "",
         `import { vi } from "vitest";`,
         ...runtime,
-        "const { test: _test, expect: _expect } = __cucumberFeatureModule.vitest;",
-        "const { testStory: _testStory, convertToFilePath } = __cucumberFeatureModule;",
+        "const { test: _test, expect: _expect } = __storybookCucumberFeatureModule.vitest;",
+        "const { testStory: _testStory, convertToFilePath } = __storybookCucumberFeatureModule;",
         "export const _Log_in = {};",
         `_test("Log in", _testStory({ exportName: "LogIn" }));`,
       ].join("\n"),
@@ -69,7 +69,7 @@ describe("a feature's stories module after the addon's transform: the addon's im
         "",
         "",
         ...runtime,
-        "const { test: _test, describe: _describe } = __cucumberFeatureModule.vitest;",
+        "const { test: _test, describe: _describe } = __storybookCucumberFeatureModule.vitest;",
         "export const _Log_in = {};",
         "",
       ].join("\n"),
@@ -99,7 +99,64 @@ describe("a feature's stories module after the addon's transform: the addon's im
     );
   });
 
-  test("story tests without `test` imported from Vitest, or without the module's runtime: the addon's output changed", () => {
+  test("the feature's own text that reads as the addon's code (in its Gherkin, its title) is kept", () => {
+    const texts = [
+      "x.skip('No valid tests found');",
+      `import { testStory } from '${testUtils}'`,
+      "import { test, describe } from 'vitest'",
+      '😀 _describe.skip("No valid tests found");',
+    ];
+    const own = [
+      `const _meta = { title: ${JSON.stringify(texts.join(" "))} };`,
+      "export default _meta;",
+      `const feature = ${JSON.stringify({ steps: texts })};`,
+    ];
+    const edited = (code: string[]) =>
+      vitestFromFeature({
+        code: code.join("\n"),
+        file: "/p/Login.feature",
+        testUtils,
+        runtimeLine,
+        lines: 0,
+      }).code;
+    // Every story left out by its tags.
+    expect(
+      edited([
+        `import { test as _test, describe as _describe } from "vitest";`,
+        ...runtime,
+        ...own,
+        `_describe.skip("No valid tests found");`,
+      ]),
+    ).toBe(
+      [
+        "",
+        ...runtime,
+        "const { test: _test, describe: _describe } = __storybookCucumberFeatureModule.vitest;",
+        ...own,
+        "",
+      ].join("\n"),
+    );
+    // Story tests.
+    expect(
+      edited([
+        `import { test as _test, expect as _expect } from "vitest";`,
+        `import { testStory as _testStory, convertToFilePath } from "${testUtils}";`,
+        ...runtime,
+        ...own,
+      ]),
+    ).toBe(
+      [
+        "",
+        "",
+        ...runtime,
+        "const { test: _test, expect: _expect } = __storybookCucumberFeatureModule.vitest;",
+        "const { testStory: _testStory, convertToFilePath } = __storybookCucumberFeatureModule;",
+        ...own,
+      ].join("\n"),
+    );
+  });
+
+  test("story tests without `test` imported from Vitest, without `testStory` or without the module's runtime: the addon's output changed", () => {
     const error = (why: string) =>
       expect.objectContaining({
         message: `[@lotun/storybook-cucumber] Storybook's story tests aren't written as the addon expects, your Storybook may be newer than the addon supports (${why})`,
@@ -116,6 +173,16 @@ describe("a feature's stories module after the addon's transform: the addon's im
         lines: 1,
       }),
     ).toThrow(error('no `test` imported from "vitest"'));
+    // Its import another, with no skipped suite: not a feature whose stories are all left out.
+    expect(() =>
+      vitestFromFeature({
+        code: generated.replace("testStory as", "runStory as"),
+        file: "/p/Login.feature",
+        testUtils,
+        runtimeLine,
+        lines: 1,
+      }),
+    ).toThrow(error(`no \`testStory\` imported from "${testUtils}"`));
     expect(() =>
       vitestFromFeature({
         code: generated.replace(runtimeLine, ""),

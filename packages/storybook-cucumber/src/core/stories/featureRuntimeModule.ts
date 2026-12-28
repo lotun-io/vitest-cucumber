@@ -6,14 +6,14 @@
 // given after it, `../vitest/vitestImport.ts`); in Storybook's own preview the feature itself,
 // given to the preview's runtime (`inPreview`). Either way one module a feature file, no module of
 // its own: a save is one hot update. Main only.
-import { stringify } from "@lotun/vitest-cucumber/internal/core";
+import { parsedJson, stringify } from "@lotun/vitest-cucumber/internal/core";
 import { ownModule } from "../utils/ownModule.ts";
 
 /** A stories module's import of its feature, as Storybook indexes it, replaced in every mode. */
 export const featureImport = "@lotun/storybook-cucumber/feature";
 
 /** The stories module's line importing `featureImport`. */
-const featureImportLine = /^import __cucumberFeature from .*;$/m;
+const featureImportLine = /^import __storybookCucumberFeature from .*;$/m;
 
 /** The addon's module of `testStory` and `convertToFilePath`. */
 export const testUtils = "@storybook/addon-vitest/internal/test-utils";
@@ -23,7 +23,7 @@ export const testUtils = "@storybook/addon-vitest/internal/test-utils";
  * code is given its imports (`../vitest/vitestImport.ts`).
  */
 export const runtimeLine =
-  "const __cucumberFeature = __cucumberFeatureModule.feature;";
+  "const __storybookCucumberFeature = __storybookCucumberFeatureModule.feature;";
 
 /**
  * `code` with its feature's import replaced by `text`, as it is: a function's result, which
@@ -34,17 +34,17 @@ const replaced = (code: string, text: string) =>
 
 /**
  * Stories module `code` in story tests: its feature's import replaced by its story tests' runtime
- * (`__cucumberFeatureModule`: the feature's `storyTests`, the addon's code's `testStory`,
- * `convertToFilePath` and `vitest`; `__cucumberFeature`, its `storyOf`, `metaOf` and `play`), made
+ * (`__storybookCucumberFeatureModule`: the feature's `storyTests`, the addon's code's `testStory`,
+ * `convertToFilePath` and `vitest`; `__storybookCucumberFeature`, its `storyOf`, `metaOf` and `play`), made
  * of the addon's test utilities, imported here: they resolve from the project, not from the addon.
  */
 export const inStoryTests = (code: string) =>
   replaced(
     code,
     [
-      `import * as __cucumberTestUtils from ${stringify(testUtils)};`,
-      `import { storyTestsModule as __cucumberStoryTestsModule } from ${stringify(ownModule("worker/vitest/tests"))};`,
-      "const __cucumberFeatureModule = __cucumberStoryTestsModule(__cucumberTestUtils);",
+      `import * as __storybookCucumberTestUtils from ${stringify(testUtils)};`,
+      `import { storyTestsModule as __storybookCucumberStoryTestsModule } from ${stringify(ownModule("worker/vitest/tests"))};`,
+      "const __storybookCucumberFeatureModule = __storybookCucumberStoryTestsModule(__storybookCucumberTestUtils);",
       runtimeLine,
     ].join("\n"),
   );
@@ -58,7 +58,7 @@ export const inPreview = (code: string, feature: unknown) =>
   replaced(
     code,
     [
-      `import { previewFeature as __cucumberPreviewFeature } from ${stringify(ownModule("worker/preview/feature"))};`,
-      `const __cucumberFeature = __cucumberPreviewFeature(${stringify(feature)});`,
+      `import { previewFeature as __storybookCucumberPreviewFeature } from ${stringify(ownModule("worker/preview/feature"))};`,
+      `const __storybookCucumberFeature = __storybookCucumberPreviewFeature(${parsedJson(feature)});`,
     ].join("\n"),
   );

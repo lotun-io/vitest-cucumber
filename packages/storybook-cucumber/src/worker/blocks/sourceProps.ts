@@ -1,6 +1,6 @@
 // The docs block: the props addon-docs' `Source` draws a feature with (`./features.tsx`): its text,
 // the addon's Gherkin language (`./gherkin.ts`), unformatted; the project's own children get them
-// too. Storybook's preview only.
+// too. The preview only.
 import type { SourceProps } from "@storybook/addon-docs/blocks";
 import type { FeatureSource } from "../../utils/featureSource.ts";
 import { gherkinLanguage } from "./gherkin.ts";

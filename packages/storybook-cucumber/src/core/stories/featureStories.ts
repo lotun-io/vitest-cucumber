@@ -1,5 +1,5 @@
-// Storybook: a feature file as a stories module (`notes/packages.md`, "The feature file as the CSF
-// module"). Storybook indexes it (`../preset/indexer.ts`), its preview and its story tests import
+// Storybook: a feature file as a stories module (`docs/content/developers/storybook/stories.mdx`).
+// Storybook indexes it (`../preset/indexer.ts`), its preview and its story tests import
 // it (the preview's transform, `../preset/previewPlugin.ts`; story tests',
 // `../vitest/storyTests.ts`).
 //
@@ -13,7 +13,7 @@
 // parentheses, `e=>`, and Storybook finds none). Every play gives the steps Storybook's own context
 // (an unmounted one's its `context`: Storybook's, `context.context = context`), never a copy: what
 // a step writes on it (`args`) is Storybook's. In Storybook's preview the module's
-// `__cucumberFeature` import is the feature itself (`../preset/previewPlugin.ts`).
+// `__storybookCucumberFeature` import is the feature itself (`../preset/previewPlugin.ts`).
 // The stories file is never transformed: its stories are ordinary stories, listed and tested
 // there.
 //
@@ -26,12 +26,15 @@
 //
 // Ids: the module writes one title, so its meta writes an `id` (the feature's): Storybook's index
 // (each entry its own title: `./indexEntries.ts`), its preview (the entry's title) and the addon's
-// story tests (the module's title) make the same ids from it.
+// story tests (the module's title) make the same ids from it. Main only.
 import type {
   GherkinDocument,
   Pickle,
 } from "@lotun/vitest-cucumber/@cucumber/messages";
-import type { FeatureSuite } from "@lotun/vitest-cucumber/internal/core";
+import type {
+  FeatureSuite,
+  FeatureTest,
+} from "@lotun/vitest-cucumber/internal/core";
 import {
   featureFilePattern,
   stringify,
@@ -48,6 +51,14 @@ import { without } from "./storybookTags.ts";
 
 /** A name as a title's part: a `/` would split it, a `|` splits nothing (the feature's label too). */
 const segmentOf = (name: string) => name.replaceAll("/", "|");
+
+/**
+ * A rule's, an outline's or a scenario's part of a title: its name, or its keyword, as an unnamed
+ * one's, where Storybook's id would have nothing of the name (`???`): the part's id would be its
+ * parent's, which Storybook's sidebar throws on, whole.
+ */
+const titlePartOf = ({ name, keyword }: FeatureSuite | FeatureTest) =>
+  segmentOf(sanitize(name) === "" ? keyword : name);
 
 /** `file` without its feature file extension (`cart.feature` → `cart`; `.feature.md` too). */
 const featureBase = (file: string) => file.replace(featureFilePattern, "");
@@ -98,7 +109,7 @@ export const brokenFeatureStories = [
   `export default { tags: ${stringify(
     [Tag.DEV, Tag.TEST, Tag.AUTODOCS, Tag.MANIFEST].map(without),
   )} };`,
-  "export const __vitestCucumberFeature = {};",
+  "export const __storybookCucumberBrokenFeature = {};",
 ].join("\n");
 
 /** A scenario's story, as the module exports it and Storybook indexes it. */
@@ -125,8 +136,7 @@ interface ScenarioStory extends ScenarioLink {
  * its plays the feature's (`featureImport`, which each mode replaces). Its title: the stories file's, then the
  * feature's `label`; each story's, its place below it (`titles`, by export). Its meta: the stories
  * file's (`metaOf`, its parameters among it), its `id` the feature title's (Storybook's
- * `sanitize`). A feature's text for docs: `featuresOf` (by its stories file:
- * `../../worker/preview/features.ts`), or Vite's `?raw` import of the file.
+ * `sanitize`).
  */
 export const featureStoriesOf = ({
   feature,
@@ -152,15 +162,14 @@ export const featureStoriesOf = ({
   const places = placesOf(tree, pickles);
   const scenarios: ScenarioStory[] = links.map((link) => {
     const place = places.get(link.line);
+    const suites = (place?.suites ?? []).map(titlePartOf);
     // A scenario's part of its title (an example has none: its title ends at its outline), and
     // its story's name: the same text, so the sidebar shows the story alone.
     const scenarioPart =
-      place && !place.isExample ? segmentOf(place.test.name) : undefined;
+      place && !place.isExample ? titlePartOf(place.test) : undefined;
     const name = scenarioPart ?? place?.test.name ?? link.name;
     // Its rule's name (an example's place ends at its outline, left out: its name is the outline's).
-    const rule = place?.isExample
-      ? place.suites.slice(0, -1)
-      : (place?.suites ?? []);
+    const rule = place?.isExample ? suites.slice(0, -1) : suites;
     return {
       ...link,
       // From its rule's name and its own as shown (an unnamed scenario's `Scenario`, an unnamed
@@ -170,7 +179,7 @@ export const featureStoriesOf = ({
       name,
       title: [
         title,
-        ...(place?.suites ?? []).map(segmentOf),
+        ...suites,
         ...(scenarioPart === undefined ? [] : [scenarioPart]),
       ].join("/"),
       storyTags: [
@@ -187,10 +196,10 @@ export const featureStoriesOf = ({
   );
   const json = stringify;
   const code = [
-    `import * as __cucumberStories from ${json(relative)};`,
-    `import __cucumberFeature from ${json(featureImport)};`,
+    `import * as __storybookCucumberStories from ${json(relative)};`,
+    `import __storybookCucumberFeature from ${json(featureImport)};`,
     "export default {",
-    "  ...__cucumberFeature.metaOf(__cucumberStories),",
+    "  ...__storybookCucumberFeature.metaOf(__storybookCucumberStories),",
     `  id: ${json(sanitize(title))},`,
     `  title: ${json(title)},`,
     `  tags: ${json(stories.metaTags)},`,
@@ -210,12 +219,12 @@ export const featureStoriesOf = ({
       }) =>
         [
           `export const ${exportName} = {`,
-          `  ...__cucumberFeature.storyOf(__cucumberStories[${json(story)}]),`,
+          `  ...__storybookCucumberFeature.storyOf(__storybookCucumberStories[${json(story)}]),`,
           `  name: ${json(name)},`,
           `  tags: ${json(storyTags)},`,
           unmounted
-            ? `  play: ({ mount, context }) => __cucumberFeature.play(${String(line)}, context),`
-            : `  play: (context) => __cucumberFeature.play(${String(line)}, context),`,
+            ? `  play: ({ mount, context }) => __storybookCucumberFeature.play(${String(line)}, context),`
+            : `  play: (context) => __storybookCucumberFeature.play(${String(line)}, context),`,
           "};",
         ].join("\n"),
     ),

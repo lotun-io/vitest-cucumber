@@ -7,6 +7,7 @@
 // the title the module writes as it is). Both hosts make them from Storybook's options (its config
 // folder, its presets' `stories`: `titleOfStorybook`): the preset has them (`../project.ts`),
 // story tests get the same ones, the preset's (`../vitest/storyTests.ts`, from its `viteFinal`).
+// Main only.
 import type { PresetOptions } from "../project.ts";
 import { getStoryTitle, type StoriesEntry } from "../storybook.ts";
 

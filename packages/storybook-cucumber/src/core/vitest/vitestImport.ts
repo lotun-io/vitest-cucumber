@@ -13,10 +13,14 @@
 // running the story test collected for its line. A destructured `_test` is also no test to Vitest's
 // static collection (`vitest list` reads calls by name: an imported `test` would be listed next to
 // the feature's own). Only the Vitest import that has `test` (the addon's), only a named import of
-// the test utilities (the runtime's is a namespace's). Story tests without either, or without the
-// runtime's line, fail: the addon's output changed (`CLAUDE.md`, "Updating Storybook"). Every
+// the test utilities (the runtime's is a namespace's). Every
 // story left out by its tags, the addon declares no story test, but a skipped suite of its own
-// (`No valid tests found`), dropped: the feature's own tests are each scenario's, skipped. A
+// (`_describe.skip("No valid tests found")`, `_describe` its Vitest import's `describe`), dropped:
+// the feature's own tests are each scenario's, skipped. Story tests without either import, or
+// without the runtime's line, are the feature file's error: the addon's output changed (the docs'
+// "Updating Storybook"). So is no `testStory` without that skipped suite: its scenarios would be
+// skipped, the addon's own tests passing with no step run. All of it is found in the module as parsed
+// (`oxc-parser`), never in its text: the feature's own is in it (its Gherkin, its title). A
 // feature that can't be made has no runtime: its module's Vitest import stays Vitest's.
 //
 // The module's code is put below the feature file's last line (as many empty lines before it as
@@ -25,49 +29,60 @@
 // takes it for a place in this module and maps it. A feature module in node and browser mode has
 // nothing on a step's line, so the frame stays; the addon prints the module again, its lines
 // its own, and a step's line could be a mapped call's (the scenario's line printed for its
-// step). Past the feature's last line no step has one.
+// step). Past the feature's last line no step has one. Main only.
 import MagicString from "magic-string";
+import { type EcmaScriptModule, parseSync, type Program } from "oxc-parser";
 import { locatedError } from "../utils/errors.ts";
 
-/** The addon's suite of a stories module without story tests (every story left out by its tags). */
-const noTestsSuite = /\b[\w$]+\.skip\(\s*["']No valid tests found["']\s*\);?/;
+/** A module's import, as the parser lists it. */
+type ModuleImport = EcmaScriptModule["staticImports"][number];
 
-/** `test as _test` as a destructuring's property (`test: _test`). */
-const propertyOf = (specifier: string) => {
-  const [imported = "", local] = specifier.split(/\s+as\s+/);
-  return local ? `${imported}: ${local}` : imported;
-};
-
-/** `text` as a regular expression's literal text. */
-const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-
-/**
- * The named import from `source` in `code` with a specifier `named` (its first): where it is, its
- * specifiers.
- */
-const namedImportOf = (code: string, source: string, named: string) => {
-  const pattern = new RegExp(
-    String.raw`import\s*\{([^}]*)\}\s*from\s*["']${literal(source)}["'];?`,
-    "g",
-  );
-  for (const match of code.matchAll(pattern)) {
-    const specifiers = (match[1] ?? "")
-      .split(",")
-      .map((specifier) => specifier.trim())
-      .filter(Boolean);
+/** The import from `source` among `imports` that has the name `named`: where it is, its names. */
+const importOf = (
+  imports: readonly ModuleImport[],
+  source: string,
+  named: string,
+) => {
+  for (const { start, end, moduleRequest, entries } of imports) {
+    const names = entries.map(({ importName, localName }) => ({
+      imported: importName.name ?? "default",
+      local: localName.value,
+    }));
     if (
-      specifiers.some(
-        (specifier) => propertyOf(specifier).split(":")[0] === named,
-      )
+      moduleRequest.value === source &&
+      names.some(({ imported }) => imported === named)
     ) {
-      return {
-        start: match.index,
-        end: match.index + match[0].length,
-        specifiers,
-      };
+      return { start, end, names };
     }
   }
   return undefined;
+};
+
+/** An import's name (`test as _test`) as a destructuring's property (`test: _test`). */
+const propertyOf = ({
+  imported,
+  local,
+}: {
+  imported: string;
+  local: string;
+}) => (imported === local ? local : `${imported}: ${local}`);
+
+/** Whether `statement` is a call of `<name>.skip(…)`. */
+const isSkipOf = (statement: Program["body"][number], name: string) => {
+  if (
+    statement.type !== "ExpressionStatement" ||
+    statement.expression.type !== "CallExpression"
+  ) {
+    return false;
+  }
+  const { callee } = statement.expression;
+  return (
+    callee.type === "MemberExpression" &&
+    callee.object.type === "Identifier" &&
+    callee.object.name === name &&
+    callee.property.type === "Identifier" &&
+    callee.property.name === "skip"
+  );
 };
 
 /** The error of story tests the addon wrote otherwise than expected (`why`). */
@@ -98,8 +113,10 @@ export const vitestFromFeature = ({
   lines: number;
 }) => {
   const s = new MagicString(code);
-  const utils = namedImportOf(code, testUtils, "testStory");
-  const vitest = namedImportOf(code, "vitest", "test");
+  const parsed = parseSync(file, code, { lang: "js", sourceType: "module" });
+  const { staticImports } = parsed.module;
+  const utils = importOf(staticImports, testUtils, "testStory");
+  const vitest = importOf(staticImports, "vitest", "test");
   const runtime = code.indexOf(runtimeLine);
   if (utils && !vitest) {
     throw unexpectedError(file, 'no `test` imported from "vitest"');
@@ -108,9 +125,22 @@ export const vitestFromFeature = ({
     throw unexpectedError(file, "the stories module's own code not kept");
   }
   if (!utils) {
-    const none = noTestsSuite.exec(code);
-    if (none) {
-      s.remove(none.index, none.index + none[0].length);
+    const describe = vitest?.names.find(
+      ({ imported }) => imported === "describe",
+    );
+    // The syntax tree is made as it's read (`program`): only here, where every story is left out.
+    const suite =
+      describe &&
+      parsed.program.body.find((statement) =>
+        isSkipOf(statement, describe.local),
+      );
+    if (suite) {
+      s.remove(suite.start, suite.end);
+    } else if (runtime !== -1) {
+      throw unexpectedError(
+        file,
+        `no \`testStory\` imported from "${testUtils}"`,
+      );
     }
   }
   // A feature that can't be made has no runtime: its Vitest import stays.
@@ -118,8 +148,11 @@ export const vitestFromFeature = ({
     runtime === -1
       ? []
       : [
-          vitest && { ...vitest, from: "__cucumberFeatureModule.vitest" },
-          utils && { ...utils, from: "__cucumberFeatureModule" },
+          vitest && {
+            ...vitest,
+            from: "__storybookCucumberFeatureModule.vitest",
+          },
+          utils && { ...utils, from: "__storybookCucumberFeatureModule" },
         ].filter((found) => found !== undefined);
   for (const { start, end } of taken) {
     s.remove(start, end);
@@ -129,8 +162,8 @@ export const vitestFromFeature = ({
       runtime + runtimeLine.length,
       taken
         .map(
-          ({ specifiers, from }) =>
-            `\nconst { ${specifiers.map(propertyOf).join(", ")} } = ${from};`,
+          ({ names, from }) =>
+            `\nconst { ${names.map(propertyOf).join(", ")} } = ${from};`,
         )
         .join(""),
     );

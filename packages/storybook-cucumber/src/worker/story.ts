@@ -26,6 +26,8 @@ export interface StoryContextLike {
   abortSignal: AbortSignal;
   /** The story's id. */
   id?: string;
+  /** Its tags, as Storybook combined them (its scenario's among them: its story test's). */
+  tags?: readonly string[];
   /** The story's parameters: whether Storybook logs its play's error (`throwPlayFunctionExceptions`). */
   parameters?: { throwPlayFunctionExceptions?: boolean };
 }

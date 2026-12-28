@@ -1,5 +1,5 @@
 // Each test of a feature's Vitest tree by its line (its pickle's), with its place in the tree: the
-// names of the suites above it (its rule's, its outline's: the feature's left out), and whether it's
+// suites above it (its rule's, its outline's: the feature's left out), and whether it's
 // an outline's example (its pickle made from an Examples row: two AST nodes). A story's title is
 // its test's place (`./featureStories.ts`). Main only.
 import type { Pickle } from "@lotun/vitest-cucumber/@cucumber/messages";
@@ -13,8 +13,8 @@ export interface TestPlace {
   test: FeatureTest;
   /** Whether it's an outline's example (its last suite the outline). */
   isExample: boolean;
-  /** Its rule's and its outline's names, as they are. */
-  suites: string[];
+  /** Its rule's and its outline's. */
+  suites: FeatureSuite[];
 }
 
 /** Each test of `tree` (made from `pickles`) by its line. */
@@ -28,10 +28,10 @@ export const placesOf = (
     ),
   );
   const places = new Map<number, TestPlace>();
-  const walk = (parent: FeatureSuite, suites: string[]) => {
+  const walk = (parent: FeatureSuite, suites: FeatureSuite[]) => {
     for (const child of parent.children) {
       if ("children" in child) {
-        walk(child, [...suites, child.name]);
+        walk(child, [...suites, child]);
       } else {
         places.set(child.line, {
           test: child,

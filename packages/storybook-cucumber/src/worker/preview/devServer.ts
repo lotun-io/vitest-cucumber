@@ -10,7 +10,7 @@ import {
   type DevServerRequests,
   eventsOf,
 } from "../../utils/devServerRequests.ts";
-import { packageName } from "../../utils/packageName.ts";
+import { packageName } from "../../utils/names.ts";
 
 /** How long the page waits for the dev server's answer. */
 const answerTimeout = 5000;

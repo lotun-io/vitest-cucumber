@@ -19,7 +19,7 @@ import {
   isFeatureFile,
 } from "@lotun/vitest-cucumber/internal/core";
 import type { TestProject, Vitest } from "vitest/node";
-import { packageName } from "../../utils/packageName.ts";
+import { packageName } from "../../utils/names.ts";
 import { placesOf } from "../stories/placesOf.ts";
 import type {
   createStorybookPlans,
@@ -63,7 +63,9 @@ const testNamesOf = ({ tree, gherkin, stories }: StorybookPlan) => {
       return [];
     }
     // An unnamed feature has no suite.
-    const names = [tree.name, ...place.suites, place.test.name].filter(Boolean);
+    const names = [tree, ...place.suites, place.test]
+      .map(({ name }) => name)
+      .filter(Boolean);
     return [
       [storyIdOf(stories.title, exportName), names.join(separator)] as const,
     ];

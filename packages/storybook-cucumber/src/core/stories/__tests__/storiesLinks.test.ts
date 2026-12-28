@@ -18,11 +18,6 @@ test("read both ways: a feature's stories file, a stories file's features; a fea
   expect(links.featuresOf(button)).toEqual([]);
   expect(links.has("/p/src/Card.feature")).toBe(true);
   expect(links.has("/p/src/Other.feature")).toBe(false);
-  expect(links.features()).toEqual([
-    "/p/src/Header.feature",
-    "/p/features/Session.feature",
-    "/p/src/Card.feature",
-  ]);
   expect(links.linked()).toEqual([
     ["/p/src/Header.feature", header],
     ["/p/features/Session.feature", header],
@@ -40,9 +35,6 @@ test("linked to another stories file, or unlinked: taken out of the old one's fe
   expect(links.has("/p/src/Header.feature")).toBe(false);
   expect(links.featuresOf(header)).toEqual([]);
   expect(links.linked()).toEqual([["/p/features/Session.feature", button]]);
-  links.clear();
-  expect(links.features()).toEqual([]);
-  expect(links.featuresOf(button)).toEqual([]);
 });
 
 test("told only as something changes: a new link, another stories file, a feature forgotten", () => {

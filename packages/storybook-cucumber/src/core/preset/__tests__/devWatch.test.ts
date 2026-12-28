@@ -1,8 +1,8 @@
 import path from "node:path";
 import { expect, test, vi } from "vitest";
+import { featuresMapId } from "../../../utils/names.ts";
 import { slash } from "../../../utils/slash.ts";
 import { watchDevServer } from "../devWatch.ts";
-import { featuresMapId } from "../featuresModule.ts";
 import { createMadeStories } from "../madeStories.ts";
 
 /** A dev server as the watcher uses it: its watcher's events, its module graph, the modules it reloaded. */

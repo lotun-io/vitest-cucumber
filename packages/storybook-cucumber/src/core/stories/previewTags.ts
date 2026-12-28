@@ -5,7 +5,7 @@
 // (`./storybookTags.ts`). The addon reads them once, as its plugin is made, and refuses any but
 // strings there, stopping its Vitest before a feature is planned: what isn't a string is dropped
 // here, met only on a preview saved since. A preview that isn't there has none; one that can't be
-// read throws (the plans' error, as the addon's would stop its Vitest).
+// read throws (the plans' error, as the addon's would stop its Vitest). Main only.
 import path from "node:path";
 import { slash } from "../../utils/slash.ts";
 import { getInterpretedFile, readConfig } from "../storybook.ts";

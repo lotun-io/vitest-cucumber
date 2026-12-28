@@ -2,12 +2,13 @@
 // calls): `play(line, context)`, the scenario, or Outline row, at that line played in the story
 // playing it; `storyOf` and `metaOf`, what the module takes of its stories file (the story a
 // scenario runs on, its meta), CSF 3 and CSF factories alike. A scenario runs as the running story
-// (`./story.ts`): in story tests by the run its test wrote on the story's context (`cucumberRun`:
+// (`./story.ts`): in story tests by the run its test wrote on the story's context (`runKey`:
 // `./vitest/cucumberTests.ts`), in that run's test, and nothing once that test is over; in
 // Storybook's preview by the host's `runAt` (its own runtime's, `./preview/feature.ts`). The
 // scenario gets Storybook's own context, as the play does (what a step writes on it, `args`, is
 // Storybook's), whose `abortSignal` in story tests is the run's `mount`'s: it aborts with the
-// run's test too, and as a part of the story times out (`./vitest/storyMount.ts`, `notes/issues.md` 46).
+// run's test too, and as a part of the story times out (`./vitest/storyMount.ts`,
+// `docs/content/developers/issues.mdx` 46).
 //
 // A scenario plays only its steps: the story's own `play` (and the meta's) is the story's own test.
 // Storybook renders a story before its `play` unless the play uses `mount` (destructures it), which
@@ -21,6 +22,7 @@ import type {
   Around,
   ScenarioInfo,
 } from "@lotun/vitest-cucumber/internal/platform";
+import { runKey } from "../utils/names.ts";
 import { runStory, type StoryContextLike } from "./story.ts";
 
 /** A CSF factory's object (`preview.meta(…)`, `meta.story(…)`), by its tag. */
@@ -99,9 +101,6 @@ export type RunAt = (
   around: Around<ScenarioInfo>,
 ) => Promise<void>;
 
-/** The key a story test's run is written under on its story's context (`./vitest/cucumberTests.ts`). */
-export const cucumberRun = Symbol.for("@lotun/storybook-cucumber.run");
-
 /** A story test's run: its scenario's runner, its test's signal (aborted as that test is over). */
 export interface StoryRun {
   runAt: RunAt;
@@ -110,7 +109,7 @@ export interface StoryRun {
 
 /** The run a story test wrote on a story's `context`, if one did. */
 const runOf = (context: StoryContextLike) =>
-  (context as unknown as Partial<Record<symbol, StoryRun>>)[cucumberRun];
+  (context as unknown as Partial<Record<symbol, StoryRun>>)[runKey];
 
 /**
  * The scenario, or Outline row, at `line`, played in the story playing it (`context`): by the run a
@@ -132,10 +131,10 @@ const playScenario = async (
 };
 
 /**
- * A host's own `beforeEach` of each scenario's story, given the story's context: its cleanup, which
- * Storybook waits for as it leaves the story, before anything else plays.
+ * A host's own `beforeEach` of each scenario's story: its cleanup, which Storybook waits for as it
+ * leaves the story, before anything else plays.
  */
-export type EnterStory = (context: StoryContextLike) => () => Promise<void>;
+export type EnterStory = () => () => Promise<void>;
 
 /**
  * `story` with `enter` its last `beforeEach`: Storybook runs the cleanups in reverse, so what the

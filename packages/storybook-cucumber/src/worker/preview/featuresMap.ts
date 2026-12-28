@@ -8,8 +8,9 @@
 // (the served one). Browser-safe.
 import type { FeatureSource } from "../../utils/featureSource.ts";
 
-/** Each stories file's features, by its import path as Storybook's index has it. */
-export const features: Record<string, readonly FeatureSource[]> = {};
+/** Each stories file's features, by its meta's id. */
+export const features: ReadonlyMap<string, readonly FeatureSource[]> =
+  new Map();
 
 /** Calls `listener` as the features change: never here (its stop returned). */
 export const onFeaturesChange: (listener: () => void) => () => void =

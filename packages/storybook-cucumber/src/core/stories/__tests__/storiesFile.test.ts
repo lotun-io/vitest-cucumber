@@ -72,8 +72,7 @@ describe("a stories file, read by the project's indexers", () => {
       `export const Primary = { tags: ["own", "shared"] };`,
       `export const Played = { play: async () => {} };`,
     ]);
-    const { content, stories } = await readStoriesFile(file, csfIndexers);
-    expect(content).toContain("Parts/Button");
+    const stories = await readStoriesFile(file, csfIndexers);
     expect(stories).toEqual({
       exports: ["Primary", "Played"],
       title: "Parts/Button",
@@ -88,7 +87,7 @@ describe("a stories file, read by the project's indexers", () => {
       "export default {};",
       "export const A = {};",
     ]);
-    const { stories } = await readStoriesFile(file, csfIndexers);
+    const stories = await readStoriesFile(file, csfIndexers);
     expect(stories).toEqual({
       exports: ["A"],
       metaTags: [],
@@ -98,7 +97,7 @@ describe("a stories file, read by the project's indexers", () => {
 
   test("an empty file: no stories, no title (Storybook's CSF indexer skips it)", async () => {
     const file = write("Empty.stories.ts", ["  "]);
-    expect((await readStoriesFile(file, csfIndexers)).stories).toEqual({
+    expect(await readStoriesFile(file, csfIndexers)).toEqual({
       exports: [],
       metaTags: [],
       tags: {},
@@ -119,7 +118,7 @@ describe("a stories file, read by the project's indexers", () => {
         metaTags: ["meta", "svelte-csf-v5"],
       },
     ]);
-    const { stories } = await readStoriesFile(
+    const stories = await readStoriesFile(
       file,
       indexersOf(csfIndexer, svelte.indexer),
     );
@@ -134,7 +133,7 @@ describe("a stories file, read by the project's indexers", () => {
     const file = write("Card.stories.custom", ["custom"]);
     const first = indexerOf(/\.custom$/, [{ exportName: "A" }], "Custom/Card");
     const second = indexerOf(/\.custom$/, [{ exportName: "B" }]);
-    const { stories } = await readStoriesFile(
+    const stories = await readStoriesFile(
       file,
       indexersOf(csfIndexer, first.indexer, second.indexer),
     );
@@ -153,7 +152,7 @@ describe("a stories file, read by the project's indexers", () => {
     const old = indexerOf(/\.custom$/, [
       { exportName: "A", tags: ["meta", "own"] },
     ]);
-    const { stories } = await readStoriesFile(file, indexersOf(old.indexer));
+    const stories = await readStoriesFile(file, indexersOf(old.indexer));
     expect(stories.metaTags).toEqual([]);
     expect(stories.tags).toEqual({ A: ["meta", "own"] });
   });
@@ -171,7 +170,7 @@ describe("a stories file, read by the project's indexers", () => {
         { type: "docs", exportName: "Docs" },
       ],
     };
-    const { stories } = await readStoriesFile(file, indexersOf(docs));
+    const stories = await readStoriesFile(file, indexersOf(docs));
     expect(stories.exports).toEqual(["Primary"]);
   });
 
@@ -202,9 +201,9 @@ describe("a stories file, read by the project's indexers", () => {
     await expect(readStoriesFile(file, indexers, cache)).rejects.toThrow(
       "failed",
     );
-    expect(
-      (await readStoriesFile(file, indexers, cache)).stories.exports,
-    ).toEqual(["A"]);
+    expect((await readStoriesFile(file, indexers, cache)).exports).toEqual([
+      "A",
+    ]);
     await readStoriesFile(file, indexers, cache);
     expect(calls).toHaveLength(2);
     write("Kept.stories.custom", ["two"]);

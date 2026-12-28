@@ -7,7 +7,7 @@
 // `titlePrefix` of the feature file's own `stories` pattern); their ids the meta's `id`'s,
 // whatever their titles (the module writes one). Also Storybook's indexers
 // and their entries as the addon has them: our own (`../preset/indexer.ts`), the project's that
-// read a stories file (`./storiesFile.ts`).
+// read a stories file (`./storiesFile.ts`). Main only.
 import { loadCsf } from "../storybook.ts";
 
 /** Storybook's function making a file's title, from the one written in it (none: its automatic one). */

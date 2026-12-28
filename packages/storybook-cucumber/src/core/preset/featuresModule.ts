@@ -14,11 +14,9 @@
 // for it. Main only.
 import { stringify } from "@lotun/vitest-cucumber/internal/core";
 import type { FeatureSource } from "../../utils/featureSource.ts";
+import { featuresMapId } from "../../utils/names.ts";
 import { ownModule } from "../utils/ownModule.ts";
 import { placeholderOf } from "./placeholder.ts";
-
-/** The features map's id (`./placeholder.ts`). */
-export const featuresMapId = "\0storybook-cucumber:features";
 
 /** The features map, in place of its placeholder (`worker/preview/featuresMap`). */
 export const featuresMapPlaceholder = placeholderOf(
@@ -30,17 +28,17 @@ export const featuresMapPlaceholder = placeholderOf(
 const linkedFeatures = ownModule("worker/preview/linkedFeatures");
 
 /**
- * The features map's code: the store filled with `features`, each stories file's (by its import
- * path, as Storybook's index has it), each feature's text written in; the store's `features` and
+ * The features map's code: the store filled with `features`, each stories file's (by its meta's
+ * id), as a list of pairs (JSON has no `Map`), each feature's text written in; the store's `features` and
  * `onFeaturesChange` exported, as the placeholder's; and the module's acceptance of its own hot
  * update, written here (Vite reads a module's own source for it).
  */
 export const featuresModuleCode = (
-  features: Record<string, readonly FeatureSource[]>,
+  features: ReadonlyMap<string, readonly FeatureSource[]>,
 ) =>
   [
     `import { features, fillFeatures, onFeaturesChange } from ${stringify(linkedFeatures)};`,
-    `fillFeatures(${stringify(features)});`,
+    `fillFeatures(${stringify([...features])});`,
     "export { features, onFeaturesChange };",
     "if (import.meta.hot) import.meta.hot.accept();",
     "",
@@ -55,7 +53,7 @@ export const featuresModuleCode = (
  * made before the change.
  */
 export const createFeaturesMap = (
-  features: () => Promise<Record<string, readonly FeatureSource[]>>,
+  features: () => Promise<ReadonlyMap<string, readonly FeatureSource[]>>,
 ) => {
   /** The code last made: what a page that has the map was served, or told to fetch again. */
   let last: string | undefined;

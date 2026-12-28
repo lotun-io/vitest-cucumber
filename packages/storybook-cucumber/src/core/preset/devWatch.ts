@@ -17,7 +17,8 @@
 //   `storyIndexGenerator` preset's: Storybook watches its `stories` globs and its config folder
 //   only; it tells the pages itself, `STORY_INDEX_INVALIDATED`). A change that leaves the module
 //   as it was touches no page: a reload and a told index each render an open story again, and the
-//   two together can meet Storybook's race (`notes/issues.md` 47);
+//   two together can meet Storybook's race (`docs/content/developers/issues.mdx`
+//   47);
 // - the features map (`./featuresModule.ts`: each stories file's features and their text, but
 //   those whose plan fails): made again as the links change (the plans tell it as they link), and
 //   after a feature file's event, the support files' list another or a feature out of date (what
@@ -32,12 +33,11 @@ import type { FileChange } from "@lotun/vitest-cucumber/internal/core";
 import { isFeatureFile } from "@lotun/vitest-cucumber/internal/core";
 import path from "node:path";
 import type { ViteDevServer } from "vite";
+import { featuresMapId, previewSupportId } from "../../utils/names.ts";
 import { slash } from "../../utils/slash.ts";
 import type { projectOf } from "../project.ts";
 import type { StorybookPlan } from "../stories/storybookPlans.ts";
 import { normalizeStoryPath, slash as storybookSlash } from "../storybook.ts";
-import { featuresMapId } from "./featuresModule.ts";
-import { previewSupportId } from "./supportModule.ts";
 
 /**
  * What the preset needs of Storybook's index generator (`storyIndexGenerator`'s, internal): the

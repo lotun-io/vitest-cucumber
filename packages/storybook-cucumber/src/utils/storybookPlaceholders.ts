@@ -1,4 +1,4 @@
-// The Storybook steps' placeholders (`notes/packages.md`, "Scenarios as tests of stories"): a step
+// The Storybook steps' placeholders (`docs/content/developers/storybook/stories.mdx`): a step
 // definition whose cucumber expression has one links its scenario to a story, or its feature to a
 // stories file. The user words the steps; a placeholder is cucumber's `{string}` under another name
 // (the feature writes the value in quotes, `Given the "Primary" story`, the step gets it without
@@ -13,7 +13,7 @@
 // `{float}`, `{double}` and `{bigdecimal}`: a regular expression's group written as `{string}`'s
 // pattern matches four types, none preferential, cucumber's ambiguous parameter type error (the
 // user can make a type of that pattern preferential). The names are namespaced (`storybook:`): no
-// app's own parameter type has such a name. Everywhere.
+// app's own parameter type has such a name. Anywhere.
 
 import type { ParameterTypeOptions } from "@lotun/vitest-cucumber";
 import {

@@ -3,7 +3,7 @@
 // parts run as one of the run's.
 import type { HostParts } from "@lotun/vitest-cucumber/internal/worker";
 import { afterEach, expect, test } from "vitest";
-import { cucumberRun } from "../../feature.ts";
+import { runKey } from "../../../utils/names.ts";
 import { storyMount, type StoryMeta } from "../storyMount.ts";
 
 const project = globalThis as { globalProjectAnnotations?: StoryMeta };
@@ -64,7 +64,7 @@ const mounted = ({
 test("the run and a signal of both, Storybook's and the run's, are on the context", () => {
   for (const aborted of ["cancel", "own"] as const) {
     const story = mounted();
-    expect(story.context[cucumberRun]).toBe(story.run);
+    expect(story.context[runKey]).toBe(story.run);
     expect(story.context.abortSignal.aborted).toBe(false);
     story[aborted].abort();
     expect(story.context.abortSignal.aborted).toBe(true);
