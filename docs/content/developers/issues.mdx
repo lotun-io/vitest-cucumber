@@ -31,7 +31,7 @@ Look at these numbers. If one is fixed, remove what the last column says.
 | [8](#no-8) | an error at a worker's end is lost | [#11763](https://github.com/vitest-dev/vitest/issues/11763), open | the patch `vitest@5.1.2` |
 | [22](#no-22) | the printer crashes on a circular `cause` | no | the cut in `serializedErrors.ts` |
 | [28](#no-28) | an `AggregateError` loses its own message | no | the shape of our copies |
-| [32](#no-32) | `file:line` finds no test in browser mode | no | `locate` in the addon's `cucumberTests.ts` |
+| [32](#no-32) | `file:line` finds no test in browser mode | no | the module of `featureStoriesModule.ts` |
 | [33](#no-33) | a plugin can't keep a file out of the module cache in browser mode | [#12154](https://github.com/vitest-dev/vitest/issues/12154), open | `fsModuleCache: false` in `browserMode.ts` |
 | [34](#no-34) | one empty coverage file fails the run | no | `e2e/utils/exitOnSigterm.ts` |
 | [36](#no-36) | `--tags-filter '@x&y'` never ends | no | nothing: our parser stays |
@@ -45,7 +45,7 @@ Look at these numbers. If one is fixed, remove what the last column says.
 | No. | The bug | Reported | Remove when fixed |
 |---|---|---|---|
 | [40](#no-40) | a re-export from `storybook/test` breaks the preview | no | import, then export, in our code and e2e cases |
-| [46](#no-46) | a story's `abortSignal` never aborts in story tests | no | the combined signal in `storyMount.ts` |
+| [46](#no-46) | a story's `abortSignal` never aborts in story tests | no | the combined signal in `storyTest.ts` |
 | [47](#no-47) | an open story's canvas is emptied while it plays | looks fixed in 11.1.0 | the queue in e2e's `storybookPage.ts` |
 | [48](#no-48) | the preview's `tags` are read only once | no | nothing: ours are right already |
 
@@ -114,7 +114,8 @@ anything moved the lines, no test matches.
 **See it:** in a plain Storybook project, `vitest list src/Cart.stories.ts:5` lists the story, and
 `vitest run src/Cart.stories.ts:5` skips everything. Seen again on Vitest 5.1.2.
 
-**We** put each scenario's test at its Gherkin line by hand, in story tests.
+**We** write each scenario's test on its Gherkin line, in story tests, so the served file has the same
+lines.
 
 ### 33. A plugin can't keep a file out of the module cache in browser mode [#no-33]
 

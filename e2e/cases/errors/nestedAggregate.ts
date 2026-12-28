@@ -34,8 +34,10 @@ Feature: Nested
         "inner",
         "outer",
       ]),
-      expect.output("Caused by: \n  AggregateError: nested\n  Error: outer\n"),
-      expect.output("Caused by: \n  Error: inner\n"),
+      expect.output(
+        "Caused by: 2 errors: \n  AggregateError: nested\n  Error: outer\n",
+      ),
+      expect.output("Caused by: 1 error: \n  Error: inner\n"),
       expect.output("Caused by: Error: why outer"),
     ),
     expect.storybook.ui(
@@ -51,10 +53,19 @@ Feature: Nested
         `
 ▼ Scenario: Nested AggregateErrors
   AggregateError: top
-  ▼ AggregateError: nested
-    Error: inner
+    Caused by: 2 errors:
+      AggregateError: nested
+      Error: outer
+  AggregateError: nested
+    Caused by: 1 error:
+      Error: inner
+  Error: inner
   Error: outer
     Caused by: Error: why outer
+AggregateError: top
+  Caused by: 2 errors:
+    AggregateError: nested
+    Error: outer
 `,
       ),
     ),

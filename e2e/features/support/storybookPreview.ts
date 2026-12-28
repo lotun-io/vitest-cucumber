@@ -11,7 +11,7 @@
 // Interactions panel lists them), its errors' messages (a missing or timed-out story's: the page's
 // `console.error`s, where Storybook writes a module's error as it fails to load), and its console:
 // its groups and errors (`./storybookPage.ts`), as the addon logs a failure
-// (`packages/storybook-cucumber/src/worker/preview/consoleGroups.ts`).
+// (`packages/storybook-cucumber/src/worker/preview/failures.ts`).
 // Measured before choosing it: 400 story reads, 8 pages at once beside 8 busy processes, every one
 // the same.
 // Each story is left once it ended (`leaveStory`), before its console is read: what its cleanups log is

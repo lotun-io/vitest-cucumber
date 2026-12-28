@@ -59,7 +59,7 @@ If two places are to blame, there are two errors inside one:
 
 ```text
 AggregateError: [@lotun/vitest-cucumber] defineSupport is called twice, keep one
-Caused by:
+Caused by: 2 errors:
   Error: defineSupport
   Error: defineSupport
 ```
@@ -82,7 +82,7 @@ the diff of a `Map` would be `{}`.
 Vitest shows the errors inside an `AggregateError`, but only one level, and without the outer
 message. Deeper ones are printed as a raw object. So we write it ourselves:
 
-- the outer error keeps its message, and its `cause` becomes the list
+- the outer error keeps its message, and its `cause` becomes the list, named by the count: `2 errors`
 - each inner error is then a failure of its own, at any depth
 - an outer error without a message gets one: its code (`[ECONNREFUSED]`), or its count
 - an error that contains itself is cut: `Error: boom [Circular]`. Vitest would crash on it

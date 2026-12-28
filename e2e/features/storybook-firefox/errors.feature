@@ -78,7 +78,7 @@ Feature: Errors
       """
     And the output has:
       """
-      Caused by: 
+      Caused by: 2 errors: 
         Error: connect ECONNREFUSED ::1:59321
         Error: connect ECONNREFUSED 127.0.0.1:59321
       """
@@ -135,7 +135,7 @@ Feature: Errors
       | first |
     And the output has:
       """
-      Caused by: 
+      Caused by: 2 errors: 
         Error: first
         AggregateError: loop [Circular]
       """
@@ -366,13 +366,13 @@ Feature: Errors
       | outer  |
     And the output has:
       """
-      Caused by: 
+      Caused by: 2 errors: 
         AggregateError: nested
         Error: outer
       """
     And the output has:
       """
-      Caused by: 
+      Caused by: 1 error: 
         Error: inner
       """
     And the output has:
@@ -1220,7 +1220,7 @@ Feature: Errors
       """
     And the output has:
       """
-      Caused by: 
+      Caused by: 2 errors: 
         Error: first
         Error: second
       """

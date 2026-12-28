@@ -44,8 +44,15 @@ Feature: Errors
         `
 ▼ Scenario: Failing
   AggregateError: two failed to load
+    Caused by: 2 errors:
+      Error: first
+      Error: second
   Error: first
   Error: second
+AggregateError: two failed to load
+  Caused by: 2 errors:
+    Error: first
+    Error: second
 `,
       ),
     ),

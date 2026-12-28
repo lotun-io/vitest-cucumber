@@ -64,7 +64,6 @@ All of these are optional:
 | `around` | running each step and hook inside something of its own, like a step in a report |
 | `beforeDefinition` | knowing what starts now, with its limit and its signal |
 | `beforeError` | showing another error than the one thrown |
-| `isPaused` | the host's own pause button: after a pause, the function gets its whole time again |
 | `timers` | the real timers, when a test may replace the global ones |
 | `uncaught` | hearing uncaught errors in its own way |
 
@@ -117,6 +116,21 @@ It may forget to rethrow, or throw something else: the function's own outcome st
 things of its own count: it throws while the function passed, or it never calls `run`. The time an
 `around` takes isn't counted.
 
+### Waiting is done in `around`
+
+**No time runs between two functions**, so an `around` can wait as long as it likes before it calls
+`run`. Storybook's step debugger holds a step there until the user clicks "next".
+
+A limit can't be paused. Once a function has started, its time runs until it ends. Pausing it would
+need a timer that keeps asking the host, and a host that knows exactly when it holds the run.
+
+### The host's own code
+
+What a host does around a scenario can hang too: Storybook loads a story first.
+`runHostCode(name, code)` runs it as a hook is run, with a hook's limit, a signal and a cancel that is
+waited for. The timeout has the host's name for it: `Story timed out in 700ms`. So a host needs no
+timer of its own.
+
 ### Files behind this page
 
 All in the runtime's `src/`:
@@ -125,7 +139,7 @@ All in the runtime's `src/`:
 |---|---|
 | `userCode.ts` in `runner/code/` | runs one function: limit, signal, callback, uncaught errors |
 | `definition.ts` | a step's or hook's code: its call, its status, its duration |
-| `timeoutController.ts` | the time, the signal, the pauses |
+| `timeoutController.ts` | the time, the signal |
 | `sharedTime.ts` | the time a scenario's functions share |
 | `hooks.ts` | the rules of the six kinds of hooks, and a group of them |
 | `around.ts` | the host's `around` |

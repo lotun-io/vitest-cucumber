@@ -31,6 +31,7 @@ throw new Error("broken support");
         `
 ▼ Scenario: Failing
   Error: broken support
+Error: broken support
 `,
       ),
     ),

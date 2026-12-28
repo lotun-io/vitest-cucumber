@@ -64,9 +64,9 @@ Every file starts with a comment that says what it is. A good order for the firs
 
 1. **`core/preset.ts`**: short, and both ways to run start here.
 2. **`core/stories/featureStories.ts`**: the module a feature file becomes.
-3. **`worker/feature.ts`**, from the bottom: what `play` does with it.
+3. **`worker/story.ts`**: the running story, and a step inside it.
 4. **`worker/preview/runtime.ts`**: a scenario in Storybook's UI.
 5. **`core/stories/storybookSteps.ts`**, then **`core/stories/featureLinks.ts`**: how a scenario
    finds its story.
-6. **`core/vitest/vitestImport.ts`**, then **`worker/vitest/cucumberTests.ts`**: story tests, the
-   hardest part, best read last.
+6. **`core/vitest/storyTests.ts`**, then **`worker/vitest/storyTest.ts`**: story tests, the hardest
+   part, best read last.

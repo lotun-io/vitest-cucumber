@@ -31,7 +31,7 @@ Feature: Ambiguous
     expect.vitest(
       expect.fileError("features/ambiguous.feature", linksError),
       expect.output(`AggregateError: the step "the "Primary" story" matches 2 Storybook steps, word them so it matches one
-Caused by: 
+Caused by: 3 errors: 
   Error: Given("the {storybook:story} {word}")
   Error: Given("the {storybook:story} story")
   Error: Given the "Primary" story`),

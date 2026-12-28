@@ -53,7 +53,7 @@ Feature: Storybook
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -91,7 +91,7 @@ Feature: Storybook
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -130,7 +130,7 @@ Feature: Storybook
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -179,7 +179,7 @@ Feature: Storybook
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -219,7 +219,7 @@ Feature: Storybook
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -277,7 +277,7 @@ Feature: Storybook
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -330,7 +330,7 @@ Feature: Storybook
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -375,7 +375,7 @@ Feature: Storybook
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -451,7 +451,7 @@ Feature: Storybook
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -506,7 +506,7 @@ Feature: Storybook
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -550,7 +550,7 @@ Feature: Storybook
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -581,7 +581,7 @@ Feature: Storybook
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),

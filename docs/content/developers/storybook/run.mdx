@@ -74,8 +74,7 @@ In story tests it happens in the file's `beforeAll`. In Storybook's UI it's in S
 
 ### The story renders, then plays
 
-Loaders, `beforeEach` and render are Storybook's. Then it calls `play`, and `worker/feature.ts`
-starts the scenario:
+Loaders, `beforeEach` and render are Storybook's. Then it calls `play`, which starts the scenario:
 
 1. `worker/story.ts` remembers the running story.
 2. The World is made. This is where `extensions.storybook.story()` finds that story.
@@ -153,26 +152,20 @@ one to run.
 
 ### The same module in story tests
 
-There it has two more parts after the stories (shortened the same way):
+There it's written into the text of the feature file: the stories on the first line, then each test on
+its own Gherkin line (shortened the same way, the empty lines left out):
 
-```js filename="what Vitest gets, after the stories"
-describe("Cart", { line: 1, column: 1 }, () => {
-storyTest("One item", { tags: ["@smoke"] }, { line: 8, column: 3 }, "_One_item");
-describe("Several, <count>", { line: 12, column: 3 }, () => {
-storyTest("Several, 3", { tags: [] }, { line: 18, column: 7 }, "_Several_3");
-storyTest("Several, 5", { tags: [] }, { line: 19, column: 7 }, "_Several_5"); }); });
-
-_test("One item", _testStory({ exportName: "_One_item", story: _One_item, … }));
-_test("Several, 3", _testStory({ exportName: "_Several_3", story: _Several_3, … }));
-_test("Several, 5", _testStory({ exportName: "_Several_5", story: _Several_5, … }));
+```js filename="what Vitest gets"
+/* 1 */ …the stories, as above… describe("Cart", () => {
+/* 8 */ storyTest("One item", { tags: ["@smoke"], skip: false }, { line: 8, story: _One_item, … });
+/* 12 */ describe("Several, <count>", () => {
+/* 18 */ storyTest("Several, 3", { tags: [], skip: false }, { line: 18, story: _Several_3, … });
+/* 19 */ storyTest("Several, 5", { tags: [], skip: false }, { line: 19, story: _Several_5, … }); }); });
 ```
 
-The first part is ours: the feature's tests, in their suites and at their lines. The second is
-written by Storybook's Vitest addon: a test for each story, in a flat list.
-
-We don't want both. So `_test` isn't Vitest's `test` here, it's ours, and it **only collects** these
-tests. When `storyTest("One item")` runs, it takes the one collected for `_One_item` and runs it.
-Storybook does the rendering, and the test is still in the right place.
+`storyTest` declares a normal Vitest test. When it runs, it gives the story to the `testStory()` of
+Storybook's Vitest addon, which renders it and calls its `play`: [Story
+tests](/developers/storybook/story-tests).
 
 ### The order things are called in
 

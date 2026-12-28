@@ -81,6 +81,9 @@ Each gives back a `Run`:
 A user's failing step doesn't make `runScenario()` throw. The failure is part of the result, and the
 host decides how to show it.
 
+`runHostCode()` runs [the host's own code](/developers/runtime/user-code#the-hosts-own-code) with a
+hook's limit.
+
 The other functions are small: `supportMessages()` (the messages about the definitions), `attach()`
 (for a World made another way) and `parallelCanAssign()` (for a host with its own scheduler).
 

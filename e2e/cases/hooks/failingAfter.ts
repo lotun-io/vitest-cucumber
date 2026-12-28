@@ -45,6 +45,7 @@ Feature: After
         `
 ▼ Scenario: Failing
   Error: the cart can't be emptied
+Error: the cart can't be emptied
 `,
       ),
     ),

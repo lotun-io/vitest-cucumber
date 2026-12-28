@@ -93,12 +93,15 @@ const recorder = () => {
 
 /**
  * In the page: a value the console got, as the console check writes it: an error its header, then
- * each cause's (`Caused by: `, a chain cut where it repeats); anything else as text.
+ * each cause's (`Caused by: `, all of its message: an AggregateError's list; a chain cut where it
+ * repeats); anything else as text.
  */
 const linesOf = (value: unknown): string[] => {
   const headerOf = (error: Error) => {
-    const message = String(error.message).split("\n", 1)[0] ?? "";
-    return message === "" ? error.name : `${error.name}: ${message}`;
+    const [first = ""] = error.message.split("\n", 1);
+    return error.message === ""
+      ? error.name
+      : `${error.name}: ${first}`.trimEnd();
   };
   if (!(value instanceof Error)) {
     return [String(value)];
@@ -111,8 +114,10 @@ const linesOf = (value: unknown): string[] => {
     cause = cause instanceof Error ? cause.cause : undefined
   ) {
     seen.add(cause);
+    const [, ...more] = cause instanceof Error ? cause.message.split("\n") : [];
     lines.push(
       `Caused by: ${cause instanceof Error ? headerOf(cause) : String(cause)}`,
+      ...more,
     );
   }
   return lines;

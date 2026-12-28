@@ -45,6 +45,10 @@ Point 4 is ours. We add one `beforeEach` to every scenario's story. It does noth
 clean-up function waits for the scenario. Without it the next story would start while the old one
 still cleans up, or Storybook would reload the whole page.
 
+The `play` of a story that was left throws its `abortSignal`'s reason. If it ended well, the
+Interactions panel would stop holding steps, and "start" pressed while a scenario runs would play the
+next one to its end.
+
 ## Timeouts without Vitest
 
 The user has the limits in the Vitest config, and a scenario should have the same ones everywhere.
@@ -56,9 +60,12 @@ us](/developers/storybook/hosts#who-loaded-us).
 
 If it can't be read, `storybook build` stops. Another limit than in the tests would only confuse.
 
-**A pause in the Interactions panel doesn't use up the time.** After "back" and "next", the step or
-hook gets its whole limit again. Storybook tells the panel when a call waits for a click, and we
-listen.
+**A pause in the Interactions panel doesn't use up the time.** The panel holds a step before it starts,
+in the runtime's [`around`](/developers/runtime/user-code#waiting-is-done-in-around), where no time runs.
+
+**It never holds a hook.** A click inside a `Before` hook would be held in the middle of the hook, with
+its time running. So a hook runs inside a call that Storybook's instrumenter never holds
+(`hiddenCall.ts`). Its click still has a row in the panel, but "next" goes from step to step.
 
 **A stop at a breakpoint does.** The whole page stands still, and nothing in it can tell that from
 code that only blocks. A guess by the clock let a step pass here that failed in the tests.
@@ -101,11 +108,14 @@ grammar: it takes the ready colors.
 
 ### Errors
 
-- **The `play` throws the error as it is.** Storybook shows it and logs it.
-- **We add a group to the console**, `Scenario: <name>`. No browser shows the errors inside an
-  `AggregateError`, so we log them too.
-- **An assertion error goes to the panel as a copy.** Storybook writes into it, and the user's error
-  would have a broken diff.
+- **The `play` throws a copy of the error**, made as Vitest gets it. Storybook logs it, and Chrome never
+  ends drawing a cause that repeats, so that's cut.
+- **Every failure is logged first**, in a group `Scenario: <name>`: the error the `play` throws, then the
+  errors inside it if it's an `AggregateError`, which no browser shows. Several failures are thrown as one
+  error that counts them.
+- **The thrown error is in the console twice.** Storybook logs it again after the group. To have only that
+  log, inside the group, we would have to keep the group open until an internal event of Storybook's.
+- **The panel gets a copy too.** Storybook writes into an assertion error, and its diff would break.
 - **A thrown text becomes an error for the panel.** Storybook marks a step red only for a real
   error.
 
@@ -132,8 +142,9 @@ All in the addon's `src/`:
 |---|---|
 | `index.ts` in `worker/preview/` | Storybook's `beforeAll` |
 | `runtime.ts` | runs scenarios without Vitest |
-| `panelPauses.ts` | is the panel waiting? |
-| `consoleGroups.ts` | the group in the console |
+| `feature.ts` | a feature's stories in the page, and waiting for a story that's left |
+| `hiddenCall.ts` | a hook's code, never held by the panel |
+| `failures.ts` | the errors the `play` throws |
 | `locate.ts`, `devServer.ts` | asks where a call was made |
 | `features.tsx`, `gherkin.ts` in `worker/blocks/` | `<Features />` and its colors |
 | `previewPlugin.ts` in `core/preset/` | our Vite plugin for the page |

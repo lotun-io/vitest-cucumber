@@ -12,7 +12,7 @@ Feature: Storybook errors
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -82,7 +82,7 @@ Feature: Storybook errors
     And the output has:
       """
       AggregateError: the step "the "Primary" story" matches 2 Storybook steps, word them so it matches one
-      Caused by: 
+      Caused by: 3 errors: 
         Error: Given("the {storybook:story} {word}")
         Error: Given("the {storybook:story} story")
         Error: Given the "Primary" story
@@ -298,14 +298,14 @@ Feature: Storybook errors
     And the output has:
       """
       AggregateError: src/Button.stories.ts already has a feature named "Feature: cart!", rename one of them (story id "button-feature-cart", Storybook's ids ignore case and punctuation)
-      Caused by: 
+      Caused by: 2 errors: 
         Error: Feature: cart!
         Error: Feature: Cart
       """
     And the output has:
       """
       AggregateError: src/Button.stories.ts already has a feature named "Feature: Cart", rename one of them (story id "button-feature-cart", Storybook's ids ignore case and punctuation)
-      Caused by: 
+      Caused by: 2 errors: 
         Error: Feature: Cart
         Error: Feature: cart!
       """
@@ -342,7 +342,7 @@ Feature: Storybook errors
     And the output has:
       """
       AggregateError: Scenario: "HTTP request" and Scenario: "Http request!" have the same story id "button-feature-requests--http-request", rename one of them
-      Caused by: 
+      Caused by: 2 errors: 
         Error: Scenario: "HTTP request"
         Error: Scenario: "Http request!"
       """

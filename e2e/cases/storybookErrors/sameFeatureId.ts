@@ -36,11 +36,11 @@ export default testCase({
       expect.fileError("features/cart.feature", linksError),
       expect.fileError("features/other.feature", linksError),
       expect.output(`AggregateError: src/Button.stories.ts already has a feature named "Feature: cart!", rename one of them (story id "button-feature-cart", Storybook's ids ignore case and punctuation)
-Caused by: 
+Caused by: 2 errors: 
   Error: Feature: cart!
   Error: Feature: Cart`),
       expect.output(`AggregateError: src/Button.stories.ts already has a feature named "Feature: Cart", rename one of them (story id "button-feature-cart", Storybook's ids ignore case and punctuation)
-Caused by: 
+Caused by: 2 errors: 
   Error: Feature: Cart
   Error: Feature: cart!`),
       expect.output(`Error: Feature: cart!

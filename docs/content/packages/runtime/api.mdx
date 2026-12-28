@@ -139,6 +139,7 @@ on each call, for the host to give `createRuntime` as they are or changed
 | `beforeAll(predicate?, options?)`, `beforeAll(options)` | `Promise<Run>` | Runs the `BeforeAll` hooks `predicate` takes, every one without |
 | `runScenario(document, pickle, options?)` | `Promise<ScenarioRun>` | Runs one attempt of a scenario |
 | `afterAll(predicate?, options?)`, `afterAll(options)` | `Promise<Run>` | Runs the `AfterAll` hooks `predicate` takes, in reverse, every one without |
+| `runHostCode(name, code, options?)` | `Promise<unknown>` | Runs [the host's own code](#runhostcode) as a hook is run |
 | `attach(attachment)` | | Adds an attachment to the running step or hook; throws when none is running |
 | `parallelCanAssign(pickle, inProgress)` | `boolean` | Whether a scenario may start while others run: the support code's `setParallelCanAssign` function's answer (truthy: `true`; `undefined`: `false`, as Cucumber's coordinator reads it), else `true`. For a host's scheduler: the runtime never asks it |
 
@@ -179,6 +180,27 @@ runScenario(
   `AfterStep` hooks of a step that began and the `After` hooks still run, never told of the cancel.
 - **`around`**: runs each step's and hook's code [inside the host's own](#around).
 - **`timeouts`**, **`beforeDefinition`**, **`beforeError`**: [every run's](#every-runs-options).
+
+### `runHostCode()`
+
+```ts
+runHostCode(
+  name: string,
+  code: (signal: AbortSignal) => unknown,
+  options?: Omit<ScenarioControl, "around">,
+): Promise<unknown>
+```
+
+Runs what the host itself does before or after a scenario, such as opening a page, as a hook is run.
+Its limit is `hook`, else `scenario`. Its `signal` aborts as that passes, or as the options' `signal`
+does: a cancel waits for it within its limit. It gives what `code` returned and throws what failed,
+a timeout with your `name`: `Page timed out in 5000ms`.
+
+```ts
+await runtime.runHostCode("Page", (signal) => openPage({ signal }), {
+  timeouts: { hook: 5000 },
+});
+```
 
 ### Every run's options
 
@@ -245,6 +267,9 @@ await runtime.runScenario(document, pickle, {
 
 One that has nothing for a kind gives `run()` back.
 
+Its own time counts to no [limit](#timeouts): it may wait as long as it likes before `run()`, for a
+click in a step debugger, say.
+
 | Given to | `info` |
 | --- | --- |
 | `runScenario`, a step | `StepInfo`: `kind` (`"Step"`), `text` (the step as the feature file reads it, keyword first), `keyword`, `pickleStep`, `pickle`, `stepDefinition` (the one it matched), `testStepId`, `testCaseStartedId` |
@@ -281,6 +306,7 @@ support code or the settings that the runtime starts, told apart by `kind`.
 | A step, a hook | Its around's info |
 | A parameter type's transformer, making a step's argument | `ParameterTypeInfo`: `kind` (`"ParameterType"`), `name`, `text` (what it transforms), `sourceReference` (none for a built-in or a host's own), `step` (its `StepInfo`) |
 | The World's or the run's context's maker | `SettingInfo`: `kind` (`"World"`, `"Context"`), `sourceReference` (its call's; none for the run's settings' own) |
+| The host's own code ([`runHostCode()`](#runhostcode)) | `HostCodeInfo`: `kind` (`"Host"`), `name` |
 
 A step's transformers start together, as Cucumber's do, before its own code. One that fails doesn't
 stop the others: the step waits for them all, and has the failure of each.
@@ -394,7 +420,6 @@ Every setting is optional.
 | `scope` | Where the running World and context are kept while code runs | `variableScope()`: plain variables. A host with `AsyncLocalStorage` passes `asyncScope(AsyncLocalStorage)` |
 | `uncaught` | How an uncaught error is heard of while an async definition runs | `detectedUncaught`: a window's or worker's `error` event, `process`' `uncaughtException` |
 | `timers` | `setTimeout`, `clearTimeout`, `now`, `performanceNow` | `currentTimers()`: the globals as the runtime is created |
-| `isPaused` | Whether the host holds what runs, for someone debugging it: what runs gets its whole limit again after a pause. A stop at a `debugger` isn't one: time runs on | None: a limit counts whatever happens |
 | `parameterTypes` | The host's own parameter types, as built-in as Cucumber's | None |
 
 For a host building its own: `variableScope`, `asyncScope`, `currentTimers`, `detectedUncaught`,
@@ -495,7 +520,7 @@ run's options: `RunControl`, `ScenarioControl`, `Timeouts`, `BeforeDefinition`, 
 an around's: `Around`, `ScenarioInfo` (`StepInfo`, `CaseHookInfo`,
 `StepHookInfo`), `RunHookInfo` (a run hook as
 `beforeAll`'s and `afterAll`'s predicate sees it too), `CurrentDefinition` (with
-`ParameterTypeInfo`, `SettingInfo`), `RunHooks`,
+`ParameterTypeInfo`, `SettingInfo`, `HostCodeInfo`), `RunHooks`,
 `RunHooksOptions`; a preset's: `Preset`, `PresetName`; a convention's: `Conventions`,
 `ConventionRules`, `TagCompiler`, `StepArguments`, `ScenarioHookArguments`, `StepHookArguments`,
 `RunHookArguments`, `RunHookTarget`, `ParameterTypeArguments`, `WrittenTimeout`, `Invocation`, `CodeCall`, `Code`;

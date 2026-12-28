@@ -1,6 +1,6 @@
-// A story test whose loader times out (a hook's limit: `packages/vitest-cucumber/src/worker/vitest/hostParts.ts`): Vitest goes on, to its
-// next attempt and the next scenario's test, and the first attempt's story ends its loading while
-// that one runs. Its play is its own attempt's, whose test is over: it plays nothing.
+// A story test whose loader times out (`packages/storybook-cucumber/src/worker/vitest/storyTest.ts`):
+// Vitest goes on, to its next attempt and the next scenario's test, and the first attempt's story ends
+// its loading while that one runs. Its play is its own attempt's, whose test is over: it plays nothing.
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { timeoutRetried } from "../configs.ts";

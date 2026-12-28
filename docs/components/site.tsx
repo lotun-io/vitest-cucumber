@@ -19,7 +19,7 @@ export type Site = "docs" | typeof DEVELOPERS;
 const sites = {
   docs: { name: "vitest-cucumber", home: "/", search: "Search documentation…" },
   [DEVELOPERS]: {
-    name: "vitest-cucumber developers",
+    name: "vitest-cucumber - developers",
     home: `/${DEVELOPERS}`,
     search: "Search developers…",
   },

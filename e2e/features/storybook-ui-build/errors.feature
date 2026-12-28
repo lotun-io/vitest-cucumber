@@ -63,8 +63,15 @@ Feature: Errors
       """
       ▼ Scenario: Refused
         TypeError: fetch failed
-          Caused by: AggregateError
-        ▼ AggregateError: [ECONNREFUSED]
+          Caused by: AggregateError: [ECONNREFUSED]
+          Caused by: 2 errors:
+            Error: connect ECONNREFUSED ::1:59321
+            Error: connect ECONNREFUSED 127.0.0.1:59321
+        Error: connect ECONNREFUSED ::1:59321
+        Error: connect ECONNREFUSED 127.0.0.1:59321
+      TypeError: fetch failed
+        Caused by: AggregateError: [ECONNREFUSED]
+        Caused by: 2 errors:
           Error: connect ECONNREFUSED ::1:59321
           Error: connect ECONNREFUSED 127.0.0.1:59321
       """
@@ -109,13 +116,22 @@ Feature: Errors
         Error: the order failed
           Caused by: Error: the cart didn't load
           Caused by: Error: the order failed [Circular]
+      Error: the order failed
+        Caused by: Error: the cart didn't load
+        Caused by: Error: the order failed [Circular]
       """
     And the console of the story "empty-feature-circular--a-cyclic-aggregate-error" shows:
       """
       ▼ Scenario: A cyclic AggregateError
         AggregateError: loop
+          Caused by: 2 errors:
+            Error: first
+            AggregateError: loop [Circular]
         Error: first
-        AggregateError: loop [Circular]
+      AggregateError: loop
+        Caused by: 2 errors:
+          Error: first
+          AggregateError: loop [Circular]
       """
 
   Scenario: a value thrown by an After hook, without a stack of its own, is at the hook's definition
@@ -146,6 +162,8 @@ Feature: Errors
       ▼ Scenario: A throwing hook
         Error: After
           Caused by: closed
+      Error: After
+        Caused by: closed
       """
 
   Scenario: an undefined step an expression with a missing parameter type could match: the summary names the type
@@ -204,10 +222,19 @@ Feature: Errors
       """
       ▼ Scenario: Nested AggregateErrors
         AggregateError: top
-        ▼ AggregateError: nested
-          Error: inner
+          Caused by: 2 errors:
+            AggregateError: nested
+            Error: outer
+        AggregateError: nested
+          Caused by: 1 error:
+            Error: inner
+        Error: inner
         Error: outer
           Caused by: Error: why outer
+      AggregateError: top
+        Caused by: 2 errors:
+          AggregateError: nested
+          Error: outer
       """
 
   Scenario: a feature file that doesn't parse is its error, a list without a frame, each parse error a member at its place
@@ -394,9 +421,10 @@ Feature: Errors
     And the console of the story "empty-feature-after--both-fail" shows:
       """
       ▼ Scenario: Both fail
-        AggregateError: the scenario failed with 2 errors
+        Error: the scenario failed with 2 errors
         AssertionError: expected 2 to be 3 // Object.is equality
         Error: the After hook failed
+      Error: the scenario failed with 2 errors
       """
 
   Scenario: a skipped Before hook skips its scenario's test, its note the hook's
@@ -504,6 +532,7 @@ Feature: Errors
       """
       ▼ Scenario: Failing
         Error: broken support
+      Error: broken support
       """
 
   Scenario: a support file's AggregateError as it loads is its story's failure, its errors in the scenario's console group
@@ -542,8 +571,15 @@ Feature: Errors
       """
       ▼ Scenario: Failing
         AggregateError: two failed to load
+          Caused by: 2 errors:
+            Error: first
+            Error: second
         Error: first
         Error: second
+      AggregateError: two failed to load
+        Caused by: 2 errors:
+          Error: first
+          Error: second
       """
 
   Scenario: a step throwing what isn't an error fails with its step's text at its line, the value its cause
@@ -747,6 +783,13 @@ Feature: Errors
       """
       ▼ Scenario: Two failed
         AggregateError: two failed
+          Caused by: 2 errors:
+            Error: first
+            Error: second
         Error: first
         Error: second
+      AggregateError: two failed
+        Caused by: 2 errors:
+          Error: first
+          Error: second
       """

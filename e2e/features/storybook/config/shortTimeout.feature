@@ -278,7 +278,7 @@ Feature: The shortTimeout config
       /❯ features\/time\.feature:10:5\n/
       """
 
-  Scenario: storybook: a story's loader or beforeEach that never ends times out by its name, as a hook does
+  Scenario: storybook: a story's loaders, beforeEach, render and afterEach each have a hook's limit, one that hangs or blocks named in the error
     Given the file "features/support/api.ts":
       """ts
       import { storybook } from "@lotun/storybook-cucumber";
@@ -286,7 +286,7 @@ Feature: The shortTimeout config
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -342,9 +342,29 @@ Feature: The shortTimeout config
       };
       
       const never = () => new Promise<never>(() => {});
+      const takes = (ms: number) => () => new Promise((resolve) => setTimeout(resolve, ms));
+      /** Blocks the page: no timer can fire. */
+      const blocks = () => {
+        const end = performance.now() + 2500;
+        while (performance.now() < end);
+      };
       
       export const Loader = { loaders: [never] };
       export const BeforeEach = { beforeEach: never };
+      export const Blocking = { beforeEach: blocks };
+      export const Render = {
+        render: (args: { label: string }) => {
+          blocks();
+          return createElement(Button, args);
+        },
+      };
+      export const AfterEach = { afterEach: never };
+      // Longer than one limit together, each within its own.
+      export const Slow = {
+        loaders: [takes(1200)],
+        beforeEach: takes(1200),
+        afterEach: takes(1200),
+      };
       export const Quick = {};
       """
     And the file "features/hanging.feature":
@@ -362,13 +382,33 @@ Feature: The shortTimeout config
           Given the "BeforeEach" story
           Then the button says "Hanging"
       
+        Scenario: A beforeEach that blocks
+          Given the "Blocking" story
+          Then the button says "Hanging"
+      
+        Scenario: A render
+          Given the "Render" story
+          Then the button says "Hanging"
+      
+        Scenario: An afterEach
+          Given the "AfterEach" story
+          Then the button says "Hanging"
+      
+        Scenario: Slow parts
+          Given the "Slow" story
+          Then the button says "Hanging"
+      
         Scenario: After them
           Given the "Quick" story
           Then the button says "Hanging"
       """
     When I run Vitest in storybook mode
     Then the tests are:
-      | TEST                   | STATE  | ERROR                           |
-      | Hanging > A loader     | failed | Loaders timed out in 2000ms.    |
-      | Hanging > A beforeEach | failed | beforeEach timed out in 2000ms. |
-      | Hanging > After them   | passed |                                 |
+      | TEST                               | STATE  | ERROR                           |
+      | Hanging > A loader                 | failed | Loaders timed out in 2000ms.    |
+      | Hanging > A beforeEach             | failed | beforeEach timed out in 2000ms. |
+      | Hanging > A beforeEach that blocks | failed | beforeEach timed out in 2000ms. |
+      | Hanging > A render                 | failed | Render timed out in 2000ms.     |
+      | Hanging > An afterEach             | failed | afterEach timed out in 2000ms.  |
+      | Hanging > Slow parts               | passed |                                 |
+      | Hanging > After them               | passed |                                 |

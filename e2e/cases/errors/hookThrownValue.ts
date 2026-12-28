@@ -40,6 +40,8 @@ Feature: Hooks
 ▼ Scenario: A throwing hook
   Error: After
     Caused by: closed
+Error: After
+  Caused by: closed
 `,
       ),
     ),

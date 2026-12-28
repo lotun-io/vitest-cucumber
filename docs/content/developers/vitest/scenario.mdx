@@ -119,6 +119,21 @@ It's cancelled by `bail`, or by someone stopping the run.
 3. The file's `afterEach` waits for it. If something really failed, the error is thrown there, so it
    isn't lost.
 
+### A test someone else declares
+
+The addon declares its tests itself, because a story has to run around the scenario. It gives us the
+body of a test, and `hostTest()` in `feature.ts` runs it with three things:
+
+| What it gets | What for |
+|---|---|
+| `timed(name, code)` | runs a part of its own, with the limit of a hook. The error has its name: `Loaders timed out in 2000ms.` |
+| `runScenario(line, around)` | runs the scenario, each step and hook inside `around` |
+| `signal` | aborts on a cancel, or when a timed part fails |
+
+After a part fails, nothing more of that test starts. A cancel is the same as above: the whole body is
+waited for, not only the scenario. The time itself is the runtime's, by
+[`runHostCode()`](/developers/runtime/user-code#the-hosts-own-code).
+
 ### A page's actions
 
 In a browser, `click()` and `expect.element()` wait for something too. They ask Vitest's runner how
@@ -138,6 +153,5 @@ All in the plugin's `src/worker/`:
 | `vitestRunner.ts` | keeps Vitest's runner |
 | `callDeadline.ts` | the time a page's action has |
 | `realTimers.ts` | the real timers |
-| `hostParts.ts` | the time of what a story does, for the addon |
 | `featureRunner.ts` in `platform/` | runs a scenario by its line, without Vitest |
 | `outcome.ts` in `scenario/` | what a result means for its test |

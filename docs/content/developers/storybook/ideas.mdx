@@ -34,17 +34,17 @@ or it's an error. If we guessed, a typo would silently test the wrong story.
 A step gets the same object as a `play` function gets, never a copy. So when a step changes `args`,
 Storybook sees it.
 
-### 5. A run is written on the story
+### 5. A test gives its story its `play`
 
 In story tests, a scenario must know which test it belongs to. It doesn't ask Vitest "which test
-runs now?", because a slow story can start playing when its test is already over. Instead, the test
-writes itself on the story's context before anything of the story runs, and `play` reads it there.
+runs now?", because a slow story can start playing when its test is already over. Instead, each test
+runs a story of its own: the scenario's, with a `play` that knows its test.
 
 ```mermaid
 flowchart LR
-  test["The test"] -->|"writes its run"| context["The story's context"]
-  context --> loaders["loaders, render"] --> play["play"]
-  context -->|"reads its run"| play
+  test["The test"] -->|"writes its play"| story["Its own story"]
+  story --> loaders["loaders, render"] --> play["play"]
+  play -->|"runs the scenario of"| test
 ```
 
 ### 6. A saved file changes as little as it can

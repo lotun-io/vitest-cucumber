@@ -87,7 +87,7 @@ Vitest's disk cache. Without it, a changed option isn't seen.
 |---|---|---|---|
 | `onBeforeRunSuite` of Vitest's `TestRunner`, wrapped | getting hold of Vitest's runner | our error: "Vitest's runner isn't known" | `vitestRunner.ts` |
 | the runner's `config` | `testTimeout`, `hookTimeout` and the tags' timeouts | wrong time limits | `limits.ts` in `worker/vitest/` |
-| the runner's `_deadline` | a click ends before its step does, and says what it waited for | a timeout no longer names the click | `callDeadline.ts`, `hostParts.ts` |
+| the runner's `_deadline` | a click ends before its step does, and says what it waited for | a timeout no longer names the click | `callDeadline.ts` |
 | Vitest's listener for uncaught errors leaves an error alone if there's another listener | an error thrown by a step's timer fails that step | such an error may be lost | `environment.ts` |
 | `VITEST_POOL_ID` | Cucumber's worker number | a wrong worker number | `compatibilitySetup.ts` |
 | `vi.importActual` gives our module in place of Cucumber's | code written for Cucumber | it isn't connected to us | `compatibilitySetup.ts` |

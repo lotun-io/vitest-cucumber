@@ -2,81 +2,67 @@
 
 How a scenario becomes a Vitest test that renders its story, and how long each part of it may take.
 
-## Two worlds joined
+## Who does what
 
-In story tests both sides want to declare the tests:
-
-| | Declares | We want its |
-|---|---|---|
-| Storybook's Vitest addon | a flat list: one test for each story | rendering |
-| us | suites and tests at their Gherkin lines | names, lines and tags |
-
-So its tests are **collected**, not declared, and ours run them:
+Storybook's Vitest addon knows how to test a story: load it, render it, call its `play`. We know the
+suites, names, lines and tags of the scenarios. So we declare the tests, and each one asks the addon
+to run its story:
 
 ```mermaid
 flowchart TB
-  addon["Storybook's addon:<br/>_test('One item', …)"] -->|"collected by<br/>the story's export"| list["the collected tests"]
-  ours["our test:<br/>Cart > One item, line 8"] -->|"runs the one<br/>for its story"| list
-  list --> story["Storybook renders the story<br/>and calls its play"]
-  story --> scenario["the scenario runs"]
+  ours["our test:<br/>Cart > One item, line 8"] --> testStory["the addon's testStory()<br/>loads and renders the story"]
+  testStory --> play["its play, which is ours"]
+  play --> scenario["the scenario runs"]
 ```
+
+The addon would write tests of its own for a feature file: it does so for every file in Storybook's
+`stories`. We tell it to leave these alone (`leaveFeatures` in `storyTests.ts`), with Vite's own
+filter on its plugin's `transform`. Stories files still get their tests from it.
 
 The generated module is in [A run](/developers/storybook/run#the-same-module-in-story-tests).
 
-## A play must know its test
-
-Storybook calls `play`, not we. How does the scenario know which test it belongs to?
-
-The easy way is to ask Vitest "which test runs now?". It's wrong: a slow story can start to play
-when its test is already over, and it would then run its steps **inside the next test**.
-
-So the test writes itself on the story's context, before anything of the story runs. `play` reads it
-there. If that test is over, nothing runs.
-
-The place where we write it is `mount`: Storybook calls the `mount` of a meta once for each run,
-first of all. We give it one of ours, and it returns Storybook's own.
-
 ## A story's time
 
-Vitest's timeout is off here, as [in the plugin](/developers/vitest/scenario#time). The steps and
-hooks have their limits. But a story has more parts, and each could hang:
+Vitest's timeout is off here, as [in the plugin](/developers/vitest/scenario#time). A story has more
+that can hang than its steps and hooks, so each part has a limit of its own:
 
-| Part | In the error it's called |
-|---|---|
-| everything before the loaders | `Story` |
-| the loaders | `Loaders` |
-| the `beforeEach` functions | `beforeEach` |
-| the render | `Render` |
-| Storybook's own work around a step | `Storybook's step` |
-| the `afterEach` functions | `afterEach` |
+```text
+[ Loaders ] → [ beforeEach ] → [ Render ] → [ scenario ] → [ afterEach ]
+ hookTimeout    hookTimeout     hookTimeout   own limits     hookTimeout
+```
 
-Each has the limit of a hook. If there's none (`hookTimeout: 0`), they share the scenario's time.
+The error has the part's name: `Loaders timed out in 2000ms.` With `hookTimeout: 0`, each has the
+scenario's time instead. A part that fails ends the test: the story's `abortSignal` aborts, and
+nothing after that part runs.
 
-When a part's time is up, the story's `abortSignal` aborts and the test fails. As with a step, we
-stop waiting, and the code itself goes on.
+### How one call becomes five parts
+
+`testStory()` runs the whole story in one call, and Storybook has no hook between the parts. But we
+write the story, so we have it wait at three places until the next part's time starts:
+
+| It waits in | Storybook calls it | So this part is over |
+|---|---|---|
+| a loader of ours | after all other loaders | Loaders |
+| our `mount` | to render, after every `beforeEach` | beforeEach |
+| our `play` | when the story is rendered | Render |
+
+The scenario runs while the story waits in `play`. When it's done, the story goes on to its
+`afterEach`.
+
+**An unmounted story has no Render part.** Storybook calls its `play` right after `beforeEach`, and one
+of the steps renders it, in the step's own time. We don't ask in advance which one it is: `beforeEach`
+is over when `mount` or `play` is called, whichever comes first.
+
+**The clean-up of the story before is in Loaders.** Storybook runs it as the next story starts. If it
+hangs, the next test says `Loaders timed out`.
 
 ## Details
 
-### The addon's code, changed after the fact
-
-Storybook's addon writes its code into our module and puts two imports on top: Vitest's `test` and
-its own `testStory`. We take them out, and give the same names from our runtime:
-
-```js
-const { test: _test, expect: _expect } = …;       // our test: it only collects
-const { testStory: _testStory, … } = …;           // our testStory: it adds the mount
-```
-
-This is the most fragile place of the addon. It depends on what Storybook's code looks like. So it's
-found by parsing, never by searching text, and if it isn't as we expect, the feature file fails with
-an error that says so. The alternative would be a green test that ran no step.
-
 ### Lines
 
-- The module's code is moved **below** the last line of the feature file. A step's line in an error
-  is then never the line of some code, and Vitest leaves it as it is.
-- Vitest applies the filter `cart.feature:8` in the page before it reads the source map. So we also
-  set each test's line by hand ([number 32](/developers/issues#no-32)).
+Each test's call is written on its own Gherkin line, in the feature file's text. So the lines are
+right without the source map too: Vitest applies the filter `cart.feature:8` in the page before it
+reads the map ([number 32](/developers/issues#no-32)).
 
 ### The signal
 
@@ -84,26 +70,29 @@ Storybook doesn't pass Vitest's signal on ([number 46](/developers/issues#no-46)
 the story's `abortSignal` is replaced by a joined one. It aborts when:
 
 - the test is cancelled
-- a part of the story runs out of its time
+- a part of the story fails
 - Storybook itself aborts
 
 ### Rules to keep
 
-- **The run is made when the test starts**, not when `mount` is called. With `retry`, Vitest uses
-  one context for all attempts, and a late story would get the signal of the next attempt.
+- **The scenario starts when the part before it is over**, not at the moment `play` is called. Else a
+  render that blocked too long would still run the World and the `After` hooks.
+- **A story that never plays is an error.** Not a green test that ran no step.
+- **A story that loads too late plays nothing.** Its test is over, and `play` would run its steps inside
+  the next one.
 - **A step gets Storybook's own context**, never a copy. A step that writes `args` changes what
   Storybook renders.
-- **Our tests are declared with the addon's `test`**, not with one that has fixtures. Its setup file
-  has an `afterEach` that Vitest refuses for such tests.
-- **A story without a collected test is skipped.** Storybook's tag filter left it out.
-- **After a cancel we wait for the scenario**, and show what failed. Storybook's own `afterEach`
-  isn't waited for: it's the same with any story.
+- **Our tests are on Vitest's own `test`**, not on one that has fixtures. The addon's setup file has an
+  `afterEach` that Vitest refuses for such tests.
+- **Storybook's tag filter is applied by us**, as the module is made: a scenario it leaves out is a
+  skipped test.
+- **A cancel is waited for**, whichever part runs, and what failed is shown.
 - **A story's own `play` never runs.** It's a test of its own.
 
 ### What isn't solved
 
-After a timeout, the late story still loads in the background. It can't play any more, but its
-loaders run during the next test. Only Storybook could stop that.
+After a timeout, the code that hung still runs, as with a step. A late loader can end during the next
+test. The story then goes no further.
 
 ### Files behind this page
 
@@ -111,13 +100,12 @@ All in the addon's `src/`:
 
 | File | What it does |
 |---|---|
-| `storyTests.ts` in `core/vitest/` | the plugin with our extension |
-| `vitestImport.ts` | takes out the two imports |
+| `storyTests.ts` in `core/vitest/` | the plugin with our extension, and the addon told to leave features alone |
 | `featureStoriesModule.ts` in `core/stories/` | the stories, then our tests |
 | `featureRuntimeModule.ts` | the line that makes the runtime |
-| `cucumberTests.ts` in `worker/vitest/` | collects the tests, and runs them |
-| `storyMount.ts` | our `mount`: writes the run, times the parts |
-| `tests.ts` | connects it to the plugin's runtime |
-| `feature.ts`, `story.ts` in `worker/` | the `play`, and the running story |
+| `tests.ts` in `worker/vitest/` | declares the tests, on the plugin's runtime |
+| `storyTest.ts` | runs one story in its parts |
+| `story.ts` in `worker/` | the running story |
 
-The parts' time is in the plugin's `hostParts.ts`.
+The time itself is the plugin's: [A test someone else
+declares](/developers/vitest/scenario#a-test-someone-else-declares).

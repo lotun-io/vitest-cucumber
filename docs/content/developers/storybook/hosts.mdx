@@ -17,7 +17,7 @@ The stories module is almost the same, and so is `worker/feature.ts`. The rest:
 | Timeouts and tags | read from Vitest, which runs the page | read from the Vitest config, written into the page |
 | A cancelled scenario | the test was cancelled | the story was left, or played again |
 | A skipped scenario | a skipped test | a passed story with a `Skipped` step |
-| A pause in the Interactions panel | there is no panel | the step or hook gets its whole time again |
+| A pause in the Interactions panel | there is no panel | holds a step before it starts, when no time runs |
 | Where a call was made | the page asks Node.js | the page asks Node.js; a static build can't |
 
 ## Who loaded us?

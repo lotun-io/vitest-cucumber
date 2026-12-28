@@ -31,7 +31,7 @@ Feature: Requests
         `[@lotun/storybook-cucumber] feature file has scenarios with the same story id`,
       ),
       expect.output(`AggregateError: Scenario: "HTTP request" and Scenario: "Http request!" have the same story id "button-feature-requests--http-request", rename one of them
-Caused by: 
+Caused by: 2 errors: 
   Error: Scenario: "HTTP request"
   Error: Scenario: "Http request!"`),
       expect.output(`Error: Scenario: "HTTP request"

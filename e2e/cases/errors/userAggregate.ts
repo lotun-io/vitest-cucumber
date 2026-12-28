@@ -24,7 +24,7 @@ Feature: Aggregate
       expect.output(
         "AggregateError: two failed\n ❯ features/aggregate.feature:4:5\n",
       ),
-      expect.output("Caused by: \n  Error: first\n  Error: second\n"),
+      expect.output("Caused by: 2 errors: \n  Error: first\n  Error: second\n"),
       expect.output("Error: first\n ❯ features/aggregate.feature:4:5\n"),
       expect.output("Error: second\n ❯ features/aggregate.feature:4:5\n"),
     ),
@@ -41,8 +41,15 @@ Feature: Aggregate
         `
 ▼ Scenario: Two failed
   AggregateError: two failed
+    Caused by: 2 errors:
+      Error: first
+      Error: second
   Error: first
   Error: second
+AggregateError: two failed
+  Caused by: 2 errors:
+    Error: first
+    Error: second
 `,
       ),
     ),

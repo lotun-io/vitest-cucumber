@@ -38,9 +38,10 @@ one, ours stays old.
 | `vitestSettings.ts` | `vitest-manager.ts` | which Vitest config belongs to this Storybook |
 | `storiesFile.ts` | `StoryIndexGenerator.ts` | which indexer reads a stories file |
 | `devWatch.ts`, `importPathOf` | `StoryIndexGenerator.ts` | a file's path in Storybook's index |
-| `storyMount.ts`, `defaultMount` | `prepareStory.ts` | how a story is rendered |
+| `storyTest.ts`, `defaultMount` | `prepareStory.ts` | how a story is rendered |
 | `featureStories.ts` | `mount-utils.ts` | how `mount` is found in the text of a `play` |
-| `vitestImport.ts` | `transformer.ts` | the code of a story test |
+| `featureStoriesModule.ts` | `transformer.ts` | what `testStory` is called with |
+| `storyTests.ts`, `tagFilterOf` | `test-utils.ts`, `transformer.ts` | which stories its tag filter takes |
 | `feature.ts` in `worker/`, `ownMetaOf` | `processCSFFile.ts` | where a stories file has its meta |
 
 To see what changed, in a clone of Storybook's repository:
@@ -84,12 +85,12 @@ e2e topics that check it.
 
 | What we use | What for | If it changes | File |
 |---|---|---|---|
-| the code the Vitest addon makes: its two imports, its skipped suite if no story is left, and our lines kept as they are | its story tests become the scenarios' tests | our error in each feature file: "Story tests aren't written as the addon expects" | `vitestImport.ts` |
-| the `exportName` in its `testStory` calls | which story test is which scenario's | **green, and no step runs** | `cucumberTests.ts` |
-| `testStory` takes the `mount` of the meta it's given | giving the story its scenario | **green, and no step runs** | `storyMount.ts` |
-| Storybook calls `applyLoaders`, `applyBeforeEach` and `applyAfterEach` on the story | their time limits | a scenario longer than `hookTimeout` fails | `storyMount.ts` |
-| `usesMount` on the story | is it the scenario that renders? | a wrong limit for the render | `storyMount.ts` |
-| `globalProjectAnnotations` | the project's own `mount` | it isn't used | `storyMount.ts` |
+| the name of the addon's plugin, `vite-plugin-storybook-test`, and its `transform` | it leaves feature files alone | our error: "your Storybook may be newer than the addon supports" | `storyTests.ts` |
+| `testStory` of `@storybook/addon-vitest/internal/test-utils` | running a scenario's story | the module can't be imported, or our error: "the story ended without playing its scenario" | `featureRuntimeModule.ts`, `storyTest.ts` |
+| a story's own loaders run last, and `mount` is called after every `beforeEach` | the limits of a story's parts | a part has another's name and limit | `storyTest.ts` |
+| Storybook takes the `mount` of the meta | the same, and the story's `abortSignal` | the same | `storyTest.ts` |
+| `globalProjectAnnotations` | the project's own `mount` | it isn't used | `storyTest.ts` |
+| `__VITEST_INCLUDE_TAGS__` and the two like it, in the project's `env` | its tag filter for our tests | scenarios that should be left out run | `storyTests.ts` |
 
 ### Running from the sidebar (`storybookRun`)
 
@@ -108,8 +109,7 @@ e2e topics that check it.
 | `storybookTest` names its project `storybook:` and the config folder, with `VITEST` and `VITEST_STORYBOOK` set | the time limits and tags | our error: "has no project for this Storybook". A build stops | `vitestSettings.ts`, `readVitestSettings.ts` |
 | leaving a story aborts its `play`, then waits for the `beforeEach` cleanups | `After` hooks run before the next story | they're cut off | `runtime.ts` in `worker/preview/` |
 | Storybook's `step` changes an `AssertionError` it gets | we give it a copy | the error's text is wrong | `story.ts` |
-| the event `storybook/instrumenter/sync` | is the Interactions panel paused? | a pause counts as time: a timeout | `panelPauses.ts` |
-| the event `STORY_RENDER_PHASE_CHANGED`, `throwPlayFunctionExceptions` and `LOGLEVEL` | one group per failure in the console | errors in the wrong group, or a group never closed | `consoleGroups.ts` |
+| `instrument` with `intercept: false`, and that a call inside another is never held | the panel never holds a hook | a hook held in the panel times out | `hiddenCall.ts` |
 
 ### Docs pages (`storybook`, `storybookDev`)
 
@@ -126,8 +126,6 @@ Vitest](/developers/vitest/updating). These are the addon's own.
 
 | What we use | What for | If it changes | File |
 |---|---|---|---|
-| a test's `location`, written by us | `file:line` finds a scenario | it finds none | `cucumberTests.ts` |
-| `TestRunner.getCurrentSuite()` and the last of its `tasks` | the test we've just made | the same | `cucumberTests.ts`, `tests.ts` |
 | `resolveConfig` gives `resolvedProjects` | time limits and tags in Storybook's UI | our error, a build stops | `readVitestSettings.ts` |
 | `reloadModule` and the module graph | a page follows a saved file | the page stays old | `devWatch.ts` |
 | `server.fs.allow`, added to after Vite read it | serving our files when we're outside the project | the page can't load them | `previewPlugin.ts` |

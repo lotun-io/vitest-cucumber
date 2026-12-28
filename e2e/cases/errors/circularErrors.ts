@@ -41,7 +41,7 @@ Feature: Circular
         "first",
       ]),
       expect.output(
-        "Caused by: \n  Error: first\n  AggregateError: loop [Circular]\n",
+        "Caused by: 2 errors: \n  Error: first\n  AggregateError: loop [Circular]\n",
       ),
       expect.outputWithout("RangeError"),
     ),
@@ -65,6 +65,9 @@ Feature: Circular
   Error: the order failed
     Caused by: Error: the cart didn't load
     Caused by: Error: the order failed [Circular]
+Error: the order failed
+  Caused by: Error: the cart didn't load
+  Caused by: Error: the order failed [Circular]
 `,
       ),
       expect.storyConsole(
@@ -72,8 +75,14 @@ Feature: Circular
         `
 ▼ Scenario: A cyclic AggregateError
   AggregateError: loop
+    Caused by: 2 errors:
+      Error: first
+      AggregateError: loop [Circular]
   Error: first
-  AggregateError: loop [Circular]
+AggregateError: loop
+  Caused by: 2 errors:
+    Error: first
+    AggregateError: loop [Circular]
 `,
       ),
     ),

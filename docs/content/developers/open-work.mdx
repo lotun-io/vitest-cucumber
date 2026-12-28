@@ -15,15 +15,9 @@ Each has a number that never changes. The two pages have numbers of their own: 8
 |---|---|---|---|
 | [8](#no-8) | a table in `.feature.md` is ignored if it isn't indented, and the run is green | Markdown features | first |
 | [17](#no-17) | `storybook dev` misses files saved outside its own folder | monorepos | first |
-| [1](#no-1) | no time limit after "Go to start" or "back" in the Interactions panel | Storybook's UI | next |
-| [4](#no-4) | a cancel while a story loads isn't waited for | story tests | next |
-| [5](#no-5) | a part of a story that blocks past its limit passes | story tests | next |
-| [22](#no-22) | with a later Storybook, scenarios could pass without running a step | nobody yet | next |
 | [10](#no-10) | a wide `import` glob loads steps from `node_modules` | monorepos | next |
 | [23](#no-23) | an error whose own `toJSON` throws hides what failed | very few | small |
-| [19](#no-19) | a build that fails can leave a process of 200 MB | mostly our e2e suite | small |
 | [20](#no-20) | a page loads 5 s slower without Vite's websocket | behind some proxies | small |
-| [24](#no-24) | `BeforeAll` runs for a feature with every scenario left out | story tests | small |
 | [14](#no-14) | an option given as `undefined` replaces its default | the runtime's other hosts | small |
 | [16](#no-16), [21](#no-21) | wrong comments, unclear errors | | small |
 | [18](#no-18) | a build fails with Vite's `configLoader: "runner"` | very few | skip |
@@ -42,37 +36,6 @@ you've only read the code and not run it, say that too.
 First look at [what stays as it is](#stays-as-it-is). It may be known already.
 
 ## Details
-
-### 1. No limit after "Go to start" [#no-1]
-
-In the Interactions panel, after "Go to start" or "back", a hook that never ends isn't stopped.
-"End" doesn't help, leaving the story does.
-
-- **Why:** we give no time limit while the panel is paused, and after "start" Storybook says
-  "paused" before anything is. `panelPauses.ts` in the addon.
-- **Fix, tried:** ask also whether a call is really waiting. Storybook keeps that in
-  `window.parent.__STORYBOOK_ADDON_INTERACTIONS_INSTRUMENTER_STATE__[storyId].resolvers`: empty
-  means nothing waits. Read it each time `isPaused` is called. It's one more [private
-  name](/developers/storybook/updating).
-- **See it:** a `Before` hook that never ends, then "Go to start".
-
-### 4. A cancel while a story loads [#no-4]
-
-Cancel a run while a story's loader or `beforeEach` runs. The test is skipped at once, the part's
-own error is lost, and `AfterAll` starts while the part still runs.
-
-- **Why:** the `afterEach` in the plugin's `worker/vitest/feature.ts` waits for the scenario, which
-  hasn't started yet. The header of `hostParts.ts` says the part is waited for: that's wrong today.
-- **Fix:** wait for the part too. Or accept it, and correct the header.
-
-### 5. A part that blocks too long passes [#no-5]
-
-A story's loader or `beforeEach` that blocks for 900 ms with a limit of 700 passes. A step or a hook
-doing the same fails.
-
-- **Why:** only a timer checks the limit, and it can't fire while code blocks. `hostParts.ts` in the
-  plugin.
-- **Fix:** look at the clock too when the part ends, as the runtime does.
 
 ### 8. A Markdown table that isn't indented [#no-8]
 
@@ -128,14 +91,6 @@ page keeps the old Gherkin, a new title isn't taken, a deleted feature stays.
 A Storybook build fails if the Vitest config needs this option of Vite's, because we don't pass it
 on when we read the timeouts (`readVitestSettings.ts`). Rare, and Vite 9 drops the option: skip it.
 
-### 19. A process left behind [#no-19]
-
-We read the Vitest config in a process of its own. If a build fails before it answers, and its
-folder is deleted, it stays: about 200 MB each.
-
-- **Fix, tried, none left:** in `readVitestSettings.ts`,
-  `process.once("disconnect", () => process.exit())`.
-
 ### 20. 5 seconds without the websocket [#no-20]
 
 If a page can't reach Vite's websocket, each load waits 5 s for an answer that doesn't come, plain
@@ -150,30 +105,10 @@ stories too.
 - `the stories of ""`, or a folder's name, gives `EISDIR`, which says nothing.
 - Each run from the sidebar plans every feature again (`uiRuns.ts`). Read, not measured.
 
-### 22. Green, and no step ran [#no-22]
-
-Not with today's Storybook. But if a later one doesn't call the `mount` we give it, or its
-`testStory` calls have no `exportName`, story tests pass and run nothing.
-
-- **Fix for `mount`, tried:** in `cucumberTests.ts`, after a story test passes, fail it if its
-  scenario never ran. Better than an error in the `play`, which can't see a `play` that's never
-  called. Three unit tests change with it.
-- **For `exportName`:** an error as the file loads. Not tried.
-- **See it:** in `cucumberTests.ts`, don't pass the `mount`, then run
-  `features/fail/simple.feature`. It should fail and doesn't.
-
 ### 23. An error whose `toJSON` throws [#no-23]
 
 The test fails with what `toJSON` threw. The step's real error isn't shown, nor an `After` hook's.
 Vitest shows "Failed to fully serialize error" instead. `errorTree.ts` in the plugin.
-
-### 24. A feature with every scenario left out [#no-24]
-
-In story tests, if tags leave out every scenario of a feature, its support code still loads, and
-`BeforeAll` and `AfterAll` run. In node mode, nothing runs.
-
-- **Why:** each test skips itself only as it runs. `cucumberTests.ts`.
-- **See it:** `@tag(!test)` on a feature, and a `console.log` in `BeforeAll`.
 
 ## Smaller still
 

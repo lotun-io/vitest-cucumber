@@ -226,7 +226,7 @@ Feature: The shortTimeout config
       |                                                    |        | ✓ And 900 ms                             |                               |
       | empty-feature-time--a-step-s-own-shorter           | failed | ✗ Given a step that never ends in 300 ms | Step timed out in 300ms.      |
 
-  Scenario: storybook: a hook the Interactions panel holds past its limit has it again once it goes on
+  Scenario: storybook: a step the Interactions panel holds past its limit has all of it once it goes on, and a hook is never held
     Given the file "features/support/log.ts":
       """ts
       // Kept in the page: the e2e harness saves them as `log.txt`, at the project's root, once it
@@ -244,7 +244,7 @@ Feature: The shortTimeout config
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -291,10 +291,12 @@ Feature: The shortTimeout config
     And the file "features/steps/hooks.ts":
       """ts
       import { addons } from "storybook/preview-api";
-      import { Before } from "../support/api.ts";
+      import { After, Before } from "../support/api.ts";
       import { log } from "../support/log.ts";
       
       let started = false;
+      /** When the second play's hook ended: its steps come after it. */
+      let ended: number | undefined;
       
       Before(async ({ world, signal }) => {
         const { story } = world;
@@ -313,7 +315,13 @@ Feature: The shortTimeout config
           channel.emit("storybook/instrumenter/start", { storyId });
           await left;
         }
-        log(performance.now() - from > 2000 ? "held" : "not held");
+        ended = performance.now();
+        log(ended - from > 2000 ? "the hook: held" : "the hook: not held");
+      });
+      After(() => {
+        if (ended !== undefined) {
+          log(performance.now() - ended > 2000 ? "the steps: held" : "the steps: not held");
+        }
       });
       """
     And the file "features/button.feature":
@@ -335,5 +343,6 @@ Feature: The shortTimeout config
       |                             |        | ✓ Then the button says "Primary"               |
     And the file "log.txt" is:
       """
-      held
+      the hook: not held
+      the steps: held
       """

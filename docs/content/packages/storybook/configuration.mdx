@@ -96,8 +96,8 @@ read from the Vitest config as Storybook starts. So the project is needed for St
 - **If it can't be read, or has no `storybookTest` for this `.storybook`**, `storybook build` stops with
   an error. `storybook dev` starts, and each scenario's story shows the error; your other stories work.
 - **After you change it**, start `storybook dev` again.
-- **A pause in the Interactions panel doesn't use up the time**: as you step through a story, the
-  running step or hook gets its whole limit again. A stop at a breakpoint does use it up, as in Vitest:
+- **A pause in the Interactions panel doesn't use up the time**: it holds a step before it starts, and
+  never a hook. A stop at a breakpoint does use it up, as in Vitest:
   set `testTimeout` and `hookTimeout` to `0` in the config while you debug.
 - **Limits given elsewhere aren't seen**: `--testTimeout` on the command line, `vi.setConfig()`.
 

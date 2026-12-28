@@ -187,4 +187,11 @@ failed. Throwing `signal.reason`, as `fetch` does, isn't a failure.
 
 Story tests and Storybook's UI have the same limits, both from the Vitest project your story tests
 run in: [Timeouts in Storybook's UI](/packages/storybook/configuration#timeouts-in-storybooks-ui).
-A pause in the UI's Interactions panel gives the running step or hook its whole limit again.
+A pause in the UI's Interactions panel takes none of that time: it holds a step before it starts.
+
+In story tests, what Storybook runs around the scenario has a limit too, `hookTimeout` for each part:
+
+```text
+[ Loaders ] → [ beforeEach ] → [ Render ] → [ scenario ] → [ afterEach ]
+ hookTimeout    hookTimeout     hookTimeout   own limits     hookTimeout
+```

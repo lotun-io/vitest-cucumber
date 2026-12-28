@@ -37,7 +37,7 @@ Feature: Cause
       ]),
       expect.output("Caused by: AggregateError: [ECONNREFUSED]\n"),
       expect.output(
-        "Caused by: \n  Error: connect ECONNREFUSED ::1:59321\n  Error: connect ECONNREFUSED 127.0.0.1:59321\n",
+        "Caused by: 2 errors: \n  Error: connect ECONNREFUSED ::1:59321\n  Error: connect ECONNREFUSED 127.0.0.1:59321\n",
       ),
       expect.outputWithout("Serialized Error: { errors"),
     ),
@@ -54,8 +54,15 @@ Feature: Cause
         `
 ▼ Scenario: Refused
   TypeError: fetch failed
-    Caused by: AggregateError
-  ▼ AggregateError: [ECONNREFUSED]
+    Caused by: AggregateError: [ECONNREFUSED]
+    Caused by: 2 errors:
+      Error: connect ECONNREFUSED ::1:59321
+      Error: connect ECONNREFUSED 127.0.0.1:59321
+  Error: connect ECONNREFUSED ::1:59321
+  Error: connect ECONNREFUSED 127.0.0.1:59321
+TypeError: fetch failed
+  Caused by: AggregateError: [ECONNREFUSED]
+  Caused by: 2 errors:
     Error: connect ECONNREFUSED ::1:59321
     Error: connect ECONNREFUSED 127.0.0.1:59321
 `,

@@ -47,7 +47,7 @@ Feature: Storybook dev
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -128,7 +128,7 @@ Feature: Storybook dev
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -255,7 +255,7 @@ Feature: Storybook dev
         BeforeAll ran
       """
 
-  Scenario: an AfterAll hook that fails in an open story's page: Storybook's own log of its error, the AfterAll hook after it not run
+  Scenario: an AfterAll hook that fails in an open story's page: its error in a console group, then Storybook's own log of it, the AfterAll hook after it not run
     Given the file "features/support/api.ts":
       """ts
       import { storybook } from "@lotun/storybook-cucumber";
@@ -323,6 +323,8 @@ Feature: Storybook dev
     Then the open story "button-feature-button--pressed" shows:
       """
       console:
+        ▼ AfterAll
+          TypeError: the second AfterAll hook failed
         Error in beforeAll hook:
         TypeError: the second AfterAll hook failed
       """
@@ -414,7 +416,7 @@ Feature: Storybook dev
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -635,7 +637,7 @@ Feature: Storybook dev
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -712,7 +714,7 @@ Feature: Storybook dev
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -775,7 +777,7 @@ Feature: Storybook dev
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -849,7 +851,7 @@ Feature: Storybook dev
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -908,7 +910,7 @@ Feature: Storybook dev
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -974,7 +976,7 @@ Feature: Storybook dev
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),
@@ -1033,7 +1035,7 @@ Feature: Storybook dev
       import type { StoryContext } from "@storybook/react-vite";
       
       // Each scenario's World: its story, Storybook's own context.
-      export const { Given, When, Then, Before } = defineSupport((sb) =>
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
         sb.extend({ storybook }).world(({ extensions }) => ({
           story: extensions.storybook.story<StoryContext>(),
         })),

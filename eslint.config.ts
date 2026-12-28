@@ -300,19 +300,15 @@ export default defineConfig(
     },
   },
   {
-    // Storybook's preview alone (`worker/preview/`): Storybook's own `storybook/preview-api` and
-    // `storybook/internal/core-events` too, which its builder serves the preview as globals of its
-    // own (`storybook/dist/preview/globals.js`), nothing to pre-bundle.
+    // Storybook's preview alone (`worker/preview/`): Storybook's instrumenter too. Vite pre-bundles it
+    // as Storybook starts: its scan begins at the addon's preview file, which imports it.
     files: ["packages/storybook-cucumber/src/worker/preview/**/*.ts"],
     ignores: ["packages/storybook-cucumber/src/**/__tests__/**"],
     rules: {
       "@typescript-eslint/no-restricted-imports": [
         "error",
         {
-          patterns: addonPagePatterns([
-            "storybook/preview-api",
-            "storybook/internal/core-events",
-          ]),
+          patterns: addonPagePatterns(["storybook/internal/instrumenter"]),
         },
       ],
     },
