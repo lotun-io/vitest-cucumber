@@ -1,5 +1,5 @@
 // A thrown value that isn't an error has no stack: the plugin's error says what threw it and where
-// (`src/worker/scenario/outcome.ts`), for a step what ran for it too.
+// (`packages/vitest-cucumber/src/worker/scenario/outcome.ts`), for a step what ran for it too.
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 

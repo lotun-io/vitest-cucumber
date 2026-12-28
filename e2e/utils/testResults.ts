@@ -4,7 +4,7 @@
 // starts for a run from its UI, in that process (`./storybookRunResults.ts`). Plain data (JSON).
 import { stripVTControlCharacters } from "node:util";
 import type { TestModule } from "vitest/node";
-import { slash } from "../../src/utils/slash.ts";
+import { slash } from "../../packages/vitest-cucumber/src/utils/slash.ts";
 import type { FileResult, TestResult } from "../types/results.ts";
 
 /**

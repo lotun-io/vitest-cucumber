@@ -8,13 +8,12 @@ import {
   failFeaturesSkipped,
   isPartialRun,
   nodeSourceCoverage,
-  packagesPattern,
   sourcePattern,
 } from "./vitest.utils.ts";
 
 export default defineConfig({
-  // `src/`'s and the packages' coverage as Node runs them (see `./vitest.utils.ts`'s `nodeSourceCoverage`).
-  plugins: [nodeSourceCoverage([sourcePattern, packagesPattern])],
+  // The packages' coverage as Node runs them (see `./vitest.utils.ts`'s `nodeSourceCoverage`).
+  plugins: [nodeSourceCoverage(sourcePattern)],
   // The e2e scenarios' projects (`tmp/e2e/`) and the fixtures: their configs and `package.json`
   // files are Vitest's rerun triggers, a watched run would rerun on its own.
   server: {
@@ -30,24 +29,24 @@ export default defineConfig({
     // Every e2e scenario runs Vitest on a project of its own. Vitest's reporters only read the
     // root config's threshold, not a project's.
     slowTestThreshold: 10_000,
-    // The plugin's modules and the workspace packages', loaded by Node as their users' are (in
-    // `node_modules`, Vitest externalizes them): `src/` and `packages/*/src/` are outside
-    // `node_modules`, Vitest would inline them. Every project inherits it.
+    // The packages' modules, loaded by Node as their users' are (in `node_modules`, Vitest
+    // externalizes them): `packages/*/src/` is outside `node_modules`, Vitest would inline them.
+    // Every project inherits it.
     server: {
       deps: {
-        external: [sourcePattern, packagesPattern],
+        external: [sourcePattern],
       },
     },
     coverage: {
       provider: "v8",
       reportsDirectory: "coverage",
       include: [
-        "src/**/*.ts",
+        "packages/vitest-cucumber/src/**/*.ts",
         "packages/storybook-cucumber/src/**/*.ts",
         "packages/cucumber-runtime/src/**/*.ts",
       ],
       exclude: [
-        "src/**/__*__/**",
+        "packages/vitest-cucumber/src/**/__*__/**",
         "packages/storybook-cucumber/src/**/__*__/**",
         "packages/cucumber-runtime/src/**/__*__/**",
       ],
@@ -69,13 +68,13 @@ export default defineConfig({
             groupOrder: 0,
           },
           include: [
-            "src/**/__tests__/**/*.test.ts",
             "e2e/**/__tests__/**/*.test.ts",
+            "packages/vitest-cucumber/src/**/__tests__/**/*.test.ts",
             "packages/storybook-cucumber/src/**/__tests__/**/*.test.ts",
             "packages/cucumber-runtime/src/**/__tests__/**/*.test.ts",
           ],
           // What the plugin provides its workers (here none runs it).
-          globalSetup: ["src/__tests__/provide.ts"],
+          globalSetup: ["packages/vitest-cucumber/src/__tests__/provide.ts"],
         },
       },
       {

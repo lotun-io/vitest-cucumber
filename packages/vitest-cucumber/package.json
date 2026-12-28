@@ -1,0 +1,110 @@
+{
+  "name": "@lotun/vitest-cucumber",
+  "version": "1.0.0-beta.17",
+  "description": "Vitest plugin for Cucumber",
+  "license": "MIT",
+  "homepage": "https://lotun-io.github.io/vitest-cucumber/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lotun-io/vitest-cucumber.git",
+    "directory": "packages/vitest-cucumber"
+  },
+  "type": "module",
+  "engines": {
+    "node": "^24.0.0 || >=26.0.0"
+  },
+  "keywords": [
+    "vitest",
+    "cucumber",
+    "gherkin",
+    "testing",
+    "bdd",
+    "plugin",
+    "vite-plugin"
+  ],
+  "exports": {
+    ".": {
+      "import": "./src/index.ts"
+    },
+    "./config": {
+      "import": "./src/config.ts"
+    },
+    "./@cucumber/messages": {
+      "types": "./src/types/@cucumber/messages.ts"
+    },
+    "./internal/core": {
+      "import": "./src/core/internal.ts"
+    },
+    "./internal/worker": {
+      "import": "./src/worker/internal.ts"
+    },
+    "./internal/platform": {
+      "import": "./src/worker/platform/internal.ts"
+    }
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "./config": {
+        "types": "./dist/config.d.mts",
+        "default": "./dist/config.mjs"
+      },
+      "./@cucumber/messages": {
+        "types": "./dist/types/@cucumber/messages.d.mts"
+      },
+      "./internal/core": {
+        "types": "./dist/core/internal.d.mts",
+        "default": "./dist/core/internal.mjs"
+      },
+      "./internal/worker": {
+        "types": "./dist/worker/internal.d.mts",
+        "default": "./dist/worker/internal.mjs"
+      },
+      "./internal/platform": {
+        "types": "./dist/worker/platform/internal.d.mts",
+        "default": "./dist/worker/platform/internal.mjs"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "THIRD-PARTY-LICENSES.md"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "pnpm build",
+    "lint": "pnpm lint:tsc && pnpm lint:prettier",
+    "lint:tsc": "tsc --noEmit",
+    "lint:prettier": "prettier --check . --ignore-path ../../.gitignore --ignore-path ../../.prettierignore",
+    "format": "prettier --write . --ignore-path ../../.gitignore --ignore-path ../../.prettierignore"
+  },
+  "peerDependencies": {
+    "@cucumber/cucumber": "catalog:",
+    "vitest": "^5.1.2"
+  },
+  "peerDependenciesMeta": {
+    "@cucumber/cucumber": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@cucumber/cucumber": "catalog:",
+    "@types/node": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "dependencies": {
+    "@cucumber/cucumber-expressions": "catalog:",
+    "@cucumber/gherkin": "catalog:",
+    "@cucumber/messages": "catalog:",
+    "@lotun/cucumber-runtime": "workspace:*",
+    "@vitest/utils": "catalog:",
+    "magic-string": "catalog:",
+    "tinyglobby": "catalog:"
+  }
+}

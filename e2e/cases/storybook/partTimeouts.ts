@@ -1,5 +1,5 @@
 // What Storybook runs of a story before its play (its loaders, its `beforeEach`), hanging: each has a
-// hook's limit (`src/worker/vitest/hostParts.ts`), its name in the error, no step run.
+// hook's limit (`packages/vitest-cucumber/src/worker/vitest/hostParts.ts`), its name in the error, no step run.
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { shortTimeout } from "../configs.ts";

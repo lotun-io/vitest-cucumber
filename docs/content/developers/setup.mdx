@@ -24,19 +24,18 @@ pnpm test --project unit --project node
 ```
 
 **There's nothing to build.** The packages use each other's TypeScript files directly, so a change
-in `src/` is there the next time you run something.
+in a `src/` is there the next time you run something.
 
 On Linux, `--with-deps` also installs system packages and asks for `sudo`. Without the browsers,
 `unit` and `node` still run.
 
 ## The folders
 
-There are three published packages. The plugin is the repository's root, the other two are in
-`packages/`.
+There are three published packages, all in `packages/`. The root has only our tools.
 
 | Folder | What's in it |
 |---|---|
-| `src/` | the plugin, `@lotun/vitest-cucumber` |
+| `packages/vitest-cucumber/` | the plugin, `@lotun/vitest-cucumber` |
 | `packages/cucumber-runtime/` | the runtime, `@lotun/cucumber-runtime` |
 | `packages/storybook-cucumber/` | the addon, `@lotun/storybook-cucumber` |
 | `features/` | a few features to see results with, in every mode |
@@ -65,7 +64,7 @@ Run them in the repository's root.
 | `pnpm docs:dev` | the docs and these pages, at `localhost:3000/vitest-cucumber` |
 | `pnpm docs:build` | both as they are published, in `docs/out/` |
 | `pnpm -F ./storybook storybook` | the Storybook in `storybook/`, on port 6006 |
-| `pnpm build` | the plugin's `dist/`. Only a release needs it |
+| `pnpm build` | each package's `dist/`. Only a release needs it |
 | `pnpm changeset add` | says what your change means for users |
 
 ### The test projects
@@ -82,7 +81,7 @@ Run them in the repository's root.
 You can name several, and add a file:
 
 ```bash
-pnpm test --project unit src/core/feature
+pnpm test --project unit packages/vitest-cucumber/src/core/feature
 pnpm test --project node --project browser features/outline.feature
 ```
 

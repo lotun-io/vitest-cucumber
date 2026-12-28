@@ -6,7 +6,7 @@ below it:
 | Package | Folder | What it is |
 |---|---|---|
 | `@lotun/storybook-cucumber` | `packages/storybook-cucumber/` | the addon: a scenario is a story |
-| `@lotun/vitest-cucumber` | `src/`, the root | the plugin: a scenario is a Vitest test |
+| `@lotun/vitest-cucumber` | `packages/vitest-cucumber/` | the plugin: a scenario is a Vitest test |
 | `@lotun/cucumber-runtime` | `packages/cucumber-runtime/` | the runtime: runs one scenario, anywhere |
 
 ## Read before you change something
@@ -47,7 +47,7 @@ history, no plans. They are published, so nothing private goes in.
 ## Commands
 
 ```bash
-pnpm test --project unit src/core/feature    # some unit tests
+pnpm test --project unit packages/vitest-cucumber/src/core/feature  # some unit tests
 pnpm test --project node --project browser   # features/ in two modes
 pnpm lint                                    # types, formatting, ESLint
 pnpm format

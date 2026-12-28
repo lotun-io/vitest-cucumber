@@ -1,9 +1,9 @@
-// A timeout at what was running (`src/worker/scenario/timeoutError.ts`): a step's at its Gherkin
+// A timeout at what was running (`packages/vitest-cucumber/src/worker/scenario/timeoutError.ts`): a step's at its Gherkin
 // line, then its definition, saying the scenario's steps ran out of their time; a hook's at its
 // definition; a parameter type's transformer's at its step's line, then its `.parameterType()` call,
 // both a hook's timeout. `.parameterType()` on `defineSupport()`'s
 // line: Safari has no frame of a function whose last act is a call, its place then
-// `defineSupport()`'s (`src/worker/support/recording.ts`).
+// `defineSupport()`'s (`packages/vitest-cucumber/src/worker/support/recording.ts`).
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { shortTimeout } from "../configs.ts";

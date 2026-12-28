@@ -1,6 +1,6 @@
 // Storybook's own process (`storybook build`: `../features/support/storybookPreview.ts`' `build`),
 // while this repository's coverage collects its subprocesses' (`coverage.autoAttachSubprocess`):
-// the repository's TypeScript (`src/`, `packages/*/src/`) loaded as Node loads it, its types
+// the repository's TypeScript (`packages/*/src/`) loaded as Node loads it, its types
 // stripped and every position kept. Storybook loads each `.ts` module through a hook of its own
 // (`storybook/internal/bin/loader`: esbuild's `transformSync`, no source map, short-circuited), so
 // the process's coverage counts esbuild's output, which the report maps onto the file as Node
@@ -20,10 +20,10 @@ import { fileURLToPath } from "node:url";
 
 const repository = path.resolve(import.meta.dirname, "../..");
 
-/** Whether `file` is the repository's own TypeScript: the plugin's sources, a workspace package's. */
+/** Whether `file` is the repository's own TypeScript: a package's sources. */
 const isRepositorySource = (file: string) =>
   file.endsWith(".ts") &&
-  /^(?:src|packages\/[^/]+\/src)\//.test(
+  /^packages\/[^/]+\/src\//.test(
     path.relative(repository, file).split(path.sep).join("/"),
   );
 

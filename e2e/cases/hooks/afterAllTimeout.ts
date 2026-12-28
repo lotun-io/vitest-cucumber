@@ -1,5 +1,5 @@
 // An AfterAll hook that never ends (`isolate`: run in the file's own `afterAll`): its timeout, at the
-// hook's definition (`src/worker/scenario/timeoutError.ts`).
+// hook's definition (`packages/vitest-cucumber/src/worker/scenario/timeoutError.ts`).
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { shortHookTimeout } from "../configs.ts";

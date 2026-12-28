@@ -4,7 +4,7 @@
 import { builtInParameterType } from "@lotun/vitest-cucumber/internal/platform";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test, vi } from "vitest";
-import { typeErrorsOf } from "../../../../../src/__tests__/typeErrors.ts";
+import { typeErrorsOf } from "../../../../vitest-cucumber/src/__tests__/typeErrors.ts";
 import { runStory } from "../story.ts";
 import { storybook, type StorybookWorld } from "../storybookExtension.ts";
 
@@ -17,9 +17,11 @@ const sourceOf = (file: string) =>
 /** The type errors of a program of `files`, the two packages their sources. */
 const typeErrors = (files: Record<string, string>) =>
   typeErrorsOf(files, {
-    "@lotun/vitest-cucumber": sourceOf("../../../../../src/index.ts"),
+    "@lotun/vitest-cucumber": sourceOf(
+      "../../../../vitest-cucumber/src/index.ts",
+    ),
     "@lotun/vitest-cucumber/internal/platform": sourceOf(
-      "../../../../../src/worker/platform/internal.ts",
+      "../../../../vitest-cucumber/src/worker/platform/internal.ts",
     ),
     "@lotun/storybook-cucumber": sourceOf("../index.ts"),
   });

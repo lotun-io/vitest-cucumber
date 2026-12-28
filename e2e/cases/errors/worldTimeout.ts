@@ -1,7 +1,7 @@
 // The World's maker that never ends (`sb.world()`, made before each scenario's hooks): a hook's
-// timeout, at `.world()`'s call (`src/worker/scenario/timeoutError.ts`). `.world()` on `defineSupport()`'s line: Safari has no
+// timeout, at `.world()`'s call (`packages/vitest-cucumber/src/worker/scenario/timeoutError.ts`). `.world()` on `defineSupport()`'s line: Safari has no
 // frame of a function whose last act is a call, its place then `defineSupport()`'s
-// (`src/worker/support/recording.ts`).
+// (`packages/vitest-cucumber/src/worker/support/recording.ts`).
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { shortTimeout } from "../configs.ts";

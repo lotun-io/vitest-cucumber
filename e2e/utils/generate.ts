@@ -27,8 +27,8 @@ import { IdGenerator } from "@cucumber/messages";
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isFeatureFile } from "../../src/core/utils/featureFile.ts";
-import { slash } from "../../src/utils/slash.ts";
+import { isFeatureFile } from "../../packages/vitest-cucumber/src/core/utils/featureFile.ts";
+import { slash } from "../../packages/vitest-cucumber/src/utils/slash.ts";
 import * as configs from "../cases/configs.ts";
 import type {
   Case,

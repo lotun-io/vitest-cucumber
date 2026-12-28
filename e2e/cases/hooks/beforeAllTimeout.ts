@@ -1,5 +1,5 @@
 // A BeforeAll hook that never ends: its timeout, at the hook's definition, not at the plugin's
-// `beforeAll` (`src/worker/scenario/timeoutError.ts`).
+// `beforeAll` (`packages/vitest-cucumber/src/worker/scenario/timeoutError.ts`).
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { shortHookTimeout } from "../configs.ts";

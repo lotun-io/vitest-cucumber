@@ -4,7 +4,7 @@ import tseslint from "typescript-eslint";
 import {
   browserExcluded,
   browserPackages,
-} from "./src/core/browser/browserPackages.ts";
+} from "./packages/vitest-cucumber/src/core/browser/browserPackages.ts";
 
 /**
  * The packages browser code may import as values: the pre-bundled ones and the plugin's own
@@ -53,7 +53,7 @@ const addonPagePatterns = (packages: readonly string[]) => [
   },
 ];
 
-/** What browser code may not import (`src/worker/`, but node mode's, and what it shares). */
+/** What the plugin's browser code may not import (`src/worker/`, but node mode's, and what it shares). */
 const browserPatterns = [
   {
     group: ["node:*"],
@@ -103,10 +103,8 @@ export default defineConfig(
     "tmp/",
   ]),
   {
-    // The plugin, and the harness that runs it: the e2e scenarios, the compatibility kit; the
-    // workspace's packages (`packages/`).
+    // The packages, and what runs them: the e2e scenarios, the compatibility kit.
     files: [
-      "src/**/*.ts",
       "e2e/**/*.ts",
       "packages/*/src/**/*.{ts,tsx}",
       "packages/*/cck/**/*.ts",
@@ -164,8 +162,14 @@ export default defineConfig(
     // (`src/types/@cucumber/messages.ts`): a project that emits declarations names them there.
     // ESLint's own rule, beside typescript-eslint's (one rule's options replace another block's).
     // Not `src/index.ts`: its `Status` is cucumber's own, re-exported (see there).
-    files: ["src/config.ts", "src/types/**/*.ts"],
-    ignores: ["src/types/@cucumber/**", "src/**/__tests__/**"],
+    files: [
+      "packages/vitest-cucumber/src/config.ts",
+      "packages/vitest-cucumber/src/types/**/*.ts",
+    ],
+    ignores: [
+      "packages/vitest-cucumber/src/types/@cucumber/**",
+      "packages/vitest-cucumber/src/**/__tests__/**",
+    ],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -185,8 +189,15 @@ export default defineConfig(
     // Runs in the browser (browser mode): no Node.js, nothing of main's or node mode's, and
     // cucumber's types only (a page has no `@cucumber/cucumber`: an optional peer, node mode's
     // alone, `worker/node/`).
-    files: ["src/worker/**/*.ts", "src/utils/**/*.ts", "src/types/**/*.ts"],
-    ignores: ["src/worker/node/**", "src/**/__tests__/**"],
+    files: [
+      "packages/vitest-cucumber/src/worker/**/*.ts",
+      "packages/vitest-cucumber/src/utils/**/*.ts",
+      "packages/vitest-cucumber/src/types/**/*.ts",
+    ],
+    ignores: [
+      "packages/vitest-cucumber/src/worker/node/**",
+      "packages/vitest-cucumber/src/**/__tests__/**",
+    ],
     rules: {
       "@typescript-eslint/no-restricted-imports": [
         "error",
@@ -208,13 +219,17 @@ export default defineConfig(
     // Vitest-free: what `/internal/platform` reaches, which Storybook's preview runs with no Vitest
     // (`@vitest/utils` is no Vitest page module: a package of its own, pre-bundled). The browser
     // rule's patterns too (this rule replaces it for these files).
-    files: ["src/worker/**/*.ts", "src/utils/**/*.ts", "src/types/**/*.ts"],
+    files: [
+      "packages/vitest-cucumber/src/worker/**/*.ts",
+      "packages/vitest-cucumber/src/utils/**/*.ts",
+      "packages/vitest-cucumber/src/types/**/*.ts",
+    ],
     ignores: [
-      "src/worker/node/**",
-      "src/worker/browser/**",
-      "src/worker/vitest/**",
-      "src/worker/internal.ts",
-      "src/**/__tests__/**",
+      "packages/vitest-cucumber/src/worker/node/**",
+      "packages/vitest-cucumber/src/worker/browser/**",
+      "packages/vitest-cucumber/src/worker/vitest/**",
+      "packages/vitest-cucumber/src/worker/internal.ts",
+      "packages/vitest-cucumber/src/**/__tests__/**",
     ],
     rules: {
       "@typescript-eslint/no-restricted-imports": [

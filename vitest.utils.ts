@@ -1,8 +1,9 @@
 // The repository's own helpers for its Vitest configs (`./vitest.config.ts`,
-// `./storybook/suite/vitest.config.ts`), so the config itself only describes the projects: the plugin's
-// sources and the workspace packages' (`sourceDir`, `sourcePattern`, `packagesPattern`), what the command asks for (`failFeaturesSkipped`,
-// `isPartialRun`), the workers' allocators (`allocatorEnv`), the fix of v8 coverage for the plugin's
-// modules (`nodeSourceCoverage`), the e2e project's workers (`e2eMaxWorkers`).
+// `./storybook/suite/vitest.config.ts`), so the config itself only describes the
+// projects: the packages' sources (`sourcePattern`), what the command asks for
+// (`failFeaturesSkipped`, `isPartialRun`), the workers' allocators (`allocatorEnv`), the fix of v8
+// coverage for the packages' modules (`nodeSourceCoverage`), the e2e project's workers
+// (`e2eMaxWorkers`).
 // None of it is the plugin's.
 import { slash } from "@vitest/utils/helpers";
 import { transformSync } from "amaro";
@@ -11,18 +12,13 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vitest/config";
 
-/** The plugin's sources, as Vitest writes its ids: with `/`, on Windows too. */
-export const sourceDir = `${slash(import.meta.dirname)}/src/`;
-
-/** The plugin's modules, by id (`server.deps.external`: loaded by Node, as its users' are). */
-export const sourcePattern = new RegExp(`^${RegExp.escape(sourceDir)}`);
-
 /**
- * The workspace packages' modules (`packages/<name>/src/`), by id: published, in `node_modules` for
- * their users, so loaded by Node as the plugin's (one copy of each: the runtime's state, the
- * addon's links transform, `packages/storybook-cucumber/src/core/stories/linksTransform.ts`).
+ * The packages' modules (`packages/<name>/src/`), by id (Vitest's have `/`, on Windows too):
+ * published, in `node_modules` for their users, so loaded by Node (`server.deps.external`), one copy
+ * of each (the runtime's state, the addon's links transform,
+ * `packages/storybook-cucumber/src/core/stories/linksTransform.ts`).
  */
-export const packagesPattern = new RegExp(
+export const sourcePattern = new RegExp(
   `^${RegExp.escape(`${slash(import.meta.dirname)}/packages/`)}[^/]+/src/`,
 );
 
@@ -59,8 +55,7 @@ export const allocatorEnv = {
   MALLOC_TRIM_THRESHOLD_: "131072",
 };
 
-// This repository's fix of Vitest's v8 coverage for the plugin's modules and the workspace packages'
-// (`./vitest.config.ts`: `nodeSourceCoverage`; `docs/content/developers/issues.mdx` 42).
+// This repository's fix of Vitest's v8 coverage for the packages' modules (`./vitest.config.ts`: `nodeSourceCoverage`; `docs/content/developers/issues.mdx` 42).
 // They run as Node loads them (`server.deps.external`, its types stripped, their positions kept),
 // but coverage maps each file through its server's transform of it, Vite's (other positions:
 // counts on other lines). For them, the server's `ssr` environment transforms as Node does: Vitest's
@@ -82,14 +77,12 @@ const fileOf = (url: string) => {
   );
 };
 
-/** The fix for the TypeScript modules whose ids `patterns` match (`sourcePattern`, `packagesPattern`). */
-export const nodeSourceCoverage = (patterns: readonly RegExp[]): Plugin => {
-  // Ids with `/`, as Vite's (on Windows too: the patterns are made from `slash`ed folders, a `\\`
+/** The fix for the TypeScript modules whose ids `pattern` matches (`sourcePattern`). */
+export const nodeSourceCoverage = (pattern: RegExp): Plugin => {
+  // Ids with `/`, as Vite's (on Windows too: the pattern is made from a `slash`ed folder, a `\\`
   // matched no module, a page then got Vite's transform, its functions and branches counted twice).
-  const sources = new RegExp(
-    `(?:${patterns.map(({ source }) => source).join("|")}).*\\.[cm]?ts$`,
-  );
-  /** Whether `file` is one of the plugin's TypeScript modules. */
+  const sources = new RegExp(`${pattern.source}.*\\.[cm]?ts$`);
+  /** Whether `file` is one of the packages' TypeScript modules. */
   const isSource = (file: string) => sources.test(file);
   return {
     name: "repo:node-source-coverage",

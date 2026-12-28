@@ -20,9 +20,9 @@ const firefox = [
 test("the runtime's copy is the plugin's", () => {
   const read = (file: string) =>
     readFileSync(new URL(file, import.meta.url), "utf8");
-  expect(
-    read("../../../packages/cucumber-runtime/src/utils/stackFrames.ts"),
-  ).toBe(read("../stackFrames.ts"));
+  expect(read("../../../../cucumber-runtime/src/utils/stackFrames.ts")).toBe(
+    read("../stackFrames.ts"),
+  );
 });
 
 test("a V8 stack: its header, then its lines from the first frame on", () => {

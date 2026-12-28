@@ -98,7 +98,6 @@ jobs:
       - name: Pack the plugin, its runtime and the addon
         run: |
           mkdir -p tmp/packs
-          pnpm pack --pack-destination "$GITHUB_WORKSPACE/tmp/packs"
           pnpm -F "./packages/*" exec pnpm pack --pack-destination "$GITHUB_WORKSPACE/tmp/packs"
       # The repository's own install was for the build alone. Its `node_modules` is a folder above
       # the examples, where Node would find a package the tarballs import and don't declare:
@@ -115,7 +114,7 @@ jobs:
         working-directory: e2e/declarations
         run: |
           version() { node -p "require('$GITHUB_WORKSPACE/$1/package.json').version"; }
-          pnpm config set --location project 'catalog["@lotun/vitest-cucumber"]' "file:../../tmp/packs/lotun-vitest-cucumber-$(version .).tgz"
+          pnpm config set --location project 'catalog["@lotun/vitest-cucumber"]' "file:../../tmp/packs/lotun-vitest-cucumber-$(version packages/vitest-cucumber).tgz"
           pnpm config set --location project 'catalog["@lotun/cucumber-runtime"]' "file:../../tmp/packs/lotun-cucumber-runtime-$(version packages/cucumber-runtime).tgz"
           pnpm config set --location project 'catalog["@lotun/storybook-cucumber"]' "file:../../tmp/packs/lotun-storybook-cucumber-$(version packages/storybook-cucumber).tgz"
           pnpm install --no-frozen-lockfile
@@ -127,7 +126,7 @@ jobs:
         working-directory: example
         run: |
           version() { node -p "require('$GITHUB_WORKSPACE/$1/package.json').version"; }
-          pnpm config set --location project 'catalog["@lotun/vitest-cucumber"]' "file:../tmp/packs/lotun-vitest-cucumber-$(version .).tgz"
+          pnpm config set --location project 'catalog["@lotun/vitest-cucumber"]' "file:../tmp/packs/lotun-vitest-cucumber-$(version packages/vitest-cucumber).tgz"
           pnpm config set --location project 'catalog["@lotun/cucumber-runtime"]' "file:../tmp/packs/lotun-cucumber-runtime-$(version packages/cucumber-runtime).tgz"
           pnpm config set --location project 'catalog["@lotun/storybook-cucumber"]' "file:../tmp/packs/lotun-storybook-cucumber-$(version packages/storybook-cucumber).tgz"
           pnpm install --no-frozen-lockfile

@@ -1,7 +1,7 @@
 {
-  // The root package's own files: the plugin (`src/`), the e2e suite, the root features and the
-  // config files. Each other workspace has its own (`packages/*`, `storybook/`, `docs/`); the
-  // packages extend this one's options.
+  // The root's own files: the e2e suite, the root features and the config files. Each other
+  // workspace has its own (`packages/*`, `storybook/`, `docs/`); the packages extend this one's
+  // options.
   "extends": "@tsconfig/node26/tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
@@ -22,7 +22,7 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["src", "e2e", "features", "*.ts"],
+  "include": ["e2e", "features", "*.ts"],
   // The declarations `e2e/declarations/` writes, and its install (both a local run's); its addon
   // case, which the root can't resolve (`src/types/__tests__/declarations.test.ts` compiles it).
   "exclude": [

@@ -63,7 +63,7 @@ export const cucumberPreset = (): Preset => ({
       };
     },
     runHookCall: (context) => ({ args: [], thisArg: context }),
-    // The plugin has a copy, with Cucumber's own `DataTable` (`src/worker/node/cucumberMethods.ts`).
+    // The plugin has a copy, with Cucumber's own `DataTable` (its `worker/node/cucumberMethods.ts`).
     stepData: (stepArguments) =>
       stepArguments.map((argument) =>
         "rows" in argument ? new DataTable(argument) : argument.content,

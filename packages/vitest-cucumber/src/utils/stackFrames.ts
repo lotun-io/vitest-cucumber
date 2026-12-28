@@ -3,9 +3,9 @@
 // before the first such line), else a Firefox or Safari one (no header, each frame what Vitest's
 // `parseSingleFFOrSafariStack` reads, `method@location`, any other line dropped). And a stack's
 // frames under a header of one's own (`withHeader`), and a place written as a frame of each format
-// (`v8LineOf`, `ffOrSafariLineOf`). Kept identical in the plugin
-// (`src/utils/stackFrames.ts`) and the runtime (`packages/cucumber-runtime/src/utils/`), which
-// can't import the plugin: a unit test compares them (`src/utils/__tests__/stackFrames.test.ts`).
+// (`v8LineOf`, `ffOrSafariLineOf`). Kept identical in the plugin and
+// the runtime (`packages/<name>/src/utils/stackFrames.ts`), which can't import the plugin: a unit
+// test of the plugin's compares them (`src/utils/__tests__/stackFrames.test.ts`).
 // Anywhere.
 import { parseSingleFFOrSafariStack } from "@vitest/utils/source-map";
 

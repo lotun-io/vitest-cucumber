@@ -7,7 +7,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
 import { parseCLI, type Vitest } from "vitest/node";
-import { fileEventsHandled } from "../../../src/core/plugin/fileEvents.ts";
+import { fileEventsHandled } from "../../../packages/vitest-cucumber/src/core/plugin/fileEvents.ts";
 import type { Config, Mode } from "../../types/cases.ts";
 import type { Run } from "../../types/results.ts";
 import { isStorybookVitestProject } from "../../utils/cases.ts";

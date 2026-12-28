@@ -32,7 +32,7 @@ import { afterAll, expect, test, vi } from "vitest";
 // It reads TypeScript's libraries and the packages' `src/` (seconds on a busy CI runner).
 vi.setConfig({ testTimeout: 30_000 });
 
-const root = fileURLToPath(new URL("../../..", import.meta.url));
+const root = fileURLToPath(new URL("../../../../..", import.meta.url));
 const cases = path.join(root, "e2e", "declarations", "src");
 const folder = mkdtempSync(path.join(tmpdir(), "declarations-"));
 
@@ -50,7 +50,7 @@ const emit = (files: Record<string, string>) => {
     "storybook-cucumber",
   );
   const links = {
-    "@lotun/vitest-cucumber": root,
+    "@lotun/vitest-cucumber": path.join(root, "packages", "vitest-cucumber"),
     "@lotun/storybook-cucumber/src": path.join(addon, "src"),
     ...Object.fromEntries(
       ["@types/react", "@storybook/addon-docs", "storybook"].map((name) => [

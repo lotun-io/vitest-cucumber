@@ -587,7 +587,7 @@ export default defineConfig(() => ({
 
 /**
  * A plain `cucumber()` of the project's own beside Storybook's addon (its preset's): it steps aside
- * (`src/core/plugin/instances.ts`), the addon's runs the project. Its `import` finds no support
+ * (`packages/vitest-cucumber/src/core/plugin/instances.ts`), the addon's runs the project. Its `import` finds no support
  * code: were it the one running, every step would be undefined.
  */
 export const plainCucumber = config("plainCucumber", {

@@ -2,8 +2,8 @@
 // `pnpm storybook` here (`./.storybook/`): the Vite options Storybook's builder reads, and the story
 // tests its testing widget runs (Vitest reads this file too: this package's own stories, `src/`,
 // and features, `features/`, where `features/dev/` fails on purpose, its errors to look at), as the
-// Storybook example's. Not the root suite's (`./suite/vitest.config.ts`). The plugin from the repo's
-// `src/` (this is a package of the repo's pnpm workspace, `"@lotun/vitest-cucumber": "workspace:*"`),
+// Storybook example's. Not the root suite's (`./suite/vitest.config.ts`). The plugin is the
+// workspace's (this is a package of the repo's pnpm workspace, `"@lotun/vitest-cucumber": "workspace:*"`),
 // from its addon in `.storybook/main.ts` (with its options).
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import react from "@vitejs/plugin-react";

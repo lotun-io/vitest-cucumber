@@ -41,8 +41,8 @@ import {
   defaultLinks as linksTo,
   setLinksTransform,
 } from "../../../packages/storybook-cucumber/src/core/stories/linksTransform.ts";
-import { withGlobPath } from "../../../src/core/utils/negatedGlob.ts";
-import { slash } from "../../../src/utils/slash.ts";
+import { withGlobPath } from "../../../packages/vitest-cucumber/src/core/utils/negatedGlob.ts";
+import { slash } from "../../../packages/vitest-cucumber/src/utils/slash.ts";
 import { sourcePattern } from "../../../vitest.utils.ts";
 import type { Config, Engine, Mode } from "../../types/cases.ts";
 import type { Run } from "../../types/results.ts";
@@ -143,7 +143,7 @@ const browserOptions = (mode: Mode) => ({
  * A nested Vitest's options in `mode`, in `dir` with `config` (over the base ones) and `options`
  * (the harness's own); browser mode's browser (`browserOptions`, the config's browser options over
  * it) unless its config file has its own. The plugin's modules are loaded by Node, as a user's install loads them from `node_modules`
- * (`sourcePattern`: the repository's `src/` is outside `node_modules`, Vitest would inline them;
+ * (`sourcePattern`: `packages/<name>/src/` is outside `node_modules`, Vitest would inline them;
  * the e2e project's own config has the same). While this repository's coverage collects its
  * subprocesses' (`NODE_V8_COVERAGE`, set as the worker's coverage starts), its workers write theirs
  * before Vitest stops them with SIGTERM (`../../utils/exitOnSigterm.ts`): without it, nothing of the
@@ -151,7 +151,7 @@ const browserOptions = (mode: Mode) => ({
  *
  * A vm pool (`vmForks`, `vmThreads`) loads an external module itself, a `.ts` one without stripping
  * its types (a `SyntaxError`, `docs/content/developers/issues.mdx` 43: the repository's only, a
- * user's plugin is JavaScript): `src/` is left to Vite there, and its workers write no coverage (`NODE_V8_COVERAGE` emptied in their `env`): an
+ * user's plugin is JavaScript): it's left to Vite there, and its workers write no coverage (`NODE_V8_COVERAGE` emptied in their `env`): an
  * inlined module's counts, read as Node's type stripping places them, land on other lines, and
  * merged with the other rows' they wiped those (`vmThreads`' threads run in this process and wrote
  * theirs as they ended: 88.6% statements on 2026-12-04, `errorAt` never counted).
@@ -476,7 +476,7 @@ export const emptyFolder = async (mode: Mode, name: string) => {
   } else {
     await mkdir(path.join(dir, "node_modules/@lotun"), { recursive: true });
     await symlink(
-      repository,
+      path.join(repository, "packages/vitest-cucumber"),
       path.join(dir, "node_modules/@lotun/vitest-cucumber"),
       "dir",
     );

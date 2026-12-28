@@ -1,5 +1,5 @@
 // A step hook's error is its step's (cucumber counts a BeforeStep's or AfterStep's failure as the
-// step's): the step's Gherkin line first, then the hook's own frames (`src/worker/scenario/outcome.ts`).
+// step's): the step's Gherkin line first, then the hook's own frames (`packages/vitest-cucumber/src/worker/scenario/outcome.ts`).
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 

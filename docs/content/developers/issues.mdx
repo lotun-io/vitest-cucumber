@@ -159,7 +159,7 @@ import as text. A build stops with `PARSE_ERROR`, and a page with `Unexpected to
 Node.js loads some files itself and keeps their lines. Vitest counts them by Vite's version of the
 file, where lines differ.
 
-**We** need it only here, as our own `src/` is loaded that way.
+**We** need it only here, as our own sources are loaded that way.
 
 ### 43. `vmForks` and `vmThreads` can't load a package's `.ts` file [#no-43]
 
@@ -223,8 +223,8 @@ this is why, but it isn't proven. They run on your machine.
 In a build with one output file per source file, the types behind `export type * from "a-package"`
 become `any` for users, without an error.
 
-**We** use `export *` in `src/types/@cucumber/messages.ts`, and take `Status` straight from
-Cucumber's package. `e2e/declarations/` checks the result.
+**We** use `export *` in the plugin's `src/types/@cucumber/messages.ts`, and take `Status` straight
+from Cucumber's package. `e2e/declarations/` checks the result.
 
 ### 51. A page whose first connection fails never connects [#no-51]
 

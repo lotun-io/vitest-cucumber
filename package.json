@@ -1,86 +1,19 @@
 {
-  "name": "@lotun/vitest-cucumber",
-  "version": "1.0.0-beta.17",
-  "description": "Vitest plugin for Cucumber",
+  "name": "vitest-cucumber",
+  "private": true,
   "license": "MIT",
-  "homepage": "https://lotun-io.github.io/vitest-cucumber/",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/lotun-io/vitest-cucumber.git"
-  },
   "type": "module",
   "engines": {
     "node": "^24.0.0 || >=26.0.0"
   },
   "packageManager": "pnpm@12.29.0",
-  "keywords": [
-    "vitest",
-    "cucumber",
-    "gherkin",
-    "testing",
-    "bdd",
-    "plugin",
-    "vite-plugin"
-  ],
-  "exports": {
-    ".": {
-      "import": "./src/index.ts"
-    },
-    "./config": {
-      "import": "./src/config.ts"
-    },
-    "./@cucumber/messages": {
-      "types": "./src/types/@cucumber/messages.ts"
-    },
-    "./internal/core": {
-      "import": "./src/core/internal.ts"
-    },
-    "./internal/worker": {
-      "import": "./src/worker/internal.ts"
-    },
-    "./internal/platform": {
-      "import": "./src/worker/platform/internal.ts"
-    }
-  },
-  "publishConfig": {
-    "exports": {
-      ".": {
-        "types": "./dist/index.d.mts",
-        "default": "./dist/index.mjs"
-      },
-      "./config": {
-        "types": "./dist/config.d.mts",
-        "default": "./dist/config.mjs"
-      },
-      "./@cucumber/messages": {
-        "types": "./dist/types/@cucumber/messages.d.mts"
-      },
-      "./internal/core": {
-        "types": "./dist/core/internal.d.mts",
-        "default": "./dist/core/internal.mjs"
-      },
-      "./internal/worker": {
-        "types": "./dist/worker/internal.d.mts",
-        "default": "./dist/worker/internal.mjs"
-      },
-      "./internal/platform": {
-        "types": "./dist/worker/platform/internal.d.mts",
-        "default": "./dist/worker/platform/internal.mjs"
-      }
-    }
-  },
-  "files": [
-    "dist",
-    "THIRD-PARTY-LICENSES.md"
-  ],
   "scripts": {
     "lint": "pnpm -r lint && pnpm lint:tsc && pnpm lint:prettier && pnpm lint:eslint",
     "lint:tsc": "tsc --noEmit",
-    "lint:prettier": "prettier --check src e2e features *.ts",
+    "lint:prettier": "prettier --check e2e features *.ts",
     "lint:eslint": "eslint",
-    "format": "pnpm -r format && prettier --write src e2e features *.ts && eslint --fix",
-    "build": "tsdown",
-    "prepack": "pnpm build",
+    "format": "pnpm -r format && prettier --write e2e features *.ts && eslint --fix",
+    "build": "pnpm -F \"./packages/*\" build",
     "test": "vitest run --coverage --coverage.reporter=text-summary",
     "e2e:generate": "node e2e/utils/generate.ts",
     "docs:dev": "pnpm -F ./docs dev",
@@ -88,24 +21,19 @@
     "docs:storybook": "pnpm -C example/storybook build-storybook --output-dir ../../docs/public/storybook-static",
     "ci:publish": "pnpm -r publish --provenance --access public --no-git-checks"
   },
-  "peerDependencies": {
-    "@cucumber/cucumber": "catalog:",
-    "vitest": "^5.1.2"
-  },
-  "peerDependenciesMeta": {
-    "@cucumber/cucumber": {
-      "optional": true
-    }
-  },
   "devDependencies": {
     "@changesets/cli": "^3.2.0",
     "@cucumber/cucumber": "catalog:",
+    "@cucumber/gherkin": "catalog:",
     "@cucumber/gherkin-utils": "^13.0.0",
+    "@cucumber/messages": "catalog:",
     "@edge-runtime/vm": "^5.0.0",
+    "@lotun/vitest-cucumber": "workspace:*",
     "@tsconfig/node26": "^26.0.2",
     "@types/node": "catalog:",
     "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "@vitest/utils": "catalog:",
     "amaro": "^2.0.1",
     "eslint": "^10.17.0",
     "eslint-plugin-n": "^18.6.0",
@@ -115,19 +43,9 @@
     "playwright": "1.64.1",
     "prettier": "^3.10.3",
     "prettier-plugin-organize-imports": "^4.3.0",
-    "tsdown": "catalog:",
     "typescript": "catalog:",
     "typescript-eslint": "^8.77.0",
     "vite": "catalog:",
     "vitest": "catalog:"
-  },
-  "dependencies": {
-    "@cucumber/cucumber-expressions": "catalog:",
-    "@cucumber/gherkin": "catalog:",
-    "@cucumber/messages": "catalog:",
-    "@lotun/cucumber-runtime": "workspace:*",
-    "@vitest/utils": "catalog:",
-    "magic-string": "catalog:",
-    "tinyglobby": "catalog:"
   }
 }

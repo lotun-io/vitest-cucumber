@@ -1,5 +1,5 @@
 // A run Vitest cancels while a scenario runs (`bail`), and what fails after it: Vitest drops what the test
-// it stopped fails with, so the plugin shows it (`src/worker/vitest/feature.ts`): an After hook's
+// it stopped fails with, so the plugin shows it (`packages/vitest-cucumber/src/worker/vitest/feature.ts`): an After hook's
 // error, the cancel itself left out. Not in node mode, where Vitest loses it with `bail`
 // (`docs/content/developers/issues.mdx` 58).
 import { testCase } from "../../utils/cases.ts";

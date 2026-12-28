@@ -28,7 +28,7 @@ import { stripVTControlCharacters } from "node:util";
 import { type Browser, chromium } from "playwright";
 import { preview } from "vite";
 import { inject } from "vitest";
-import { isFeatureFile } from "../../../src/core/utils/featureFile.ts";
+import { isFeatureFile } from "../../../packages/vitest-cucumber/src/core/utils/featureFile.ts";
 import type { Config } from "../../types/cases.ts";
 import type { PreviewRun, StoryResult } from "../../types/results.ts";
 import type {} from "../../utils/browsers.ts";

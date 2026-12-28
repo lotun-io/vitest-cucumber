@@ -1,6 +1,6 @@
 // The project's default limit of what runs once per run (`.timeouts({ globalHook })` on
 // `defineSupport`'s builder), in place of Vitest's `hookTimeout`: BeforeAll and AfterAll hooks that
-// never end, each stopped by it (`src/worker/vitest/workerFixture.ts`).
+// never end, each stopped by it (`packages/vitest-cucumber/src/worker/vitest/workerFixture.ts`).
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";

@@ -1,6 +1,6 @@
 // An action of the page's in a step and in a hook (a click on what isn't there), with no timeout of
 // its own: it takes what's left of the step's or hook's limit, a little less, so it fails first, its
-// error saying what it looked for (`src/worker/vitest/callDeadline.ts`).
+// error saying what it looked for (`packages/vitest-cucumber/src/worker/vitest/callDeadline.ts`).
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { shortTimeout } from "../configs.ts";

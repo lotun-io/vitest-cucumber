@@ -51,7 +51,7 @@ Cucumber](/developers/runtime/updating).
 - **Ask first if we need it.** Every one is installed by our users too.
 - **Code of a package may import only what that package lists.** It works here without, and fails
   for a user.
-- **Does a browser page load it?** Add it to `src/core/browser/browserPackages.ts`. If it isn't
+- **Does a browser page load it?** Add it to the plugin's `core/browser/browserPackages.ts`. If it isn't
   there, Vite finds it in the middle of a run and reloads the page.
 - **A second package needs it too?** Move its version to the `catalog`.
 
@@ -59,7 +59,6 @@ Cucumber](/developers/runtime/updating).
 
 ```bash
 pnpm build
-pnpm -F "./packages/*" build
 ```
 
 You rarely need it: here everything runs from the sources
@@ -77,7 +76,6 @@ it in another clone, as it changes files in `example/`:
 
 ```bash
 mkdir -p tmp/packs
-pnpm pack --pack-destination "$PWD/tmp/packs"
 pnpm -F "./packages/*" exec pnpm pack --pack-destination "$PWD/tmp/packs"
 ```
 
@@ -123,7 +121,7 @@ every type it got from us, by something the user can import. So:
 `any`, which TypeScript lets through silently.
 
 Two lines look odd because of [a bug in tsdown](/developers/issues#no-50), our build
-tool: `src/types/@cucumber/messages.ts` says `export *`, not `export type *`, and `src/index.ts`
+tool: the plugin's `src/types/@cucumber/messages.ts` says `export *`, not `export type *`, and `src/index.ts`
 takes `Status` straight from `@cucumber/messages`. Leave them so.
 
 ### Who depends on whom
@@ -197,6 +195,6 @@ new? Add its line there**, in the package that has the copy.
 | `pnpm-workspace.yaml` | the packages, the catalog, `overrides`, the patches |
 | `package.json` of each package | its dependencies, its entries |
 | `tsdown.config.ts` of each package | the build |
-| `src/core/browser/browserPackages.ts` | what a browser page gets ready before it starts |
+| the plugin's `src/core/browser/browserPackages.ts` | what a browser page gets ready before it starts |
 | `eslint.config.ts` | which code may import what |
 | `.github/workflows/ci.yml`, `smoke` | the check of the packed packages |

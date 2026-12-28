@@ -12,7 +12,6 @@ import { defineConfig } from "vitest/config";
 import {
   failFeaturesSkipped,
   nodeSourceCoverage,
-  packagesPattern,
   sourcePattern,
 } from "../../vitest.utils.ts";
 
@@ -21,8 +20,8 @@ export default defineConfig({
     storybookTest({
       configDir: path.join(import.meta.dirname, ".storybook"),
     }),
-    // The repo's coverage of the plugin's modules, as its suite measures them.
-    nodeSourceCoverage([sourcePattern, packagesPattern]),
+    // The repo's coverage of the packages' modules, as its suite measures them.
+    nodeSourceCoverage(sourcePattern),
   ],
   test: {
     name: "storybook",

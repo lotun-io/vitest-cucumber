@@ -3,7 +3,7 @@
 // transformer of several capture groups, a string regexp with options, alternatives without a
 // transformer, and a transformer reading its scenario's World), registered (`Register`): the step
 // files call the root's functions, typed by it. The repository's one `Register` (the root's
-// program has `src/`, `e2e/` and `features/`: no other file there types steps by it).
+// program has `e2e/` and `features/`: no other file there types steps by it).
 import { defineSupport } from "@lotun/vitest-cucumber";
 
 export interface TestWorld {
