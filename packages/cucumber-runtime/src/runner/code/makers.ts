@@ -8,7 +8,7 @@
 //   (`extensions`, a plain object: each one's context, or World; `undefined` for one without that
 //   maker) and its own signal; a context's the world parameters (the runtime's copy, as it is: what
 //   it changes on them, every later World's own clone has); a World's its own builder's context,
-//   with the world parameters and the runtime's `attach` (`WorldRun`).
+//   with the world parameters and its test case's `attach` (`WorldRun`).
 // - Each runs as a hook does (`./userCode.ts`): its own timeout, else its kind's limit, a context's
 //   `globalHook`, a World's `hook` (with neither, the scenario's time shared); a cancel stops it.
 // - The first to fail ends it: the later ones don't run, and their builders' own, as the failed
@@ -22,13 +22,9 @@ import type {
   MakerCall,
   SupportCode,
 } from "../../types/supportCode.ts";
+import type { FailedOutcome } from "../results/failure.ts";
 import type { SharedTime } from "./sharedTime.ts";
-import {
-  type FailedOutcome,
-  functionLimit,
-  type RunBounds,
-  runUserCode,
-} from "./userCode.ts";
+import { functionLimit, type RunBounds, runUserCode } from "./userCode.ts";
 
 /** What the makers of a kind made: each builder's own (`undefined` the support's). */
 export interface Made {
@@ -66,13 +62,11 @@ export const createMakers = ({
   support: { contextMakers, worldMakers, named },
   settings: { makeContext, makeWorld },
   worldParameters,
-  attach,
 }: {
   support: SupportCode;
   /** What the run starts with: the project's own makers, where it makes no call. */
   settings: Pick<Settings, "makeContext" | "makeWorld">;
   worldParameters: unknown;
-  attach: RecordAttachment;
 }) => {
   const contexts = inOrder(contextMakers, makeContext);
   const worlds = inOrder(worldMakers, makeWorld);
@@ -126,8 +120,6 @@ export const createMakers = ({
   };
 
   return {
-    /** Whether a scenario has a World to make: it needs the run's contexts then. */
-    makesWorlds: worlds.length > 0,
     /** Makes the run's contexts. */
     makeContexts: (bounds: RunBounds) =>
       runMakers(
@@ -138,11 +130,15 @@ export const createMakers = ({
         { fallback: bounds.timeouts.globalHook },
         bounds,
       ),
-    /** Makes a scenario's Worlds, given the run's contexts and the scenario's time, if it has one. */
+    /**
+     * Makes a scenario's Worlds, given the run's contexts, the scenario's time, if it has one, and
+     * its own attachment recorder.
+     */
     makeWorlds: (
       runContexts: Made,
       bounds: RunBounds,
       scenarioTime: SharedTime | undefined,
+      attach: RecordAttachment,
     ) =>
       runMakers(
         "World",

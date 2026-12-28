@@ -1,5 +1,5 @@
-// A test case's attachments, as cucumber's runtime emits them: what a step or hook attaches (the
-// runtime's `attach`, `../runner/runner.ts`), completed into an `attachment` message on the
+// A test case's attachments, as cucumber's runtime emits them: what a step or hook attaches (its
+// test case's `record`, `../runner/scenario/testStepResults.ts`), completed into an `attachment` message on the
 // running test step. A World's maker gets `attach` (`WorldRun`): cucumber's World made by the
 // runtime gives it its `attach`, `log` and `link` through cucumber's attachment manager
 // (`../cucumber/`); another World's maker does what it likes with it. Anywhere.

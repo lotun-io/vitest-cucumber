@@ -1,27 +1,22 @@
-import { expect, expectTypeOf, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
+import type { CurrentDefinition } from "../../types/around.ts";
 import type * as errors from "../errors.ts";
-import {
-  type AnyRuntimeError,
-  RuntimeError,
-  type TimeoutDetails,
-} from "../errors.ts";
+import { RuntimeError, type TimeoutDetails } from "../errors.ts";
 
 const recorded =
   "Error\n    at features/steps.ts:7:1\n    at features/index.ts:2:1";
-const timeout: TimeoutDetails = {
-  limit: "hook",
-  milliseconds: 20,
-  definition: { kind: "World" },
-};
+const timeout: TimeoutDetails = { kind: "hook", milliseconds: 20 };
+const definition: CurrentDefinition = { kind: "World" };
 
 test("a bug: its sentence alone, its own stack", () => {
   const error = new RuntimeError("something is wrong", { kind: "internal" });
   expect(error).toBeInstanceOf(Error);
   expect(error.kind).toBe("internal");
-  expect(error.name).toBe("RuntimeError");
+  expect(String(error)).toBe("Error: something is wrong");
   expect(error.message).toBe("something is wrong");
   expect(error.stack).toContain("errors.test.ts");
   expect(error.timeout).toBeUndefined();
+  expect(error.definition).toBeUndefined();
   expect("cause" in error).toBe(false);
 });
 
@@ -33,7 +28,6 @@ test("the user's mistake at a call: its frames the call's recorded stack under i
     cause,
   });
   expect(error.kind).toBe("user");
-  expect(error.name).toBe("Error");
   expect(error.stack).toBe(
     "Error: Given can't be defined\n    at features/steps.ts:7:1\n    at features/index.ts:2:1",
   );
@@ -55,11 +49,16 @@ test("without a call's stack: no frames, no cause", () => {
   expect("cause" in error).toBe(false);
 });
 
-test("a limit that ran out: named `TimeoutError`, what a host words its own of", () => {
-  const error = new RuntimeError("late", { kind: "timeout", timeout });
+test("a limit that ran out: what a host words its own of", () => {
+  const error = new RuntimeError("late", {
+    kind: "timeout",
+    timeout,
+    definition,
+  });
   expect(error.kind).toBe("timeout");
-  expect(error.name).toBe("TimeoutError");
+  expect(String(error)).toBe("Error: late");
   expect(error.timeout).toBe(timeout);
+  expect(error.definition).toBe(definition);
 });
 
 test("what's its own isn't enumerable", () => {
@@ -67,8 +66,10 @@ test("what's its own isn't enumerable", () => {
     [],
   );
   expect(
-    Object.keys(new RuntimeError("late", { kind: "timeout", timeout })),
-  ).toEqual(["name"]);
+    Object.keys(
+      new RuntimeError("late", { kind: "timeout", timeout, definition }),
+    ),
+  ).toEqual([]);
 });
 
 test("`instanceof`: the runtime's errors, another copy's too, nothing of anyone else's", async () => {
@@ -92,34 +93,4 @@ test("`instanceof`: the runtime's errors, another copy's too, nothing of anyone 
     false,
     false,
   ]);
-});
-
-test("its types: told apart by `kind`, each kind's options its own", () => {
-  const limitOf = (error: unknown) => {
-    if (!(error instanceof RuntimeError)) {
-      return;
-    }
-    expectTypeOf(error).toEqualTypeOf<AnyRuntimeError>();
-    if (error.kind === "timeout") {
-      expectTypeOf(error.timeout).toEqualTypeOf<TimeoutDetails>();
-      return error.timeout.limit;
-    }
-    expectTypeOf(error.timeout).toEqualTypeOf<undefined>();
-    return error.kind;
-  };
-  expect(limitOf(new RuntimeError("late", { kind: "timeout", timeout }))).toBe(
-    "hook",
-  );
-  expect(limitOf(new RuntimeError("bad", { kind: "user" }))).toBe("user");
-  const wrong = () => [
-    // @ts-expect-error an error without its kind
-    new RuntimeError("a bug"),
-    // @ts-expect-error a timeout without what ran out
-    new RuntimeError("late", { kind: "timeout" }),
-    // @ts-expect-error a mistake with a timeout's
-    new RuntimeError("bad", { kind: "user", timeout }),
-    // @ts-expect-error a bug with a call's stack
-    new RuntimeError("a bug", { kind: "internal", stack: recorded }),
-  ];
-  expect(wrong).toBeTypeOf("function");
 });

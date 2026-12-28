@@ -11,7 +11,7 @@
 // Anywhere.
 import type { AssembledTestCase, AssembledTestStep } from "@cucumber/core";
 import { TestStepResultStatus } from "@cucumber/messages";
-import type { FailedOutcome } from "../code/userCode.ts";
+import type { FailedOutcome } from "../results/failure.ts";
 import { startAttempt, type TestCaseRun } from "./attempt.ts";
 import { runCaseHooks } from "./scenarioHooks.ts";
 import { runStep } from "./stepRunner.ts";
@@ -43,15 +43,11 @@ export const runTestCase = async (
 }> => {
   const { testCase, query } = run;
   const attempt = await startAttempt(run);
-  const { results, worldFailure, testCaseStartedId, clock } = attempt;
+  const { results, worlds, testCaseStartedId, clock } = attempt;
   /** Cucumber's: retried only if its worst status is FAILED, and attempts remain. */
   const willBeRetried = () =>
     results.worst().status === TestStepResultStatus.FAILED &&
     run.moreAttemptsRemaining;
-  const statusSoFar = () => ({
-    status: results.worst().status,
-    ...(worldFailure && { failed: worldFailure }),
-  });
 
   query.update({
     testCaseStarted: {
@@ -62,26 +58,16 @@ export const runTestCase = async (
     },
   });
   const { before, steps, after } = partsOf(testCase);
-  /** The failing step's error, which the After hooks get. */
-  let error: unknown;
   try {
     await runCaseHooks(attempt, "Before", before);
     for (const testStep of steps) {
-      await results.runTestStep(testStep, async () => {
-        const outcome = await runStep(attempt, testStep);
-        // A step's that ran (it has one: a skipped, undefined or ambiguous step hasn't), so an
-        // After hook gets the failing step's error wherever it is: cucumber-js#3032's fix of
-        // cucumber-js#3029 (cucumber 13.3.0 kept every step's, a skipped one's clearing it).
-        if ("error" in outcome) {
-          error = outcome.error;
-        }
-        return outcome.result;
-      });
+      await results.runTestStep(testStep, () => runStep(attempt, testStep));
     }
-    await run.stepsEnded(statusSoFar());
     await runCaseHooks(attempt, "After", after, () => ({
       result: results.worst(),
-      error,
+      // The error behind that result, whatever failed first. Cucumber gives its last step's alone, a
+      // skipped one's none (13.3.0: cucumber-js#3029, its fix cucumber-js#3032, the failing step's).
+      error: results.firstError(),
       willBeRetried: willBeRetried(),
     }));
   } finally {
@@ -95,5 +81,9 @@ export const runTestCase = async (
       willBeRetried: retried,
     },
   });
-  return { ...statusSoFar(), willBeRetried: retried };
+  return {
+    status: results.worst().status,
+    ...(worlds.failure && { failed: worlds.failure }),
+    willBeRetried: retried,
+  };
 };

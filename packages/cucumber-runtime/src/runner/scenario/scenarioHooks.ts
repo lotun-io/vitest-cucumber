@@ -16,7 +16,7 @@ import type { PickleStep, TestStepResult } from "@cucumber/messages";
 import type { CaseHookInfo, StepHookInfo } from "../../types/around.ts";
 import type { Definition } from "../../types/supportCode.ts";
 import { RuntimeError } from "../../utils/errors.ts";
-import { skippedResult } from "../code/definition.ts";
+import { type DefinitionOutcome, skippedResult } from "../code/definition.ts";
 import { hookBounds, hookLimit, runHooks } from "../code/hooks.ts";
 import type { Attempt } from "./attempt.ts";
 
@@ -80,7 +80,7 @@ const caseHookOf = (
 /** What an After hook gets of the scenario so far. */
 export interface ScenarioSoFar {
   result: TestStepResult;
-  /** The failing step's error. */
+  /** The error behind it: the first, whatever failed. */
   error: unknown;
   willBeRetried: boolean;
 }
@@ -132,7 +132,7 @@ export const runStepHooks = async (
   }: {
     testStep: AssembledTestStep;
     pickleStep: PickleStep;
-    ran?: { result: TestStepResult; error?: unknown } | undefined;
+    ran?: DefinitionOutcome | undefined;
   },
 ) => {
   const { pickle, testCaseStartedId, support } = attempt;
@@ -165,7 +165,7 @@ export const runStepHooks = async (
         pickleStep,
         testStepId,
         result: ran && structuredClone(ran.result),
-        error: ran?.error,
+        error: ran?.failures[0]?.error,
       }));
       results.push(result);
       return result.status;

@@ -24,7 +24,8 @@ export type Code = (...args: any[]) => unknown;
 
 /**
  * What the runtime gives a World's maker after the run's context: the run's world parameters (the
- * runtime's copy, the context's maker's too), and its `attach` (`Runtime["attach"]`).
+ * runtime's copy, the context's maker's too), and its test case's `attach`: once that test case has
+ * ended it throws, whichever runs by then.
  */
 export interface WorldRun {
   parameters: unknown;
@@ -44,7 +45,7 @@ export interface WorldRun {
 export type ExtensionObjects = Readonly<Record<string, unknown>>;
 
 /**
- * A definition's own timeout in milliseconds, negative for no limit of its own (a scenario's shares
+ * A definition's own timeout in milliseconds, `0` for no limit of its own (a scenario's shares
  * the scenario's time); `undefined` where its call gave none (the run's limit applies). Its convention's `timeoutOf` asked each time: what that throws, thrown.
  */
 export type OwnTimeout = () => number | undefined;

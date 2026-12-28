@@ -5,27 +5,24 @@
 // - The Worlds, each builder's its own, are made first (`../code/makers.ts`; none in a dry run). A maker
 //   counts as its builder's first Before hook: once one fails no Before hook or step runs, and of the
 //   After hooks, those of a builder whose World wasn't made don't either. The maker's failure is the
-//   test case's (`worldFailure`), of no test step.
+//   test case's (`worlds.failure`), of no test step.
 // - Its limits (`Timeouts`): each function its own timeout, else its kind's (`hook`, a hook's, a
 //   World's maker's and a transformer's; `step`); what has neither shares the scenario's time
 //   (`scenario`, `../code/sharedTime.ts`), the After hooks a fresh one of the same length.
 // - A definition's arguments: cucumber's (a step: its arguments' values, then its data table and doc
 //   string; a hook: its hook parameter), the last kept apart (`Invocation`'s `data`), given to its
 //   code as its call's convention has it (`ConventionRules`' `call`), with its builder's World.
-// - Its attachments are the runtime's `attach` while it runs (`TestCaseRun["attaching"]`: whoever
-//   makes the World gives it to its `attach`).
-// - The host's cancel (`signal`): what's running is told to stop and waited for a moment
-//   (`../code/userCode.ts`), its around no longer awaited. It fails with the reason, or, if it ended
-//   well, the next to run does, its code not called; the rest is skipped. What cleans up is never
-//   cancelled, nor told of it. Cancelled with nothing left to run but that, the test case keeps its
-//   result.
+// - Its Worlds' makers get its own attachment recorder: what a step it stopped waiting for attaches
+//   late is cucumber's error, never the next test case's. It's the runtime's `attach` too while it
+//   runs (`TestCaseRun["attaching"]`).
+// - The host's cancel (`signal`): what's running is told to stop and waited for, within its limit
+//   (`../code/userCode.ts`), its around no longer awaited. It fails with the reason if it ends well, else
+//   with its own error or its timeout (nothing running: the next to run fails with the reason, its code
+//   not called); the rest is skipped. What cleans up is never cancelled, nor told of it. Cancelled with nothing left to run but
+//   that, the test case keeps its result.
 // Anywhere.
 import type { AssembledTestCase } from "@cucumber/core";
-import type {
-  GherkinDocument,
-  Pickle,
-  TestStepResultStatus,
-} from "@cucumber/messages";
+import type { GherkinDocument, Pickle } from "@cucumber/messages";
 import type { Around, ScenarioInfo } from "../../types/around.ts";
 import type { RecordAttachment } from "../../types/attachments.ts";
 import type {
@@ -33,19 +30,15 @@ import type {
   MakeSnippet,
   SkipRemainingHooks,
 } from "../../types/convention.ts";
-import type { RunFailure } from "../../types/query.ts";
 import type { ResolvedEnvironment } from "../../types/runtimeEnvironment.ts";
 import type { Definition, SupportCode } from "../../types/supportCode.ts";
-import {
-  type DefinitionCall,
-  failedDefinition,
-  runDefinition,
-} from "../code/definition.ts";
+import { type DefinitionCall, runDefinition } from "../code/definition.ts";
 import type { HookRun } from "../code/hooks.ts";
 import { type Made, nothingMade } from "../code/makers.ts";
 import { createSharedTime, type SharedTime } from "../code/sharedTime.ts";
-import type { FailedOutcome, RunBounds } from "../code/userCode.ts";
+import type { RunBounds } from "../code/userCode.ts";
 import { createClock } from "../results/clock.ts";
+import type { FailedOutcome } from "../results/failure.ts";
 import type { RunQuery } from "../results/runQuery.ts";
 import { createTestStepResults } from "./testStepResults.ts";
 
@@ -70,22 +63,18 @@ export interface TestCaseRun {
   query: RunQuery;
   /** The host's around of this run (`runScenario`'s), if any. */
   around: Around<ScenarioInfo> | undefined;
-  /** Told once no step is left to run, with the worst status so far: the After hooks wait for it. */
-  stepsEnded: (ended: {
-    status: TestStepResultStatus;
-    failed?: FailedOutcome;
-  }) => Promise<void> | void;
   /** The host's settings, with the defaults (`../../types/runtimeEnvironment.ts`). */
   environment: ResolvedEnvironment;
   /** An undefined step's snippet (the run's settings': `createRuntime`'s `settings`). */
   makeSnippet: MakeSnippet;
   /**
    * Makes the Worlds, each builder's its own (`../code/makers.ts`), given what the run's functions
-   * are and the scenario's time, if it has one.
+   * are, the scenario's time, if it has one, and the test case's `attach`.
    */
   makeWorlds: (
     bounds: RunBounds,
     scenarioTime: SharedTime | undefined,
+    attach: RecordAttachment,
   ) => Promise<Made>;
   /** Makes `record` the runtime's `attach` while this test case runs (`../runner.ts`). */
   attaching(record: RecordAttachment): void;
@@ -96,9 +85,9 @@ interface InvokeOptions extends Pick<
   DefinitionCall<ScenarioInfo>,
   "info" | "limitOf" | "bounds"
 > {
-  /** Its arguments, or why they couldn't be made (a transformer failed). */
+  /** Its arguments, or why they couldn't be made: the failure of each transformer that failed. */
   invocationOf: () =>
-    Invocation | FailedOutcome | Promise<Invocation | FailedOutcome>;
+    Invocation | FailedOutcome[] | Promise<Invocation | FailedOutcome[]>;
 }
 
 /** Starts an attempt at `run`'s test case: its Worlds made, nothing of it run yet. */
@@ -117,7 +106,7 @@ export const startAttempt = async (run: TestCaseRun) => {
   /** What has no limit of its own shares it, if the run has one; the After hooks, the second. */
   const { scenario: total } = bounds.timeouts;
   const sharedTime = () =>
-    total !== undefined && total >= 0
+    total !== undefined && total > 0
       ? createSharedTime(total, environment.timers)
       : undefined;
   const scenarioTime = sharedTime();
@@ -125,9 +114,9 @@ export const startAttempt = async (run: TestCaseRun) => {
 
   const worlds = dryRun
     ? nothingMade
-    : await run.makeWorlds(bounds, scenarioTime);
+    : await run.makeWorlds(bounds, scenarioTime, results.record);
   if (worlds.failure) {
-    results.add(failedDefinition(worlds.failure).result);
+    results.addFailed(worlds.failure);
   }
   /** The support's World, the user's. */
   const world = worlds.of(undefined);
@@ -144,15 +133,15 @@ export const startAttempt = async (run: TestCaseRun) => {
     unmade: worlds.unmade,
     isCancelled: () => cancelled,
   };
-  /** Keeps a failure of the running test step, of what ran within `bounds`. */
-  const fail = (failure: RunFailure, { signal }: RunBounds) => {
-    results.addFailure(failure);
+  /** Keeps the failures of the running test step, of what ran within `bounds`. */
+  const fail = (failures: readonly FailedOutcome[], { signal }: RunBounds) => {
+    results.addFailures(failures);
     cancelled ||= Boolean(signal?.aborted);
   };
 
   /**
    * Runs one of its definitions (`../code/definition.ts`), given its own builder's World, inside
-   * the host's around, keeping its failure.
+   * the host's around, keeping its failures.
    */
   const invoke = async (
     definition: Definition,
@@ -163,7 +152,7 @@ export const startAttempt = async (run: TestCaseRun) => {
       definition,
       prepare: async () => {
         const invocation = await invocationOf();
-        return "failure" in invocation
+        return Array.isArray(invocation)
           ? invocation
           : {
               call: (signal) =>
@@ -180,8 +169,8 @@ export const startAttempt = async (run: TestCaseRun) => {
       inScope: (code) => environment.scope.withWorld(world, code),
       around: run.around,
     });
-    if (outcome.failure) {
-      fail(outcome.failure, call.bounds);
+    if (outcome.failures.length > 0) {
+      fail(outcome.failures, call.bounds);
     }
     return outcome;
   };
@@ -201,7 +190,6 @@ export const startAttempt = async (run: TestCaseRun) => {
     results,
     worlds,
     world,
-    worldFailure: worlds.failure,
     scenarioTime,
     cleanupTime,
     hookRun,

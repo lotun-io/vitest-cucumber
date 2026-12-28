@@ -25,9 +25,11 @@ import type { CurrentDefinition } from "./around.ts";
 export interface RunFailure {
   /**
    * What the function threw, rejected with or passed its callback, or cucumber's own error (a
-   * timeout, a wrong arity).
+   * timeout, a wrong arity), or what the host gave for it (`BeforeError`).
    */
   value: unknown;
+  /** Whether the run's cancel is what failed it: it failed with its reason. */
+  cancelled?: true;
   /** The function; none for a crash of the run's, or a step cancelled before it began. */
   definition?: CurrentDefinition;
 }

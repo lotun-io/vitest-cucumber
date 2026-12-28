@@ -4,29 +4,30 @@
 import { type TestStepResult, TestStepResultStatus } from "@cucumber/messages";
 import type { Around, CurrentDefinition } from "../../types/around.ts";
 import type { CodeCall } from "../../types/convention.ts";
-import type { RunFailure } from "../../types/query.ts";
 import type { Definition } from "../../types/supportCode.ts";
 import { type Clock, noDuration } from "../results/clock.ts";
-import { formatSimpleError } from "../results/formatError.ts";
+import {
+  cancelledBy,
+  failedBy,
+  type FailedOutcome,
+  failureOf,
+  rejectionOf,
+} from "../results/failure.ts";
 import { runAround } from "./around.ts";
 import {
   abortedOutcome,
-  errorOf,
-  failed,
-  type FailedOutcome,
   type FunctionLimit,
   type RunBounds,
   runUserCode,
-  type UserCodeOutcome,
 } from "./userCode.ts";
 
 /**
- * How a definition's code is called, given its signal, or why it can't be (a parameter type's
- * transformer failed).
+ * How a definition's code is called, given its signal, or why it can't be: the failure of each
+ * parameter type's transformer that failed.
  */
 export type Prepared =
   | { call: (signal: AbortSignal) => CodeCall & { invalid?: string } }
-  | FailedOutcome;
+  | FailedOutcome[];
 
 export interface DefinitionCall<Info extends CurrentDefinition> {
   definition: Definition;
@@ -43,14 +44,14 @@ export interface DefinitionCall<Info extends CurrentDefinition> {
   around: Around<Info> | undefined;
 }
 
-/** A definition run: its result, and, failed, its error (cucumber's) with the real failure. */
-export type DefinitionOutcome =
-  | { result: TestStepResult; failure?: undefined }
-  | {
-      result: TestStepResult;
-      error: Error | string;
-      failure: RunFailure;
-    };
+/**
+ * A definition run: its result, and its failures, in order (none: it didn't fail; several: a step's
+ * transformers). The result's text is the first one's.
+ */
+export interface DefinitionOutcome {
+  result: TestStepResult;
+  failures: readonly FailedOutcome[];
+}
 
 /** The result of a definition that doesn't run. */
 export const skippedResult = (): TestStepResult => ({
@@ -58,19 +59,21 @@ export const skippedResult = (): TestStepResult => ({
   status: TestStepResultStatus.SKIPPED,
 });
 
-/** A definition's failed outcome, after its code ran for `duration` (none: it didn't). */
+/** A definition's outcome, failed by `failures`, after its code ran for `duration` (none: it didn't). */
 export const failedDefinition = (
-  { error, failure }: FailedOutcome,
+  failures: readonly FailedOutcome[],
   duration = noDuration(),
-) => ({
+): DefinitionOutcome => ({
   result: {
     duration,
     status: TestStepResultStatus.FAILED,
-    ...formatSimpleError(error),
+    ...failures[0]?.text,
   },
-  error,
-  failure,
+  failures,
 });
+
+/** What a definition's code returned, or its failures. */
+type CodeOutcome = { returned: unknown } | { failures: FailedOutcome[] };
 
 /** Makes a definition's call, then calls its code: what it did. */
 const callCode = async <Info extends CurrentDefinition>({
@@ -79,22 +82,22 @@ const callCode = async <Info extends CurrentDefinition>({
   prepare,
   limitOf,
   bounds,
-}: DefinitionCall<Info>): Promise<UserCodeOutcome> => {
+}: DefinitionCall<Info>): Promise<CodeOutcome> => {
   // Cancelled: not even its arguments made (a parameter type's transformer is user code too).
   const aborted = abortedOutcome(bounds.signal);
   if (aborted) {
-    return aborted;
+    return { failures: [aborted] };
   }
   let prepared: Prepared;
   try {
     prepared = await prepare();
   } catch (thrown) {
-    return { error: errorOf(thrown), failure: { value: thrown } };
+    return { failures: [failureOf(thrown)] };
   }
-  if (!("call" in prepared)) {
-    return prepared;
+  if (Array.isArray(prepared)) {
+    return { failures: prepared };
   }
-  return runUserCode({
+  const outcome = await runUserCode({
     fn: code,
     call: prepared.call,
     definition: info,
@@ -102,6 +105,9 @@ const callCode = async <Info extends CurrentDefinition>({
     bounds,
     callback: rules.callback,
   });
+  return outcome.failure
+    ? { failures: [outcome] }
+    : { returned: outcome.result };
 };
 
 /** What a definition's code returned, as its result's status. */
@@ -112,33 +118,47 @@ const statusOf = (returned: unknown) =>
       ? TestStepResultStatus.PENDING
       : TestStepResultStatus.PASSED;
 
-/** Runs a definition: its result, and its error if it failed. */
+/** Runs a definition: its result, and its failures if it failed. */
 export const runDefinition = async <Info extends CurrentDefinition>(
   definitionCall: DefinitionCall<Info>,
 ): Promise<DefinitionOutcome> => {
   const { info, bounds, clock, inScope, around } = definitionCall;
+  const { signal } = bounds;
   /** Failed: by the function that did, where it's another (a transformer), else by this one. */
   const failedWith = (
-    outcome: FailedOutcome,
+    failures: readonly FailedOutcome[],
     duration?: TestStepResult["duration"],
   ) =>
     failedDefinition(
-      { ...outcome, failure: { definition: info, ...outcome.failure } },
+      failures.map((failed) => failedBy(failed, info)),
       duration,
     );
   const run = async (): Promise<DefinitionOutcome> => {
     const stop = clock.startStopwatch();
     const outcome = await callCode(definitionCall);
     const duration = stop();
-    return outcome.failure
-      ? failedWith(outcome, duration)
-      : { result: { duration, status: statusOf(outcome.result) } };
+    return "failures" in outcome
+      ? failedWith(outcome.failures, duration)
+      : {
+          result: { duration, status: statusOf(outcome.returned) },
+          failures: [],
+        };
   };
   return runAround(
     { around, info },
     () => inScope(run),
     // The host's failure: the code's duration, if it ran.
-    (value, ran) => failedWith(failed(value), ran?.result.duration),
-    bounds.signal,
+    (value, ran) => {
+      const failed = rejectionOf(value);
+      return failedWith(
+        [
+          signal?.aborted && value === signal.reason
+            ? cancelledBy(failed)
+            : failed,
+        ],
+        ran?.result.duration,
+      );
+    },
+    signal,
   );
 };

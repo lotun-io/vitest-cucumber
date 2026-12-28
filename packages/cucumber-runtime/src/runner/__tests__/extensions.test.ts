@@ -660,7 +660,7 @@ describe("extensions", () => {
     expect(made.storybook).toBe(made.sb);
   });
 
-  test("an extension's maker that throws: its World's the scenario's crash, its context's the run hooks' failure, a scenario's only where a World's maker takes it", async () => {
+  test("an extension's maker that throws: its World's the scenario's crash, its context's the run hooks' failure, or the scenario's where none ran", async () => {
     expect(
       await failureOf([
         world(storybook, 1, () => {
@@ -676,19 +676,27 @@ describe("extensions", () => {
     ]).beforeAll();
     expect(run.success).toBe(false);
     expect(run.query.testRunFinished()?.exception?.message).toBe("no server");
-    // A scenario makes the run's context for a World's maker alone: without one, it runs.
+    // The first run makes the context, whether anything reads it: a scenario without a World too.
     const failing = context(http, 1, () => {
       throw new Error("no server");
     });
     const step = support("Then", 3, "the project sees it", () => undefined);
-    const ran = await runtimeOf([failing, step]).runScenario(
-      feature.document,
-      two,
-    );
-    expect(ran.success).toBe(true);
-    expect(await failureOf([failing, world(http, 2, () => ({})), step])).toBe(
-      "no server",
-    );
+    for (const calls of [
+      [failing, step],
+      [failing, world(http, 2, () => ({})), step],
+    ]) {
+      expect(await failureOf(calls)).toBe("no server");
+    }
+    const made: string[] = [];
+    const runtime = runtimeOf([
+      context(http, 1, () => void made.push("context")),
+      support("Then", 3, "the project sees it", () => void made.push("step")),
+      support("AfterAll", 4, () => void made.push("AfterAll")),
+    ]);
+    await runtime.runScenario(feature.document, two);
+    await runtime.runScenario(feature.document, two);
+    await runtime.afterAll();
+    expect(made).toEqual(["context", "step", "step", "AfterAll"]);
   });
 
   test("each maker is told to the host as itself: its kind, its call's place", async () => {

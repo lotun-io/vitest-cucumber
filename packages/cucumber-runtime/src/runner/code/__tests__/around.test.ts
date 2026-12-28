@@ -2,10 +2,10 @@ import { expect, test, vi } from "vitest";
 import type { Around } from "../../../types/around.ts";
 import { runAround } from "../around.ts";
 
-/** A definition's run as `runAround` gets it: its result, or its failure. */
+/** A definition's run as `runAround` gets it: its result, or its failures. */
 interface Outcome {
   result?: string;
-  failure?: { value: unknown };
+  failures: { failure: { value: unknown } }[];
 }
 
 /** The info an around is told, in these tests. */
@@ -17,7 +17,7 @@ interface Info {
 /** A host's failure as `runAround`'s `failedWith` makes it: whether the code ran. */
 const failedWith = (value: unknown, ran: Outcome | undefined): Outcome => ({
   result: ran ? "the code ran" : "the code never ran",
-  failure: { value },
+  failures: [{ failure: { value } }],
 });
 
 /** `around`, told of a step, `a step`. */
@@ -29,8 +29,10 @@ const of = (around: Around<Info> | undefined) => ({
 /** A definition's run that gives `outcome`, counting its runs. */
 const code = (outcome: Outcome) => vi.fn(() => Promise.resolve(outcome));
 
-const passed: Outcome = { result: "passed" };
-const failedOf = (value: unknown): Outcome => ({ failure: { value } });
+const passed: Outcome = { result: "passed", failures: [] };
+const failedOf = (value: unknown): Outcome => ({
+  failures: [{ failure: { value } }],
+});
 
 test("no around: the code's run as it is", async () => {
   await expect(
@@ -99,7 +101,10 @@ test("an around that fails while the code passed: its failure is the result, the
       code(passed),
       failedWith,
     ),
-  ).resolves.toEqual({ result: "the code ran", failure: { value: error } });
+  ).resolves.toEqual({
+    result: "the code ran",
+    ...failedOf(error),
+  });
 });
 
 test("an around that settles without calling `run`: the code never runs; its failure, or the runtime's error naming it", async () => {
@@ -113,7 +118,7 @@ test("an around that settles without calling `run`: the code never runs; its fai
     ),
   ).resolves.toEqual({
     result: "the code never ran",
-    failure: { value: error },
+    ...failedOf(error),
   });
   const outcome = await runAround(
     of(() => Promise.resolve()),
@@ -122,12 +127,30 @@ test("an around that settles without calling `run`: the code never runs; its fai
   );
   expect(run).not.toHaveBeenCalled();
   expect(outcome.result).toBe("the code never ran");
-  const refused = outcome.failure?.value;
+  const refused = outcome.failures[0]?.failure.value;
   expect(refused).toBeInstanceOf(Error);
   expect((refused as Error).message).toBe(
     "around settled without calling run for a Step: it runs the code it's given",
   );
   expect(refused).toMatchObject({ kind: "user" });
+});
+
+test("an around that calls `run` once it settled without it: the code never runs, the call fails as the run did", async () => {
+  const error = new Error("the host's");
+  for (const end of [() => Promise.resolve(), () => Promise.reject(error)]) {
+    const run = code(passed);
+    let late!: () => Promise<void>;
+    const { failures } = await runAround(
+      of((_info, given) => {
+        late = given;
+        return end();
+      }),
+      run,
+      failedWith,
+    );
+    await expect(late()).rejects.toBe(failures[0]?.failure.value);
+    expect(run).not.toHaveBeenCalled();
+  }
 });
 
 test("an around that settles before the code does: the result waits for the code; its failure, never awaited, isn't unhandled", async () => {
@@ -199,7 +222,7 @@ test("a run cancelled: an around still pending is no longer awaited; one that ha
   );
   expect(outcome).toEqual({
     result: "the code never ran",
-    failure: { value: reason },
+    ...failedOf(reason),
   });
   late.resolve(undefined);
   await new Promise((resolve) => setTimeout(resolve, 0));

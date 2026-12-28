@@ -17,11 +17,6 @@ type TagNode =
   | { type: "not"; operand: TagNode }
   | { type: "and" | "or"; left: TagNode; right: TagNode };
 
-const isOperatorAt = (rest: string) =>
-  /^and(?:\s|\)|$)/i.test(rest) ||
-  /^or(?:\s|\)|$)/i.test(rest) ||
-  /^not\s/i.test(rest);
-
 /**
  * Where a tag name ends: whitespace, `(`, `)`, `!`, or the operators `&&` and `||`. A single `&` or
  * `|` is part of the name (`@x&y`): where Vitest 5.1.2's own loop reads nothing and never ends.
@@ -62,12 +57,9 @@ const tokenize = (expression: string): Token[] => {
       tokens.push({ type: "NOT" });
       i += 3;
     } else {
+      // `and`, `or`, `not` are operators only at a tag's start (`demand`, `cannot` are tags).
       let tag = "";
       while (i < expression.length && !endsTag(expression.slice(i))) {
-        // `and`, `or`, `not` are operators only at a tag's start (`demand`, `cannot` are tags).
-        if (tag === "" && isOperatorAt(expression.slice(i))) {
-          break;
-        }
         tag += expression[i];
         i++;
       }

@@ -1,12 +1,13 @@
 // A definition's code run inside a host's around (`../../types/around.ts`), whose `run` runs the code
-// once (a second call, the same promise) and rejects with its real failure. The code's own outcome is
+// once (a second call, the same promise) and rejects with its real failure (its first). The code's own outcome is
 // the result, whatever the around does:
 // - it swallows the rejection, or throws something else (a copy for its own report): the code's
 //   failure stays;
-// - it fails while the code passed, or settles without calling `run`: that's the failure;
+// - it fails while the code passed, or settles without calling `run`: that's the failure, and a later
+//   call of `run` runs nothing;
 // - it settles before `run` does: the result waits for the code;
 // - its run is cancelled: it's no longer awaited; one that hasn't called `run` yet fails with the
-//   reason, and runs nothing if it calls it later.
+//   reason, a later call the same.
 // The around isn't timed, the code is. Anywhere.
 import type { Around } from "../../types/around.ts";
 import { RuntimeError } from "../../utils/errors.ts";
@@ -30,13 +31,13 @@ const abortOf = (signal: AbortSignal | undefined) => {
 };
 
 /**
- * Runs `call` (a definition's run: its outcome, failed with its real failure) inside `around`: its
+ * Runs `call` (a definition's run: its outcome, failed with its real failures) inside `around`: its
  * outcome by the rules above, `failedWith` making a failed one of a host's failure (with the code's
  * outcome, if it ran); `signal` the run's abort.
  */
 export const runAround = async <
   Info extends { kind: string },
-  T extends { failure?: { value: unknown } },
+  T extends { failures: readonly { failure: { value: unknown } }[] },
 >(
   { around, info }: { around: Around<Info> | undefined; info: Info },
   call: () => Promise<T>,
@@ -50,17 +51,18 @@ export const runAround = async <
   let ran: Promise<T> | undefined;
   /** What `run` gives: the code's outcome, its failure a rejection. */
   let run: Promise<void> | undefined;
-  /** Whether the run was aborted before the around called `run`: the code never runs. */
-  let released = false;
+  /** What `run` gives once the around ended without calling it: its failure, the code never run. */
+  let refused: Promise<never> | undefined;
   const runOnce = () => {
-    if (released) {
-      return Promise.reject(signal?.reason as Error);
+    if (refused) {
+      return refused;
     }
     if (!run) {
       ran = call();
       run = ran.then((outcome) => {
-        if (outcome.failure) {
-          throw outcome.failure.value;
+        const [first] = outcome.failures;
+        if (first) {
+          throw first.failure.value;
         }
       });
       // The around may not await it: its rejection is the code's outcome, read below.
@@ -77,23 +79,22 @@ export const runAround = async <
   } finally {
     stopListening();
   }
-  if (!ran && signal?.aborted) {
-    released = true;
-    return failedWith(signal.reason, undefined);
-  }
   if (!ran) {
-    return failedWith(
-      failure
-        ? failure.value
-        : new RuntimeError(
+    failure = signal?.aborted
+      ? { value: signal.reason }
+      : (failure ?? {
+          value: new RuntimeError(
             `around settled without calling run for a ${info.kind}: it runs the code it's given`,
             { kind: "user" },
           ),
-      undefined,
-    );
+        });
+    refused = Promise.reject(failure.value as Error);
+    // The run's failure already: a late call may not await it.
+    refused.catch(() => undefined);
+    return failedWith(failure.value, undefined);
   }
   const outcome = await ran;
-  return outcome.failure || !failure
+  return outcome.failures.length > 0 || !failure
     ? outcome
     : failedWith(failure.value, outcome);
 };

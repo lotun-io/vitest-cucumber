@@ -31,6 +31,8 @@ const typedEntries = Object.entries(publishConfig.exports).flatMap(
 
 export default defineConfig([
   {
+    // Not that it needs Node.js: the output is the same with "neutral", but for the files' names
+    // (`.mjs`). ESLint's last rule and `src/__tests__/anywhere.test.ts` keep Node.js out of it.
     platform: "node",
     // Every module, as the plugin and the addon are built.
     entry: ["src/**/*.ts", "!**/__*__/**"],

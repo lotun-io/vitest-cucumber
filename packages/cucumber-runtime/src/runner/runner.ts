@@ -6,10 +6,11 @@
 // - The conventions and settings are the caller's, taken as given: the runtime has none of its own
 //   and merges nothing. A call of the support code replaces a setting (`setDefaultTimeout`, the
 //   project's `makeWorld`, …).
-// - The contexts are made once per runtime, as the BeforeAll hooks, the AfterAll hooks or the first
-//   World needs them (`./code/makers.ts`), none in a dry run. One that fails is the error of the first
-//   hooks' run and of each scenario, none of which runs, nor any BeforeAll hook; the AfterAll hooks do
-//   for each builder whose own was made, or that has no maker (`./code/hooks.ts`).
+// - The contexts are made once per runtime, before anything else of its first run, whether anything
+//   reads them or not (`./code/makers.ts`), none in a dry run. One that fails is the error of
+//   the BeforeAll hooks' run and of each scenario, none of which runs; never of the AfterAll hooks',
+//   which clean up: they run for each builder whose own was made, or that has no maker
+//   (`./code/hooks.ts`).
 // - A cancel (`signal`) stops a scenario, or the BeforeAll hooks and the contexts' makers; never the
 //   AfterAll hooks: they clean up.
 // - A scenario's run that throws (a bug of the runtime's or the host's) fails, as cucumber's does: its
@@ -52,13 +53,9 @@ import {
 } from "./code/definition.ts";
 import { hookBounds, hookLimit, runHooks } from "./code/hooks.ts";
 import { createMakers, type Made, nothingMade } from "./code/makers.ts";
-import {
-  errorOf,
-  type FailedOutcome,
-  type RunBounds,
-} from "./code/userCode.ts";
+import type { RunBounds } from "./code/userCode.ts";
 import { createClock } from "./results/clock.ts";
-import { formatSimpleError } from "./results/formatError.ts";
+import { type FailedOutcome, failureOf } from "./results/failure.ts";
 import { createRunQuery, type RunQuery } from "./results/runQuery.ts";
 import { shouldCauseFailure } from "./results/statuses.ts";
 import { runTestCase } from "./scenario/testCaseRunner.ts";
@@ -129,14 +126,15 @@ export const createRuntime = ({
     timeouts,
     signal,
     beforeDefinition,
-    onTimeout,
+    beforeError,
   }: ScenarioControl): RunBounds => ({
     uncaught: environment.uncaught,
     timers: environment.timers,
+    isPaused: environment.isPaused,
     timeouts: { ...settings.timeouts, ...timeouts },
     signal,
     beforeDefinition,
-    onTimeout,
+    beforeError,
   });
   const { strict, dryRun, ...run } = {
     ...defaultRunOptions,
@@ -149,8 +147,7 @@ export const createRuntime = ({
   let attaching: RecordAttachment | undefined;
   /**
    * Adds an attachment of the running test case's step or hook to its messages (its ids and time
-   * the runtime's: the test case's `record`); none running, cucumber's error. A World's maker gets
-   * it (`WorldRun["attach"]`: cucumber's World, its attachment manager's); it changes no result.
+   * the runtime's: the test case's `record`); none running, cucumber's error. It changes no result.
    */
   const attach = (attachment: AttachmentBody) => {
     if (!attaching) {
@@ -158,20 +155,17 @@ export const createRuntime = ({
     }
     attaching(attachment);
   };
-  const { makesWorlds, makeContexts, makeWorlds } = createMakers({
+  const { makeContexts, makeWorlds } = createMakers({
     support,
     settings,
     worldParameters,
-    attach,
   });
-  /** The run's contexts, made once, as a run first needs them (a dry run's: none). */
+  /** The run's contexts, made once, as the first run starts (a dry run's: none). */
   let runContexts: Promise<Made> | undefined;
   const contextsOfRun = (bounds: RunBounds) =>
     (runContexts ??= dryRun
       ? Promise.resolve(nothingMade)
       : makeContexts(bounds));
-  /** Whether a run's messages have the context's failure (the later runs' don't say it again). */
-  let contextFailureShown = false;
 
   /**
    * Runs a BeforeAll or AfterAll hook's code (cucumber's `runTestRunHook`), given its own builder's
@@ -199,29 +193,57 @@ export const createRuntime = ({
       around,
     });
     // What it returns says nothing (cucumber's: no "skipped", no "pending").
-    return outcome.failure
+    return outcome.failures.length > 0
       ? outcome
       : {
           result: { ...outcome.result, status: TestStepResultStatus.PASSED },
+          failures: [],
         };
   };
 
   /**
-   * A crash's `testRunFinished` (a run that couldn't go on): `error` its `exception`, as cucumber's
+   * A crash's `testRunFinished` (a run that couldn't go on): `text` its `exception`, as cucumber's
    * message has it, `failure` the real error behind it.
    */
-  const crashed = (query: RunQuery, { error, failure }: FailedOutcome) => {
+  const crashed = (query: RunQuery, { text, failure }: FailedOutcome) => {
     query.update(
       {
         testRunFinished: {
           testRunStartedId: "",
           success: false,
           timestamp: clock.timestamp(),
-          exception: formatSimpleError(error).exception,
+          exception: text.exception,
         },
       },
       [failure],
     );
+  };
+
+  /** The test case of `pickle`, of `document`, planned (its steps matched), its messages `query`'s. */
+  const planned = (
+    document: GherkinDocument,
+    pickle: Pickle,
+    query: RunQuery,
+  ): TestCase => {
+    const plan = makeTestPlan(
+      {
+        gherkinDocument: document,
+        pickles: [pickle],
+        supportCodeLibrary: support.library,
+        testRunStartedId: "",
+      },
+      { newId },
+    );
+    for (const envelope of plan.toEnvelopes()) {
+      query.update(envelope);
+    }
+    const [testCase] = plan.testCases;
+    if (!testCase) {
+      throw new RuntimeError("no test case for the scenario", {
+        kind: "internal",
+      });
+    }
+    return testCase;
   };
 
   /** Each of `hooks` of `kind`, as the host sees it and with its definition. */
@@ -259,16 +281,20 @@ export const createRuntime = ({
     const bounds = hookBounds(kind, boundsOf(control));
     // A context that failed: no BeforeAll hook, and the AfterAll hooks of what was made.
     const contexts = await contextsOfRun(bounds);
-    const { failure, unmade } = contexts;
     let success = true;
     let cancelled = false;
     await runHooks(
       kind,
       hooks,
-      { dryRun, skipRemainingHooks, unmade, isCancelled: () => cancelled },
+      {
+        dryRun,
+        skipRemainingHooks,
+        unmade: contexts.unmade,
+        isCancelled: () => cancelled,
+      },
       async (hook, skip) => {
         const testRunHookStartedId = newId();
-        // Every message's run id: none (main's stream has one run at a time, `""` there too).
+        // No run id: the runtime writes no `testRunStarted`, a run is its host's.
         query.update({
           testRunHookStarted: {
             testRunStartedId: "",
@@ -278,7 +304,7 @@ export const createRuntime = ({
           },
         });
         const outcome: DefinitionOutcome = skip
-          ? { result: skippedResult() }
+          ? { result: skippedResult(), failures: [] }
           : await callRunHook(hook, contexts, around, bounds);
         query.update(
           {
@@ -288,18 +314,18 @@ export const createRuntime = ({
               timestamp: clock.timestamp(),
             },
           },
-          outcome.failure ? [outcome.failure] : [],
+          outcome.failures.map(({ failure }) => failure),
         );
-        if (outcome.failure) {
+        if (outcome.failures.length > 0) {
           success = false;
           cancelled ||= Boolean(bounds.signal?.aborted);
         }
         return outcome.result.status;
       },
     );
-    if (failure && !contextFailureShown) {
-      contextFailureShown = true;
-      crashed(query, failure);
+    // The AfterAll hooks only clean up: what couldn't run without the context said it.
+    if (contexts.failure && kind === "BeforeAll") {
+      crashed(query, contexts.failure);
       return { success: false, query };
     }
     return { success, query };
@@ -339,9 +365,9 @@ export const createRuntime = ({
     supportMessages: () => support.query.envelopes(),
     /**
      * Adds an attachment of the running test case's step or hook to its messages (its ids and time
-     * the runtime's: the test case's `record`); none running, cucumber's error. What a World's
-     * maker gets (`WorldRun["attach"]`), for a host that makes a World another way; it changes no
-     * result.
+     * the runtime's: the test case's `record`); none running, cucumber's error. For a host that
+     * makes a World another way: a World's maker gets its own test case's (`WorldRun["attach"]`).
+     * It changes no result.
      */
     attach,
     /**
@@ -370,7 +396,8 @@ export const createRuntime = ({
      * Runs one attempt of `pickle`, of `document`, as cucumber's test case runner runs an attempt:
      * a retry's test case its previous attempt's (`testCase`, sent with it), else its own,
      * assembled. The options are `RunControl`'s and `ScenarioControl`'s. A World's maker that fails
-     * is the attempt's failure (`Query["testRunFailures"]`), of no test step.
+     * is the attempt's failure (`Query["testRunFailures"]`), of no test step, as is a test case that
+     * can't be planned (a step's text two parameter types take).
      */
     runScenario: async (
       document: GherkinDocument,
@@ -380,12 +407,11 @@ export const createRuntime = ({
         moreAttemptsRemaining = false,
         testCase: retried,
         around,
-        stepsEnded,
         ...control
       }: ScenarioControl & {
         attempt?: number;
         moreAttemptsRemaining?: boolean;
-        testCase?: TestCase;
+        testCase?: TestCase | undefined;
       } = {},
     ): Promise<ScenarioRun> => {
       // The scenario's Gherkin and a retry's test case: read for the run's lookups, not its own.
@@ -398,26 +424,6 @@ export const createRuntime = ({
         ],
       });
       let testCase = retried;
-      if (!testCase) {
-        const plan = makeTestPlan(
-          {
-            gherkinDocument: document,
-            pickles: [pickle],
-            supportCodeLibrary: support.library,
-            testRunStartedId: "",
-          },
-          { newId },
-        );
-        for (const envelope of plan.toEnvelopes()) {
-          query.update(envelope);
-        }
-        [testCase] = plan.testCases;
-      }
-      if (!testCase) {
-        throw new RuntimeError("no test case for the scenario", {
-          kind: "internal",
-        });
-      }
       const bounds = boundsOf(control);
       const succeeded = (status: TestStepResultStatus) =>
         !shouldCauseFailure(status, { dryRun, strict });
@@ -427,12 +433,9 @@ export const createRuntime = ({
       };
       let ran: Awaited<ReturnType<typeof runTestCase>>;
       try {
-        // The run's contexts, if a World's maker takes one, or a run made them (one that failed: no
-        // scenario runs). Every scenario's, so this one's cancel doesn't fail them.
-        const contexts =
-          makesWorlds || runContexts
-            ? await contextsOfRun({ ...bounds, signal: undefined })
-            : nothingMade;
+        testCase ??= planned(document, pickle, query);
+        // One that fails: no scenario runs. Every scenario's, so this one's cancel doesn't fail them.
+        const contexts = await contextsOfRun({ ...bounds, signal: undefined });
         if (contexts.failure) {
           return crash(contexts.failure);
         }
@@ -448,25 +451,16 @@ export const createRuntime = ({
           bounds,
           skipRemainingHooks,
           around,
-          stepsEnded: ({ status, failed: world }) =>
-            stepsEnded?.({
-              success: succeeded(status),
-              // A World's failure, on the run's own query once it ended (`crashed`).
-              query: world
-                ? { ...query, testRunFailures: () => [world.failure] }
-                : query,
-            }),
           query,
           environment,
-          makeWorlds: (within, scenarioTime) =>
-            makeWorlds(contexts, within, scenarioTime),
+          makeWorlds: (...given) => makeWorlds(contexts, ...given),
           makeSnippet,
           attaching: (record) => {
             attaching = record;
           },
         });
       } catch (thrown) {
-        return crash({ error: errorOf(thrown), failure: { value: thrown } });
+        return crash(failureOf(thrown));
       } finally {
         attaching = undefined;
       }

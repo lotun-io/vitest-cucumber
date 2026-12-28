@@ -4,7 +4,7 @@
 // Its convention:
 // - A step is `(pattern, code)` or `(pattern, { timeout }, code)`, a hook `(code)` or
 //   `({ tags, timeout }, code)`, a run hook `(code)` or `({ timeout }, code)`: nothing else is looked
-//   at (no hook `name`: its place tells it), what's read is checked with cucumber's messages. A
+//   at (no hook `name`: its place tells it), what's read is checked as cucumber checks it. A
 //   parameter type is cucumber's reading (`./cucumberArguments.ts`) and its transformer's `timeout`.
 // - A `timeout` is milliseconds, `0` no limit of its own; a tag's name is refused here, the host's to
 //   know (its own `timeoutOf`).
@@ -177,8 +177,8 @@ export const vitestCucumberPreset = (): Preset => ({
         const code = parsed.transformer as Code;
         return {
           ...parsed,
-          // Called as cucumber calls it (`this`, `transformerThis`'s object, then the match's
-          // groups).
+          // The runner calls a transformer as cucumber does, its first object (`transformerThis`) as
+          // `this`: the user's gets it as its first argument, the match's groups after it.
           transformer: function (this: unknown, ...match: string[]) {
             return code.call(undefined, this, ...match);
           },
@@ -206,7 +206,7 @@ export const vitestCucumberPreset = (): Preset => ({
           { kind: "user" },
         );
       }
-      return timeout > 0 ? timeout : -1;
+      return timeout;
     },
     wrapped: false,
     compileTags: parseVitestTagExpression,

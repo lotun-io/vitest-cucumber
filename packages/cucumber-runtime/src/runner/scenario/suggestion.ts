@@ -27,6 +27,18 @@ export const escapedSource = ({ source }: GeneratedExpression, quote: string) =>
   source.replace(/\\/g, "\\\\").replaceAll(quote, `\\${quote}`);
 
 /**
+ * A step's data table and doc string by name, in the order the feature file has them: cucumber's
+ * `parseStepArguments` (`lib/step_arguments.ts`), the table first where a message has no index.
+ */
+const dataNamesOf = ({ argument }: PickleStep) => {
+  const indexOf = (data: { argumentIndex?: number } | undefined) =>
+    data?.argumentIndex ?? Number.MAX_SAFE_INTEGER;
+  return (["dataTable", "docString"] as const)
+    .filter((name) => argument?.[name])
+    .sort((a, b) => indexOf(argument?.[a]) - indexOf(argument?.[b]));
+};
+
+/**
  * Cucumber's snippet's code (its `JavaScriptSnippetSyntax.build`, synchronous), its function an
  * arrow function.
  */
@@ -37,8 +49,7 @@ export const cucumberSnippet = (
 ) => {
   const parameterNames = [
     ...generatedExpression.parameterNames,
-    ...(pickleStep.argument?.dataTable ? ["dataTable"] : []),
-    ...(pickleStep.argument?.docString ? ["docString"] : []),
+    ...dataNamesOf(pickleStep),
   ];
   return (
     `${functionName}('${escapedSource(generatedExpression, "'")}', (${parameterNames.join(", ")}) => {\n` +

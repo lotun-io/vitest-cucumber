@@ -1,8 +1,9 @@
 // One Gherkin step of a scenario, run as cucumber's test case runner runs it (a port of 13.3.0's
 // `runStep`, `lib/runtime/test_case_runner.ts`): undefined (with cucumber's suggestion,
 // `./suggestion.ts`), ambiguous, skipped after a result that isn't `PASSED`, or run: its BeforeStep
-// hooks, its code unless one of them failed, its AfterStep hooks (`./scenarioHooks.ts`). Its result is
-// the worst of theirs, its duration all of theirs. Anywhere.
+// hooks, its code if they all passed, its AfterStep hooks (`./scenarioHooks.ts`). Its result is the
+// worst of theirs, its duration all of theirs. A BeforeStep hook that returned "skipped" or "pending"
+// stops its step, as a Before hook its scenario; cucumber still runs the step's code. Anywhere.
 import type { AssembledTestStep } from "@cucumber/core";
 import {
   getWorstTestStepResult,
@@ -14,18 +15,13 @@ import {
 import type { StepInfo } from "../../types/around.ts";
 import { RuntimeError } from "../../utils/errors.ts";
 import { failedDefinition, skippedResult } from "../code/definition.ts";
-import { failed, functionLimit } from "../code/userCode.ts";
+import { abortedOutcome, functionLimit } from "../code/userCode.ts";
 import { noDuration } from "../results/clock.ts";
+import { failureOf } from "../results/failure.ts";
 import type { Attempt } from "./attempt.ts";
 import { runStepHooks } from "./scenarioHooks.ts";
 import { stepArguments } from "./stepArguments.ts";
 import { makeSuggestion } from "./suggestion.ts";
-
-/** A step's result, and, if its code ran and failed, its error. */
-interface StepOutcome {
-  result: TestStepResult;
-  error?: unknown;
-}
 
 /** A step whose definition matched: one. */
 type PreparedStep = Extract<
@@ -34,8 +30,9 @@ type PreparedStep = Extract<
 >;
 
 /** The result of a step nothing ran for. */
-const notRun = (status: TestStepResultStatus): StepOutcome => ({
-  result: { status, duration: noDuration() },
+const notRun = (status: TestStepResultStatus): TestStepResult => ({
+  status,
+  duration: noDuration(),
 });
 
 /** The pickle's step a test step is of. */
@@ -77,8 +74,8 @@ const stepInfo = (
   };
 };
 
-/** Runs a step's code, given its arguments (a transformer that fails, its failure). */
-const runStepCode = (
+/** Runs a step's code, given its arguments (transformers that fail, their failures: its code isn't called). */
+const runStepCode = async (
   attempt: Attempt,
   { fn, args, stepArguments: written }: PreparedStep,
   info: StepInfo,
@@ -87,9 +84,9 @@ const runStepCode = (
   const definition = support.definitionOf(fn);
   return attempt.invoke(definition, {
     invocationOf: async () => {
-      const values = await stepArguments(args, info, attempt);
-      if (!Array.isArray(values)) {
-        return values;
+      const { values, failed } = await stepArguments(args, info, attempt);
+      if (failed.length > 0) {
+        return failed;
       }
       const data = definition.rules.stepData(written);
       return {
@@ -115,13 +112,13 @@ const runWithHooks = async (
   testStep: AssembledTestStep,
   pickleStep: PickleStep,
   prepared: PreparedStep,
-): Promise<StepOutcome> => {
+): Promise<TestStepResult> => {
   const step = { testStep, pickleStep };
   const before = await runStepHooks(attempt, "BeforeStep", step);
-  const hookFailed = before.some(
-    ({ status }) => status === TestStepResultStatus.FAILED,
+  const stopped = before.some(
+    ({ status }) => status !== TestStepResultStatus.PASSED,
   );
-  const ran = hookFailed
+  const ran = stopped
     ? undefined
     : await runStepCode(
         attempt,
@@ -131,27 +128,24 @@ const runWithHooks = async (
   const after = await runStepHooks(attempt, "AfterStep", { ...step, ran });
   const results = [...before, ...(ran ? [ran.result] : []), ...after];
   return {
-    result: {
-      ...getWorstTestStepResult(results),
-      duration: results.reduce(
-        (total, { duration }) => TimeConversion.addDurations(total, duration),
-        noDuration(),
-      ),
-    },
-    ...(ran?.failure && { error: ran.error }),
+    ...getWorstTestStepResult(results),
+    duration: results.reduce(
+      (total, { duration }) => TimeConversion.addDurations(total, duration),
+      noDuration(),
+    ),
   };
 };
 
-/** Runs a test step of a Gherkin step: its outcome. */
-export const runStep = async (
+/** Runs a test step of a Gherkin step as `runStep` does, but for what breaks the run itself. */
+const runGherkinStep = async (
   attempt: Attempt,
   testStep: AssembledTestStep,
-): Promise<StepOutcome> => {
+): Promise<TestStepResult> => {
   const { results, bounds, dryRun, query, support } = attempt;
   const { status } = results.worst();
   // Skipped by its scenario (a hook or step returned "skipped"): not even looked at.
   if (!dryRun && status === TestStepResultStatus.SKIPPED) {
-    return { result: skippedResult() };
+    return skippedResult();
   }
   const pickleStep = pickleStepOf(testStep, attempt);
   const prepared = testStep.prepare();
@@ -170,13 +164,29 @@ export const runStep = async (
     return notRun(TestStepResultStatus.AMBIGUOUS);
   }
   if (status !== TestStepResultStatus.PASSED) {
-    return { result: skippedResult() };
+    return skippedResult();
   }
   // Cancelled before it began: none of its hooks run, those that clean up after it neither.
-  if (bounds.signal?.aborted) {
-    const outcome = failedDefinition(failed(bounds.signal.reason));
-    attempt.fail(outcome.failure, bounds);
-    return outcome;
+  const cancelled = abortedOutcome(bounds.signal);
+  if (cancelled) {
+    const outcome = failedDefinition([cancelled]);
+    attempt.fail(outcome.failures, bounds);
+    return outcome.result;
   }
   return runWithHooks(attempt, testStep, pickleStep, prepared);
 };
+
+/**
+ * Runs a test step of a Gherkin step: its outcome. It never rejects: what breaks outside the user's code
+ * (the host's snippet, a bug of the runtime's) is the step's failure, and the scenario goes on to what
+ * cleans up.
+ */
+export const runStep = (
+  attempt: Attempt,
+  testStep: AssembledTestStep,
+): Promise<TestStepResult> =>
+  runGherkinStep(attempt, testStep).catch((thrown: unknown) => {
+    const outcome = failedDefinition([failureOf(thrown)]);
+    attempt.fail(outcome.failures, attempt.bounds);
+    return outcome.result;
+  });

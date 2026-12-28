@@ -5,19 +5,20 @@
 // scenario's Gherkin document, its pickle and a retry's test case are read for the lookups, never
 // among its messages (`context`). Named after `@cucumber/query`, but only what the plugin needs.
 // Anywhere.
-import type {
-  Attachment,
-  Envelope,
-  FeatureChild,
-  GherkinDocument,
-  Location,
-  PickleStep,
-  RuleChild,
-  SourceReference,
-  Step,
-  Suggestion,
-  TestRunFinished,
-  TestStep,
+import {
+  HookType,
+  type Attachment,
+  type Envelope,
+  type FeatureChild,
+  type GherkinDocument,
+  type Location,
+  type PickleStep,
+  type RuleChild,
+  type SourceReference,
+  type Step,
+  type Suggestion,
+  type TestRunFinished,
+  type TestStep,
 } from "@cucumber/messages";
 import type {
   Finished,
@@ -52,11 +53,8 @@ export const createRunQuery = ({
   /** Its finished test steps and test run hooks, in order. */
   const results: Finished[] = [];
   const attachments: Attachment[] = [];
-  /** Each test step, with its test case's steps (a hook's place is around the first step). */
-  const testSteps = new Map<
-    string,
-    { testStep: TestStep; testSteps: readonly TestStep[]; index: number }
-  >();
+  /** The test steps, by id. */
+  const testSteps = new Map<string, TestStep>();
   const pickleSteps = new Map<string, PickleStep>();
   /** The Gherkin steps, by id: a scenario's, a background's or a rule's. */
   const steps = new Map<string, Step>();
@@ -99,10 +97,9 @@ export const createRunQuery = ({
     } else if (envelope.attachment) {
       attachments.push(envelope.attachment);
     } else if (envelope.testCase) {
-      const { testSteps: each } = envelope.testCase;
-      each.forEach((testStep, index) => {
-        testSteps.set(testStep.id, { testStep, testSteps: each, index });
-      });
+      for (const testStep of envelope.testCase.testSteps) {
+        testSteps.set(testStep.id, testStep);
+      }
     } else if (envelope.pickle) {
       for (const step of envelope.pickle.steps) {
         pickleSteps.set(step.id, step);
@@ -125,7 +122,7 @@ export const createRunQuery = ({
     const pickleStepId =
       testStepId === undefined
         ? undefined
-        : testSteps.get(testStepId)?.testStep.pickleStepId;
+        : testSteps.get(testStepId)?.pickleStepId;
     return pickleStepId === undefined
       ? undefined
       : pickleSteps.get(pickleStepId);
@@ -151,21 +148,10 @@ export const createRunQuery = ({
         location: step?.location,
       };
     }
-    // The hook's type (`BEFORE_TEST_CASE`, `AFTER_TEST_CASE`), else its place around the first step
-    // (a scenario without steps has none: its hooks are its Before hooks then).
-    const entry =
-      testStepId === undefined ? undefined : testSteps.get(testStepId);
-    const hookId = entry?.testStep.hookId;
+    const hookId =
+      testStepId === undefined ? undefined : testSteps.get(testStepId)?.hookId;
     const hook = hookId === undefined ? undefined : support.hook(hookId);
-    const type = hook?.type;
-    const before = type
-      ? type.startsWith("BEFORE")
-      : !entry ||
-        !entry.testSteps.some(
-          ({ pickleStepId }, index) =>
-            pickleStepId !== undefined && index < entry.index,
-        );
-    const kind = before ? "Before" : "After";
+    const kind = hook?.type === HookType.AFTER_TEST_CASE ? "After" : "Before";
     return {
       text: hook?.name ? `${kind} (${hook.name})` : kind,
       ...(hook && { sourceReference: hook.sourceReference }),
@@ -194,7 +180,7 @@ export const createRunQuery = ({
     parameterTypes: support.parameterTypes,
     undefinedParameterTypes: support.undefinedParameterTypes,
     suggestions: (): readonly Suggestion[] => suggestions,
-    testStep: (testStepId: string) => testSteps.get(testStepId)?.testStep,
+    testStep: (testStepId: string) => testSteps.get(testStepId),
     stepOf,
     stepDefinition: support.stepDefinition,
     hook: support.hook,

@@ -50,13 +50,24 @@ test("a snippet: the step's function by its keyword's type, its expression, an a
   ).toMatch(/^Then\('it\\'s paid', \(\) => \{\n/);
 });
 
-test("a step's data table or doc string: its last parameter", () => {
+test("a step's data table and doc string: its last parameters, in the feature file's order", () => {
   expect(
     snippetsOf({
       text: "I add 2 items",
       argument: { dataTable: { rows: [] } },
     })[0],
   ).toMatch(/^Given\('I add \{int\} items', \(int, dataTable\) => \{\n/);
+  const both = (tableIndex?: number, docStringIndex?: number) =>
+    snippetsOf({
+      text: "a note",
+      argument: {
+        dataTable: { rows: [], argumentIndex: tableIndex },
+        docString: { content: "", argumentIndex: docStringIndex },
+      },
+    })[0];
+  expect(both(0, 1)).toMatch(/\(dataTable, docString\) => \{\n/);
+  expect(both(1, 0)).toMatch(/\(docString, dataTable\) => \{\n/);
+  expect(both()).toMatch(/\(dataTable, docString\) => \{\n/);
 });
 
 test("a parameter type named `world`: its parameters named as cucumber names them (a name says nothing of how the code is called)", () => {

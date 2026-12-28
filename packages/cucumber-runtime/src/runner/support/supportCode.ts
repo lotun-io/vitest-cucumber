@@ -20,7 +20,6 @@ import type {
   SupportCode,
 } from "../../types/supportCode.ts";
 import { RuntimeError } from "../../utils/errors.ts";
-import { IdGenerator } from "../../utils/idGenerator.ts";
 import { type CallPlace, definitionError, placeAt } from "./callErrors.ts";
 import type { conventionRules } from "./conventions.ts";
 import {
@@ -66,18 +65,18 @@ const wrapperOf = (calls: readonly SupportCall[]): SupportCodeParts["wrap"] => {
 export const buildSupportCode = (
   calls: readonly SupportCall[],
   {
-    newId = IdGenerator.uuid(),
-    parameterTypes = [],
+    newId,
+    parameterTypes,
     rulesOf,
     coordinator,
   }: {
-    /** The messages' ids. Default: random UUIDs. */
-    newId?: () => string;
+    /** The messages' ids. */
+    newId: () => string;
     /**
      * The host's own parameter types, as built-in as cucumber's (`./parameterTypes.ts`: an alias
-     * of `{string}` under another name, say). Default: none.
+     * of `{string}` under another name, say).
      */
-    parameterTypes?: readonly HostParameterType[];
+    parameterTypes: readonly HostParameterType[];
     /** A convention's rules, by its name (`./conventions.ts`: the caller's). */
     rulesOf: ReturnType<typeof conventionRules>;
     /**

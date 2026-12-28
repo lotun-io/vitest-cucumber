@@ -18,8 +18,8 @@ type Args = {
 
 interface Validation {
   predicate(args: Args): boolean;
-  /** What's wrong with a call to `method` (`Given`, `Before`, …) with `args`. */
-  message(method: string, args: Args): string;
+  /** What's wrong with a call to `method` (`Given`, `Before`, …). */
+  message(method: string): string;
 }
 
 /** The options argument (`argument`: which one); `tags`: a string of tags may be given instead. */
@@ -106,7 +106,7 @@ export const checkArguments = ({
 }) => {
   const problem = validations[fnName]
     .find(({ predicate }) => !predicate(args))
-    ?.message(method, args);
+    ?.message(method);
   if (problem !== undefined) {
     throw new RuntimeError(problem, { kind: "user" });
   }

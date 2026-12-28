@@ -11,7 +11,7 @@ const noTime = { seconds: 0, nanos: 0 };
 /** A run's query: a test case of `testSteps`, and a hook of each type in `hooks`, by id (the support code's). */
 const runOf = (
   testSteps: { id: string; hookId?: string; pickleStepId?: string }[],
-  hooks: Record<string, HookType | undefined> = {},
+  hooks: Record<string, HookType> = {},
   names: Record<string, string> = {},
 ) => {
   const query = createRunQuery({
@@ -19,7 +19,7 @@ const runOf = (
       Object.entries(hooks).map(([id, type]) => ({
         hook: {
           id,
-          ...(type && { type }),
+          type,
           ...(names[id] && { name: names[id] }),
           sourceReference: hookSource,
         },
@@ -63,19 +63,6 @@ describe("Query.testStepOf: a hook's text, as cucumber's formatters title it, an
       { before: "open the shop" },
     );
     expect(query.testStepOf("s1").text).toBe("Before (open the shop)");
-  });
-
-  test("a hook without a type (older messages): by its place, around the first step", () => {
-    const query = runOf(
-      [
-        { id: "s1", hookId: "a" },
-        { id: "s2", pickleStepId: "step" },
-        { id: "s3", hookId: "b" },
-      ],
-      { a: undefined, b: undefined },
-    );
-    expect(query.testStepOf("s1").text).toBe("Before");
-    expect(query.testStepOf("s3").text).toBe("After");
   });
 });
 

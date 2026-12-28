@@ -2,17 +2,17 @@
 // transformer. The transformers all start at once, as cucumber's do (`Promise.all`), each user code
 // of its own (`../code/userCode.ts`: its limit, its signal), given its own builder's World whichever
 // step uses it (`transformerThis`, else the scenario's World as `this`). An argument without one (a
-// built-in type's, a type without a transformer) is just its value. The first to fail fails the
-// step, once the others, their signals aborted, ended (waited for as any stopped function).
-// Anywhere.
+// built-in type's, a type without a transformer) is just its value. Each is on its own, as a hook is:
+// one that fails stops no other, all are waited for, and every failure is the step's. Anywhere.
 import type { Argument } from "@cucumber/cucumber-expressions";
 import type { StepInfo } from "../../types/around.ts";
 import type { ParameterTypeCall } from "../../types/supportCode.ts";
 import {
-  type FailedOutcome,
   functionLimit,
   runUserCode,
+  type UserCodeOutcome,
 } from "../code/userCode.ts";
+import type { FailedOutcome } from "../results/failure.ts";
 import type { Attempt } from "./attempt.ts";
 
 /** `arg`'s transformer to run (its parameter type's call, none a host's own), if it has one. */
@@ -33,27 +33,23 @@ const transformerOf = (
     : undefined;
 };
 
-/** The values of `args`, `step`'s, or the first failure. */
+/**
+ * The values of `args`, `step`'s, and the failures of those that failed (the values are of no use then):
+ * in the arguments' order, one only cancelled after the others (the first is what the step says).
+ */
 export const stepArguments = async (
   args: readonly Argument[],
   step: StepInfo,
   attempt: Attempt,
-): Promise<unknown[] | FailedOutcome> => {
+): Promise<{ values: unknown[]; failed: FailedOutcome[] }> => {
   const { bounds, world, worlds, scenarioTime } = attempt;
-  const { signal } = bounds;
-  // The transformers' own cancel: the run's, or one of them failing.
-  const group = new AbortController();
-  const cancel = () => {
-    group.abort(signal?.reason);
-  };
-  let firstFailure: FailedOutcome | undefined;
-  const valueOf = async (arg: Argument) => {
+  const outcomeOf = async (arg: Argument): Promise<UserCodeOutcome> => {
     const transformer = transformerOf(arg, attempt);
     if (!transformer) {
-      return arg.getValue(world);
+      return { result: arg.getValue(world) };
     }
     const { name, call } = transformer;
-    const outcome = await runUserCode({
+    return runUserCode({
       fn: (thisArg) => arg.getValue(thisArg),
       call: (own) => ({
         args: [
@@ -76,25 +72,19 @@ export const stepArguments = async (
         fallback: bounds.timeouts.hook,
         shares: () => scenarioTime,
       }),
-      bounds: { ...bounds, signal: group.signal },
+      bounds,
       callback: false,
     });
-    if (outcome.failure) {
-      firstFailure ??= outcome;
-      group.abort(
-        new Error("another argument of the step failed", {
-          cause: outcome.failure.value,
-        }),
-      );
-      return undefined;
-    }
-    return outcome.result;
   };
-  signal?.addEventListener("abort", cancel);
-  try {
-    const values = await Promise.all(args.map(valueOf));
-    return firstFailure ?? values;
-  } finally {
-    signal?.removeEventListener("abort", cancel);
+  const values: unknown[] = [];
+  const failed: FailedOutcome[] = [];
+  const cancelled: FailedOutcome[] = [];
+  for (const outcome of await Promise.all(args.map(outcomeOf))) {
+    if (!outcome.failure) {
+      values.push(outcome.result);
+    } else {
+      (outcome.failure.cancelled ? cancelled : failed).push(outcome);
+    }
   }
+  return { values, failed: [...failed, ...cancelled] };
 };

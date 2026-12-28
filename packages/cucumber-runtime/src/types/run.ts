@@ -1,6 +1,5 @@
 // A run's options and outcome, and how a host runs the run hooks (`RunHooks`). Anywhere.
 import type { AssembledTestCase } from "@cucumber/core";
-import type { RuntimeError } from "../utils/errors.ts";
 import type {
   Around,
   CurrentDefinition,
@@ -29,13 +28,12 @@ export interface Run {
 export interface ScenarioRun extends Run {
   /** Whether cucumber would retry it (its worst status FAILED, attempts remaining). */
   willBeRetried: boolean;
-  /** The test case it ran (a retry runs it again). */
-  testCase: AssembledTestCase;
+  /** The test case it ran (a retry runs it again); none if it couldn't be planned. */
+  testCase: AssembledTestCase | undefined;
 }
 
 /**
- * A run's limits, in milliseconds: none without one, or negative (`0`: at once, cucumber's). A
- * function's own timeout replaces its kind's; one with no limit either way shares `scenario`, inside
+ * A run's limits, in milliseconds: none without one, or `0`, as Vitest's. A function's own timeout replaces its kind's; one with no limit either way shares `scenario`, inside
  * a scenario. What runs out of its limit fails as if it threw (a `RuntimeError` of kind `"timeout"`), and the run goes on.
  */
 export interface Timeouts {
@@ -59,15 +57,11 @@ export interface Timeouts {
 }
 
 /**
- * Whether what a timed out function's code throws as it's told to stop is why it timed out: its
- * failure then, in place of the timeout.
- */
-export type TimeoutCause = (thrown: unknown) => boolean;
-
-/**
  * Called as each function of the support code's starts: what runs, its limit in milliseconds
  * (`undefined`: none; what's left of the scenario's time, where it shares that) and its signal, aborted
- * if its limit or the run's cancel stops it.
+ * if its limit or the run's cancel stops it: its `reason` the timeout (a `RuntimeError` of kind
+ * `"timeout"`, whose `definition` is the one given here) or the cancel's. A listener added here hears of
+ * it before any of the code's own.
  */
 export type BeforeDefinition = (start: {
   definition: CurrentDefinition;
@@ -76,37 +70,35 @@ export type BeforeDefinition = (start: {
 }) => void;
 
 /**
- * Called as a function's limit passes, before its signal aborts: its timeout, whose `timeout.definition` is
- * the one `BeforeDefinition` was given (a step's transformers run at once).
+ * Called as a function that `beforeDefinition` was told of fails (`definition`, the same object), with
+ * what it failed with: what it threw, its timeout (a `RuntimeError` of kind `"timeout"`), the cancel's
+ * reason. Gives the error to report, `error` or another; it may take its time: a timeout's signal aborts,
+ * and the run goes on, once it settles. A cancel stays one, whatever it gives (`RunFailure["cancelled"]`).
  */
-export type OnTimeout = (
-  error: RuntimeError<"timeout">,
-) => TimeoutCause | undefined;
+export type BeforeError = (failed: {
+  definition: CurrentDefinition;
+  error: unknown;
+}) => unknown;
 
 /** What a host may give every run (`beforeAll`, `runScenario`, `afterAll`). */
 export interface RunControl {
   /** This run's limits, each over the settings' (`Settings["timeouts"]`). */
   timeouts?: Timeouts | undefined;
   beforeDefinition?: BeforeDefinition | undefined;
-  onTimeout?: OnTimeout | undefined;
+  beforeError?: BeforeError | undefined;
 }
 
 /** What a host may give a scenario's run besides. */
 export interface ScenarioControl extends RunControl {
   /**
-   * Cancels the scenario: what's running is told to stop (its own signal aborted) and has half a
-   * second to end, the next to run fails with the reason if it didn't, its code not called, and the
-   * rest is skipped. The AfterStep and After hooks still run, never told of it.
+   * Cancels the scenario: what's running is told to stop (its own signal aborted) and waited for, within
+   * its limit. It fails with the reason if it ends well, else with its own error or its timeout (nothing
+   * running: the next to run fails with the reason, its code not called). The rest is skipped. The
+   * AfterStep and After hooks still run, never told of it.
    */
   signal?: AbortSignal | undefined;
   /** Runs each step's and hook's code inside the host's own (`./around.ts`). */
   around?: Around<ScenarioInfo> | undefined;
-  /**
-   * Called once, as the scenario's steps ended, with its run so far (its outcome but for the After
-   * hooks): the After hooks run once what it gives back settled, however long after. If it fails, the
-   * run does, and they don't run.
-   */
-  stepsEnded?: ((run: Run) => Promise<void> | void) | undefined;
 }
 
 /** What a host gives a run of the BeforeAll or AfterAll hooks besides which ones run. */

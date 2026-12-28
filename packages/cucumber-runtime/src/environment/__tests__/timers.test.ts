@@ -67,6 +67,6 @@ test("a host's real timers, saved before a test faked them: a step's timeout sti
   const { query } = await runtime.runScenario(document, pickle);
   const result = query.results()[0]?.result;
   expect(result?.status).toBe("FAILED");
-  expect(result?.message).toContain("within 20 milliseconds");
+  expect(result?.message).toContain("timed out in 20ms");
   expect(result?.duration.nanos ?? 0).toBeGreaterThan(0);
 });

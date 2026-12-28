@@ -52,6 +52,7 @@ const build = (
     })),
     {
       newId: IdGenerator.incrementing(),
+      parameterTypes: [],
       coordinator: false,
       rulesOf,
       ...options,
@@ -762,7 +763,7 @@ test('the definition function wrapper leaves the plugin\'s own definitions (`"@l
   ).toBe(code);
 });
 
-test("the settings calls: each the last one's", () => {
+test("the settings calls: each the last one's, cucumber's `-1` the runtime's `0`", () => {
   const parallelCanAssign = () => true;
   const support = build([
     { method: "setDefaultTimeout", args: [1000] },
@@ -771,7 +772,7 @@ test("the settings calls: each the last one's", () => {
     { method: "setParallelCanAssign", args: [parallelCanAssign] },
   ]);
   expect(support.settings).toEqual({
-    timeouts: { hook: -1, globalHook: -1, step: -1 },
+    timeouts: { hook: 0, globalHook: 0, step: 0 },
     parallelCanAssign,
   });
   expect(build([]).settings).toEqual({});
@@ -865,7 +866,12 @@ test("a hook on the coordinator where the run has none (`coordinator: false`): r
               convention,
             },
           ],
-          { coordinator: false, rulesOf },
+          {
+            newId: IdGenerator.incrementing(),
+            parameterTypes: [],
+            coordinator: false,
+            rulesOf,
+          },
         ),
       ).toThrow(refused(`${method}({ on: "COORDINATOR" }) isn't supported`, 4));
     }
@@ -929,7 +935,6 @@ test("a function the support code didn't define: the runtime's internal error, n
     thrown = error;
   }
   expect(thrown).toMatchObject({
-    name: "RuntimeError",
     message: "a definition the support code didn't define",
   });
   expect(thrown).toMatchObject({ kind: "internal" });
@@ -949,7 +954,12 @@ test("a refused call's error: the user's, its frames the call's recorded stack (
           stack,
         },
       ],
-      { coordinator: false, rulesOf },
+      {
+        newId: IdGenerator.incrementing(),
+        parameterTypes: [],
+        coordinator: false,
+        rulesOf,
+      },
     );
   } catch (error) {
     thrown = error;
@@ -967,7 +977,12 @@ test("a refused call's error: the user's, its frames the call's recorded stack (
           convention: "@lotun/vitest-cucumber",
         },
       ],
-      { coordinator: false, rulesOf },
+      {
+        newId: IdGenerator.incrementing(),
+        parameterTypes: [],
+        coordinator: false,
+        rulesOf,
+      },
     ),
   ).toThrow(expect.objectContaining({ stack: "" }));
 });
@@ -995,7 +1010,12 @@ test("anything else thrown at a call (not the runtime's: the user's wrapper's, a
             stack,
           },
         ],
-        { newId: IdGenerator.incrementing(), coordinator: false, rulesOf },
+        {
+          newId: IdGenerator.incrementing(),
+          parameterTypes: [],
+          coordinator: false,
+          rulesOf,
+        },
       );
     } catch (error) {
       return error as Error;
@@ -1044,6 +1064,7 @@ describe("what a convention's reader throws", () => {
         ],
         {
           newId: IdGenerator.incrementing(),
+          parameterTypes: [],
           coordinator: false,
           rulesOf: conventionRules(
             conventionsWith("@lotun/vitest-cucumber", (own) => ({
@@ -1078,7 +1099,6 @@ describe("what a convention's reader throws", () => {
       throw broken;
     });
     expect(thrown).toMatchObject({
-      name: "RuntimeError",
       message:
         'convention "@lotun/vitest-cucumber"\'s parseArguments.runHook broke reading a BeforeAll call',
       cause: broken,

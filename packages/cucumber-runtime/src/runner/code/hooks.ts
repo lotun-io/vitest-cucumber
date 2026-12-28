@@ -92,14 +92,18 @@ export interface HookRun {
   isCancelled: () => boolean;
 }
 
-/** Whether a hook that ended with `status` failed its group: any Before hook that didn't pass. */
-const failsGroup = (
-  kind: HookKind,
+/**
+ * Whether a hook that ended with `status` stops the rest of its group. One that prepares: any that
+ * didn't pass (it returned "skipped" or "pending": nothing is left to prepare for). One that cleans
+ * up: a failed one alone.
+ */
+const stopsGroup = (
+  { cleansUp }: HookRules,
   status: TestStepResultStatus | undefined,
 ) =>
-  kind === "Before"
-    ? status !== TestStepResultStatus.PASSED
-    : status === TestStepResultStatus.FAILED;
+  cleansUp
+    ? status === TestStepResultStatus.FAILED
+    : status !== TestStepResultStatus.PASSED;
 
 /**
  * Runs `hooks`, a group of `kind`, in turn: `runHook` runs each, or, told so (`skip`), says it's
@@ -114,15 +118,16 @@ export const runHooks = async <Hook extends { builder?: object | undefined }>(
     skip: boolean,
   ) => Promise<TestStepResultStatus | undefined>,
 ) => {
-  const { cleansUp, skipsRemaining } = hookRules[kind];
-  let groupFailed = false;
+  const rules = hookRules[kind];
+  const { cleansUp, skipsRemaining } = rules;
+  let groupStopped = false;
   for (const hook of hooks) {
     const canRun = cleansUp
       ? !unmade.has(hook.builder)
       : unmade.size === 0 && !isCancelled();
     const skip =
-      dryRun || !canRun || (groupFailed && skipRemainingHooks[skipsRemaining]);
+      dryRun || !canRun || (groupStopped && skipRemainingHooks[skipsRemaining]);
     const status = await runHook(hook, skip);
-    groupFailed ||= failsGroup(kind, status);
+    groupStopped ||= stopsGroup(rules, status);
   }
 };

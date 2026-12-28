@@ -126,7 +126,7 @@ export interface ConventionRules {
       method: string,
       args: unknown[],
     ): { makeContext?: ContextFactory; timeout?: WrittenTimeout };
-    /** `setDefaultTimeout`: the run's limits, as the runner reads one (negative, none). */
+    /** `setDefaultTimeout`: the run's limits, as the runner reads one (`0`, none). */
     timeouts(method: string, args: unknown[]): { timeouts?: Timeouts };
     /** `setParallelCanAssign`: the function, kept for a host's scheduler. */
     parallelCanAssign(
@@ -135,8 +135,8 @@ export interface ConventionRules {
     ): { parallelCanAssign?: ParallelCanAssign };
   };
   /**
-   * A definition's own timeout as its call wrote it (`WrittenTimeout`), in milliseconds: negative
-   * none of its own (`Timeouts`), `0` at once, `undefined` the run's limit, as if its call gave none. Asked each time the definition runs, so a name may be another limit in
+   * A definition's own timeout as its call wrote it (`WrittenTimeout`), in milliseconds: `0`
+   * none of its own (`Timeouts`), `undefined` the run's limit, as if its call gave none. Asked each time the definition runs, so a name may be another limit in
    * another run; `method`, the call's (`"After"`). What it throws fails what was to run: a `RuntimeError` of kind `"user"` (the runtime gives it the
    * call's frames), anything else a bug of the rule's.
    */
@@ -188,8 +188,8 @@ export type MakeSnippet = (
 /**
  * Whether a failed hook skips the rest of its group, by the group's kind: a run's BeforeAll hooks,
  * its AfterAll hooks; a scenario's Before hooks, its After hooks; a step's BeforeStep hooks, its
- * AfterStep hooks. Failed: it threw or timed out; for `before`, anything but passed (a `"skipped"`
- * or `"pending"` one too, as cucumber's). The next group never depends on it: a failed Before still
+ * AfterStep hooks. Failed: it threw or timed out; for `before` and `beforeStep`, anything but passed
+ * (it returned `"skipped"` or `"pending"`). The next group never depends on it: a failed Before still
  * skips the steps, and the After hooks run.
  */
 export interface SkipRemainingHooks {
@@ -230,10 +230,10 @@ export interface Settings {
  * called. `"@cucumber/cucumber"`: cucumber's call, what cucumber gives (the World, a BeforeAll or
  * AfterAll hook's context: the run's) as `this`, its arguments, its arity check, its callback form.
  * `"@lotun/vitest-cucumber"`: no `this`; the first argument one object, its builder's World: a
- * step's `({ world, dataTable, docString }, count) => …` (each of the data `undefined` when the
+ * step's `({ world, dataTable, docString, signal }, count) => …` (each of the data `undefined` when the
  * step has none; its doc string a `DocString`, `./docString.ts`, where cucumber's is the text), a
- * hook's `{ world, …its parameter }`, a BeforeAll or AfterAll hook's `{ context }` (its builder's
- * context), a parameter type's transformer `({ world }, ...match) => …`; no arity check, no
+ * hook's `{ world, …its parameter, signal }`, a BeforeAll or AfterAll hook's `{ context, signal }` (its builder's
+ * context), a parameter type's transformer `({ world, signal }, ...match) => …`; no arity check, no
  * callback (a promise awaited). What a builder extends its makers alone get. Each one's rules, all
  * of them: `../presets/`.
  */

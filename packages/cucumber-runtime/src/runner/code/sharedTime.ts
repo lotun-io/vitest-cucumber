@@ -12,6 +12,8 @@ export interface SharedTime {
   start(): void;
   /** One of its functions ended, or was stopped. */
   stop(): void;
+  /** What runs starts again (a pause): what was left as it started is left again. */
+  restart(): void;
   /** One of its functions ran it out: nothing's left, whatever the clock says (a timer's early). */
   runOut(): void;
 }
@@ -38,6 +40,9 @@ export const createSharedTime = (
     stop: () => {
       left = running === 1 ? leftNow() : left;
       running -= 1;
+    },
+    restart: () => {
+      since = performanceNow();
     },
     runOut: () => {
       left = 0;

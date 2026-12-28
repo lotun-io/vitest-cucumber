@@ -17,14 +17,11 @@ export {
   builtInParameterType,
   createParameterTypeRegistry,
 } from "./runner/support/parameterTypes.ts";
-export {
-  RuntimeError,
-  type AnyRuntimeError,
-  type RuntimeErrorKind,
-  type TimeoutDetails,
-  type TimeoutLimit,
-} from "./utils/errors.ts";
+export { RuntimeError, type TimeoutDetails } from "./utils/errors.ts";
 export { defaultRunOptions } from "./utils/runOptions.ts";
+
+// A `timeout` as written in the support code, for a host's own calls that take one.
+export { readTimeout } from "./utils/ownTimeout.ts";
 
 // The runtime's presets: a convention's rules and its settings, cucumber's or the plugin's.
 export { createPreset } from "./presets/presets.ts";
@@ -71,7 +68,7 @@ export type { DocString } from "./types/docString.ts";
 export type { Finished, Query, RunFailure } from "./types/query.ts";
 export type {
   BeforeDefinition,
-  OnTimeout,
+  BeforeError,
   Run,
   RunControl,
   RunHooks,
@@ -79,7 +76,6 @@ export type {
   RunOptions,
   ScenarioControl,
   ScenarioRun,
-  TimeoutCause,
   Timeouts,
 } from "./types/run.ts";
 export type {

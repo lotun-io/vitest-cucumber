@@ -11,6 +11,7 @@ import type {
 } from "../types/supportCode.ts";
 import { RuntimeError } from "../utils/errors.ts";
 import { makerArguments } from "../utils/ownTimeout.ts";
+import { cucumberTimeout } from "./cucumberArguments.ts";
 
 /** A settings call its convention doesn't take. */
 export const unsupported = (method: string): never => {
@@ -66,13 +67,8 @@ export const defaultTimeoutArguments = (
       { kind: "user" },
     );
   }
-  return {
-    timeouts: {
-      hook: milliseconds,
-      globalHook: milliseconds,
-      step: milliseconds,
-    },
-  };
+  const timeout = cucumberTimeout(milliseconds);
+  return { timeouts: { hook: timeout, globalHook: timeout, step: timeout } };
 };
 
 /** `setParallelCanAssign(fn)`: the function, kept. */

@@ -19,6 +19,17 @@ import { checkArguments } from "./validateArguments.ts";
 
 type Options = Record<string, unknown>;
 
+/**
+ * Cucumber's timeout as the runtime's: a negative one is none (`0`), its `0` at once: the shortest, 1 ms
+ * (what Node's timers make of `0`).
+ */
+export const cucumberTimeout = (timeout: number) =>
+  timeout >= 0 ? Math.max(timeout, 1) : 0;
+
+/** `options`' `timeout`: `null` is none given, as for cucumber (`valueOrDefault`). */
+const timeoutOf = ({ timeout }: Options) =>
+  (timeout ?? undefined) as number | undefined;
+
 /** A hook's `(options, code)`, `(code)` or, with tags, `(tags, code)`. */
 const hookArguments = (args: unknown[], withTags: boolean) => {
   let [options, code] = args;
@@ -46,11 +57,11 @@ export const stepArguments = (
     fnName: "defineStep",
     method,
   });
-  const { timeout, wrapperOptions } = options as Options;
+  const { wrapperOptions } = options as Options;
   return {
     pattern: pattern as string | RegExp,
     code: code as Code,
-    timeout: timeout as number | undefined,
+    timeout: timeoutOf(options as Options),
     wrapperOptions,
   };
 };
@@ -67,7 +78,7 @@ export const scenarioHookArguments = (
   });
   return {
     code,
-    timeout: options.timeout as number | undefined,
+    timeout: timeoutOf(options),
     name: options.name as string | undefined,
     tags: options.tags as string | undefined,
   };
@@ -85,7 +96,7 @@ export const stepHookArguments = (
   });
   return {
     code,
-    timeout: options.timeout as number | undefined,
+    timeout: timeoutOf(options),
     tags: options.tags as string | undefined,
   };
 };
@@ -102,7 +113,7 @@ export const runHookArguments = (
   });
   return {
     code,
-    timeout: options.timeout as number | undefined,
+    timeout: timeoutOf(options),
     name: options.name as string | undefined,
     // Cucumber's default (`TestRunHookDefinition`).
     on: (options.on as RunHookTarget | undefined) ?? "WORKER",

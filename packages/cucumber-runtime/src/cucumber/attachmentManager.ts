@@ -1,7 +1,7 @@
 // The `attach`, `log` and `link` of a World cucumber's convention makes (`managerOf`, given to the
 // World by `./world.ts`' `worldMaker`: cucumber's settings, a `setWorldConstructor` call's):
-// cucumber's attachment manager, on the runtime's `attach` (which emits each attachment as
-// cucumber's message, only while a step or hook runs: `../runner/runner.ts`). No `Buffer`, no
+// cucumber's attachment manager, on its test case's `attach` (which emits each attachment as
+// cucumber's message, only while its step or hook runs: `../runner/scenario/testStepResults.ts`). No `Buffer`, no
 // `node:stream`.
 //
 // A copy of cucumber 13.3.0's `lib/runtime/attachment_manager/index.ts` (its `value_checker`'s
@@ -10,7 +10,7 @@
 // branch: a `Buffer` is one); a stream (cucumber's: a Node `Readable`, here any async iterable, a
 // `Readable` among them, or a web `ReadableStream`), read to its end, then as binary data. Each
 // attachment goes to `onAttachment` as cucumber's runtime gets it. Options given as an object are
-// copied, not completed in place.
+// copied, not completed in place. Anywhere.
 import { AttachmentContentEncoding } from "@cucumber/messages";
 import type { RecordAttachment } from "../types/attachments.ts";
 

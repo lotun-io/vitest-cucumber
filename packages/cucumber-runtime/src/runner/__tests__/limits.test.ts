@@ -1,6 +1,6 @@
 // What bounds a run's functions (`RunControl`): each one's own limit, else its kind's, else the
-// scenario's time shared, code that ends past its limit, `stepsEnded`, `beforeDefinition`, `onTimeout`, each
-// function's own signal, the time it has to end once it's told to stop, a scenario's cancel, the global hooks'; a scenario without steps; and what a failed hook skips (`SkipRemainingHooks`).
+// scenario's time shared, code that ends past its limit, `beforeDefinition`, each
+// function's own signal, the time it has to end once it's stopped, a scenario's cancel, the global hooks'; a scenario without steps; and what a failed hook skips (`SkipRemainingHooks`).
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { gherkinOf } from "../../__tests__/gherkinOf.ts";
 import { pluginSettings, presetConventions } from "../../__tests__/presets.ts";
@@ -9,7 +9,7 @@ import type { CurrentDefinition } from "../../types/around.ts";
 import type { Settings } from "../../types/convention.ts";
 import type { Query } from "../../types/query.ts";
 import type {
-  BeforeDefinition,
+  BeforeError,
   RunControl,
   ScenarioControl,
 } from "../../types/run.ts";
@@ -96,11 +96,11 @@ const steps = (code: () => unknown = () => undefined) => [
 
 /** A timeout as a test reads it: its limit, its milliseconds, what ran. */
 const timeoutOf = (error: unknown) => {
-  if (!(error instanceof RuntimeError) || error.kind !== "timeout") {
+  if (!(error instanceof RuntimeError) || !error.timeout) {
     throw new Error("not a timeout", { cause: error });
   }
-  const { limit, milliseconds, definition } = error.timeout;
-  return [limit, milliseconds, definition.kind];
+  const { kind, milliseconds } = error.timeout;
+  return [kind, milliseconds, error.definition?.kind];
 };
 
 describe("limits", () => {
@@ -403,7 +403,7 @@ describe("limits", () => {
     expect(await withDefault(20)).toEqual([["step", 20, "Step"]]);
     // 150 ms in all: past the scenario's time, which none of them shares.
     expect(await withDefault(60)).toEqual([]);
-    expect(await withDefault(-1)).toEqual([["scenario", 100, "Step"]]);
+    expect(await withDefault(0)).toEqual([["scenario", 100, "Step"]]);
   });
 
   test("hooks, World makers and transformers with no limit share the scenario's time with the steps; transformers that run together spend it once; the global hooks and the context never do", async () => {
@@ -437,6 +437,40 @@ describe("limits", () => {
     // 20 + 20, then three times 5 + 10 + the step's + 5: 127 at 9 ms a step.
     expect(await run(9)).toEqual([]);
     expect(await run(30)).toEqual([["scenario", 130, "Step"]]);
+  });
+
+  test("a host that can pause: what runs gets its limit again after a pause, of the shared time what was left as it started; none without it", async () => {
+    let paused = false;
+    /** Its second step held by the host for a minute, then 3.5 s, the third `last` ms. */
+    const run = async (last: number, isPaused?: () => boolean) => {
+      const waits = [
+        takes(1000),
+        async () => {
+          paused = true;
+          await takes(60_000)();
+          paused = false;
+          await takes(3500)();
+        },
+        takes(last),
+      ];
+      const runtime = createRuntime({
+        calls: steps(() => waits.shift()?.()),
+        conventions: presetConventions(),
+        settings: pluginSettings(),
+        environment: { ...environment(), ...(isPaused && { isPaused }) },
+      });
+      const { query } = await settled(
+        runtime.runScenario(feature.document, pickle, {
+          timeouts: { scenario: 5000 },
+        }),
+      );
+      paused = false;
+      return failuresOf(query).map(timeoutOf);
+    };
+    const late = [["scenario", 5000, "Step"]];
+    expect(await run(300, () => paused)).toEqual([]);
+    expect(await run(700, () => paused)).toEqual(late);
+    expect(await run(300)).toEqual(late);
   });
 
   test("the After hooks with no limit share a fresh one, however much the scenario's was spent; the AfterStep hooks too once it ran out", async () => {
@@ -498,7 +532,7 @@ describe("limits", () => {
     expect(order).toEqual(["After"]);
   });
 
-  test("code that ends past its limit without its timer having fired (it blocked) fails; its own error stays its failure; cucumber's `0` passes it", async () => {
+  test("code that ends past its limit without its timer having fired (it blocked) fails; its own error stays its failure; with none left of the shared time, one that ends at once passes, one that waits fails", async () => {
     const own = new Error("its own");
     const failures = async (first: SupportCall, control: RunControl) => {
       const { query } = await settled(
@@ -537,9 +571,41 @@ describe("limits", () => {
         control,
       ),
     ).toEqual([own]);
-    expect(
-      await failures(cucumber("Before", { timeout: 0 }, blocks(50)), control),
-    ).toEqual([]);
+    // The first After hook spends all the time the two share.
+    const spent = async (last: () => unknown) => {
+      const settings = pluginSettings();
+      const { query } = await settled(
+        createRuntime({
+          calls: [
+            ...steps(),
+            lotun("After", last),
+            lotun("After", blocks(150)),
+          ],
+          conventions: presetConventions(),
+          settings: {
+            ...settings,
+            skipRemainingHooks: {
+              ...settings.skipRemainingHooks,
+              after: false,
+            },
+          },
+          environment: environment(),
+        }).runScenario(feature.document, pickle, {
+          timeouts: { scenario: 100 },
+        }),
+      );
+      return failuresOf(query).map(timeoutOf);
+    };
+    const first = ["scenario", 100, "After"];
+    expect(await spent(() => undefined)).toEqual([first]);
+    expect(await spent(takes(20))).toEqual([first, first]);
+  });
+
+  test("a scenario's `0` is no limit", async () => {
+    const { success } = await scenario(steps(takes(50)), {
+      timeouts: { scenario: 0 },
+    });
+    expect(success).toBe(true);
   });
 
   test("a limit longer than a timer takes doesn't fire at once", async () => {
@@ -547,71 +613,6 @@ describe("limits", () => {
       timeouts: { step: Number.POSITIVE_INFINITY, hook: 2 ** 40 },
     });
     expect(run.success).toBe(true);
-  });
-});
-
-describe("`stepsEnded`", () => {
-  test("told once, of the run without its After hooks, which wait for it, with a limit of their own (`afterHook`)", async () => {
-    for (const code of [undefined, takes(80)]) {
-      const order: string[] = [];
-      const told: unknown[] = [];
-      const run = await scenario(
-        [
-          lotun("Before", () => order.push("Before")),
-          ...steps(() => {
-            order.push("step");
-          }),
-          ...(code
-            ? [
-                lotun("After", async () => {
-                  order.push("After");
-                  await code();
-                }),
-              ]
-            : []),
-        ],
-        {
-          timeouts: { hook: 1000, afterHook: 50 },
-          stepsEnded: async ({ success, query }) => {
-            told.push([success, statusesOf(query)]);
-            order.push("ended");
-            await takes(5000)();
-            order.push("on");
-          },
-        },
-      );
-      expect(told).toEqual([[true, ["PASSED", "PASSED", "PASSED", "PASSED"]]]);
-      expect(order).toEqual([
-        "Before",
-        "step",
-        "step",
-        "step",
-        "ended",
-        "on",
-        ...(code ? ["After"] : []),
-      ]);
-      expect(run.success).toBe(!code);
-      expect(failuresOf(run.query).map(timeoutOf)).toEqual(
-        code ? [["hook", 50, "After"]] : [],
-      );
-    }
-  });
-
-  test("a failed step, a World that failed: told as they are in the run", async () => {
-    const boom = new Error("boom");
-    const throws = () => {
-      throw boom;
-    };
-    for (const calls of [steps(throws), [lotun("makeWorld", throws)]]) {
-      const told: unknown[] = [];
-      const run = await scenario([...steps(), ...calls].slice(-1), {
-        stepsEnded: ({ success, query }) => {
-          told.push([success, failuresOf(query)]);
-        },
-      });
-      expect(told).toEqual([[false, [boom]]]);
-      expect(failuresOf(run.query)).toEqual([boom]);
-    }
   });
 });
 
@@ -675,51 +676,34 @@ describe("`beforeDefinition`", () => {
     ]);
   });
 
-  test("`onTimeout` is told before the signal aborts, and says whether what the code throws then is the timeout's cause: its failure then", async () => {
-    const own = new Error("the click's own");
-    const other = new Error("another");
-    const failureOf = async (code: () => unknown) => {
-      const heard: unknown[] = [];
-      let started: Parameters<BeforeDefinition>[0] | undefined;
-      const { query } = await scenario([lotun("Before", code), ...steps()], {
+  test("its signal aborts for the timeout, what the failure is; a listener added there hears of it before the code's own", async () => {
+    const heard: unknown[] = [];
+    const { query } = await scenario(
+      [
+        lotun("Before", ({ signal }: { signal: AbortSignal }) => {
+          signal.addEventListener("abort", () => heard.push("the code's"));
+          return takes(1000)();
+        }),
+        ...steps(),
+      ],
+      {
         timeouts: { hook: 100 },
-        beforeDefinition: (start) => {
-          started ??= start;
+        beforeDefinition: ({ definition, signal }) => {
+          signal.addEventListener("abort", () => {
+            const error = signal.reason as RuntimeError;
+            expect(error.definition).toBe(definition);
+            heard.push(error);
+          });
         },
-        onTimeout: (error) => {
-          expect(error.timeout.definition).toBe(started?.definition);
-          heard.push(error, started?.signal.aborted);
-          return (thrown) => thrown === own;
-        },
-      });
-      return { failures: failuresOf(query), heard };
-    };
-    const failing = (after: number, error: Error) => async () => {
-      await takes(after)();
-      throw error;
-    };
-    const caused = await failureOf(failing(120, own));
-    expect(caused.failures).toEqual([own]);
-    expect(caused.heard.map((it) => it && timeoutOf(it))[0]).toEqual([
-      "hook",
-      100,
-      "Before",
-    ]);
-    expect(caused.heard[1]).toBe(false);
-    // Another error, one too late, none, no end: the timeout the host was told of.
-    for (const code of [
-      failing(120, other),
-      failing(700, own),
-      takes(120),
-      takes(1000),
-    ]) {
-      const { failures, heard } = await failureOf(code);
-      expect(failures).toHaveLength(1);
-      expect(failures[0]).toBe(heard[0]);
-    }
+      },
+    );
+    expect(timeoutOf(heard[0])).toEqual(["hook", 100, "Before"]);
+    expect(heard[1]).toBe("the code's");
+    expect(failuresOf(query)).toHaveLength(1);
+    expect(failuresOf(query)[0]).toBe(heard[0]);
   });
 
-  test("a step's transformers, two of one type: `onTimeout`'s `definition` tells each apart", async () => {
+  test("a step's transformers, two of one type, run at once: each has its own signal", async () => {
     const started: CurrentDefinition[] = [];
     const heard: number[] = [];
     let calls = 0;
@@ -735,12 +719,9 @@ describe("`beforeDefinition`", () => {
       ],
       {
         timeouts: { hook: 100 },
-        beforeDefinition: ({ definition }) => {
-          started.push(definition);
-        },
-        onTimeout: ({ timeout: { definition } }) => {
-          heard.push(started.indexOf(definition));
-          return undefined;
+        beforeDefinition: ({ definition, signal }) => {
+          const index = started.push(definition) - 1;
+          signal.addEventListener("abort", () => heard.push(index));
         },
       },
     );
@@ -749,26 +730,6 @@ describe("`beforeDefinition`", () => {
       "ParameterType",
     ]);
     expect(heard).toEqual([1]);
-  });
-
-  test("an `onTimeout` that knows no cause, or that throws: the timeout", async () => {
-    for (const onTimeout of [
-      () => undefined,
-      () => {
-        throw new Error("the host's");
-      },
-    ]) {
-      const { query } = await scenario(
-        [lotun("Before", takes(1000)), ...steps()],
-        {
-          timeouts: { hook: 100 },
-          onTimeout,
-        },
-      );
-      expect(failuresOf(query).map(timeoutOf)).toEqual([
-        ["hook", 100, "Before"],
-      ]);
-    }
   });
 });
 
@@ -865,34 +826,106 @@ describe("signals", () => {
     expect(given.get("World")).toBe(heard.get("World"));
   });
 
-  test("a transformer that fails: the others' signals abort with it their cause, the step's code isn't called", async () => {
-    const signals: AbortSignal[] = [];
+  describe("a step's transformers, each on its own as a hook is", () => {
     const own = new Error("no such color");
-    const called = vi.fn();
+    const late = new Error("no such size");
     const type = (name: string, regexp: RegExp, transformer: () => unknown) =>
       lotun("defineParameterType", { name, regexp, transformer });
-    const { query } = await scenario(
-      [
-        type("slow", /a/, takes(1000)),
-        type("color", /red|blue|last/, async () => {
-          await takes(10)();
-          throw own;
-        }),
-        lotun("Given", "{slow} {color} step", called),
-      ],
-      {
-        beforeDefinition: ({ signal }) => {
-          signals.push(signal);
+    /** Throws `error` after `milliseconds`. */
+    const failsIn = (milliseconds: number, error: unknown) => async () => {
+      await takes(milliseconds)();
+      throw error;
+    };
+    /** Runs `{size} {color} step`, cancelled after 5 ms if `reason`: what it did. */
+    const run = async (
+      size: () => unknown,
+      color: () => unknown,
+      reason?: Error,
+    ) => {
+      const signals: AbortSignal[] = [];
+      const called = vi.fn();
+      const after = vi.fn();
+      const controller = new AbortController();
+      if (reason) {
+        setTimeout(() => {
+          controller.abort(reason);
+        }, 5);
+      }
+      const { query } = await scenario(
+        [
+          type("size", /a/, size),
+          type("color", /red|blue|last/, color),
+          lotun("Given", "{size} {color} step", called),
+          lotun("After", ({ error }: { error: unknown }) => void after(error)),
+        ],
+        {
+          timeouts: { hook: 100 },
+          signal: controller.signal,
+          beforeDefinition: ({ definition, signal }) => {
+            if (definition.kind === "ParameterType") {
+              signals.push(signal);
+            }
+          },
         },
-      },
-    );
-    expect(failuresOf(query)).toEqual([own]);
-    expect(called).not.toHaveBeenCalled();
-    expect(signals.map(({ aborted }) => aborted)).toEqual([true, false]);
-    expect((signals[0]?.reason as Error).cause).toBe(own);
+      );
+      expect(called).not.toHaveBeenCalled();
+      return {
+        failures: query
+          .results()
+          .flatMap(({ failures }) => failures)
+          .map(({ value, cancelled }) => (cancelled ? "cancelled" : value)),
+        aborted: signals.map(({ aborted }) => aborted),
+        after: after.mock.calls,
+      };
+    };
+
+    test("one fails: the other isn't stopped, and is waited for", async () => {
+      let ended = false;
+      const slow = async () => {
+        await takes(50)();
+        ended = true;
+      };
+      expect(await run(slow, failsIn(10, own))).toEqual({
+        failures: [own],
+        aborted: [false, false],
+        after: [[own]],
+      });
+      expect(ended).toBe(true);
+    });
+
+    test("both fail: both are the step's, in the arguments' order", async () => {
+      expect(await run(failsIn(50, late), failsIn(10, own))).toEqual({
+        failures: [late, own],
+        aborted: [false, false],
+        after: [[late]],
+      });
+    });
+
+    test("cancelled: the error of one that fails is the step's, whatever the other did", async () => {
+      const reason = new Error("cancelled");
+      for (const [size, color] of [
+        [takes(10), failsIn(50, own)],
+        [failsIn(50, own), takes(10)],
+      ] as const) {
+        expect(await run(size, color, reason)).toEqual({
+          failures: [own, "cancelled"],
+          aborted: [true, true],
+          after: [[own]],
+        });
+      }
+      expect((await run(takes(10), takes(50), reason)).failures).toEqual([
+        "cancelled",
+        "cancelled",
+      ]);
+      const { failures } = await run(takes(10), takes(1000), reason);
+      expect(failures).toEqual([
+        expect.objectContaining({ kind: "timeout" }),
+        "cancelled",
+      ]);
+    });
   });
 
-  test("told to stop, it has 500 ms to end before what cleans up runs; past them it's left running", async () => {
+  test("out of its time, it's left running and what cleans up runs; cancelled, it's waited for within its time", async () => {
     const order: string[] = [];
     /** Waits for its signal, then for `cleanup`. */
     const stopping =
@@ -904,60 +937,350 @@ describe("signals", () => {
         await takes(cleanup)();
         order.push("stopped");
       };
-    for (const [cleanup, expected] of [
-      [490, ["stopped", "After"]],
-      [510, ["After", "stopped"]],
+    for (const [how, hook, cleanup, expected] of [
+      ["timeout", 100, 50, ["After", "stopped"]],
+      ["cancel", 1000, 980, ["stopped", "After"]],
+      ["cancel", 1000, 1000, ["After", "stopped"]],
+      ["cancel", 0, 60_000, ["stopped", "After"]],
     ] as const) {
-      for (const how of ["timeout", "cancel"]) {
-        order.length = 0;
-        const controller = new AbortController();
-        if (how === "cancel") {
-          setTimeout(() => {
-            controller.abort(new Error("cancelled"));
-          }, 10);
-        }
-        await scenario(
-          [
-            lotun("Before", stopping(cleanup)),
-            lotun("After", () => void order.push("After")),
-            ...steps(),
-          ],
-          {
-            timeouts: how === "timeout" ? { hook: 100 } : {},
-            signal: controller.signal,
-          },
-        );
-        expect(order).toEqual(expected);
+      order.length = 0;
+      const controller = new AbortController();
+      if (how === "cancel") {
+        setTimeout(() => {
+          controller.abort(new Error("cancelled"));
+        }, 10);
       }
+      await scenario(
+        [
+          lotun("Before", stopping(cleanup)),
+          lotun("After", () => void order.push("After")),
+          ...steps(),
+        ],
+        { timeouts: { hook }, signal: controller.signal },
+      );
+      expect(order).toEqual(expected);
     }
   });
 
-  test("an uncaught error of code told to stop is dropped: its timeout is its failure", async () => {
-    let fail: ((error: unknown) => void) | undefined;
-    const runtime = createRuntime({
-      calls: [lotun("Before", takes(1000)), ...steps()],
-      conventions: presetConventions(),
-      settings: pluginSettings(),
-      environment: {
-        uncaught: (heard) => {
-          fail = heard;
-          return () => {
-            fail = undefined;
-          };
+  describe("an uncaught error once its signal aborted", () => {
+    const reason = new Error("cancelled");
+    /** Runs a Before hook that takes 1000 ms, `uncaught` heard one turn after its signal aborts. */
+    const run = async (uncaught: Error, cancelledAfter?: number) => {
+      let fail: ((error: unknown) => void) | undefined;
+      const heard: boolean[] = [];
+      const ended: number[] = [];
+      const runtime = createRuntime({
+        calls: [
+          lotun("Before", ({ signal }: { signal: AbortSignal }) => {
+            signal.addEventListener("abort", () => {
+              // As a rejection nobody handles reaches the environment: once what runs is done.
+              setTimeout(() => {
+                heard.push(fail !== undefined);
+                fail?.(uncaught);
+              }, 0);
+            });
+            return takes(1000)();
+          }),
+          lotun("After", () => void ended.push(performance.now())),
+          ...steps(),
+        ],
+        conventions: presetConventions(),
+        settings: pluginSettings(),
+        environment: {
+          uncaught: (listener) => {
+            fail = listener;
+            return () => {
+              fail = undefined;
+            };
+          },
         },
+      });
+      const controller = new AbortController();
+      if (cancelledAfter !== undefined) {
+        setTimeout(() => {
+          controller.abort(reason);
+        }, cancelledAfter);
+      }
+      const started = performance.now();
+      const { query } = await settled(
+        runtime.runScenario(feature.document, pickle, {
+          timeouts: { hook: 100 },
+          signal: controller.signal,
+        }),
+      );
+      expect(heard).toEqual([true]);
+      expect(fail).toBeUndefined();
+      return {
+        failures: query.results().flatMap(({ failures }) => failures),
+        took: (ended[0] ?? 0) - started,
+      };
+    };
+
+    test("out of its time: dropped, its timeout is its failure", async () => {
+      const { failures } = await run(new Error("awaited by nobody"));
+      expect(failures.map(({ value }) => timeoutOf(value))).toEqual([
+        ["hook", 100, "Before"],
+      ]);
+    });
+
+    test("cancelled: it fails with it at once; with the cancel's reason, cancelled", async () => {
+      const own = new Error("a timer's");
+      for (const [uncaught, cancelled] of [
+        [own, undefined],
+        [reason, true],
+      ] as const) {
+        const { failures, took } = await run(uncaught, 50);
+        expect(failures).toEqual([
+          expect.objectContaining({ value: uncaught }),
+        ]);
+        expect(failures[0]?.cancelled).toBe(cancelled);
+        expect(took).toBeLessThan(100);
+      }
+    });
+  });
+});
+
+describe("the host's `beforeError`", () => {
+  const thrown = new Error("no");
+  const other = new Error("the host's");
+  const told = async (
+    calls: SupportCall[],
+    { control, give }: { control?: ScenarioControl; give?: BeforeError } = {},
+  ) => {
+    const heard: { kind: string; error: unknown; started: boolean }[] = [];
+    const started = new Set<unknown>();
+    const { query } = await scenario(calls, {
+      ...control,
+      beforeDefinition: ({ definition }) => {
+        started.add(definition);
+      },
+      beforeError: (failed) => {
+        heard.push({
+          kind: failed.definition.kind,
+          error: failed.error,
+          started: started.has(failed.definition),
+        });
+        return give ? give(failed) : failed.error;
       },
     });
-    setTimeout(() => {
-      expect(fail).toBeDefined();
-      fail?.(new Error("awaited by nobody"));
-    }, 200);
-    const { query } = await settled(
-      runtime.runScenario(feature.document, pickle, {
-        timeouts: { hook: 100 },
-      }),
+    const failures = [
+      ...query.results().flatMap(({ failures: of }) => of),
+      ...query.testRunFailures(),
+    ];
+    return { heard, failures };
+  };
+
+  test("told of what a function threw, once, by the definition it was started with; the error it gives is reported", async () => {
+    const fails = () => {
+      throw thrown;
+    };
+    for (const code of [fails, () => Promise.reject(thrown)]) {
+      const { heard, failures } = await told([
+        lotun("Before", code),
+        ...steps(),
+      ]);
+      expect(heard).toEqual([{ kind: "Before", error: thrown, started: true }]);
+      expect(failures.map(({ value }) => value)).toEqual([thrown]);
+    }
+    const { failures } = await told([lotun("Before", fails), ...steps()], {
+      give: () => other,
+    });
+    expect(failures).toMatchObject([
+      { value: other, definition: { kind: "Before" } },
+    ]);
+    expect((await told(steps())).heard).toEqual([]);
+  });
+
+  test("of a timeout before its signal aborts: waited for, what the code does meanwhile dropped", async () => {
+    const order: string[] = [];
+    const { heard, failures } = await told(
+      [
+        lotun("Before", async ({ signal }: { signal: AbortSignal }) => {
+          signal.addEventListener("abort", () => order.push("aborted"));
+          await takes(150)();
+          order.push("ended");
+          throw thrown;
+        }),
+        lotun("After", () => void order.push("After")),
+        ...steps(),
+      ],
+      {
+        control: { timeouts: { hook: 100 } },
+        give: async () => {
+          await takes(100)();
+          order.push("given");
+          return other;
+        },
+      },
     );
-    expect(failuresOf(query).map(timeoutOf)).toEqual([["hook", 100, "Before"]]);
-    expect(fail).toBeUndefined();
+    expect(heard.map(({ error }) => timeoutOf(error))).toEqual([
+      ["hook", 100, "Before"],
+    ]);
+    expect(order).toEqual(["ended", "given", "aborted", "After"]);
+    expect(failures.map(({ value }) => value)).toEqual([other]);
+  });
+
+  test("that takes longer than the function's limit: the function is over, its signal doesn't abort", async () => {
+    const fails = () => {
+      throw thrown;
+    };
+    for (const code of [fails, () => Promise.reject(thrown)]) {
+      let signal: AbortSignal | undefined;
+      const { heard, failures } = await settled(
+        told(
+          [
+            lotun(
+              "Before",
+              { timeout: 30 },
+              (made: { signal: AbortSignal }) => {
+                signal = made.signal;
+                return code();
+              },
+            ),
+            ...steps(),
+          ],
+          { give: ({ error }) => takes(80)().then(() => error) },
+        ),
+      );
+      expect(heard).toHaveLength(1);
+      expect(failures.map(({ value }) => value)).toEqual([thrown]);
+      expect(signal?.aborted).toBe(false);
+    }
+  });
+
+  test("of a cancel: the reason as it is; cancelled, whatever error it gives", async () => {
+    const reason = new Error("cancelled");
+    const controller = new AbortController();
+    setTimeout(() => {
+      controller.abort(reason);
+    }, 10);
+    const { heard, failures } = await told(
+      [lotun("Before", takes(50)), ...steps()],
+      { control: { signal: controller.signal }, give: () => other },
+    );
+    expect(heard.map(({ error }) => error)).toEqual([reason]);
+    expect(failures).toMatchObject([{ value: other, cancelled: true }]);
+  });
+
+  test("that throws: its error is the failure", async () => {
+    const { failures } = await told(
+      [lotun("Before", () => Promise.reject(thrown)), ...steps()],
+      {
+        give: () => {
+          throw other;
+        },
+      },
+    );
+    expect(failures.map(({ value }) => value)).toEqual([other]);
+  });
+});
+
+describe("what stopped code fails with", () => {
+  const own = new Error("can't close the database");
+  /** Code told to stop: it ends at once, as `end` does with its signal's reason. */
+  const stopping =
+    (end: (reason: unknown) => unknown) =>
+    ({ signal }: { signal: AbortSignal }) =>
+      new Promise((resolve) => {
+        signal.addEventListener("abort", () => {
+          resolve(signal.reason);
+        });
+      }).then(end);
+  const failing = stopping(() => Promise.reject(own));
+  /** What code does once it's told to stop: ends well, throws its own, the reason, nothing; or goes on. */
+  const ends = [
+    stopping(() => "done"),
+    stopping(() => "skipped"),
+    failing,
+    stopping((reason) => Promise.reject(reason as Error)),
+    stopping((cause) => Promise.reject(new Error("aborted", { cause }))),
+    stopping(() => Promise.reject()),
+    takes(2000),
+  ];
+  const allOf = (query: Query) => [
+    ...query.results().flatMap(({ failures }) => failures),
+    ...query.testRunFailures(),
+  ];
+
+  test("a timeout: the timeout alone, whatever the code did, wherever it ran", async () => {
+    const limits = { timeouts: { hook: 100, globalHook: 100, step: 100 } };
+    for (const code of ends) {
+      const { query } = await scenario(
+        [lotun("Given", "a {word} step", code)],
+        limits,
+      );
+      expect(allOf(query).map(({ value }) => timeoutOf(value))).toEqual([
+        ["step", 100, "Step"],
+      ]);
+      expect(statusesOf(query)).toEqual(["FAILED", "SKIPPED", "SKIPPED"]);
+    }
+    const type = {
+      name: "color",
+      regexp: /red|blue|last/,
+      transformer: failing,
+    };
+    for (const [kind, calls] of [
+      ["Before", [lotun("Before", failing), ...steps()]],
+      ["After", [lotun("After", failing), ...steps()]],
+      ["BeforeStep", [lotun("BeforeStep", failing), ...steps()]],
+      ["World", [lotun("makeWorld", failing), ...steps()]],
+      ["Context", [lotun("makeContext", failing), lotun("makeWorld", () => 1)]],
+      [
+        "ParameterType",
+        [
+          lotun("defineParameterType", type),
+          lotun("Given", "a {color} step", () => undefined),
+        ],
+      ],
+    ] as const) {
+      const { query, success } = await scenario([...calls], limits);
+      expect(success).toBe(false);
+      expect(allOf(query).map(({ value }) => timeoutOf(value)[2])).toEqual([
+        kind,
+      ]);
+    }
+    for (const kind of ["BeforeAll", "AfterAll"] as const) {
+      const runtime = runtimeOf([lotun(kind, failing)]);
+      const { query } = await settled(
+        runtime[kind === "BeforeAll" ? "beforeAll" : "afterAll"](limits),
+      );
+      expect(allOf(query).map(({ value }) => timeoutOf(value)[2])).toEqual([
+        kind,
+      ]);
+    }
+  });
+
+  test("a cancel: its reason if the code ends well, else what it threw, or its timeout at its limit", async () => {
+    const reason = new Error("cancelled");
+    const cancelled = async (code: (typeof ends)[0]) => {
+      const controller = new AbortController();
+      setTimeout(() => {
+        controller.abort(reason);
+      }, 10);
+      const { query } = await scenario(
+        [lotun("Given", "a {word} step", code)],
+        { signal: controller.signal, timeouts: { step: 1000 } },
+      );
+      expect(allOf(query)).toHaveLength(1);
+      expect(statusesOf(query)).toEqual(["FAILED", "SKIPPED", "SKIPPED"]);
+      const [failure] = allOf(query);
+      expect(failure?.cancelled).toBe(
+        failure?.value === reason ? true : undefined,
+      );
+      return failure?.value;
+    };
+    const [done, skipped, failed, itsReason, wrapped, nothing, late] =
+      await ends.reduce<Promise<unknown[]>>(
+        async (before, code) => [...(await before), await cancelled(code)],
+        Promise.resolve([]),
+      );
+    expect(done).toBe(reason);
+    expect(skipped).toBe(reason);
+    expect(failed).toBe(own);
+    expect(itsReason).toBe(reason);
+    expect(wrapped).toEqual(new Error("aborted", { cause: reason }));
+    expect(nothing).toBeUndefined();
+    expect(timeoutOf(late)).toEqual(["step", 1000, "Step"]);
   });
 });
 
@@ -1038,7 +1361,7 @@ describe("a scenario's cancel", () => {
           milliseconds,
         );
         // A World that wasn't made: no hook gets it.
-        const cleanup = at === "World" && milliseconds === 2000 ? [] : afters;
+        const cleanup = at === "World" ? [] : afters;
         expect(order).toEqual([...ran, ...cleanup]);
         expect(failures).toEqual([reason]);
         expect(success).toBe(false);
@@ -1046,15 +1369,43 @@ describe("a scenario's cancel", () => {
     },
   );
 
-  test("a step that ends in time passed, the next one failed; one that doesn't failed", async () => {
-    const stepStatuses = async (milliseconds: number) =>
-      statusesOf((await cancelledAt("step 1", milliseconds)).query).slice(3, 6);
-    expect(await stepStatuses(50)).toEqual(["PASSED", "FAILED", "SKIPPED"]);
-    expect(await stepStatuses(2000)).toEqual(["FAILED", "SKIPPED", "SKIPPED"]);
+  test("the step running failed, ended in time or not; the rest is skipped", async () => {
+    for (const milliseconds of [50, 2000]) {
+      const { query } = await cancelledAt("step 1", milliseconds);
+      expect(statusesOf(query).slice(3, 6)).toEqual([
+        "FAILED",
+        "SKIPPED",
+        "SKIPPED",
+      ]);
+    }
+    const last = await cancelledAt("step 3", 50);
+    expect([last.order, last.failures]).toEqual([all, [reason]]);
+  });
+
+  test("with nothing running: the next to run fails with the reason, its code not called", async () => {
+    const controller = new AbortController();
+    const called = vi.fn();
+    const { query } = await scenario(
+      [
+        lotun("Before", () => {
+          controller.abort(reason);
+        }),
+        ...steps(called),
+      ],
+      { signal: controller.signal },
+    );
+    expect(statusesOf(query)).toEqual([
+      "PASSED",
+      "FAILED",
+      "SKIPPED",
+      "SKIPPED",
+    ]);
+    expect(failuresOf(query)).toEqual([reason]);
+    expect(called).not.toHaveBeenCalled();
   });
 
   test("with nothing left to run but what cleans up: the scenario passed; what cleans up isn't stopped, but by its own limit", async () => {
-    for (const at of ["step 3", "AfterStep 3", "After 1", "After 2"]) {
+    for (const at of ["AfterStep 3", "After 1", "After 2"]) {
       const { order, failures, success } = await cancelledAt(at, 50);
       expect(order).toEqual(all);
       expect(failures).toEqual([]);
@@ -1133,19 +1484,19 @@ describe("the BeforeAll and AfterAll hooks' cancel", () => {
   };
   const afters = ["AfterAll 1", "AfterAll 2"];
 
-  test("a BeforeAll hook that doesn't end fails with the reason, one that ends in time passed and the next fails; the rest skipped, the AfterAll hooks run", async () => {
-    const statuses = {
-      50: ["PASSED", "FAILED", "SKIPPED"],
-      2000: ["FAILED", "SKIPPED", "SKIPPED"],
-    };
-    for (const milliseconds of [50, 2000] as const) {
+  test("the BeforeAll hook running fails with the reason, ended in time or not; the rest skipped, the AfterAll hooks run", async () => {
+    for (const milliseconds of [50, 2000]) {
       const { order, beforeAll, afterAll } = await cancelledAt(
         "BeforeAll 1",
         milliseconds,
       );
       expect(order).toEqual(["Context", "BeforeAll 1", ...afters]);
       expect(beforeAll.success).toBe(false);
-      expect(statusesOf(beforeAll.query)).toEqual(statuses[milliseconds]);
+      expect(statusesOf(beforeAll.query)).toEqual([
+        "FAILED",
+        "SKIPPED",
+        "SKIPPED",
+      ]);
       expect(failuresOf(beforeAll.query)).toEqual([reason]);
       expect(afterAll.success).toBe(true);
     }
@@ -1181,7 +1532,7 @@ describe("a scenario without steps", () => {
   );
   const [pickle] = empty.pickles as [(typeof empty.pickles)[0]];
 
-  test("its After hooks are After hooks: they run after a failed Before hook, given the result, within their own limit, after `stepsEnded`, whatever the cancel", async () => {
+  test("its After hooks are After hooks: they run after a failed Before hook, given the result, within their own limit (`afterHook`), whatever the cancel", async () => {
     const order: unknown[] = [];
     const failure = new Error("no");
     const controller = new AbortController();
@@ -1201,12 +1552,10 @@ describe("a scenario without steps", () => {
         beforeDefinition: ({ definition, timeout }) => {
           order.push([definition.kind, timeout]);
         },
-        stepsEnded: () => void order.push("steps ended"),
       }),
     );
     expect(order).toEqual([
       ["Before", 100],
-      "steps ended",
       ["After", 200],
       ["FAILED", true],
     ]);
@@ -1278,6 +1627,7 @@ describe("`skipRemainingHooks`: whether a failed hook skips the rest of its grou
         const { second, order: ran, runs } = await run(kind);
         expect([kind, second]).toEqual([kind, !skips]);
         // The other groups run all the same: what cleans up, always.
+        expect(ran).toContain("After 1");
         expect(ran).toContain("AfterAll 1");
         expect(runs.some(({ success }) => !success)).toBe(true);
       }

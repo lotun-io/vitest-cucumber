@@ -1,4 +1,4 @@
-// A step's doc string as a `"@lotun/vitest-cucumber"` step gets it (its last argument's
+// A step's doc string as a `"@lotun/vitest-cucumber"` step gets it (its first argument's
 // `docString`, next to its `dataTable`: `../presets/vitestCucumber.ts`): a plain object, the
 // text and its media type. A `"@cucumber/cucumber"` step's stays the text alone, as cucumber
 // gives it. Anywhere.

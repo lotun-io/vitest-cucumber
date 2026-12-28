@@ -2,8 +2,8 @@
 // run in its style starts with. Made afresh each call: the caller's own.
 //
 // Its convention:
-// - A call is read and checked as cucumber's builder does (`./cucumberArguments.ts`); a timeout of
-//   `-1` is none, `0` at once; `tags` are cucumber's tag expressions.
+// - A call is read and checked as cucumber's builder does (`./cucumberArguments.ts`); its
+//   timeouts are made the runtime's (`cucumberTimeout`); `tags` are cucumber's tag expressions.
 // - Code is called as cucumber calls it: `this` the World (a run hook's, the context), cucumber's
 //   arguments, a step's data table (the runtime's `DataTable`, a port of cucumber's) and doc string
 //   (its text) among them, its arity check, its callback form, its definition function wrapper.
@@ -19,6 +19,7 @@ import { World, worldMaker } from "../cucumber/world.ts";
 import { cucumberSnippet } from "../runner/scenario/suggestion.ts";
 import type { Preset } from "../types/convention.ts";
 import {
+  cucumberTimeout,
   parameterTypeArguments,
   runHookArguments,
   scenarioHookArguments,
@@ -46,8 +47,8 @@ export const cucumberPreset = (): Preset => ({
       timeouts: defaultTimeoutArguments,
       parallelCanAssign: parallelCanAssignArguments,
     },
-    // Checked as each call is read (`stepArguments`, …): a number, cucumber's own values.
-    timeoutOf: (timeout) => Number(timeout),
+    // Checked as each call is read (`stepArguments`, …): a number.
+    timeoutOf: (timeout) => cucumberTimeout(Number(timeout)),
     wrapped: true,
     compileTags: parse,
     call: (code, { parameters, data, lengths }, world) => {
@@ -62,6 +63,7 @@ export const cucumberPreset = (): Preset => ({
       };
     },
     runHookCall: (context) => ({ args: [], thisArg: context }),
+    // The plugin has a copy, with Cucumber's own `DataTable` (`src/worker/node/cucumberMethods.ts`).
     stepData: (stepArguments) =>
       stepArguments.map((argument) =>
         "rows" in argument ? new DataTable(argument) : argument.content,
