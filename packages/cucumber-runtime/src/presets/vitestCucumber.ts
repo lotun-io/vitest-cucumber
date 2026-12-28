@@ -170,7 +170,7 @@ export const vitestCucumberPreset = (): Preset => ({
           ...parameterTypeArguments(method, args),
           timeout: ownTimeout(method, args[0] as object),
         };
-        // Anything but a function as it is: core refuses it at the call.
+        // None, or no function: as it is, unchecked, as cucumber takes it (a wrong one fails each step).
         if (typeof parsed.transformer !== "function") {
           return parsed;
         }

@@ -109,8 +109,9 @@ export interface ConventionRules {
     /** `BeforeAll`, `AfterAll`. */
     runHook(method: string, args: unknown[]): RunHookArguments;
     /**
-     * `defineParameterType`: its options an object, the rest unchecked (core refuses one it can't
-     * build, at its call).
+     * `defineParameterType`: its options an object, the rest unchecked (a name or a regular
+     * expression core can't build is refused at its call; a transformer that's no function fails
+     * each step that uses it).
      */
     parameterType(method: string, args: unknown[]): ParameterTypeArguments;
     /**
