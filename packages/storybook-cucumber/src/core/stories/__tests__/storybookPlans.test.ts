@@ -193,7 +193,7 @@ test("storybookPlanOf: a feature on its stories file: its plan from the parts as
   });
   const broken = await storybook.storybookPlanOf(id);
   expect("error" in broken && textOf(broken.error)).toContain(
-    "can't be read as a stories file",
+    `the stories file "./Login.stories.ts" can't be read`,
   );
   expect(counted.linkedChanges).toBe(1);
   // Repaired, nothing said: a read that failed isn't kept, read again at the next ask; the
@@ -226,7 +226,10 @@ test("a feature that can't be planned is the plugin's failed plan, for Storybook
     await storybook.storybookIndexPlanOf(missing),
   ]) {
     expect(plan).toMatchObject({
-      error: { message: expect.stringContaining("ENOENT") as string },
+      error: {
+        message: "[@lotun/storybook-cucumber] missing.feature can't be read",
+        cause: { code: "ENOENT" },
+      },
     });
   }
 });

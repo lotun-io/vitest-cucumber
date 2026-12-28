@@ -386,14 +386,19 @@ describe("a feature file, linked to its stories file", () => {
         '    Given the "Primary" story',
       ]),
     );
-    expect(component).toHaveLength(1);
     // No indexer of Storybook's takes a component (Storybook's CSF indexer: `*.stories.*` alone).
-    expect(component[0]?.message).toBe(
-      "src/Button.tsx can't be read as a stories file (no indexer of Storybook's takes src/Button.tsx)",
-    );
-    expect(component[0]?.at).toEqual(["features/component.feature:3"]);
-    // No path in full: the reader's own are written from the root.
-    expect(component[0]?.message).not.toContain(root);
+    expect(component).toEqual([
+      {
+        message: `the stories file "src/Button.tsx" can't be read`,
+        at: ["features/component.feature:3"],
+        cause: expect.objectContaining({
+          message: expect.stringMatching(
+            /^no indexer of Storybook's takes .*src\/Button\.tsx$/,
+          ) as string,
+          stack: "",
+        }) as Error,
+      },
+    ]);
     const folder = errorsOf(
       await linkedOf("features/folder.feature", [
         "Feature: Folder",
@@ -402,12 +407,13 @@ describe("a feature file, linked to its stories file", () => {
         '    And the "Primary" story',
       ]),
     );
-    expect(folder).toHaveLength(1);
-    expect(folder[0]?.message).toMatch(
-      /^src can't be read as a stories file \(EISDIR.*\)$/,
-    );
-    expect(folder[0]?.at).toEqual(["features/folder.feature:3"]);
-    expect(folder[0]?.message).not.toContain(root);
+    expect(folder).toEqual([
+      {
+        message: `the stories file "src" can't be read`,
+        at: ["features/folder.feature:3"],
+        cause: expect.objectContaining({ code: "EISDIR", stack: "" }) as Error,
+      },
+    ]);
   });
 
   test("its stories file, broken (no default export): the feature's error", async () => {
@@ -424,10 +430,17 @@ describe("a feature file, linked to its stories file", () => {
         '    Given the "Primary" story',
       ]),
     );
-    expect(errors).toHaveLength(1);
-    expect(errors[0]?.message).toMatch(
-      /^src\/Card\.stories\.ts can't be read as a stories file \(CSF: missing default export .*\)$/,
-    );
-    expect(errors[0]?.at).toEqual(["src/Card.feature:3"]);
+    expect(errors).toEqual([
+      {
+        message: `the stories file "./Card.stories.ts" can't be read`,
+        at: ["src/Card.feature:3"],
+        cause: expect.objectContaining({
+          message: expect.stringContaining(
+            "CSF: missing default export",
+          ) as string,
+          stack: "",
+        }) as Error,
+      },
+    ]);
   });
 });

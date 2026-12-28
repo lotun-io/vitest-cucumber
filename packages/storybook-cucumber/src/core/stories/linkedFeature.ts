@@ -12,7 +12,7 @@
 import path from "node:path";
 import { slash } from "../../utils/slash.ts";
 import { sanitize } from "../storybook.ts";
-import type { Located } from "../utils/errors.ts";
+import { type Located, withoutFrames } from "../utils/errors.ts";
 import type { FeatureLinks, ScenarioLink } from "./featureLinks.ts";
 import type { FeaturePlaces } from "./featurePlaces.ts";
 import type { StoriesOf } from "./storiesFile.ts";
@@ -75,8 +75,8 @@ export const linkedFeatureOf = async ({
   storiesOf: (file: string) => Promise<StoriesOf>;
 }): Promise<LinkedFeature> => {
   const errors = [...stepErrors, ...linked.errors];
-  const { storiesFile, links } = linked;
-  if (!storiesFile) {
+  const { storiesFile, written, links } = linked;
+  if (!storiesFile || written === undefined) {
     // Its links' errors say why it has none (none named, one that doesn't exist, two).
     return { errors };
   }
@@ -121,22 +121,16 @@ export const linkedFeatureOf = async ({
   /** Where the feature names its stories file: its stories file step's. */
   const at = positionOf(linked.storiesLine ?? featureLine);
   // A file that isn't a stories file (a step naming a component, a folder), or a broken one: the
-  // feature's error, not the reader's own (an indexer's, Node's: no feature named).
+  // feature's error, the reader's own its cause (an indexer's, Node's: no feature named), without
+  // its frames (the place is the step's).
   let stories;
   try {
-    // With `/`: a reader writes the path it's given into its error (an indexer, Node).
     stories = await storiesOf(slash(storiesFile));
   } catch (error) {
-    // Its first line, its paths from the root (an indexer and Node write them in full).
-    const [reason = ""] = (
-      error instanceof Error ? error.message : String(error)
-    )
-      .replaceAll(`${root}${path.sep}`, "")
-      .replaceAll(`${slash(root)}/`, "")
-      .split("\n");
     return stopped(undefined, {
-      message: `${storiesUri} can't be read as a stories file (${reason})`,
+      message: `the stories file "${written}" can't be read`,
       at,
+      cause: withoutFrames(error),
     });
   }
   // The title its scenarios are listed under: the stories file's, as Storybook titles it (its

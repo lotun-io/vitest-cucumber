@@ -52,9 +52,9 @@ export const withoutFrames = (error: unknown) => {
   }) as Error;
 };
 
-/** The addon's error at one place (`at`): its frame the place's. */
-export const locatedError = (message: string, at: Position) =>
-  addonError(message, { position: at });
+/** The addon's error at one place (`at`): its frame the place's; `cause`, a reason someone else wrote. */
+export const locatedError = (message: string, at: Position, cause?: unknown) =>
+  addonError(message, { position: at, cause });
 
 /** A reason as a member of its list: an error at its place, or a list of its places. */
 const memberOf = (located: Located) =>

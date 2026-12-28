@@ -41,7 +41,7 @@ export const supportModuleCode = ({
   supportFiles: readonly string[];
 } & Pick<PreviewSupport, "run" | "vitest">) =>
   [
-    `export const support = { importSupport: ${importSupportCode(supportFiles)}, run: ${stringify(run)}, vitest: ${stringify(vitest)} };`,
+    `export const support = { importSupport: ${importSupportCode(supportFiles, { told: false })}, run: ${stringify(run)}, vitest: ${stringify(vitest)} };`,
     reloadOnUpdate,
     "",
   ].join("\n");

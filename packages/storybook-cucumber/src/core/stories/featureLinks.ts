@@ -213,6 +213,7 @@ export const featureLinksOf = ({
     errors.push(named.error);
     return {
       named: undefined,
+      written: undefined,
       storiesFile: undefined,
       storiesLine: undefined,
       links: [],
@@ -241,6 +242,7 @@ export const featureLinksOf = ({
     : [];
   return {
     named: named.file,
+    written: named.written,
     storiesFile,
     storiesLine: named.line,
     links,

@@ -22,12 +22,12 @@ test("a support file's places: its path in full, the definition's line and colum
   ]);
 });
 
-test("a support file that can't be read: the plugin's error, Node's reason, at the file", async () => {
+test("a support file that can't be read: the addon's error at the file, Node's its cause", async () => {
   await expect(
     storybookStepsOfFiles([path.join(root, "app/steps/gone.ts")]),
   ).rejects.toMatchObject({
-    message:
-      "[@lotun/storybook-cucumber] the support file can't be read (ENOENT: no such file or directory)",
+    message: "[@lotun/storybook-cucumber] the support file can't be read",
+    cause: { code: "ENOENT", stack: "" },
     stacks: [
       {
         method: "",

@@ -10,8 +10,7 @@ import {
   isPluginError,
 } from "@lotun/vitest-cucumber/internal/core";
 import { readFile } from "node:fs/promises";
-import { addonError } from "../utils/errors.ts";
-import { fileErrorReason } from "../utils/fileErrorReason.ts";
+import { addonError, withoutFrames } from "../utils/errors.ts";
 
 /** A feature file planned: its text, its test tree, its Gherkin. */
 export interface FeaturePlan {
@@ -47,7 +46,8 @@ export const featurePlansOn =
     const text =
       content ??
       (await readFile(file, "utf8").catch((error: unknown) => {
-        throw addonError(`${uri} can't be read (${fileErrorReason(error)})`, {
+        throw addonError(`${uri} can't be read`, {
+          cause: withoutFrames(error),
           stack: "",
         });
       }));
