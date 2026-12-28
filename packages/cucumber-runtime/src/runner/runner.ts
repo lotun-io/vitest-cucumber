@@ -46,6 +46,7 @@ import type { Definition, SupportCall } from "../types/supportCode.ts";
 import { RuntimeError } from "../utils/errors.ts";
 import { IdGenerator } from "../utils/idGenerator.ts";
 import { defaultRunOptions } from "../utils/runOptions.ts";
+import { withDefaults } from "../utils/withDefaults.ts";
 import {
   type DefinitionOutcome,
   runDefinition,
@@ -131,15 +132,12 @@ export const createRuntime = ({
   }: ScenarioControl): RunBounds => ({
     uncaught: environment.uncaught,
     timers: environment.timers,
-    timeouts: { ...settings.timeouts, ...timeouts },
+    timeouts: withDefaults(settings.timeouts, timeouts),
     signal,
     beforeDefinition,
     beforeError,
   });
-  const { strict, dryRun, ...run } = {
-    ...defaultRunOptions,
-    ...options,
-  };
+  const { strict, dryRun, ...run } = withDefaults(defaultRunOptions, options);
   // The runtime's own copy of the world parameters: the context's factory gets it as it is, so
   // what a BeforeAll hook changes on the context's parameters, a World made from the context sees.
   const worldParameters: unknown = structuredClone(run.worldParameters);

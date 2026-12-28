@@ -186,9 +186,42 @@ describe("limits", () => {
       );
     expect((await slowHook()).success).toBe(false);
     expect((await slowHook({ timeouts: { hook: 100 } })).success).toBe(true);
-    expect((await slowHook({ timeouts: { hook: undefined } })).success).toBe(
-      true,
+    expect((await slowHook({ timeouts: { hook: 0 } })).success).toBe(true);
+  });
+
+  test("a limit given as `undefined` is the settings'", async () => {
+    const limits = { hook: 10, globalHook: 11, step: 12 };
+    const runtime = runtimeOf(
+      [
+        lotun("BeforeAll", takes(50)),
+        lotun("Before", takes(50)),
+        ...steps(takes(50)),
+      ],
+      { timeouts: limits },
     );
+    const control = {
+      timeouts: { hook: undefined, globalHook: undefined, step: undefined },
+    };
+    const all = await settled(runtime.beforeAll(control));
+    expect(failuresOf(all.query).map(timeoutOf)).toEqual([
+      ["hook", 11, "BeforeAll"],
+    ]);
+    const hook = await settled(
+      runtime.runScenario(feature.document, pickle, control),
+    );
+    expect(failuresOf(hook.query).map(timeoutOf)).toEqual([
+      ["hook", 10, "Before"],
+    ]);
+    const step = await settled(
+      runtimeOf(steps(takes(50)), { timeouts: limits }).runScenario(
+        feature.document,
+        pickle,
+        control,
+      ),
+    );
+    expect(failuresOf(step.query).map(timeoutOf)).toEqual([
+      ["step", 12, "Step"],
+    ]);
   });
 
   test("every hook's, maker's and transformer's own `timeout` in the plugin's convention: longer or shorter than the run's, `0` none", async () => {

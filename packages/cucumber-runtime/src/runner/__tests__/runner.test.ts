@@ -363,6 +363,26 @@ test("undefined, ambiguous and pending steps; `strict: false` passes a pending o
   ).toBe(true);
 });
 
+test("an option given as `undefined` is its default", async () => {
+  const feature = gherkinOf(`Feature: A
+  Scenario: one
+    Given later
+`);
+  let parameters: unknown;
+  const run = await runnerOf(
+    [
+      call("Given", "later", function (this: { parameters: unknown }) {
+        ({ parameters } = this);
+        return "pending";
+      }),
+    ],
+    { strict: undefined, dryRun: undefined, worldParameters: undefined },
+  ).runScenario(...scenario(feature));
+  expect(statusesOf(run.query)).toEqual(["later: PENDING"]);
+  expect(run.success).toBe(false);
+  expect(parameters).toEqual({});
+});
+
 test("a dry run: hooks and defined steps skipped, undefined ones still undefined, never failing", async () => {
   const feature = gherkinOf(`Feature: A
   Scenario: one

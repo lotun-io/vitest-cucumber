@@ -82,7 +82,7 @@ export type BeforeError = (failed: {
 
 /** What a host may give every run (`beforeAll`, `runScenario`, `afterAll`). */
 export interface RunControl {
-  /** This run's limits, each over the settings' (`Settings["timeouts"]`). */
+  /** This run's limits, each over the settings' (`Settings["timeouts"]`): one of `undefined` is theirs, `0` none. */
   timeouts?: Timeouts | undefined;
   beforeDefinition?: BeforeDefinition | undefined;
   beforeError?: BeforeError | undefined;
