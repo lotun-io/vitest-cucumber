@@ -21,18 +21,28 @@ export interface Recorded {
   supportStacks: string[];
   /** The project's default timeouts (`.timeouts()`'s), none of them without it. */
   timeouts: DefaultTimeouts;
+  /** That call's stack, `""` without it. */
+  timeoutsStack: string;
 }
+
+/** A recording with nothing in it. */
+const nothing = (): Recorded => ({
+  calls: [],
+  supportStacks: [],
+  timeouts: {},
+  timeoutsStack: "",
+});
 
 let current: Recorded | undefined;
 
 /** Starts recording the support code's calls. */
 export const startRecording = () => {
-  current = { calls: [], supportStacks: [], timeouts: {} };
+  current = nothing();
 };
 
 /** Stops recording: the calls, in order, and `defineSupport`'s. */
 export const stopRecording = (): Recorded => {
-  const recorded = current ?? { calls: [], supportStacks: [], timeouts: {} };
+  const recorded = current ?? nothing();
   current = undefined;
   return recorded;
 };
@@ -143,6 +153,7 @@ export const recordTimeouts = (
     throw outsideLoading("timeouts", below);
   }
   current.timeouts = timeouts;
+  current.timeoutsStack = callStackBelow(below);
 };
 
 /** Records a `defineSupport` call, made below `below` (where the user called it). */

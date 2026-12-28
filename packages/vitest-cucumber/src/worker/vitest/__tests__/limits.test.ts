@@ -86,7 +86,7 @@ test("`.timeouts()`: each in place of Vitest's, `0` none of its own; a tag's tim
   expect(globalTimeouts(defaults)).toEqual({ globalHook: 60_000 });
 });
 
-test("`.timeouts()` by a tag's name: its `timeout`; a name that's no tag, or a tag without one, as if left out", () => {
+test("`.timeouts()` by a tag's name: its `timeout`", () => {
   readVitestConfig();
   const named = { step: "@slow", hook: "@zero", globalHook: "@slower" };
   expect(scenarioTimeouts(named, [])).toEqual({
@@ -100,11 +100,6 @@ test("`.timeouts()` by a tag's name: its `timeout`; a name that's no tag, or a t
     step: 0,
     scenario: 10_000,
   });
-  for (const none of ["slow", "@plain"]) {
-    const defaults = { step: none, hook: none, globalHook: none };
-    expect(scenarioTimeouts(defaults, [])).toEqual(scenarioTimeouts({}, []));
-    expect(globalTimeouts(defaults)).toEqual(globalTimeouts({}));
-  }
 });
 
 test("no limit at all: a tag's `0`; Vitest's `0`, `Infinity` and a page's `null` (its JSON)", () => {
@@ -126,7 +121,7 @@ test("no limit at all: a tag's `0`; Vitest's `0`, `Infinity` and a page's `null`
   vi.setConfig({ testTimeout: 7_000, hookTimeout: 3_000 });
 });
 
-test("a definition's `timeout`: a number, or a tag's name; a name that's no tag, or a tag without one, as if it weren't written", () => {
+test("a definition's `timeout`: a number, or a tag's name", () => {
   readVitestConfig();
   const { "@lotun/vitest-cucumber": ours, "@cucumber/cucumber": cucumbers } =
     withTagTimeouts(pluginConventions(() => undefined));
@@ -134,9 +129,6 @@ test("a definition's `timeout`: a number, or a tag's name; a name that's no tag,
   expect(ours.timeoutOf(0, "Before")).toBe(0);
   expect(ours.timeoutOf("@slow", "Before")).toBe(20_000);
   expect(ours.timeoutOf("@zero", "Before")).toBe(0);
-  for (const none of ["slow", "@plain"]) {
-    expect(ours.timeoutOf(none, "Before")).toBeUndefined();
-  }
   expect(cucumbers.timeoutOf(0, "Before")).toBe(1);
   expect(cucumbers.timeoutOf(-1, "Before")).toBe(0);
 });

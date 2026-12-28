@@ -71,6 +71,7 @@ export const loadRuntime = async (
   }
   try {
     const warn = warnOnce(host);
+    host.checkDefaults?.(recorded.timeouts, recorded.timeoutsStack);
     const calls = withoutCucumberDuplicates(
       await locateCalls(recorded, host.locate(cwd)),
       warn,
@@ -88,7 +89,7 @@ export const loadRuntime = async (
       timeouts: recorded.timeouts,
     };
   } catch (error) {
-    // `defineSupport` called twice, a call the runtime refuses: its error, made the plugin's.
+    // `defineSupport` called twice, a default timeout or a call refused: its error, made the plugin's.
     throw shownError(error);
   }
 };

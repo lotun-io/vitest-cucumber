@@ -18,5 +18,9 @@ export const readVitestConfig = () => {
 /** Vitest's `hookTimeout`, for the feature file running. */
 export const hookTimeout = () => config.hookTimeout;
 
-export const { globalTimeouts, scenarioTimeouts, withTagTimeouts } =
-  createLimits(() => config);
+export const {
+  checkDefaults,
+  globalTimeouts,
+  scenarioTimeouts,
+  withTagTimeouts,
+} = createLimits(() => config);

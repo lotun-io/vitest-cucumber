@@ -5,6 +5,7 @@
 // (`./loadRuntime.ts`), the outcome, the errors; in a host Vitest runs, the feature's tests and the
 // worker fixture (`../vitest/feature.ts`, `../vitest/workerFixture.ts`). Anywhere.
 import type { RuntimeEnvironment } from "@lotun/cucumber-runtime";
+import type { DefaultTimeouts } from "../../types/api.ts";
 import type { Feature } from "../../types/feature.ts";
 import type { PluginConventions } from "./conventions.ts";
 import type { Locate } from "./locate.ts";
@@ -35,4 +36,9 @@ export interface Host {
    * steps' data tables cucumber's own (`../node/conventions.ts`). Default: none.
    */
   conventions?: (conventions: PluginConventions) => PluginConventions;
+  /**
+   * Refuses the project's default timeouts (`.timeouts()`'s, called at `stack`) that aren't the
+   * host's to read (`./limits.ts`: a name that's no tag's with a timeout). Default: none refused.
+   */
+  checkDefaults?: (defaults: DefaultTimeouts, stack: string) => void;
 }

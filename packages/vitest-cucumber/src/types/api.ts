@@ -139,7 +139,7 @@ export interface Timed {
   /**
    * Its own limit instead of Vitest's `hookTimeout`: milliseconds (`0`: none of its own; inside a
    * scenario it then shares the scenario's `testTimeout`), or the name of a Vitest tag, whose
-   * `timeout` it takes (one it hasn't, or no such tag: as if it weren't written).
+   * `timeout` it takes (no such tag, or one without a `timeout`, is an error).
    */
   timeout?: number | string;
 }
@@ -166,8 +166,8 @@ export interface StepOptions {
   /**
    * Its own limit, instead of its share of the time its scenario's steps have together (Vitest's
    * `testTimeout`, or the scenario's tag's `timeout`): milliseconds (`0`: none of its own, it
-   * shares), or the name of a Vitest tag, whose `timeout` it takes (one it hasn't, or no such tag: as
-   * if it weren't written).
+   * shares), or the name of a Vitest tag, whose `timeout` it takes (no such tag, or
+   * one without a `timeout`, is an error).
    */
   timeout?: number | string;
 }
@@ -375,7 +375,7 @@ export interface ExtendStage<C, W, N, PT> extends MakersStage<C, W, N, PT> {
  * The project's default limits, for what has no `timeout` of its own (an extension's definitions
  * too), each written as a `timeout` is: milliseconds (`0`: none of its own, so inside a scenario it
  * shares the scenario's time, Vitest's `testTimeout` or a tag's `timeout`), or the name of a Vitest
- * tag, whose `timeout` it takes (one it hasn't, or no such tag: as if left out).
+ * tag, whose `timeout` it takes (no such tag, or one without a `timeout`, is an error).
  */
 export interface DefaultTimeouts {
   /** Each step's. Default: `0`. A scenario whose tag has a `timeout` has that instead. */

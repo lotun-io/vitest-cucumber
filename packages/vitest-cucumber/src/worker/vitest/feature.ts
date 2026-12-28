@@ -22,7 +22,7 @@ import type { Feature } from "../../types/feature.ts";
 import type { Host } from "../platform/host.ts";
 import type { ImportSupport } from "../platform/loadRuntime.ts";
 import { callDeadlines } from "./callDeadline.ts";
-import { scenarioTimeouts, withTagTimeouts } from "./limits.ts";
+import { checkDefaults, scenarioTimeouts, withTagTimeouts } from "./limits.ts";
 import {
   type CucumberWorker,
   featureTest,
@@ -59,11 +59,12 @@ export const featureRuntime =
     /** Imports the support files, in order. */
     importSupport: ImportSupport;
   }) => {
-    /** The host, a definition's `timeout` a Vitest tag's name too. */
+    /** The host, a `timeout` a Vitest tag's name too. */
     const host: Host = {
       ...own,
       conventions: (conventions) =>
         withTagTimeouts(own.conventions?.(conventions) ?? conventions),
+      checkDefaults,
     };
     const worker = useWorkerFixture({ feature, importSupport, host });
     /** The running test's body, once it ended: its error, unless that's the cancel or a skip alone. */
