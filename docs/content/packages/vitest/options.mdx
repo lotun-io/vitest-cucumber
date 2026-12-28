@@ -69,6 +69,8 @@ import: ["features/support/**/*.ts", "!features/support/old"],
 
 `!(` starts a glob, not an exclusion: `!(old|draft).ts` is every other name.
 
+Point your globs at your own folders: a wide one like `**/*.ts` also looks in `node_modules`.
+
 When all your steps are in extensions, `["features/support/support.ts"]` is enough in node and
 browser mode: that file imports them. Not in Storybook, which looks for the
 [Storybook steps](/guides/storybook/stories-and-steps#storybook-steps) in the files `import` matches,

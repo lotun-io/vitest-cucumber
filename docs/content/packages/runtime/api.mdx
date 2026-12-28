@@ -109,7 +109,8 @@ whose frames are the call's recorded `stack`.
   a run starts with. Both the host's, taken as given: a preset's, changed or not, or its own
   ([Conventions](/packages/runtime/conventions)).
 - **`options`**: Cucumber's `strict` (default `true`: a pending step fails its scenario), `dryRun`
-  (default `false`) and `worldParameters` (default `{}`), exported as `defaultRunOptions`.
+  (default `false`) and `worldParameters` (default `{}`), exported as `defaultRunOptions`. One given
+  as `undefined` is its default.
 - **`environment`**: the host's settings, each with a default
   ([`RuntimeEnvironment`](#runtimeenvironment)).
 - **`newId`**: the messages' ids. Default: random UUIDs.
@@ -235,7 +236,8 @@ interface RunControl {
 
 ### `Timeouts`
 
-A run's limits, in milliseconds: none without one, or `0`, as Vitest's.
+A run's limits, in milliseconds. One that isn't given, or is `undefined`, is the settings'; `0` is no
+limit, as Vitest's.
 
 | Limit | Of |
 | --- | --- |

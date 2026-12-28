@@ -14,10 +14,8 @@ Each has a number that never changes. The two pages have numbers of their own: 8
 | No. | The problem | Who meets it | When |
 |---|---|---|---|
 | [17](#no-17) | `storybook dev` misses files saved outside its own folder | monorepos | first |
-| [10](#no-10) | a wide `import` glob loads steps from `node_modules` | monorepos | next |
 | [23](#no-23) | an error whose own `toJSON` throws hides what failed | very few | small |
 | [20](#no-20) | a page loads 5 s slower without Vite's websocket | behind some proxies | small |
-| [14](#no-14) | an option given as `undefined` replaces its default | the runtime's other hosts | small |
 | [16](#no-16), [21](#no-21) | wrong comments, unclear errors | | small |
 | [18](#no-18) | a build fails with Vite's `configLoader: "runner"` | very few | skip |
 
@@ -35,24 +33,6 @@ you've only read the code and not run it, say that too.
 First look at [what stays as it is](#stays-as-it-is). It may be known already.
 
 ## Details
-
-### 10. Steps from `node_modules` [#no-10]
-
-With `import: ["**/*.steps.ts"]`, the steps of a linked package in `node_modules` load as the
-project's own: "Ambiguous steps". It's slow too: 3.5 s in our `docs/`, and 4 ms without
-`node_modules`.
-
-- **Fix:** in `supportFiles.ts`, leave out `node_modules` and `.git`, unless the glob names them.
-  The e2e case `supportCode/installedStepPackage` must still pass.
-- **Until then:** add `"!**/node_modules/**"` to `import`.
-
-### 14. An option given as `undefined` [#no-14]
-
-`strict: undefined` turns strict off, where its default is on. Only for someone who uses the runtime
-alone: the plugin never gives `undefined`.
-
-- **Why:** the options are spread over the defaults in `runner.ts`.
-- **Decide first:** `timeouts: { step: undefined }` removes a limit the same way. Is that meant?
 
 ### 16. Wrong in the runtime's comments and docs [#no-16]
 
@@ -148,6 +128,7 @@ These were looked at and decided. They aren't bugs to report or to fix again.
 |---|---|
 | **7.** A docs page can reload itself, even forever, with a scenario that isn't the feature's first | [Storybook's bug](/developers/issues#no-55) |
 | **8.** In a `.feature.md`, a table that isn't indented by 2 to 5 spaces is ignored | we use Cucumber's official Gherkin parser, and it's [its own rule](https://github.com/cucumber/gherkin/blob/main/MARKDOWN_WITH_GHERKIN.md): there's nothing we can do |
+| **10.** A wide `import` glob (`**/*.steps.ts`) also loads steps from `node_modules`, and is slow | [the docs](/packages/vitest/options#import) say to point it at your own folder. Leaving `node_modules` out ourselves takes rules for globs that name it or start with `../`: too much for something hardly anyone meets |
 | **12.** A step's regular expression with the flag `g` or `y` matches only every second time | it's how JavaScript works, and Cucumber has it too. `d` and `v` are refused, `i`, `m`, `s` and `u` work |
 | A failed `After` hook skips the other `After` hooks | [our rule](/guides/support-code/hooks#when-a-hook-fails) |
 | A stop at a `debugger` counts as time, in every mode | nothing tells us it's one: [turn the limits off](/developers/debugging#stop-the-code-with-a-debugger) |
