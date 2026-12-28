@@ -12,7 +12,11 @@ import type { RunControl, Runtime } from "@lotun/cucumber-runtime";
 import type { Feature } from "../../types/feature.ts";
 import { pluginError } from "../../utils/errors.ts";
 import { shownError } from "../errors/shownError.ts";
-import { outcomeOf, type RunOutcome } from "../scenario/outcome.ts";
+import {
+  outcomeOf,
+  shownFailure,
+  type RunOutcome,
+} from "../scenario/outcome.ts";
 import type { FeatureRun, Host } from "./host.ts";
 import {
   loadRuntime,
@@ -104,6 +108,22 @@ export const createFeatureRunner = ({
       beforeAllRun = undefined;
       const { runtime, ...places } = await load();
       return outcomeOf(await runtime.afterAll(control), undefined, places);
+    },
+    /**
+     * Runs the host's own `code`, what it does around a scenario, timed as a hook (`name` in its
+     * timeout): its failure thrown, as the plugin shows it.
+     */
+    runHostCode: async (
+      name: string,
+      code: (signal: AbortSignal) => unknown,
+      control: Parameters<Runtime["runHostCode"]>[2],
+    ) => {
+      const { runtime } = await load();
+      return runtime
+        .runHostCode(name, code, control)
+        .catch((error: unknown) => {
+          throw shownFailure(error, { text: name });
+        });
     },
     /**
      * Runs `feature`'s scenario, or example, at Gherkin `line` (its abort and the host's arounds,

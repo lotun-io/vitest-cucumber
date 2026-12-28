@@ -39,6 +39,12 @@ const advice = {
     '\nIf this is a long-running scenario, give it a tag with a timeout or configure it globally with "testTimeout".',
   step: "",
 };
+/** The same for the host's own code (a story's loaders), which takes no option of its own. */
+const hostAdvice = {
+  hook: '\nIf this takes long, configure its limit with "hookTimeout".',
+  scenario: '\nIf this takes long, configure its limit with "testTimeout".',
+  step: "",
+};
 
 /** Where `definition` was defined, if it has a place (a preset's or a host's own hasn't). */
 export const placeOf = (
@@ -53,6 +59,8 @@ export const placeOf = (
     case "World":
     case "Context":
       return definition.sourceReference;
+    case "Host":
+      return undefined;
     default:
       return definition.hook.sourceReference;
   }
@@ -93,7 +101,9 @@ export const shownTimeout = (
   const action = framesOf(actions.at(-1)?.source?.stack ?? "").frames.map(
     (call): CallFrame => ({ call }),
   );
-  const moreTime = advice[timeout?.kind ?? "step"];
+  const moreTime = (definition?.kind === "Host" ? hostAdvice : advice)[
+    timeout?.kind ?? "step"
+  ];
   return timeoutErrorAt(
     `${message}${names && ` while waiting for ${names}`}.${moreTime}`,
     step ? [step, ...defined, ...action] : [...action, ...defined],

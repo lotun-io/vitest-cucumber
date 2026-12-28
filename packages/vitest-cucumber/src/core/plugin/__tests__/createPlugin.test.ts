@@ -145,30 +145,18 @@ test("an extension is set up once per project, with the project's own root", () 
   expect(setUp.mock.calls.map(([core]) => core.root())).toEqual([a, b]);
 });
 
-test("an extension's edit of a feature file's transformed module that throws is the file's error, as its module's own is", () => {
+test("an extension's module of a feature file that can't be made is the file's error, as the plugin's own is", async () => {
   const [a = ""] = twoRoots();
-  const [instance, transformed] = createPlugin(
+  const plugin = instanceOf(
     { import: [] },
     {
       ...extension,
       setUp: () => ({
-        featureModule: () => Promise.resolve({ code: "" }),
-        transformedModule: () => {
-          throw pluginError("not written as expected");
-        },
+        featureModule: () => Promise.reject(pluginError("no such story")),
       }),
     },
   );
-  if (!instance || !transformed) {
-    throw new Error("no plugin for the extension's edit");
-  }
-  const config = { root: a, plugins: [instance], test: {} };
-  (instance.configResolved as (config: object) => void)(config);
-  const made = Reflect.apply(
-    transformed.transform as unknown as (...args: string[]) => unknown,
-    { environment: { getTopLevelConfig: () => config } },
-    ["export {};", path.join(a, "f.feature")],
-  ) as { code: string };
-  expect(made.code).toContain("throw failedWith(");
-  expect(made.code).toContain("not written as expected");
+  const code = await projectOf(plugin, a)();
+  expect(code).toContain("throw failedWith(");
+  expect(code).toContain("no such story");
 });

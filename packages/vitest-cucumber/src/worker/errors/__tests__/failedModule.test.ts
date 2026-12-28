@@ -51,7 +51,10 @@ test("a list: thrown spread, its head with the list of its members, then each me
     {
       name: "AggregateError",
       message: "[@lotun/vitest-cucumber] a.feature can't be parsed",
-      cause: { message: "\n  Error: line 5\n  Error: line 9" },
+      cause: {
+        name: "2 errors",
+        message: "\n  Error: line 5\n  Error: line 9",
+      },
     },
     { message: "line 5", stacks: at(5) },
     { message: "line 9", stacks: at(9) },

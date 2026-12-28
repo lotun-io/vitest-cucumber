@@ -8,5 +8,4 @@
 // preview) uses `/internal/platform` alone (`./platform/internal.ts`).
 export type { Feature } from "../types/feature.ts";
 export { browserHost } from "./browser/host.ts";
-export { featureRuntime } from "./vitest/feature.ts";
-export type { HostParts } from "./vitest/hostParts.ts";
+export { featureRuntime, type HostTest } from "./vitest/feature.ts";

@@ -40,13 +40,14 @@ test("an AggregateError's members at every depth: each a failure, depth first, e
   ).toBe(true);
 });
 
-test("the list: a cause without a name (Vitest prints it `Caused by:`) nor frames, the AggregateError's own cause after it; its copy's stack as it was", () => {
+test("the list: a cause named by its members' count (`Caused by: 1 error:`), without frames, the AggregateError's own cause after it; its copy's stack as it was", () => {
   const why = new Error("why");
   const [head] = thrownOf(
     new AggregateError([new Error("first")], "two failed", { cause: why }),
   );
   const list = causeOf(head);
   expect(list).toEqual({
+    name: "1 error",
     message: "\n  Error: first",
     stack: "",
     cause: expect.objectContaining({ message: "why" }),

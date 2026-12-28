@@ -190,19 +190,7 @@ export const createPluginProject = ({
           supportFiles,
         });
       } catch (error) {
-        const code = failingCode(error, file);
-        return { code: extended?.failingModule?.(code) ?? code };
-      }
-    },
-    /**
-     * A feature file's module once every other plugin transformed it (the extension's:
-     * `./extension.ts`); one that can't be made fails as the feature's own does.
-     */
-    transformedModule: (code: string, file: string) => {
-      try {
-        return extended?.transformedModule?.(code, file);
-      } catch (error) {
-        return { code: failingCode(error, file), map: { mappings: "" } };
+        return { code: failingCode(error, file) };
       }
     },
   };

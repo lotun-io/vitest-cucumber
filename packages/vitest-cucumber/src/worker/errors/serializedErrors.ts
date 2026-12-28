@@ -10,9 +10,9 @@
 // - a user's AggregateError, at any depth (a member's, a cause's), spread as Vitest's runner
 //   spreads a test's own one level (`docs/content/developers/vitest/errors.mdx`): its copy
 //   without `errors` (Vitest would dump them, and lose its message: `docs/content/developers/issues.mdx`
-//   28), its message its own (none: its fallback, `[code]`, else its count), its cause the list of its members' headers (a cause without a name and
-//   frames: Vitest prints it under its own `Caused by:`; a reporter
-//   that shows no cause, Vitest's JSON and TAP, has no list; a member that isn't an error as
+//   28), its message its own (none: its fallback, `[code]`, else its count), its cause the list of its members' headers (a cause
+//   without frames, its name their count: Vitest and a browser's console print it `Caused by: 2 errors:`; a
+//   reporter that shows no cause, Vitest's JSON and TAP, has no list; a member that isn't an error as
 //   Vitest's `inspect` writes it), its own cause after the list; then each member's copy as a
 //   failure of its own, depth first; a cause that's one stays the cause, its members after its
 //   error. A copy seen before isn't spread again (`serializeValue` keeps a cycle as a cycle);
@@ -23,6 +23,7 @@
 // Several in one AggregateError, which Vitest spreads into its members. Anywhere.
 import {
   copyOf,
+  errorCount,
   fallbackMessageOf,
   headerOf,
   isError,
@@ -79,8 +80,8 @@ const listed = (
 
 /**
  * AggregateError copy `copy` made printable (`path`: its ancestors and itself): its message its
- * fallback if empty; its members' list its cause (a cause without a name: Vitest prints it `Caused
- * by:`, its own heading; no stack, no frames), its own cause the list's; its `errors` taken off.
+ * fallback if empty; its members' list its cause (named by their count: `Caused by: 2 errors:`; no
+ * stack, no frames), its own cause the list's; its `errors` taken off.
  * Gives its members.
  */
 const listedAggregate = (
@@ -95,6 +96,7 @@ const listedAggregate = (
   }
   if (members.length > 0) {
     const list: Record<string, unknown> = {
+      name: errorCount(members.length),
       message: members
         .map((member) => `\n  ${listed(member, path, aggregates)}`)
         .join(""),

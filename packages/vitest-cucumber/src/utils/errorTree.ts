@@ -114,6 +114,10 @@ export const copyOf = (value: unknown): ErrorCopy => {
   return { copy, aggregates };
 };
 
+/** `count` errors, as text: `1 error`, `2 errors`. */
+export const errorCount = (count: number) =>
+  count === 1 ? "1 error" : `${String(count)} errors`;
+
 /**
  * The message an AggregateError without one is shown with: its `code` in brackets
  * (`[ECONNREFUSED]`), else its count (`2 errors`); none for any other error, or one with a message.
@@ -131,8 +135,7 @@ export const fallbackMessageOf = (
     return `[${String(code)}]`;
   }
   const errors: unknown = Reflect.get(error, "errors");
-  const count = Array.isArray(errors) ? errors.length : 0;
-  return count === 1 ? "1 error" : `${String(count)} errors`;
+  return errorCount(Array.isArray(errors) ? errors.length : 0);
 };
 
 /**

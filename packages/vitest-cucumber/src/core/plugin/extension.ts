@@ -47,8 +47,6 @@ export interface ExtensionHooks {
     map?: { mappings: string } | null;
     tags?: readonly string[];
   }>;
-  /** A failing module's code (`code`, the plugin's), as the extension serves it. */
-  failingModule?: (code: string) => string;
   /**
    * A watching Vitest's file event (the plugin's plans told first: `supportFilesChanged`, whether the
    * support files' list is another): the feature files whose modules it made out of date.
@@ -63,14 +61,6 @@ export interface ExtensionHooks {
     file: string,
     tags: readonly string[],
   ) => Promise<readonly string[]>;
-  /**
-   * A feature file's module once every other plugin transformed it: what it's served as, if not
-   * `code`. One that can't be made throws, as `featureModule` does.
-   */
-  transformedModule?: (
-    code: string,
-    file: string,
-  ) => { code: string; map?: { mappings: string } | null } | undefined;
   /** As Vitest sets a project up, after the plugin's own (a browser instance is a project). */
   configureVitest?: (setup: { vitest: Vitest; project: TestProject }) => void;
 }

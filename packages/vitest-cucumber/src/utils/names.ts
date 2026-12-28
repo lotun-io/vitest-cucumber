@@ -14,8 +14,6 @@ export const extensionKey = Symbol.for(named("extension"));
 /** The worker's runner, on Vitest's `TestRunner` (`../worker/vitest/vitestRunner.ts`). */
 export const runnerKey = Symbol.for(named("runner"));
 
-/** The Vite plugin of an extension's part of a feature file's module (`../core/plugin/createPlugin.ts`). */
-export const transformedPlugin = named("transformed");
 /** `cucumberCompatibility()`'s Vite plugin. */
 export const compatibilityPlugin = named("compatibility");
 

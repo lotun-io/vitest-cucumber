@@ -21,7 +21,7 @@ import {
   type ViteUserConfig as UserConfig,
 } from "vitest/config";
 import type { Configuration, CucumberOptions } from "../../types/options.ts";
-import { packageName, transformedPlugin } from "../../utils/names.ts";
+import { packageName } from "../../utils/names.ts";
 import { browserMode } from "../browserMode.ts";
 import { nodeMode } from "../nodeMode.ts";
 import { isFeatureFile } from "../utils/featureFile.ts";
@@ -121,21 +121,5 @@ export const createPlugin = (
         : undefined;
     },
   };
-  if (!extension) {
-    return [plugin];
-  }
-  /** The extension's part of a feature file's module, after every other plugin's. */
-  const transformed: Plugin = {
-    name: transformedPlugin,
-    // After a normal plugin's transform, before Vite's import analysis.
-    enforce: "post",
-    transform(code, file) {
-      return isFeatureFile(file)
-        ? projects
-            .get(this.environment.getTopLevelConfig())
-            ?.transformedModule(code, file)
-        : undefined;
-    },
-  };
-  return [plugin, transformed];
+  return [plugin];
 };
