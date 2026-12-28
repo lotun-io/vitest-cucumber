@@ -7,12 +7,15 @@
 // (`@lotun/storybook-cucumber`'s, the plugin's options by its `/config`). The project is
 // `e2e/declarations/src/` (CI compiles it against the packed packages), copied into a folder of its
 // own (a local install there would be the tarball's), the packages seen as dependencies, under
-// `node_modules` (junctions to this repository's folders, kept as such: `preserveSymlinks`; the
-// addon a folder of its `package.json` and a junction to its `src/`, so the plugin it imports is
-// the project's one, not its own link's, another copy; React's types and addon-docs, with
-// Storybook, which the docs block and its template name, the addon's): a file of the project's own
-// would be named by a relative path, which never fails.
+// `node_modules` (kept where they're linked: `preserveSymlinks`): a file of the project's own would
+// be named by a relative path, which never fails. Each package of this repository is a folder of its
+// `package.json`, a junction to its `src/` and, by their real paths, its dependencies: through a
+// junction to the whole package, Windows looks for pnpm's relative links from the junction's own
+// folder, and every type of theirs would be `any`. The addon's are the project's: the plugin it
+// imports is the project's one, not another copy; React's types and addon-docs, with Storybook,
+// are what the docs block and its template name.
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -33,6 +36,7 @@ import { afterAll, expect, test, vi } from "vitest";
 vi.setConfig({ testTimeout: 30_000 });
 
 const root = fileURLToPath(new URL("../../../../..", import.meta.url));
+const packages = path.join(root, "packages");
 const cases = path.join(root, "e2e", "declarations", "src");
 const folder = mkdtempSync(path.join(tmpdir(), "declarations-"));
 
@@ -40,35 +44,52 @@ afterAll(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
+/** Links the folder `target` at `link`: a junction, which Windows makes without rights of its own. */
+const linkFolder = (target: string, link: string) => {
+  mkdirSync(path.dirname(link), { recursive: true });
+  symlinkSync(target, link, "junction");
+};
+
+/** The package `source` of this repository at `destination`, without its dependencies. */
+const placePackage = (source: string, destination: string) => {
+  linkFolder(path.join(source, "src"), path.join(destination, "src"));
+  copyFileSync(
+    path.join(source, "package.json"),
+    path.join(destination, "package.json"),
+  );
+};
+
+/** The package `source` of this repository at `destination`, its dependencies in its own `node_modules`. */
+const installPackage = (source: string, destination: string) => {
+  placePackage(source, destination);
+  const { dependencies, peerDependencies } = JSON.parse(
+    readFileSync(path.join(source, "package.json"), "utf8"),
+  ) as Partial<
+    Record<"dependencies" | "peerDependencies", Record<string, string>>
+  >;
+  for (const name of Object.keys({ ...dependencies, ...peerDependencies })) {
+    const dependency = realpathSync(path.join(source, "node_modules", name));
+    const install =
+      path.dirname(dependency) === packages ? installPackage : linkFolder;
+    install(dependency, path.join(destination, "node_modules", name));
+  }
+};
+
 /** The program's own errors (`file(line): TScode`) and its declarations, by file. */
 const emit = (files: Record<string, string>) => {
-  const addon = path.join(root, "packages", "storybook-cucumber");
-  const installedAddon = path.join(
-    folder,
-    "node_modules",
-    "@lotun",
-    "storybook-cucumber",
+  const addon = path.join(packages, "storybook-cucumber");
+  const installed = path.join(folder, "node_modules");
+  installPackage(
+    path.join(packages, "vitest-cucumber"),
+    path.join(installed, "@lotun", "vitest-cucumber"),
   );
-  const links = {
-    "@lotun/vitest-cucumber": path.join(root, "packages", "vitest-cucumber"),
-    "@lotun/storybook-cucumber/src": path.join(addon, "src"),
-    ...Object.fromEntries(
-      ["@types/react", "@storybook/addon-docs", "storybook"].map((name) => [
-        name,
-        realpathSync(path.join(addon, "node_modules", name)),
-      ]),
-    ),
-  };
-  for (const [name, target] of Object.entries(links)) {
-    const link = path.join(folder, "node_modules", name);
-    mkdirSync(path.dirname(link), { recursive: true });
-    // A junction: a folder's link Windows makes without rights of its own.
-    symlinkSync(target, link, "junction");
+  placePackage(addon, path.join(installed, "@lotun", "storybook-cucumber"));
+  for (const name of ["@types/react", "@storybook/addon-docs", "storybook"]) {
+    linkFolder(
+      realpathSync(path.join(addon, "node_modules", name)),
+      path.join(installed, name),
+    );
   }
-  writeFileSync(
-    path.join(installedAddon, "package.json"),
-    readFileSync(path.join(addon, "package.json")),
-  );
   writeFileSync(
     path.join(folder, "package.json"),
     JSON.stringify({ type: "module" }),
