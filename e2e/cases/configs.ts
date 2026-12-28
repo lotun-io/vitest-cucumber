@@ -87,6 +87,11 @@ export const coverageReport = config("coverageReport", {
   },
 });
 
+/** New snapshots written, in CI too (Vitest's default there: a new one fails). */
+export const newSnapshots = config("newSnapshots", {
+  vitest: { update: "new" },
+});
+
 /** Vitest's `bail` at the first failure, one worker. */
 export const bailOne = config("bailOne", {
   vitest: { bail: 1, maxWorkers: 1 },

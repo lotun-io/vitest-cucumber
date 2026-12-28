@@ -20,7 +20,7 @@ flowchart TB
 - **Our plugin runs those feature files.** So the suite is also a user of the plugin.
 - **A Vitest runs inside a Vitest.** The outer one is yours, the inner one runs the case's project.
 
-The numbers today: 240 cases in 23 topics, 181 feature files, 829 tests.
+The numbers today: 243 cases in 23 topics, 183 feature files, 833 tests.
 
 ## A case
 
@@ -114,15 +114,15 @@ Add `-t "steps pass"` for one scenario alone. Commit the case and the feature fi
 
 | Mode | What runs the case | Tests |
 |---|---|---|
-| `node` | Vitest, node mode | 202 |
-| `browser` | Vitest, browser mode in Chromium | 154 |
+| `node` | Vitest, node mode | 204 |
+| `browser` | Vitest, browser mode in Chromium | 156 |
 | `storybook` | Storybook's story tests, in Vitest | 145 |
 | `storybook-ui-build` | `storybook build`, then each story is opened | 96 |
 | `storybook-ui-dev` | `storybook dev`, then each story is opened | 114 |
 | `browser-firefox`, `browser-webkit` | as `browser`, in Firefox or WebKit | 30 each |
 | `storybook-firefox`, `storybook-webkit` | as `storybook`, in Firefox or WebKit | 29 each |
 
-**A case runs in every mode of its topic**, unless it names fewer (20 of the 240 do). So a
+**A case runs in every mode of its topic**, unless it names fewer (22 of the 243 do). So a
 difference between two modes can't hide. Firefox and WebKit run only `errors` and `engines`:
 browsers differ in how they write an error's stack, and that's what we read.
 

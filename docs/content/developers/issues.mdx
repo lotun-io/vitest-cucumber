@@ -257,8 +257,13 @@ Vitest sent errors from the page as JSON, which can't hold one. The fix is merge
 
 ### 39. `toMatchInlineSnapshot()` in a step [#no-39]
 
-`Access denied to /features/support/steps.ts`: a page may write snapshots only into the test file
-itself. It works in node mode.
+`Access denied to "/features/support/steps.ts"`: a page may write a new snapshot only into the test
+file itself. The whole file's results are lost. One that's already written is compared as usual, and
+node mode writes new ones.
+
+**See it:** in plain Vitest, call it in a helper the test file imports.
+
+The e2e case `running/inlineSnapshotPage.ts` fails once it's fixed.
 
 ### 54. A play is cut after a save [#no-54]
 
