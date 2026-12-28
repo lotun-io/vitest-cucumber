@@ -131,7 +131,7 @@ const storyTestsExtension = (options: PresetOptions): PluginExtension => ({
       },
       configureVitest: ({ vitest, project }) => {
         isTested = tagFilterOf(project.config.env);
-        runFromUi(vitest, project, { plans, storybookPlans });
+        runFromUi(vitest, storybookPlans);
       },
     };
   },
