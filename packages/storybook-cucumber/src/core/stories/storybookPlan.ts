@@ -15,9 +15,9 @@ import { featureStoriesOf } from "./featureStories.ts";
 import { linkedFeatureOf, type SameLabel } from "./linkedFeature.ts";
 import type { StoriesOf } from "./storiesFile.ts";
 import type { TitleOf } from "./storiesTitle.ts";
-import type { StorybookPlan } from "./storybookPlans.ts";
-import { testTagsOf } from "./storybookTags.ts";
-import { sameIdErrorsOf } from "./storyIds.ts";
+import type { PlannedStory, StorybookPlan } from "./storybookPlans.ts";
+import { storyTagsOf, testTagsOf } from "./storybookTags.ts";
+import { sameIdErrorsOf, storyIdOf } from "./storyIds.ts";
 
 /** `tree` with each test's tags the ones `tagsOf` gives it. */
 const withTestTags = (
@@ -117,19 +117,27 @@ export const storybookPlanFrom = async ({
       ),
     };
   }
-  // Each test's Vitest tags: its story's, as Storybook combines them (the preview's, its stories
-  // file's meta's, its story's own and its scenario's), but Storybook's own (`./storybookTags.ts`).
-  const storyTags = new Map(
-    scenarios.map(({ line, storyTags: tags }) => [
+  // Each story's tags, as Storybook combines them (the preview's, its stories file's meta's, its
+  // story's own and its scenario's): its test's are these but Storybook's own (`./storybookTags.ts`).
+  const stories = new Map<number, PlannedStory>(
+    scenarios.map(({ line, export: exportName, unmounted, storyTags }) => [
       line,
-      testTagsOf([...previewTags, ...linked.stories.metaTags, ...tags]),
+      {
+        exportName,
+        id: storyIdOf(title, exportName),
+        unmounted,
+        tags: storyTagsOf([
+          ...previewTags,
+          ...linked.stories.metaTags,
+          ...storyTags,
+        ]),
+      },
     ]),
   );
   return {
     ...plan,
-    tree: withTestTags(
-      tree,
-      (test) => storyTags.get(test.line) ?? testTagsOf(test.tags),
+    tree: withTestTags(tree, (test) =>
+      testTagsOf(stories.get(test.line)?.tags ?? test.tags),
     ),
     stories: {
       code,
@@ -137,9 +145,7 @@ export const storybookPlanFrom = async ({
       titles,
       // As Storybook's preview makes a meta's id (`normalizeComponentAnnotations`).
       storiesFileId: sanitize(linked.stories.id ?? linked.title),
-      exports: new Map(
-        scenarios.map((scenario) => [scenario.line, scenario.export]),
-      ),
+      byLine: stories,
     },
   };
 };

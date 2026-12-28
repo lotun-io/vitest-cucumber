@@ -25,7 +25,6 @@ import type {
   createStorybookPlans,
   StorybookPlan,
 } from "../stories/storybookPlans.ts";
-import { storyIdOf } from "../stories/storyIds.ts";
 
 /** What Vitest joins a test's suites' names and its own with, as it matches its name filter. */
 const separator = " > ";
@@ -57,7 +56,7 @@ interface UiRunsPlans {
 /** Each story of a feature's `plan`: its id, and its test's full name. */
 const testNamesOf = ({ tree, gherkin, stories }: StorybookPlan) => {
   const places = placesOf(tree, gherkin.pickles);
-  return [...stories.exports].flatMap(([line, exportName]) => {
+  return [...stories.byLine].flatMap(([line, { id }]) => {
     const place = places.get(line);
     if (!place) {
       return [];
@@ -66,9 +65,7 @@ const testNamesOf = ({ tree, gherkin, stories }: StorybookPlan) => {
     const names = [tree, ...place.suites, place.test]
       .map(({ name }) => name)
       .filter(Boolean);
-    return [
-      [storyIdOf(stories.title, exportName), names.join(separator)] as const,
-    ];
+    return [[id, names.join(separator)] as const];
   });
 };
 

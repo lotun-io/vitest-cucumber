@@ -5,12 +5,27 @@
 // fails and Vitest can't start: a broken one too (its own story alone). What it indexed a feature
 // from is recorded (`./madeStories.ts`: `storybook dev` tells the index only where it's another).
 // Main only.
-import { featureFilePattern } from "@lotun/vitest-cucumber/internal/core";
+import {
+  featureFilePattern,
+  stringify,
+} from "@lotun/vitest-cucumber/internal/core";
 import { type PresetOptions, projectOf } from "../project.ts";
-import { brokenFeatureStories } from "../stories/featureStories.ts";
 import type { Indexer } from "../stories/indexEntries.ts";
-import { loadCsf } from "../storybook.ts";
+import { without } from "../stories/storybookTags.ts";
+import { loadCsf, Tag } from "../storybook.ts";
 import { indexingError } from "./indexingError.ts";
+
+/**
+ * The stories of a feature that can't be made, as the Vitest addon's index has it: one, hidden by
+ * its tags, so a docs page attached to the feature (`<Meta of={…}>`) finds the story it needs. Only
+ * indexed: the feature's test module is its error's.
+ */
+const brokenFeatureStories = [
+  `export default { tags: ${stringify(
+    [Tag.DEV, Tag.TEST, Tag.AUTODOCS, Tag.MANIFEST].map(without),
+  )} };`,
+  "export const __storybookCucumberBrokenFeature = {};",
+].join("\n");
 
 /**
  * Our indexer for feature files (`.feature`, `.feature.md`, listed in Storybook's `stories`): a

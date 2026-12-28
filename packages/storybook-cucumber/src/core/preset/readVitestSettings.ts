@@ -4,7 +4,8 @@
 // project defines is every project's, but the project's own, as in the tests (the plugin's
 // `tagDefinitions`). Of each tag only what a timeout needs: a build publishes it.
 // Run as a script, imported by nobody; stopped by who started it once it answered (the config's plugins
-// may keep it alive). Main only, in a process of its own.
+// may keep it alive), or ended with it (a build that fails before the answer). Main only, in a process
+// of its own.
 import { tagDefinitions } from "@lotun/vitest-cucumber/internal/core";
 import type { VitestTimeouts } from "@lotun/vitest-cucumber/internal/platform";
 import { resolveConfig } from "vitest/node";
@@ -32,6 +33,8 @@ const read = async (
   return { settings: { hookTimeout, testTimeout, tags } };
 };
 
+// eslint-disable-next-line n/no-process-exit -- the point: nobody is left to stop it.
+process.once("disconnect", () => process.exit());
 const [, , root = "", projectName = ""] = process.argv;
 const answer = await read(root, projectName).catch(
   (error: unknown): ReadSettings => ({

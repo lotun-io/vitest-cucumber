@@ -71,20 +71,31 @@ import type { TitleOf } from "./storiesTitle.ts";
 import { storybookPlanFrom } from "./storybookPlan.ts";
 import { scansByText, storybookStepsOfFiles } from "./supportSteps.ts";
 
+/** A scenario's, or Outline row's, story, as its test needs it. */
+export interface PlannedStory {
+  /** Its stories module's export. */
+  exportName: string;
+  id: string;
+  /** Whether a step of its scenario renders the story, not Storybook. */
+  unmounted: boolean;
+  /** Its tags, as Storybook combines them. */
+  tags: readonly string[];
+}
+
 /** A feature file made for Storybook: its plan (its tests' tags its stories'), its stories module. */
 export interface StorybookPlan extends FeaturePlan {
   /**
    * Its stories module: its code, its title (its stories file's, then its label), each story's own
    * title by export; its stories file's meta's id, as Storybook's preview has it (its literal `id`,
    * else its title's: a docs page's `useOf("meta").preparedMeta.id`); each scenario's, or Outline
-   * row's, story's export by its Gherkin line (its test's: story tests match the two by it).
+   * row's, story by its Gherkin line (its test's).
    */
   stories: {
     code: string;
     title: string;
     titles: Record<string, string>;
     storiesFileId: string;
-    exports: ReadonlyMap<number, string>;
+    byLine: ReadonlyMap<number, PlannedStory>;
   };
 }
 

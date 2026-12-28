@@ -1,185 +1,123 @@
-// The running story (a page runs one at a time: `runStory`) and how a step's code runs in it. A
-// story's `play` (`./feature.ts`) runs its scenario through `runStory`, which gives it the play's
-// `around` for the runtime: a step's code as a step of that story (Storybook's Interactions
-// panel). One instance per page: every import resolves to this file. Browser-safe.
-
+// The running story (a page runs one at a time: `runStory`) and how a scenario's code runs in it: a
+// step's as a step of that story (`around`, the runtime's: Storybook's Interactions panel). The
+// runtime times only the code itself, never what `around` does, so a step may wait there as long as
+// the panel holds it. One instance per page: every import resolves to this file. Browser-safe.
 import {
-  shownFailure,
   type Around,
   type ScenarioInfo,
+  shownFailure,
 } from "@lotun/vitest-cucumber/internal/platform";
-
-/** Storybook's `mount`: renders the story (the renderer's arguments, e.g. React's element, or none). */
-type StoryMount = (...args: unknown[]) => Promise<unknown>;
 
 /** A story's context, as the addon reads it (Storybook's `StoryContext` has more). */
 export interface StoryContextLike {
   /** Storybook's `step`: its `play` returns nothing (a step's result is kept outside it). */
   step?: (label: string, play: () => Promise<void>) => Promise<void> | void;
-  /** Storybook's `mount`, in an unmounted scenario's play (`./feature.ts`). */
-  mount?: StoryMount;
-  /**
-   * Storybook's abort of the play (the story torn down, remounted, or hot updated while it plays);
-   * in story tests, the test's abort and a part's timeout too (the run's `mount` writes it,
-   * `./vitest/storyMount.ts`). Storybook gives one in every host.
-   */
+  /** Aborted as the story is left (torn down, remounted, hot updated); in story tests, with its test. */
   abortSignal: AbortSignal;
-  /** The story's id. */
-  id?: string;
   /** Its tags, as Storybook combined them (its scenario's among them: its story test's). */
   tags?: readonly string[];
-  /** The story's parameters: whether Storybook logs its play's error (`throwPlayFunctionExceptions`). */
-  parameters?: { throwPlayFunctionExceptions?: boolean };
 }
 
-/** A story's play: its context, whether its run ended (`ended`: nothing is a step of it after). */
-interface Play {
-  context: StoryContextLike;
-  ended: boolean;
-}
+/** The running story's context, if any. */
+let current: StoryContextLike | undefined;
+/** The last story's run, settled as it ends: the next one waits for it. */
+let last: Promise<unknown> = Promise.resolve();
 
-/** The play running, if any. */
-let current: Play | undefined;
-/** The last play's run: the next one waits for it. */
-let playing: Promise<void> | undefined;
+/** The running story's context, if any. */
+export const currentStory = () => current;
 
 /**
- * Runs `scenario` (a story's scenario's run, given the play's `around`: `aroundOf`) for `context`'s
- * story, once the story playing ends: a page runs one story at a time (the running story, the page's
- * World and its uncaught errors' listeners are its own). Storybook waits for a story it leaves
- * (`./preview/runtime.ts`), so only stories a docs page plays together wait here; one left as it waits
- * never runs.
+ * Runs `scenario` in `context`'s story, once the story running ends (a docs page plays several
+ * together; the page's World and its uncaught errors' listeners are the running one's). A story left
+ * as it waits never runs.
  */
-export const runStory = async (
+export const runStory = (
   context: StoryContextLike,
   scenario: (around: Around<ScenarioInfo>) => Promise<void>,
 ) => {
-  const before = playing;
-  // The story playing ends first, however it ends (its outcome its own play's).
-  const run = Promise.resolve(before?.catch(() => undefined)).then(async () => {
-    if (before && context.abortSignal.aborted) {
+  const run = last.then(async () => {
+    if (context.abortSignal.aborted) {
       return;
     }
-    const play: Play = { context, ended: false };
-    current = play;
+    current = context;
     try {
-      await scenario(aroundOf(play));
+      await scenario(aroundOf(context));
     } finally {
-      play.ended = true;
       current = undefined;
     }
   });
-  playing = run;
-  try {
-    await run;
-  } finally {
-    if (playing === run) {
-      playing = undefined;
-    }
-  }
-};
-
-/** The running story's context, if any. */
-export const currentStory = () => current?.context;
-
-/** The play's Storybook `step`, if it has one and its run goes on (not ended, its story not left). */
-const storyStepOf = (play: Play | undefined) => {
-  const step = play?.context.step;
-  return !step || play?.ended || play?.context.abortSignal.aborted
-    ? undefined
-    : async (label: string, code: () => Promise<void>) => {
-        await step(label, code);
-      };
+  last = run.catch(() => undefined);
+  return run;
 };
 
 /**
- * What Storybook's `step` gets for `error`: a copy if it's an `AssertionError`, the error itself
- * otherwise. Storybook's instrumenter runs `processError` in place on an `AssertionError` at each
- * instrumented call it passes (its diff, its values as text, each cause the same and replaced by a
- * copy), Storybook's `expect` already one: a second pass diffs the text (`Expected: "3"`), and the
- * error is still the run's failure, which the hosts show (a story test's diff Vitest's, from the
- * values; the preview's console the error as thrown). The copy has the error's prototype (its
- * `name`, `instanceof Error`) and own properties (a nested call's `callId`, non-enumerable: the
- * Interactions panel shows the error on that call's row), its `stack` by value (V8's and Firefox's
- * answer only on the error itself), no `cause` (the panel shows none; the pass would walk the
- * error's own). Every other error is never written on (only read), and copied it could break: a
- * `DOMException`'s `name` and `message` are getters that work only on the error itself.
+ * `error` as Storybook's `step` gets it: a copy with what the Interactions panel shows. Storybook
+ * writes on an error it's given (an assertion's diff, its values as text), and the error itself is
+ * still the scenario's failure.
  */
-const stepErrorOf = (error: object): object => {
-  if (Reflect.get(error, "name") !== "AssertionError") {
-    return error;
-  }
-  const { cause, stack, ...descriptors } =
-    Object.getOwnPropertyDescriptors(error);
-  return Object.create(Object.getPrototypeOf(error) as object | null, {
-    ...descriptors,
-    stack: {
-      value: Reflect.get(error, "stack"),
-      configurable: true,
-      writable: true,
-    },
-  }) as object;
-};
-
-/**
- * `play`'s `around` (the runtime's): a step's code as a step of the play's story. The Interactions
- * panel shows the Gherkin step (`text`), its own interactions nested in it, failed if its code
- * failed (its error as the plugin shows it, `shownFailure`, thrown in the story's step, which
- * marks it; the runtime keeps the code's own failure), as `stepErrorOf` gives it: the error stays
- * as its code threw it. Storybook's `step` failing before it ran the code: that failure is the
- * step's. A story left while its step waits (its step debugger paused): the runtime's cancel ends it.
- * A hook's code runs as it is.
- */
-const aroundOf =
-  (play: Play): Around<ScenarioInfo> =>
-  async (info, run) => {
-    const step = storyStepOf(play);
-    if (!step || info.kind !== "Step") {
-      return run();
-    }
-    const { text } = info;
-    let started = false;
-    try {
-      await step(text, async () => {
-        started = true;
-        await run().catch((error: unknown) => {
-          // The error the plugin shows: Storybook's instrumenter marks a step failed only for an
-          // Error (`throw "boom"` would leave it active).
-          throw stepErrorOf(shownFailure(error, { text }));
-        });
+const stepErrorOf = (error: object) => {
+  const copy = new Error();
+  for (const key of [
+    "name",
+    "message",
+    "stack",
+    "actual",
+    "expected",
+    "diff",
+    "showDiff",
+    // The call it was thrown by (an interaction inside the step): the row that shows it.
+    "callId",
+  ]) {
+    if (key in error) {
+      Object.defineProperty(copy, key, {
+        value: Reflect.get(error, key),
+        configurable: true,
+        writable: true,
       });
-    } catch (error) {
-      if (!started) {
-        throw error;
-      }
     }
-  };
+  }
+  return copy;
+};
 
 /**
- * Adds a step labelled `label` that failed with `error` to the running story (a failure outside
- * the scenario's steps: the preview's BeforeAll hooks', which no story's step ran), as a step's code
- * failing (`around`: Storybook's `step` gets the error, an `AssertionError` as a copy). The
- * Interactions panel then shows it on that step's row, an `AssertionError` too, whose play's error
- * Storybook hides. Storybook's `step` failing before it ran: its error thrown.
+ * Runs `code` as step `label` of a story, failed with its error as the plugin shows it. In a story
+ * that was left, as it is: the panel, holding a step of it, would wait for nobody.
  */
-export const failedStep = async (label: string, error: unknown) => {
-  const step = storyStepOf(current);
-  let started = false;
-  await step?.(label, () => {
-    started = true;
-    return Promise.reject(stepErrorOf(shownFailure(error, { text: label })));
-  }).catch((thrown: unknown) => {
-    if (!started) {
-      throw thrown;
-    }
+const storyStep = async (
+  { step, abortSignal }: StoryContextLike,
+  label: string,
+  code: () => Promise<void>,
+) => {
+  if (!step || abortSignal.aborted) {
+    return code();
+  }
+  await step(label, async () => {
+    await code().catch((error: unknown) => {
+      throw stepErrorOf(shownFailure(error, { text: label }));
+    });
   });
 };
 
 /**
- * Adds an empty step labelled `label` to the running story (a skip, an annotation), done once
- * Storybook ran it: in the Interactions panel's step debugger a step waits for the user, and a note
- * not awaited would run after the play ended (Storybook's error then a rejection nobody handles).
+ * The runtime's `around` in `context`'s story: a step's code a step of it, a hook's as it is. The
+ * runtime keeps the code's own failure, whatever's thrown here after it; Storybook's `step` failing
+ * before it ran the code is the step's failure.
  */
-export const storyNote = async (label: string) => {
-  await storyStepOf(current)?.(label, async () => undefined);
-};
+const aroundOf =
+  (context: StoryContextLike): Around<ScenarioInfo> =>
+  (info, run) =>
+    info.kind === "Step" ? storyStep(context, info.text, run) : run();
+
+/** Adds a step `label` that failed with `error` to `context`'s story (the BeforeAll hooks': no step of a scenario). */
+export const failedStep = (
+  context: StoryContextLike,
+  label: string,
+  error: unknown,
+) =>
+  storyStep(context, label, () => Promise.reject(error as Error)).catch(
+    () => undefined,
+  );
+
+/** Adds an empty step `label` to `context`'s story (a skip). */
+export const storyNote = (context: StoryContextLike, label: string) =>
+  storyStep(context, label, () => Promise.resolve());

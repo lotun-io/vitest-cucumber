@@ -34,6 +34,13 @@ const isBuiltIn = (tag: string) => {
 };
 
 /**
+ * A story's `tags` in order (the preview's, its meta's, its own, its scenario's) as Storybook
+ * combines them, its default ones first.
+ */
+export const storyTagsOf = (tags: readonly string[]) =>
+  combineTags(Tag.TEST, Tag.DEV, ...tags);
+
+/**
  * A story's `tags` in order (the preview's, its meta's, its own, its scenario's: `@tag(<name>)` as
  * `<name>`) as its Vitest test's: combined as Storybook combines them, without the built-in ones.
  */

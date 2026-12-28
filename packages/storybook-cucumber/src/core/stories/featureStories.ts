@@ -94,23 +94,8 @@ export const exportNameOf = (name: string) => {
   return words.length > 0 ? `_${words.join("_")}` : "Scenario";
 };
 
-/**
- * The stories of a feature that can't be made (its parse errors, its links), in story tests: one
- * story alone (its id `…--vitest-cucumber-feature`), hidden by its meta's tags (out of the sidebar,
- * story tests, docs pages and component manifests), nothing of its stories file (no render, args,
- * decorators or loaders: nothing of a broken feature runs, and it's never rendered). No title:
- * Storybook's automatic one, from the feature file's path. So a docs page attached to the feature
- * (`<Meta of={…}>`: Storybook needs its file's first story) still finds it, and only its own file
- * fails (its suite throws the error: `./featureStoriesModule.ts`), not every story test. Storybook's
- * own process has none: its index fails. A feature that can be made has its scenarios' stories
- * alone (one at least: a feature with none is a link error, `./featureLinks.ts`).
- */
-export const brokenFeatureStories = [
-  `export default { tags: ${stringify(
-    [Tag.DEV, Tag.TEST, Tag.AUTODOCS, Tag.MANIFEST].map(without),
-  )} };`,
-  "export const __storybookCucumberBrokenFeature = {};",
-].join("\n");
+/** The module's name of its meta (`./featureStoriesModule.ts` gives it to its tests). */
+export const metaName = "__storybookCucumberMeta";
 
 /** A scenario's story, as the module exports it and Storybook indexes it. */
 interface ScenarioStory extends ScenarioLink {
@@ -198,12 +183,13 @@ export const featureStoriesOf = ({
   const code = [
     `import * as __storybookCucumberStories from ${json(relative)};`,
     `import __storybookCucumberFeature from ${json(featureImport)};`,
-    "export default {",
+    `const ${metaName} = {`,
     "  ...__storybookCucumberFeature.metaOf(__storybookCucumberStories),",
     `  id: ${json(sanitize(title))},`,
     `  title: ${json(title)},`,
     `  tags: ${json(stories.metaTags)},`,
     "};",
+    `export default ${metaName};`,
     // Its scenarios' stories alone, none of the feature's own (a story that's never meant to
     // render). A docs page about the feature gives its own title, the
     // feature's (`<Meta title="<stories title>/<label>" />`): attached to it (`<Meta of={…}>`),

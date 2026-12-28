@@ -6,10 +6,7 @@ import {
   inPreview,
   inStoryTests,
 } from "../featureRuntimeModule.ts";
-import {
-  failingStoriesModule,
-  storiesModule,
-} from "../featureStoriesModule.ts";
+import { storiesModule } from "../featureStoriesModule.ts";
 
 /** A stories module's own code: its import of the feature, then the rest. */
 const storiesCode = [
@@ -18,14 +15,13 @@ const storiesCode = [
 ].join("\n");
 
 /** A stories module's runtime in story tests, in place of its import of the feature. */
-const runtime = [
-  'import * as __storybookCucumberTestUtils from "@storybook/addon-vitest/internal/test-utils";',
-  `import { storyTestsModule as __storybookCucumberStoryTestsModule } from ${JSON.stringify(ownModule("worker/vitest/tests"))};`,
-  "const __storybookCucumberFeatureModule = __storybookCucumberStoryTestsModule(__storybookCucumberTestUtils);",
-  "const __storybookCucumberFeature = __storybookCucumberFeatureModule.feature;",
+const runtimeOf = (feature: string, importSupport: string) => [
+  'import { testStory as __storybookCucumberTestStory } from "@storybook/addon-vitest/internal/test-utils";',
+  `import { storyTests as __storybookCucumberStoryTests } from ${JSON.stringify(ownModule("worker/vitest/tests"))};`,
+  `const { feature: __storybookCucumberFeature, describe, storyTest } = __storybookCucumberStoryTests({ testStory: __storybookCucumberTestStory, feature: ${feature}, importSupport: ${importSupport} });`,
 ];
 
-test("a stories module in story tests: its stories' code, its runtime made first, then the feature's tests as calls, each at its Gherkin line by its map; a broken feature's: the plugin's failing module, then its own story alone, hidden", () => {
+test("a stories module in story tests: its stories' code on the feature's own line, then its tests as calls, each on its Gherkin line; one the tag filter leaves out skipped", () => {
   const file = "/p/a.feature";
   const feature = {
     cwd: "/p",
@@ -38,67 +34,85 @@ test("a stories module in story tests: its stories' code, its runtime made first
       compatibility: [],
     },
   };
+  const scenario = (name: string, line: number, tags: string[]) => ({
+    name,
+    keyword: "Scenario",
+    line,
+    column: 3,
+    tags,
+  });
   const { code, map } = storiesModule({
     file,
     content:
-      "Feature: A\n\n  @smoke @tag(!dev)\n  Scenario: One\n    Given a step\n",
-    // The plan's Vitest tags: `!dev` is its story's (Storybook's own), not its test's.
+      "Feature: A\n\n  @smoke\n  Scenario: One\n    Given a step\n\n  Scenario: Two\n    Given a step\n",
     tree: {
       name: "A",
       keyword: "Feature",
       line: 1,
       column: 1,
-      children: [
-        {
-          name: "One",
-          keyword: "Scenario",
-          line: 4,
-          column: 3,
-          tags: ["@smoke"],
-        },
-      ],
+      children: [scenario("One", 4, ["@smoke"]), scenario("Two", 7, [])],
     },
     feature,
     supportFiles: ["/p/steps.ts"],
-    stories: storiesCode,
-    exports: new Map([[4, "One"]]),
+    stories: {
+      code: storiesCode,
+      title: "T/Feature: A",
+      titles: {},
+      storiesFileId: "t",
+      byLine: new Map([
+        [
+          4,
+          {
+            exportName: "_One",
+            id: "t--one",
+            unmounted: false,
+            tags: ["test", "@smoke"],
+          },
+        ],
+        [
+          7,
+          { exportName: "_Two", id: "t--two", unmounted: true, tags: ["test"] },
+        ],
+      ]),
+    },
+    isTested: (tags) => tags.includes("@smoke"),
   });
-  expect(code).toBe(
+  const lines = code.split("\n");
+  expect(lines[0]).toBe(
     [
-      ...runtime,
+      ...runtimeOf(
+        `JSON.parse(${JSON.stringify(JSON.stringify(feature))})`,
+        'async (loading) => { loading?.("/p/steps.ts"); await import("/p/steps.ts"); }',
+      ),
       "the code",
-      `const { describe, storyTest } = __storybookCucumberFeatureModule.storyTests({ feature: JSON.parse(${JSON.stringify(JSON.stringify(feature))}), importSupport: async (loading) => { loading?.("/p/steps.ts"); await import("/p/steps.ts"); } });`,
-      'describe("A", { line: 1, column: 1 }, () => {',
-      "",
-      "",
-      'storyTest("One", { tags: ["@smoke"] }, { line: 4, column: 3 }, "One"); });',
-      "",
-      "",
-    ].join("\n"),
+      'describe("A", () => {',
+    ].join(" "),
   );
+  expect(lines[3]?.trim()).toBe(
+    'storyTest("One", { tags: ["@smoke"], skip: false }, { line: 4, exportName: "_One", story: _One, meta: __storybookCucumberMeta, storyId: "t--one", unmounted: false });',
+  );
+  expect(lines[6]?.trim()).toBe(
+    'storyTest("Two", { tags: [], skip: true }, { line: 7, exportName: "_Two", story: _Two, meta: __storybookCucumberMeta, storyId: "t--two", unmounted: true }); });',
+  );
+  // Each call at its keyword, by the map too.
   const decoded = new DecodedMap(JSON.parse(map.toString()), file);
-  // The feature's suite (the module's line 7) and its scenario's test (line 10), at their keywords.
-  expect(getOriginalPosition(decoded, { line: 7, column: 0 })).toMatchObject({
-    line: 1,
-    column: 0,
-  });
-  expect(getOriginalPosition(decoded, { line: 10, column: 0 })).toMatchObject({
-    line: 4,
-    column: 2,
-  });
-  // The stories' code: no mapping.
-  expect(getOriginalPosition(decoded, { line: 1, column: 0 })).toBeNull();
-  expect(failingStoriesModule("the failing suite")).toBe(
-    [
-      "the failing suite",
-      'export default { tags: ["!dev","!test","!autodocs","!manifest"] };',
-      "export const __storybookCucumberBrokenFeature = {};",
-    ].join("\n"),
-  );
+  for (const [line, call] of [
+    [1, "describe("],
+    [4, "storyTest("],
+    [7, "storyTest("],
+  ] as const) {
+    const column = lines[line - 1]?.indexOf(call) ?? -1;
+    expect(getOriginalPosition(decoded, { line, column })).toMatchObject({
+      line,
+      column: line === 1 ? 0 : 2,
+    });
+  }
 });
 
 test("a stories module's runtime in story tests: its import of the feature replaced, the addon's test utilities imported as the project resolves them", () => {
-  expect(inStoryTests(storiesCode)).toBe([...runtime, "the code"].join("\n"));
+  expect(
+    inStoryTests(storiesCode, { feature: "FEATURE", importSupport: "IMPORT" }),
+  ).toBe([...runtimeOf("FEATURE", "IMPORT"), "the code"].join("\n"));
 });
 
 test("a stories module in Storybook's preview: its import of the feature replaced by the feature itself, made as the module loads", () => {

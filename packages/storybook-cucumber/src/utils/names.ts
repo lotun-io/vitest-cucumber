@@ -8,12 +8,6 @@ export const packageName = "@lotun/storybook-cucumber";
 
 export const named = (name: string) => `${packageName}:${name}`;
 
-/**
- * A story test's run, on its story's context (`../worker/vitest/storyMount.ts` writes it,
- * `../worker/feature.ts` reads it): registered, the same in every copy of the addon.
- */
-export const runKey = Symbol.for(named("run"));
-
 /** The preview's Vite plugin (`../core/preset/previewPlugin.ts`). */
 export const previewPluginName = named("preview");
 /** Story tests' Vite plugin pre-bundling the docs block's packages (`../core/vitest/storyTests.ts`). */

@@ -20,16 +20,17 @@ const storyContext = (
 });
 
 /**
- * What `body` gives, run by the page's runner as a story whose context has `more` plays, given the
- * play's `around`.
+ * What `body` gives, run by the page's runner as a story whose context has `more` plays, given its
+ * `around` and its context.
  */
 const inStory = async <T>(
   more: Partial<StoryContextLike>,
-  body: (around: Around<ScenarioInfo>) => Promise<T>,
+  body: (around: Around<ScenarioInfo>, context: StoryContextLike) => Promise<T>,
 ): Promise<T> => {
   let result: { value: T } | undefined;
-  await runStory(storyContext(more), async (around) => {
-    result = { value: await body(around) };
+  const context = storyContext(more);
+  await runStory(context, async (around) => {
+    result = { value: await body(around, context) };
   });
   if (!result) {
     throw new Error("the scenario didn't run");
@@ -133,7 +134,7 @@ const ownOf = (each: object) => ({
   keys: Reflect.ownKeys(each),
 });
 
-test("its code failed with an AssertionError: the story's step gets a copy, which Storybook reads as the error (its name, message, stack, values and a nested call's `callId`, non-enumerable), no cause; the around resolves (the runtime keeps the code's failure)", async () => {
+test("its code failed with an AssertionError: the story's step gets a copy, which Storybook reads as the error (its name, message, stack, values and a nested call's `callId`, non-enumerable), no cause", async () => {
   const seen: Seen[] = [];
   const assertion = thrownBy(() => {
     expect(new Set([1])).toEqual(new Set([2]));
@@ -144,7 +145,7 @@ test("its code failed with an AssertionError: the story's step gets a copy, whic
     inStory({ step: instrumentedStep(seen) }, (around) =>
       around(info("Then the sets are equal"), failingWith(assertion)),
     ),
-  ).resolves.toBeUndefined();
+  ).rejects.toThrow(assertion.message);
   expect(seen).toHaveLength(1);
   const [copy] = seen;
   expect(copy?.error).not.toBe(assertion);
@@ -177,7 +178,9 @@ test("whatever Storybook's step writes is on the copy: the error and its causes 
   });
   const [errorBefore, causeBefore] = [ownOf(assertion), ownOf(cause)];
   await inStory({ step: instrumentedStep(seen) }, (around) =>
-    around(info("Then it adds up"), failingWith(assertion)),
+    around(info("Then it adds up"), failingWith(assertion)).catch(
+      () => undefined,
+    ),
   );
   expect(seen).toHaveLength(1);
   expect(ownOf(assertion)).toEqual(errorBefore);
@@ -186,17 +189,23 @@ test("whatever Storybook's step writes is on the copy: the error and its causes 
   expect(cause.actual).toBe(actual);
 });
 
-test("its code failed with another error: the story's step gets the error itself (Storybook only reads it; a copy could break it, a `DOMException`'s getters work only on the error)", async () => {
+test("its code failed with another error: a copy too, with its name, message and stack (a `DOMException`'s are getters, which work only on the error)", async () => {
   const seen: Seen[] = [];
   const aborted = new DOMException("the fetch was aborted", "AbortError");
   await inStory({ step: instrumentedStep(seen) }, (around) =>
-    around(info("When it loads"), failingWith(aborted)),
+    around(info("When it loads"), failingWith(aborted)).catch(() => undefined),
   );
-  expect(seen).toHaveLength(1);
-  expect(seen[0]?.error).toBe(aborted);
+  expect(seen).toMatchObject([
+    {
+      name: "AbortError",
+      message: "the fetch was aborted",
+      stack: aborted.stack,
+    },
+  ]);
+  expect(seen[0]?.error).toBeInstanceOf(Error);
 });
 
-test("its code threw what isn't an error: the story's step gets the error the plugin shows (the step's text, the value its cause)", async () => {
+test("its code threw what isn't an error: the story's step gets an error of the step's text", async () => {
   const thrown: unknown[] = [];
   const step = async (_label: string, play: () => Promise<void>) => {
     try {
@@ -207,14 +216,13 @@ test("its code threw what isn't an error: the story's step gets the error the pl
     }
   };
   await inStory({ step }, (around) =>
-    around(info("When it throws a string"), failingWith("boom")),
+    around(info("When it throws a string"), failingWith("boom")).catch(
+      () => undefined,
+    ),
   );
   expect(thrown).toHaveLength(1);
   expect(thrown[0]).toBeInstanceOf(Error);
-  expect(thrown[0]).toMatchObject({
-    message: "When it throws a string",
-    cause: "boom",
-  });
+  expect(thrown[0]).toMatchObject({ message: "When it throws a string" });
 });
 
 test("Storybook's `step` failing before the code ran: its own error thrown (the step's failure), the code never run", async () => {
@@ -236,27 +244,16 @@ test("a hook's code runs as it is: only a Gherkin step is a step of the story", 
   expect(step).not.toHaveBeenCalled();
 });
 
-test("once the story ended, nothing is a step of it: its play's around runs the code as it is", async () => {
-  const step = vi.fn(async (_label: string, play: () => Promise<void>) => {
-    await play();
-  });
-  const around = await inStory({ step }, (playAround) =>
-    Promise.resolve(playAround),
-  );
-  const run = passing();
-  await around(info("Given a step"), run);
-  expect(step).not.toHaveBeenCalled();
-  expect(run).toHaveBeenCalledTimes(1);
-});
-
-test("a failed step of the running story: Storybook's `step` gets its label and its error (a failure outside the scenario's steps: BeforeAll's), an AssertionError as a copy, the error untouched; no story running: nothing", async () => {
+test("a failed step of the running story: Storybook's `step` gets its label and its error (a failure outside the scenario's steps: BeforeAll's), as a copy, the error untouched", async () => {
   const seen: Seen[] = [];
   const step = vi.fn(instrumentedStep(seen));
   const error = Object.assign(new Error("no database"), {
     name: "AssertionError",
   });
   const before = ownOf(error);
-  await inStory({ step }, () => failedStep("BeforeAll", error));
+  await inStory({ step }, (_, context) =>
+    failedStep(context, "BeforeAll", error),
+  );
   expect(step).toHaveBeenCalledExactlyOnceWith(
     "BeforeAll",
     expect.any(Function),
@@ -268,7 +265,6 @@ test("a failed step of the running story: Storybook's `step` gets its label and 
     stack: error.stack,
   });
   expect(ownOf(error)).toEqual(before);
-  await expect(failedStep("BeforeAll", error)).resolves.toBeUndefined();
 });
 
 test("a note is an empty step of the running story, done once Storybook's `step` is (its step debugger waits for the user), its error thrown", async () => {
@@ -282,7 +278,9 @@ test("a note is an empty step of the running story, done once Storybook's `step`
     await play();
   });
   const done = vi.fn();
-  const noted = inStory({ step }, () => storyNote("Skipped").then(done));
+  const noted = inStory({ step }, (_, context) =>
+    storyNote(context, "Skipped").then(done),
+  );
   await vi.waitFor(() => expect(step).toHaveBeenCalledTimes(1));
   expect(done).not.toHaveBeenCalled();
   go();
@@ -293,9 +291,8 @@ test("a note is an empty step of the running story, done once Storybook's `step`
     throw new Error("This function ran after the play function completed.");
   });
   await expect(
-    inStory({ step: failing }, () => storyNote("Skipped")),
+    inStory({ step: failing }, (_, context) => storyNote(context, "Skipped")),
   ).rejects.toThrow("after the play function completed");
-  await expect(storyNote("no story")).resolves.toBeUndefined();
 });
 
 test("a story played while another plays (a docs page playing several): it runs once the other ended, its own story the running one", async () => {
@@ -346,11 +343,11 @@ test("a story left as it plays: nothing is a step of it after (its step debugger
         await play();
       },
     },
-    async (around) => {
+    async (around, context) => {
       await around(info("Given a step"), passing());
       left.abort();
       await around(info("Then another"), code);
-      await storyNote("a note");
+      await storyNote(context, "a note");
     },
   );
   expect(labels).toEqual(["Given a step"]);

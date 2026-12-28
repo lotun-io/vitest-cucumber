@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Plugin } from "vite";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { addonOptionsKey } from "../../addonOptions.ts";
 import type { PresetOptions } from "../../project.ts";
 import { storyTestsPlugins } from "../storyTests.ts";
@@ -42,4 +42,47 @@ test("story tests pre-bundle Storybook's highlighter where addon-docs is, as the
   expect(
     await docsBlockIncludeIn("without-docs", ["some-addon/preview"]),
   ).toEqual([]);
+});
+
+describe("the Vitest addon leaves feature files alone", () => {
+  /** Has story tests' plugins resolved in a config with `addon`, the Vitest addon's plugin. */
+  const resolveWith = (addon: object) => {
+    const plugin = storyTestsPlugins({
+      configDir: path.resolve("/projects/shop/.storybook"),
+      [addonOptionsKey]: { import: [] },
+    } as unknown as PresetOptions).find(
+      ({ name }: Plugin) => name === "@lotun/storybook-cucumber:story-tests",
+    );
+    Reflect.apply(plugin?.configResolved as () => void, undefined, [
+      { plugins: [{ name: "other" }, addon] },
+    ]);
+  };
+
+  test("its transform is as it was, for every other file; the same plugin in two configs too", () => {
+    const transform = () => undefined;
+    const addon: Plugin = { name: "vite-plugin-storybook-test", transform };
+    resolveWith(addon);
+    resolveWith(addon);
+    const { handler, filter } = addon.transform as {
+      handler: unknown;
+      filter: { id: { exclude: RegExp } };
+    };
+    expect(handler).toBe(transform);
+    const left = ["/p/cart.feature", "/p/cart.feature.md"];
+    const taken = ["/p/Cart.stories.ts", "/p/cart.feature.ts"];
+    expect(
+      [...left, ...taken].filter((file) => filter.id.exclude.test(file)),
+    ).toEqual(left);
+  });
+
+  test("another plugin than expected: an error, never tests that run no step", () => {
+    for (const addon of [
+      { name: "vite-plugin-storybook-test-2", transform: () => undefined },
+      { name: "vite-plugin-storybook-test" },
+    ]) {
+      expect(() => resolveWith(addon)).toThrow(
+        "your Storybook may be newer than the addon supports",
+      );
+    }
+  });
 });
