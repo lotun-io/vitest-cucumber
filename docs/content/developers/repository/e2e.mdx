@@ -1,0 +1,266 @@
+---
+description: How the e2e suite works, how to add a case to it, and what each of its modes runs.
+---
+
+# The e2e suite
+
+It checks what a user gets. Each case is a small project: a few files, a run, and what must come
+out. The run is a real Vitest or a real Storybook, never a stand-in.
+
+## How it works
+
+```mermaid
+flowchart TB
+  case["A case<br/>e2e/cases/"] -->|"pnpm e2e:generate"| feature["Feature files<br/>e2e/features/"]
+  feature -->|"our own plugin"| harness["The harness<br/>writes the project"]
+  harness --> run["Vitest or Storybook<br/>runs it"]
+  run --> checks["The case's checks<br/>read the result"]
+```
+
+- **You write a case once**, in TypeScript. A script turns it into feature files, one for each mode.
+- **Our plugin runs those feature files.** So the suite is also a user of the plugin.
+- **A Vitest runs inside a Vitest.** The outer one is yours, the inner one runs the case's project.
+
+The numbers today: 240 cases in 23 topics, 181 feature files, 829 tests.
+
+## A case
+
+`e2e/cases/statuses/passing.ts`:
+
+```ts
+import { testCase } from "../../utils/cases.ts";
+import { expect } from "../../utils/expect/index.ts";
+import { expectModule, steps, support } from "./_meta.ts";
+
+export default testCase({
+  name: "a scenario whose steps pass passes",
+  files: {
+    "features/support/api.ts": support,
+    "features/support/expect.ts": expectModule,
+    "features/steps/cart.ts": steps,
+    "features/cart.feature": `
+Feature: Cart
+
+  Scenario: Adding
+    Given an empty cart
+    When I add 2 items
+    Then the cart holds 2 items
+`,
+  },
+  expect: [
+    expect.vitest(expect.tests({ "Cart > Adding": "passed" })),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-cart--adding": {
+          status: "passed",
+          steps: [
+            "✓ Given an empty cart",
+            "✓ When I add 2 items",
+            "✓ Then the cart holds 2 items",
+          ],
+        },
+      }),
+    ),
+  ],
+});
+```
+
+The folder is the **topic**. Its `_meta.ts` says which modes its cases run in, and has the files
+they share. In node mode, this case becomes:
+
+```gherkin
+Scenario: a scenario whose steps pass passes
+  Given the file "features/cart.feature":
+    """gherkin
+    Feature: Cart
+    ...
+    """
+  When I run Vitest in node mode
+  Then the tests are:
+    | TEST          | STATE  |
+    | Cart > Adding | passed |
+```
+
+## Add a case
+
+1. Find its topic below, and copy the case there that is most like yours.
+2. Change its `name`, its `files` and its `expect`.
+3. Run `pnpm e2e:generate`.
+4. Run its feature file:
+
+```bash
+pnpm test --project e2e e2e/features/node/statuses.feature
+```
+
+Add `-t "steps pass"` for one scenario alone. Commit the case and the feature files together.
+
+**Never edit a file in `e2e/features/<mode>/`.** The next `pnpm e2e:generate` writes it again.
+
+### Which topic?
+
+| Topic | What it's about |
+|---|---|
+| `statuses`, `errors` | passed, failed or skipped, and how an error is shown |
+| `hooks`, `supportCode` | hooks, timeouts and cancels; steps, Worlds, extensions |
+| `tags`, `filters`, `retries` | tags, running a part of the features, trying again |
+| `options`, `include`, `running` | the plugin's options, which files run, projects |
+| `watch` | saving files while Vitest watches |
+| `compatibility` | code written for `@cucumber/cucumber` |
+| `environments`, `pools`, `timers`, `monorepo`, `coverage` | Vitest's own settings |
+| `page`, `engines` | what only a browser page has, and where browsers differ |
+| `storybook`, `storybookErrors` | features as stories, and what's wrong with one |
+| `storybookDev`, `storybookRun` | saving files in `storybook dev`, running stories from its UI |
+
+## The modes
+
+| Mode | What runs the case | Tests |
+|---|---|---|
+| `node` | Vitest, node mode | 202 |
+| `browser` | Vitest, browser mode in Chromium | 154 |
+| `storybook` | Storybook's story tests, in Vitest | 145 |
+| `storybook-ui-build` | `storybook build`, then each story is opened | 96 |
+| `storybook-ui-dev` | `storybook dev`, then each story is opened | 114 |
+| `browser-firefox`, `browser-webkit` | as `browser`, in Firefox or WebKit | 30 each |
+| `storybook-firefox`, `storybook-webkit` | as `storybook`, in Firefox or WebKit | 29 each |
+
+**A case runs in every mode of its topic**, unless it names fewer (20 of the 240 do). So a
+difference between two modes can't hide. Firefox and WebKit run only `errors` and `engines`:
+browsers differ in how they write an error's stack, and that's what we read.
+
+## When a case fails
+
+The error says what was expected and what came. For a Vitest run, all that run printed follows. The
+project is still in `tmp/e2e/<worker>/<mode>/<config>/` (`base` without a config), so you can look
+at its files. The next case there replaces them.
+
+- **Only one mode fails:** look at that mode's own code first.
+- **`generate.test.ts` fails:** run `pnpm e2e:generate`.
+- **Many fail with timeouts:** the machine may be out of memory or CPU. Try
+  [fewer workers](/developers/setup#memory-and-time).
+
+Storybook keeps a cache for every folder it ever ran in, in `node_modules/.cache/storybook/`, and
+never clears it. With e2e it grows to several GB. You can delete it.
+
+## Details
+
+### What a case can have
+
+| Field | What it's for |
+|---|---|
+| `name` | the scenario's name: say what must happen |
+| `files` | the project's files, by path |
+| `expect` | the checks |
+| `modes` | fewer modes than its topic has. Where a mode can't show the thing, use a skip: it says why |
+| `config` | a setting that needs a Vitest of its own, from `e2e/cases/configs.ts` |
+| `command` | what a user types: `vitest run features/cart.feature:5`. Without it, `vitest run` |
+| `added` | files written only once Vitest is running |
+| `watch` | files saved one after another, each with its own checks |
+| `examples` | the same case with other values: a Scenario Outline |
+
+The types say the rest: `e2e/types/cases.ts`.
+
+A file whose text differs by mode uses `byMode({ node, browser, … })`. Every mode it runs in is
+written out, nothing is taken from another one. `e2e/cases/logModule.ts` is the usual one: a
+project's own log. In Node.js it writes to a file, a page can't.
+
+### The checks
+
+Every check is in a group, which says where it runs:
+
+| Group | Where |
+|---|---|
+| `expect.vitest(…)` | `node`, `browser`, `storybook`, in every browser |
+| `expect.storybook.ui(…)` | `storybook-ui-build` and `storybook-ui-dev` |
+| `expect.storybook.ui.build(…)`, `.ui.dev(…)` | one of the two |
+| `expect.storybook.ui.run(…)` | a run started from Storybook's UI |
+| `expect.all(…)` | everywhere |
+
+| Check | What it reads |
+|---|---|
+| `tests` | **every** test: its state, and its error, line, tags or note if you give them |
+| `testError`, `testErrors`, `fileError` | a test's or a file's whole error message |
+| `output`, `outputWithout` | what Vitest printed |
+| `listed` | what `vitest list` shows |
+| `startError` | why Vitest didn't start |
+| `coverage` | a file's covered lines |
+| `written` | a file the run wrote, mostly `log.txt` |
+| `stories`, `storyConsole` | every story: its status and steps; one story's console |
+| `openStory`, `docs` | a story or docs page kept open while files are saved |
+| `storyResults` | what Storybook shows after a run from its UI |
+| `buildFailed`, `indexFailed` | why Storybook's build or list of stories failed |
+
+TypeScript refuses a check in a group that has nothing to read for it. A new check is a new file in
+`e2e/utils/expect/`.
+
+**A mode that can't show the thing says why**: `expect.skipped("Vitest's bail, …")`. The generator
+refuses a case that is silent about one of its modes. A skipped case isn't written for that mode, so
+a skipped test in the report is always worth a look.
+
+### Rules for a good case
+
+- **It's about one thing**, in the topic that thing belongs to.
+- **A setting is a named config**, never a change for all cases. A config is a Vitest of its own, so
+  it costs a start.
+- **What differs by mode comes from the case**, never from an extra line in a feature file.
+- **An order is checked by a log**: hooks and steps write lines to `log.txt`, `written` compares it.
+
+### How a run goes
+
+1. Each feature file is a process of its own. When it ends, all its memory goes back.
+2. The harness writes the case's files to its folder, then starts Vitest there.
+3. The next case has the same mode and config: **the same Vitest stays open**. Its old files are
+   removed, the new ones written, and Vitest is told, as its own watcher would tell it.
+4. Another config, or the file's end: that Vitest is closed. A worker never has two open.
+
+A `watch` case gets a new Vitest each time. All browser runs share one Chromium, started once for
+the whole run. Firefox and WebKit start only if a file needs them.
+
+### Reading Storybook's UI
+
+We don't click through Storybook. We open only the page a story is drawn in (`iframe.html`), record
+every event Storybook sends there, and know from those when a story has ended. So we never guess how
+long a story takes.
+
+- **`storybook build`** builds once for each case.
+- **`storybook dev`** is one server for the whole feature file. Going to the next case takes 0.65 s,
+  a new server 2.5 s. It starts again only for another `.storybook/`, or after a failed case.
+- **Saves are told to that server by us**, not by the file system: its watchers lost some on busy
+  machines. `e2e/utils/storybookDevSeen.ts` answers when Storybook has handled them all.
+- **A run from the UI** asks Storybook's Vitest addon for it, as its button does.
+
+### Features without a story
+
+Most cases don't name a story: they were written for Vitest. In a Storybook mode, the harness links
+them to one empty story, so the same feature runs there unchanged. A case that runs in Storybook
+only names its own. This is ours alone, no user can switch it on: `core/stories/linksTransform.ts`
+in the addon, `e2e/features/support/defaultLinks.ts` here.
+
+### Coverage
+
+The inner Vitests count too. Their workers must write their coverage before Vitest stops them, and
+Storybook must load our TypeScript as Node.js does, or the wrong lines are counted:
+`e2e/utils/exitOnSigterm.ts` and `e2e/utils/sourceLoader.ts`. The two `vm` pools don't count.
+
+### Ideas we turned down
+
+| Idea | Why not |
+|---|---|
+| feature files written by hand | the same case would be written up to nine times |
+| one process for all feature files | the inner Vitests' memory never came back |
+| one scenario that runs two modes | a worker would hold a Vitest, a build and a server at once |
+| reading Storybook through its UI | flaky: buttons to find and waits, for nothing we check |
+
+### Files behind this page
+
+| File | What it does |
+|---|---|
+| `e2e/cases/<topic>/` | the cases, and the topic's `_meta.ts` |
+| `e2e/cases/configs.ts` | the named configs |
+| `e2e/utils/cases.ts`, `e2e/types/cases.ts` | what a case is written with |
+| `e2e/utils/generate.ts` | cases to feature files, and what it refuses |
+| `e2e/utils/expect/` | the checks |
+| `e2e/features/support/extensions/` | the steps of the feature files |
+| `e2e/features/support/harness.ts`, `watch.ts` | the inner Vitest |
+| `e2e/features/support/storybook*.ts` | Storybook's build, server, pages and runs |
+| `e2e/utils/browsers.ts` | the browsers of the whole run |
+| `e2e/utils/__tests__/` | tests of the harness. Not in `support/`, where every file is support code |

@@ -1,5 +1,6 @@
 // A run Vitest cancels while a scenario runs (`bail`, another file's failure): the step running is told
-// to stop by its `signal`, the steps after it don't run, and what cleans up does, given no cancel.
+// to stop by its `signal` and waited for, the steps after it don't run, and what cleans up does, given no
+// cancel. The errors shown after one: `cancelledFailing.ts`.
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { bailTwoWorkers } from "../configs.ts";
@@ -16,7 +17,10 @@ Given("a step that ends as it's told to", ({ signal }) =>
   new Promise<void>((resolve) => {
     signal.addEventListener("abort", () => {
       log("aborted");
-      resolve();
+      setTimeout(() => {
+        log("ended");
+        resolve();
+      }, 800);
     });
   }),
 );
@@ -54,6 +58,7 @@ Feature: Failing
         "log.txt",
         `
 aborted
+ended
 AfterStep a step that ends as it's told to
 After, aborted: false
 `,

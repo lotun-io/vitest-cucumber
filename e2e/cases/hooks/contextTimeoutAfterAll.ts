@@ -1,5 +1,5 @@
 // The run's context's maker that never ends: no context, so neither the BeforeAll nor the AfterAll
-// hooks run (`notes/run-signals-plan.md`), the timeout the file's error.
+// hooks run, the timeout the file's error.
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { shortHookTimeout } from "../configs.ts";
@@ -43,7 +43,9 @@ Feature: Run
       expect.written("log.txt", "support loaded"),
     ),
     expect.storybook.ui(
-      expect.skipped("the project's hookTimeout, Storybook's UI has no limit"),
+      expect.skipped(
+        "the runtime's own, `beforeAllTimeout.ts` has the limit in Storybook's UI",
+      ),
     ),
   ],
 });

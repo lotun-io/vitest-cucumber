@@ -39,7 +39,8 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
         # Node 26 stays at 26.13: since 26.14.0 an error made as an imported module loads has
         # lost its importer's frames, which one e2e case reads (`compatibility/stepPackageRefused`).
-        # Back to 26 once Node restores them, or the case stops reading them.
+        # Back to 26 once Node restores them, or the case stops reading them
+        # (`docs/content/developers/issues.mdx` 45).
         node-version: [24, "26.13"]
     steps:
       - uses: actions/checkout@v7
@@ -98,7 +99,7 @@ jobs:
         run: |
           mkdir -p tmp/packs
           pnpm pack --pack-destination "$GITHUB_WORKSPACE/tmp/packs"
-          pnpm --filter "./packages/*" exec pnpm pack --pack-destination "$GITHUB_WORKSPACE/tmp/packs"
+          pnpm -F "./packages/*" exec pnpm pack --pack-destination "$GITHUB_WORKSPACE/tmp/packs"
       # The repository's own install was for the build alone. Its `node_modules` is a folder above
       # the examples, where Node would find a package the tarballs import and don't declare:
       # emptied (the root's and every workspace package's), such an import fails the examples.
@@ -107,9 +108,9 @@ jobs:
       # A project that emits declarations (`e2e/declarations/`, a workspace of its own) against the
       # packed plugin and addon: each type its exports are inferred as is named by the packages'
       # public entries (no TS2883, nothing named by a path into a package, by an `/internal/…`
-      # entry or lost to `any`: tsdown's declarations, notes/issues.md 50), the packages' own
-      # declarations checked too (`skipLibCheck` off). Its catalog's `@lotun/*` entries written as
-      # this commit's tarballs, as the examples' are.
+      # entry or lost to `any`: tsdown's declarations, docs/content/developers/issues.mdx 50), the
+      # packages' own declarations checked too (`skipLibCheck` off). Its catalog's `@lotun/*` entries
+      # written as this commit's tarballs, as the examples' are.
       - name: Emit declarations against the packed plugin and addon
         working-directory: e2e/declarations
         run: |

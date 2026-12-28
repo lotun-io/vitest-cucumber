@@ -65,9 +65,26 @@ Feature: Time
       expect.output(/❯ features\/time\.feature:10:5\n/),
     ),
     expect.storybook.ui(
-      expect.skipped(
-        "the project's testTimeout and hookTimeout, Storybook's UI has no limit",
-      ),
+      expect.stories({
+        "empty-feature-time--slow-hooks-and-parameter-types": {
+          status: "passed",
+          steps: ["✓ Given a slow argument", "✓ And 900 ms"],
+        },
+        "empty-feature-time--steps-together-over-it": {
+          status: "failed",
+          steps: ["✓ Given 1200 ms", "✗ And 1200 ms"],
+          error: "Scenario timed out in 2000ms.",
+        },
+        "empty-feature-time--a-step-s-own": {
+          status: "passed",
+          steps: ["✓ Given 2300 ms of its own", "✓ And 900 ms"],
+        },
+        "empty-feature-time--a-step-s-own-shorter": {
+          status: "failed",
+          steps: ["✗ Given a step that never ends in 300 ms"],
+          error: "Step timed out in 300ms.",
+        },
+      }),
     ),
   ],
 });

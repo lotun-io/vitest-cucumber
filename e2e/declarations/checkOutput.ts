@@ -2,8 +2,8 @@
 // type named by a path into a package (`node_modules`, its `dist/`: a CommonJS file's, a `baseUrl`'s),
 // by cucumber's own package (the project has none) or by an entry for the addon alone
 // (`/internal/…`, no semver of its own), and a type lost to `any` (an export of the package's
-// declarations that names nothing: `notes/issues.md` 50). Each found is printed, then the run
-// fails.
+// declarations that names nothing: `docs/content/developers/issues.mdx` 50). Each found is printed,
+// then the run fails.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 

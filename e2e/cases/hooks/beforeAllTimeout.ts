@@ -34,7 +34,13 @@ Feature: Run
       expect.outputWithout("worker/vitest/workerFixture.ts"),
     ),
     expect.storybook.ui(
-      expect.skipped("the project's hookTimeout, Storybook's UI has no limit"),
+      expect.stories({
+        "empty-feature-run--one": {
+          status: "failed",
+          steps: ["✗ BeforeAll"],
+          error: "Hook timed out in 2000ms.",
+        },
+      }),
     ),
   ],
 });

@@ -12,6 +12,7 @@ error or warning saying what to use instead; an unsupported option is ignored.
 | --- | --- | --- |
 | Hooks once per whole run (Cucumber's `BeforeAll`/`AfterAll` with `on: "COORDINATOR"`) | The plugin's `BeforeAll`/`AfterAll` run once per worker; Cucumber's with `on: "COORDINATOR"` fails where it's defined: `BeforeAll({ on: "COORDINATOR" }) isn't supported` | Vitest's [`globalSetup`](https://vitest.dev/config/globalsetup) |
 | Cucumber's `setDefaultTimeout`, `setWorldConstructor` and `setParallelCanAssign` | Ignored, each with a warning naming what to use | Vitest's `testTimeout` and `hookTimeout`, or `defineSupport()`'s [`.timeouts()`](/guides/support-code/timeouts#the-projects-defaults); its `.world()`; Vitest decides which worker runs which feature file. The plugin's own API has none of them: they reach a run only through [Cucumber compatibility](/guides/support-code/cucumber-compatibility) |
+| Cucumber's `defineStep`, `World` and `setDefinitionFunctionWrapper` | The plugin doesn't export them | `Given`, `When` or `Then`; `defineSupport()`'s `.world()`. Code written for Cucumber keeps its own |
 | A hook's `name` | The plugin's hooks take no `name` option | A hook's errors name its kind and its place |
 | Cucumber's formatters, plugins and publishing | The options are ignored | Vitest's [reporters](https://vitest.dev/guide/reporters) |
 | Cucumber's configuration files and profiles | They aren't read | Your Vitest config: [Options](/packages/vitest/options#cucumbers-options) |
@@ -22,12 +23,20 @@ error or warning saying what to use instead; an unsupported option is ignored.
 - **`test.include` and `import` have no defaults**: set both.
 - **`BeforeAll`/`AfterAll` run per worker**, so per feature file unless `isolate: false`:
   [BeforeAll and AfterAll](/guides/support-code/hooks#beforeall-and-afterall).
-- **Timeouts** start from Vitest's options, not Cucumber's 5 seconds for each step: a scenario's steps
-  share its `testTimeout`, each hook has `hookTimeout`. A step's or hook's own `timeout` is in
+- **Timeouts** start from Vitest's options, not Cucumber's 5 seconds for each step: a scenario's
+  steps share its `testTimeout`, each hook has `hookTimeout`. A step's or hook's own `timeout` is in
   milliseconds, `0` for none of its own, where Cucumber's is `-1`:
   [Timeouts](/guides/support-code/timeouts).
 - **A failed hook skips the hooks of its kind left**, `After` and `AfterAll` hooks too, where
   Cucumber runs them all: [When a hook fails](/guides/support-code/hooks#when-a-hook-fails).
+- **A `BeforeStep` hook returning `"skipped"` or `"pending"`** stops its step, where Cucumber still
+  runs the step's code.
+- **A parameter type's transformer has a time limit**, a hook's. Cucumber never stops one.
+- **A World that can't be made fails its scenario**, where Cucumber ends the whole run.
+- **`BeforeAll` and `AfterAll` hooks share one context.** In Cucumber each gets its own `this`, so
+  what a `BeforeAll` hook keeps there is gone in `AfterAll`.
+- **Ctrl+C in `vitest run`** ends at once: no `After` or `AfterAll` hook runs, as Vitest's own hooks
+  don't. In watch mode the hooks still run.
 - **Retries** are Vitest's: a scenario retried runs again from its start, as another attempt of
   its test: [Retries](/guides/running#retries).
 - **A feature file with no scenarios** fails (`No test found in suite`), as a test file without
@@ -55,10 +64,6 @@ are checked as Cucumber checks them, then ignored, each with a warning in the fe
 | `setWorldConstructor` | `setWorldConstructor is ignored, make the World with defineSupport's .world() instead` | The support's `.world()` |
 | `setDefaultTimeout` | `setDefaultTimeout is ignored, set defineSupport's .timeouts(), or Vitest's testTimeout and hookTimeout, instead` | The support's `.timeouts()`, or Vitest's `testTimeout` and `hookTimeout` |
 | `setParallelCanAssign` | `setParallelCanAssign is ignored, Vitest decides which worker runs each feature file` | Nothing: Vitest schedules the feature files |
-
-A `BeforeAll` or `AfterAll` hook `on: "COORDINATOR"` fails at its call
-(`BeforeAll({ on: "COORDINATOR" }) isn't supported`): use Vitest's
-[`globalSetup`](https://vitest.dev/config/globalsetup).
 
 - **Node mode only**: Cucumber's own code needs Node.js, so a browser project (Storybook's story
   tests too) with `cucumberCompatibility()` doesn't start: `cucumberCompatibility() runs in node
@@ -93,8 +98,6 @@ saying so. The same holds for Storybook's story tests, which run in a browser.
   'customEqualityTesters')`), though story tests pass. Use `storybook/test` instead (`expect`,
   `fn`: Vitest's matchers), and your code's own `signal`:
   [The abort signal](/guides/storybook/stories-and-steps#the-abort-signal).
-- **No limits while a story plays in Storybook's UI**: a step that never ends keeps playing until you
-  leave the story. Story tests have them: [What differs](/guides/storybook/story-tests#what-differs).
 
 ## File names
 

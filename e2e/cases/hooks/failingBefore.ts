@@ -3,7 +3,7 @@ import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
-  name: "a failing Before hook fails its scenario: its steps skipped, its After hooks run",
+  name: "a failing Before hook fails its scenario: the Before hooks after it and its steps don't run, its After hooks do, given its error",
   files: project(
     `
 import { After, Before, log } from "./api.ts";
@@ -12,7 +12,10 @@ Before(() => {
   log("Before");
   throw new Error("the cart is gone");
 });
-After(({ result }) => log(\`After \${String(result?.status)}\`));
+Before(() => log("second Before"));
+After(({ result, error }) =>
+  log(\`After \${String(result?.status)} \${error instanceof Error ? error.message : "-"}\`),
+);
 `,
     {
       "features/before.feature": `
@@ -43,7 +46,7 @@ Feature: Before
         "log.txt",
         `
 Before
-After FAILED
+After FAILED the cart is gone
 `,
       ),
     ),

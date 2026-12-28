@@ -1,4 +1,4 @@
-// A BeforeAll hook that ends after its timeout and the half second it had to end: the run went on
+// A BeforeAll hook that ends after its timeout: the run went on
 // without it, so its late end runs nothing (the hook after it never runs, not even during AfterAll).
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
@@ -43,7 +43,9 @@ AfterAll ended
       ),
     ),
     expect.storybook.ui(
-      expect.skipped("the project's hookTimeout, Storybook's UI has no limit"),
+      expect.skipped(
+        "the runtime's own, `beforeAllTimeout.ts` has the limit in Storybook's UI",
+      ),
     ),
   ],
 });

@@ -152,7 +152,7 @@ export const cart = createExtension((eb) =>
 - **Written like a step**: its name, its options, then its code, the transformer.
 - **The transformer** gets `{ world, signal }` first (its extension's World), then the match's groups
   (the whole match when the expression has none); it may return a promise. Without one, the argument
-  is the matched text.
+  is the first group's text, or the whole match's.
 - **`regexp`** can be several (an array); `useForSnippets` and `preferForRegexpMatch` work as in
   Cucumber; `timeout` is the transformer's limit ([Timeouts](/guides/support-code/timeouts)).
 - **A name defined again**, or one of Cucumber's own (`{int}`, `{word}`, …), is a type error.

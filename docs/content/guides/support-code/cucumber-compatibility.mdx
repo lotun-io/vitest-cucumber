@@ -129,6 +129,7 @@ Feature: Cart
 - **A failed hook skips the hooks of its kind left**, `After` hooks too, where Cucumber runs them
   all: [When a hook fails](/guides/support-code/hooks#when-a-hook-fails).
 - **A parameter type both define** is the plugin's, with a warning.
+- **`setDefinitionFunctionWrapper` wraps Cucumber's steps and hooks alone**, never the plugin's.
 - **Cucumber's worker variables** are set: `CUCUMBER_PARALLEL`, `CUCUMBER_WORKER_ID`,
   `CUCUMBER_TOTAL_WORKERS`.
 

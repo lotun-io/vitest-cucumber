@@ -1,5 +1,5 @@
 // The site's logo: a cucumber with a bolt (`app/icon.svg` is the same drawing, the favicon).
-export function Logo() {
+export function Logo({ name }: { name: string }) {
   return (
     <span style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
       <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
@@ -16,7 +16,7 @@ export function Logo() {
           strokeLinejoin="round"
         />
       </svg>
-      <b>vitest-cucumber</b>
+      <b>{name}</b>
     </span>
   );
 }

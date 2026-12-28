@@ -1,0 +1,137 @@
+---
+description: How a change gets into the changelog, and how a version gets to npm.
+---
+
+import { Callout } from "nextra/components";
+
+# Releases
+
+You write what changed, one command makes the new versions, and a GitHub workflow publishes them.
+The tool for the first two is [Changesets](https://changesets.dev).
+
+```mermaid
+flowchart TB
+  add["pnpm changeset add<br/>with each change"] --> version["pnpm changeset version<br/>new versions, changelogs"]
+  version --> push["commit and push to main"]
+  push --> run["the Release workflow, started by hand"]
+  run --> ci["all of CI"]
+  ci --> npm["npm: the three packages"]
+  npm --> site["the docs site"]
+```
+
+## Say what changed
+
+Do it at the end of the work, if a user will notice the change:
+
+```bash
+pnpm changeset add --patch @lotun/vitest-cucumber -m "A step can have a time limit."
+```
+
+It writes a small file into `.changeset/`. Commit it with the change.
+
+- **Name the package that changed.** If two did, make two changesets, each with its own text: a text
+  goes into the changelog of every package it names.
+- **Until 1.0.0 it's always `--patch`**, for breaking changes too.
+- **Write for users**: at most three short lines, no code. Link to the docs for the rest.
+- **Not needed** for tests, docs, or a dependency's change of the last number.
+
+`pnpm changeset status` shows what the next release will raise.
+
+## Publish a beta
+
+1. `pnpm changeset version`. It raises the versions and writes the changelogs.
+2. Read the new part of each `CHANGELOG.md`. It's what users will read.
+3. Commit and push to `main`.
+4. On GitHub: **Actions**, **Release**, **Run workflow**, and choose **beta**.
+5. Once it's on npm, raise the `@lotun/…` versions in `example/pnpm-workspace.yaml` and
+   `e2e/declarations/pnpm-workspace.yaml`, then run `pnpm -C example install`.
+
+<Callout type="warning">
+  The form starts on **stable**. In the beta, that publishes the beta as npm's `latest`, which
+  everyone gets who doesn't ask for `@beta`.
+</Callout>
+
+## Leave the beta
+
+1. Read the files in `.changeset/pre/`. **All of them become the changelog of 1.0.0.** Rewrite what
+   isn't true any more, and delete what a user of 1.0.0 doesn't need.
+2. `pnpm changeset pre exit`, then `pnpm changeset version`. The plugin and the addon become 1.0.0,
+   the runtime 0.1.0.
+3. Commit, push, and run **Release** with **stable**.
+
+## Publish after 1.0.0
+
+Run **Release** with **stable**, twice:
+
+| Run | What it does |
+|---|---|
+| first | finds changesets, and opens a pull request with the new versions and changelogs |
+| second, once that's merged | finds none, and publishes |
+
+## Details
+
+### Which versions go up
+
+| Changeset for | Plugin | Addon | Runtime |
+|---|---|---|---|
+| the plugin | up | up | – |
+| the addon | up | up | – |
+| the runtime | up | up | up |
+
+- **The plugin and the addon always have the same version** (`fixed` in `.changeset/config.json`).
+  The addon uses parts of the plugin that aren't public, so only the same version is sure to fit.
+- **The runtime has versions of its own**, 0.x: its API may still change in any of them. The plugin
+  asks for one exact version, so a new runtime is always a new plugin too.
+
+### What the workflow does
+
+1. Runs all of CI. If anything fails, nothing is published.
+2. Publishes with `pnpm -r publish`: the runtime, the plugin, then the addon. Each is built just
+   before.
+3. Publishes the docs site, only if the step before went well.
+
+**It's safe to run again.** A version that's on npm already is skipped, so a run that stopped
+halfway goes on where it ended.
+
+The three may show up on npm about a minute apart. An install in that minute can fail.
+
+It makes no git tags and no GitHub releases.
+
+### Don't leave the versions to the workflow
+
+The beta run calls `pnpm changeset version` too, but commits nothing. With a changeset still
+waiting, it would publish a version that `main` doesn't have. So do step 1 yourself.
+
+### Fix a text
+
+| The version is | Edit |
+|---|---|
+| not made yet | the file in `.changeset/` |
+| made, not on npm | the file in `.changeset/pre/` **and** the `CHANGELOG.md` |
+| on npm | leave it, unless it's wrong |
+
+The texts in `.changeset/pre/` are used once more, for 1.0.0. That's why both places count.
+
+### Who can publish
+
+Nobody needs an npm password or token. npm trusts this repository's Release workflow for each of the
+three packages. A fourth package has to be published by hand once, then set up the same way on npm.
+Write its first version by hand too, `0.1.0-beta.0`: from `0.0.0` the beta would make
+`0.0.1-beta.0`.
+
+### Ideas we turned down
+
+| Idea | Why not |
+|---|---|
+| the addon with versions of its own | the parts it shares with the plugin would become a promise to keep |
+
+### Files behind this page
+
+| File | What it decides |
+|---|---|
+| `.changeset/config.json` | which packages share a version |
+| `.changeset/pre.json` | we're in the beta |
+| `.changeset/pre/` | the changesets of the betas so far |
+| `.github/workflows/release.yml` | the publishing |
+| `.github/workflows/docs.yml` | the docs site |
+| `CHANGELOG.md` of each package | written by Changesets, shown on the docs' Changelog pages |

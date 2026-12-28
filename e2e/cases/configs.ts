@@ -48,6 +48,11 @@ export const withTestFiles = config("withTestFiles", {
   vitest: { include: ["features/**/*.feature", "specs/**/*.test.ts"] },
 });
 
+/** A Vitest config that throws: Storybook's UI has no timeouts and tags to read. */
+export const brokenVitestConfig = config("brokenVitestConfig", {
+  files: { "vitest.config.ts": 'throw new Error("no such setting");\n' },
+});
+
 /** Browser mode's two pages (two workers): a file runs in one while the other is gone. */
 export const twoPages = config("twoPages", { vitest: { maxWorkers: 2 } });
 
@@ -176,6 +181,42 @@ export const retried = config("retried", { vitest: { retry: 2 } });
 /** A Gherkin tag's own Vitest definition: `@flaky` scenarios retried once. */
 export const flakyTag = config("flakyTag", {
   vitest: { tags: [{ name: "@flaky", retry: 1 }] },
+});
+
+/**
+ * That tag defined by one project alone, its others' too as Vitest shares tags: one with the plugin
+ * before it, one after it, one without the plugin.
+ */
+export const flakyTagElsewhere = config("flakyTagElsewhere", {
+  configFile: "vitest.config.ts",
+  files: {
+    "vitest.config.ts": `
+import { cucumber } from "@lotun/vitest-cucumber/config";
+import { defineConfig } from "vitest/config";
+
+const features = (name: string) => ({
+  plugins: [cucumber({ import: ["features/**/*.ts"] })],
+  test: { name, include: [\`features/\${name}/*.feature\`] },
+});
+
+export default defineConfig(() => ({
+  test: {
+    projects: [
+      features("before"),
+      { test: { name: "plain", include: ["specs/plain.test.ts"] } },
+      {
+        test: {
+          name: "defining",
+          include: ["specs/defining.test.ts"],
+          tags: [{ name: "@flaky", retry: 1 }],
+        },
+      },
+      features("after"),
+    ],
+  },
+}));
+`,
+  },
 });
 
 /** Vitest's `sequence.concurrent`: every test concurrent unless it says otherwise. */

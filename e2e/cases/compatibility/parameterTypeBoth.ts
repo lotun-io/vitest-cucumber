@@ -38,7 +38,7 @@ Feature: Cart
       expect.tests({ "Cart > Color": "passed" }),
       expect.output(
         `stderr | features/cart.feature
-[@lotun/vitest-cucumber] defineParameterType "color" is defined by .parameterType too: that one is used
+[@lotun/vitest-cucumber] defineParameterType "color" is defined by parameterType too: that one is used
 `,
       ),
     ),

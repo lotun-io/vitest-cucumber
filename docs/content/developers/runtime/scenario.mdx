@@ -1,0 +1,112 @@
+# A scenario and its steps
+
+What happens in one attempt of one scenario: which step finds which code, what is skipped, and how a
+step gets its arguments. The order of everything is in [A
+run](/developers/runtime/run#a-real-example).
+
+## From a pickle to an attempt
+
+```mermaid
+flowchart TB
+  pickle["pickle"] --> plan["makeTestPlan, Cucumber's code<br/>adds the hooks, matches the steps"]
+  plan --> testCase["test case<br/>a flat list of test steps"]
+  testCase --> before["1. Before hooks"]
+  before --> steps["2. steps"]
+  steps --> after["3. After hooks"]
+```
+
+Matching is done once, before anything runs. Each step is then one of these:
+
+| The text matches | The step is | Its result |
+|---|---|---|
+| one definition | ready | what its code does |
+| none | undefined | `UNDEFINED`, with a snippet to copy |
+| several | ambiguous | `AMBIGUOUS`. Nothing runs |
+
+## After a step that didn't pass
+
+Steps are looked at one by one, and the worst result so far decides. Here is the same scenario three
+times. The second step has no definition, the third one has:
+
+| The first step | The second | The third | `After` hooks |
+|---|---|---|---|
+| fails | `UNDEFINED` | `SKIPPED` | run |
+| returns `"pending"` | `UNDEFINED` | `SKIPPED` | run |
+| returns `"skipped"` | `SKIPPED` | `SKIPPED` | run |
+
+So an undefined step is told **even after a failure**: you see all missing steps in one run. Only a
+skipped scenario isn't looked at any more, because skipping was somebody's decision.
+
+## One step
+
+1. Its `BeforeStep` hooks run.
+2. If they all passed, its arguments are made.
+3. Its code runs.
+4. Its `AfterStep` hooks run, whatever happened before.
+
+The step's result is the worst of all these, and its duration is the sum of them.
+
+A `BeforeStep` hook that returns `"skipped"` or `"pending"` stops the step: its code doesn't run.
+
+## The arguments
+
+`I add {int} {fruit}` gives two arguments. `{int}` is just a number. `{fruit}` may have a
+**transformer**, which is the user's code, so it can be slow and it can fail.
+
+- **All transformers of a step start together**, as in Cucumber.
+- **One that fails doesn't stop the others.** All are waited for, and the step has **each** failure.
+  Then its code isn't called.
+- **A transformer gets the World of the builder that defined it**, not the World of the step.
+
+Then the convention's rules put everything together: the World, the arguments, the table or doc
+string ([Conventions and presets](/developers/runtime/conventions)).
+
+## Details
+
+### What hooks get
+
+| Hook | Besides the World and the signal |
+|---|---|
+| `Before` | `gherkinDocument`, `pickle`, `testCaseStartedId` |
+| `After` | the same, and `result`, `error`, `willBeRetried` |
+| `BeforeStep` | `Before`'s, and `pickleStep`, `testStepId` |
+| `AfterStep` | the same, and `result`, `error` of its step |
+
+- **`result` is a copy.** A hook can't change the scenario's result by writing to it. In Cucumber it
+  can, but its reports don't show it.
+- **`error` in an `After` hook is the first error of the scenario**, also a `Before` hook's.
+- **`result` in an `AfterStep` hook is `undefined`** if the step's code didn't run.
+
+### Rules to keep
+
+- **`After` hooks run in a scenario without steps too.** Cucumber takes them for `Before` hooks
+  there.
+- **After a `BeforeStep` hook that returned `"skipped"`, Cucumber runs the step's code.** We don't,
+  in both styles: there's no reason to run what somebody skipped.
+- **`BeforeStep` and `AfterStep` hooks have no test step of their own.** Their failures belong to
+  their step.
+- **A step never throws out of `runStep`.** Even a bug of ours becomes that step's failure, so the
+  `After` hooks still run.
+- **Retries are the host's.** It calls `runScenario()` again with the same test case and the next
+  `attempt` number. Everything else is new: the Worlds, the time, the results.
+- **A dry run** matches the steps and runs nothing: a defined step is `SKIPPED`, an undefined one
+  still `UNDEFINED`.
+
+### A scenario that can't be planned
+
+If two parameter types match the same text, Cucumber's own code throws while it plans. Then there is
+no test case at all: the run fails, and the error is in `query.testRunFailures()`.
+
+### Files behind this page
+
+All in the runtime's `src/runner/scenario/`:
+
+| File | What it does |
+|---|---|
+| `testCaseRunner.ts` | the three parts, in order |
+| `attempt.ts` | what an attempt shares: Worlds, time, results, `invoke` |
+| `scenarioHooks.ts` | the four kinds of hooks in a scenario |
+| `stepRunner.ts` | one step |
+| `stepArguments.ts` | its arguments, with the transformers |
+| `testStepResults.ts` | the messages and the worst result so far |
+| `suggestion.ts` | the snippet of an undefined step |

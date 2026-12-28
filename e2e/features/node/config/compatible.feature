@@ -508,7 +508,7 @@ Feature: The compatible config
     And the output has:
       """
       stderr | features/cart.feature
-      [@lotun/vitest-cucumber] defineParameterType "color" is defined by .parameterType too: that one is used
+      [@lotun/vitest-cucumber] defineParameterType "color" is defined by parameterType too: that one is used
       """
 
   Scenario Outline: compatibility: a cucumber call the plugin doesn't support, or a settings call cucumber's checks refuse, is its feature file's error, its frames the call's (none of cucumber's): <call>

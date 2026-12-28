@@ -1,9 +1,11 @@
-// The addon's entries, their values exported again: the addon entry with its options (the
-// plugin's `CucumberOptions`), the addon's extension, the support built on it and one whose World
-// holds the story (`BaseStoryContext`, the extension's World), and the docs block in a docs page template, as a project writes one (with
-// addon-docs' `DocsPage` and `Source`, which also has TypeScript resolve addon-docs from the
-// project: under pnpm, a type of a package the project never imports itself, here the block's
-// children's `SourceProps`, can't be named, TS2883), its props.
+// The addon's entries, their values exported again: the addon entry with its options (the plugin's
+// `CucumberOptions`), the addon's extension, the support built on it and one whose World holds the
+// story (`BaseStoryContext`, the extension's World), and the docs block in a docs page template, as
+// a project writes one (with addon-docs' `DocsPage` and `Source`, which also has TypeScript resolve
+// addon-docs from the project: under pnpm, a type of a package the project never imports itself,
+// here the block's children's `SourceProps`, can't be named, TS2883), its props. Not `/preview`:
+// its `cucumber()` returns a type of Storybook's, which a project that has Storybook through the
+// addon alone can't name either.
 import { storybook } from "@lotun/storybook-cucumber";
 import {
   type FeatureRender,

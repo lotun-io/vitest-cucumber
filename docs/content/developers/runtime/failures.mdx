@@ -1,0 +1,34 @@
+import { Callout } from "nextra/components";
+
+# When something fails
+
+What still runs when one part breaks. It's the example of
+[A run](/developers/runtime/run#a-real-example), with one thing broken each time, with our
+preset's settings.
+
+## What still runs
+
+| What fails | What still runs | What doesn't |
+|---|---|---|
+| a step | its `AfterStep` hooks, all `After` hooks | the later steps |
+| a `BeforeStep` hook | the `AfterStep` hooks, all `After` hooks | that step's code, the later steps |
+| a `Before` hook | all `After` hooks | the other `Before` hooks, every step |
+| a step without a definition | all `After` hooks | its step hooks, the later steps |
+| a World's maker | the `After` hooks of builders whose World was made, or that have no maker | everything else in the scenario |
+| a context's maker | the `AfterAll` hooks of builders whose context was made, or that have no maker | `BeforeAll` hooks, every scenario |
+| a `BeforeAll` hook | the `AfterAll` hooks | the other `BeforeAll` hooks |
+| the host cancels during a step | that step until it ends or its time is up, then all clean-up hooks | the later steps |
+
+## The two rules
+
+Two rules are behind this table (`hookRules` in `runner/code/hooks.ts`):
+
+1. **Clean-up always runs.** `AfterStep`, `After` and `AfterAll` run whatever failed before them,
+   and a cancel can't stop them.
+2. **But never without its object.** If a builder's World or context couldn't be made, its clean-up
+   hooks are skipped: they would get `undefined`.
+
+<Callout type="warning">
+  After a failed `BeforeAll` hook the runtime **still runs a scenario if the host asks for it**.
+  Stopping there is the host's decision, not the runtime's.
+</Callout>

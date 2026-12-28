@@ -4,7 +4,7 @@ coverage/
 !e2e/cases/coverage/
 tmp/
 notes/
-CLAUDE.md
+CLAUDE.local.md
 
 # `pnpm pack`'s tarball (the examples install it, as CI does)
 *.tgz

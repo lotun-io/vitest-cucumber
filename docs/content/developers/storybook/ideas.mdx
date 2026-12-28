@@ -1,0 +1,67 @@
+# Ideas and decisions
+
+Six ideas that come back in every file, and the reasons behind the biggest decisions.
+
+## Six ideas to know
+
+With these the code is much easier to read.
+
+### 1. One stories module, three readers
+
+Storybook's index, Storybook's page and the story tests all read the same generated module. It has
+one line that nobody can load as it is:
+
+```js
+import __storybookCucumberFeature from "@lotun/storybook-cucumber/feature";
+```
+
+The index doesn't load modules, it only reads their text, so it doesn't mind. The other two get this
+line replaced, each by its own runtime (`core/stories/featureRuntimeModule.ts`).
+
+### 2. Support code is read, not run
+
+In Node.js we parse the support files and look for `Given`, `When` or `Then` with one of our
+placeholders. The step's text is then matched by Cucumber's own code. So the link we find is the
+step that will really run later.
+
+### 3. Nothing is guessed
+
+There's no default story and no "stories file next to the feature". Each scenario names its story,
+or it's an error. If we guessed, a typo would silently test the wrong story.
+
+### 4. The story's context is Storybook's own
+
+A step gets the same object as a `play` function gets, never a copy. So when a step changes `args`,
+Storybook sees it.
+
+### 5. A run is written on the story
+
+In story tests, a scenario must know which test it belongs to. It doesn't ask Vitest "which test
+runs now?", because a slow story can start playing when its test is already over. Instead, the test
+writes itself on the story's context before anything of the story runs, and `play` reads it there.
+
+```mermaid
+flowchart LR
+  test["The test"] -->|"writes its run"| context["The story's context"]
+  context --> loaders["loaders, render"] --> play["play"]
+  context -->|"reads its run"| play
+```
+
+### 6. A saved file changes as little as it can
+
+Every update of an open story plays it again. So in `storybook dev` we first make the module again
+and compare it with the last one. If it's the same, nobody is told (`core/preset/devWatch.ts`).
+
+## Why it's built this way
+
+| Decision | Why |
+|---|---|
+| a package of its own | the plugin stays pure Vitest, and knows nothing about Storybook |
+| a scenario is a story | it's in the sidebar, it renders, it can be opened, tested and built, all without code of ours |
+| on Storybook's Vitest addon | its story tests already render a story correctly, with every decorator and loader |
+| never without that addon | testing stories in plain browser mode would have no test button in the sidebar, and the page takes its timeouts from the addon's project |
+| the scenario is the `play` | the Interactions panel then shows the Gherkin steps |
+| the story's own `play` is left out | it's a test of its own, and it has its own story |
+| in Node.js, every import of Storybook's in one file | most of them are internal and can change in any version: one list to check |
+| the page's timeouts come from the Vitest config | a scenario has the same limits everywhere |
+| no renderer of our own | React, Vue, Svelte and the others work the same, because Storybook renders |

@@ -109,9 +109,8 @@ features run on `Cart.stories.tsx`, each naming it with a
   ]}
 />
 
-A failed scenario's error is in the Interactions panel and the browser's console, in a console
-group named after the scenario. A failed `After` hook's is in the console alone: it runs as you leave
-the story.
+A failed scenario's error, a hook's too, is in the Interactions panel and the browser's console, in
+a console group named after the scenario.
 
 ### As tests
 
@@ -131,12 +130,15 @@ The same scenarios, in two hosts:
 | --- | --- | --- |
 | `BeforeAll` | once per page, as in [browser mode](/modes/browser) | once, when the preview loads |
 | `AfterAll` | when the page is done | only when Storybook sets its preview up again in place, not when you reload or close the tab |
-| `After` hooks | as the scenario ends | as you leave the story, so what they clean up stays while you look at it |
-| [Timeouts](/guides/support-code/timeouts) | as in the other modes; the story's own loaders, `beforeEach`, render and `afterEach` have a hook's limit each | none while the story plays; an `After` hook has its own `timeout`, else the project's `hook` default, else 30 seconds |
+| [Timeouts](/guides/support-code/timeouts) | as in the other modes; the story's own loaders, `beforeEach`, render and `afterEach` have a hook's limit each | the same for steps and hooks, from the [story tests' project](/packages/storybook/configuration#timeouts-in-storybooks-ui); a pause in the Interactions panel gives a step or hook its limit again; none for loading your support code and for the story's own parts |
 | [Annotations](/guides/support-code/annotations) | the test's annotations, without their attachment (below) | none: there's no Vitest ([no `vitest` import there](/guides/limitations#storybook)) |
 | A skipped scenario | a skipped test | a passed story, with a "Skipped" step |
 
 - **Don't make scenarios depend on each other**: a story plays alone in Storybook's UI.
+- **An `After` hook changes what you see**: it runs right after the steps, in Storybook's UI too, so
+  one that empties the cart leaves you looking at an empty cart. To clean up only as you leave the
+  story, return a function from the story's own
+  [`beforeEach`](https://storybook.js.org/docs/writing-tests/interaction-testing#run-code-before-each-story-in-a-file).
 - **An annotation's attachment is dropped in story tests**, its message kept: the Vitest addon
   turns Vitest's file writing off, and Vitest's browser mode keeps no attachment without it (it
   logs an error saying so). Set `test.api.allowWrite: true` in the Storybook project to keep them.
@@ -144,6 +146,6 @@ The same scenarios, in two hosts:
 ## A broken feature
 
 A feature file cucumber can't parse, or whose links the plugin can't make, is reported with every
-error it has. In Vitest only its own file fails. `storybook build` fails, and `storybook dev`
-shows the error in place of its index until the file is fixed, as for a broken stories file. Each
-message says what to do.
+error it has. In Vitest only its own file fails. `storybook build` fails. `storybook dev` doesn't
+start with one; broken while it runs, it shows the error in place of its index until the file is
+fixed. It's the same with a broken stories file. Each message says what to do.

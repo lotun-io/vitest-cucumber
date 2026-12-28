@@ -39,7 +39,9 @@ Feature: World
       expect.outputWithout("worker/vitest/feature.ts"),
     ),
     expect.storybook.ui(
-      expect.skipped("the project's hookTimeout, Storybook's UI has no limit"),
+      expect.skipped(
+        "the runtime's own, `timeoutLine.ts` has a hook's limit in Storybook's UI",
+      ),
     ),
   ],
 });

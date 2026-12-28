@@ -47,7 +47,7 @@ export interface StoryResult {
    */
   errors: string[];
   /**
-   * Its console from its selection to its being left (its After hooks): a group `▼ <label>`, what's in it two spaces deeper;
+   * Its console from its selection to its being left: a group `▼ <label>`, what's in it two spaces deeper;
    * an error its header (`Name: <first line>`), each cause's under it (`Caused by: …`).
    */
   console: string[];

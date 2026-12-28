@@ -264,10 +264,12 @@ const start = async (dir: string, attempts = 3): Promise<DevServer> => {
 /** Why the kept server is started again for a case (none: it's kept). */
 type RestartReason = "config" | "unhealthy";
 
-/** The `.storybook/` files of `files`, as one text. */
+/** The files of `files` Storybook reads as it starts, `.storybook/`'s and the Vitest config, as one text. */
 const configText = (files: ReadonlyMap<string, string>) =>
   [...files]
-    .filter(([file]) => file.startsWith(".storybook/"))
+    .filter(
+      ([file]) => file.startsWith(".storybook/") || file === "vitest.config.ts",
+    )
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([file, text]) => `${file}\n${text}`)
     .join("\n");

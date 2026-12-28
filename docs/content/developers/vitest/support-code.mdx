@@ -1,0 +1,144 @@
+# Support code and its types
+
+What `Given`, `defineSupport` and `createExtension` do when they're called, and how TypeScript knows
+the World in every step.
+
+## A call only writes itself down
+
+```ts
+Given("an empty cart", ({ world }) => { … });
+```
+
+When this line runs, nothing is matched or checked. One entry is added to a list:
+
+| Part | Here |
+|---|---|
+| `method` | `"Given"` |
+| `args` | the two arguments, as they are |
+| `stack` | where it was called |
+| `builder` | whose it is: nothing for the project, the extension for an extension's |
+| `convention` | `"@lotun/vitest-cucumber"`, or Cucumber's |
+
+When all support files are loaded, the runtime is made from this list
+([its page](/developers/runtime/support-code)).
+
+```mermaid
+flowchart TB
+  files["support files, one after another"] -->|"each call"| list["the recording"]
+  list --> locate["where was each call made?"]
+  locate --> runtime["createRuntime()"]
+```
+
+A list is open **only while support files load**. A `Given` inside a step finds no list, so it's an
+error: `Given can only be called while the support code loads`.
+
+## The builder
+
+`defineSupport` and `createExtension` have the same builder. Each method records a call, and gives
+back an object with only what may come next:
+
+```mermaid
+flowchart LR
+  extend["extend"] --> timeouts["timeouts"] --> context["context"] --> world["world"] --> types["parameterType"] --> define["define"]
+```
+
+Everything can be left out, but the order can't change. Why so strict? Because TypeScript reads from
+left to right. In `.world(({ context }) => …)` the type of `context` is known only if `.context()`
+came before.
+
+## Extensions run late
+
+`createExtension(fn)` only keeps `fn`. It's called when a project's `.extend({ shop })` reaches it:
+
+1. The name is recorded: this builder calls it `shop`.
+2. If it's the first time, `fn` is called with a builder of its own. Its calls are recorded right
+   there.
+3. If something else already extended it, nothing more happens.
+
+So an extension nobody uses does nothing, and one that's used three times has its steps once.
+
+## Where the types come from
+
+| Question | Answer |
+|---|---|
+| What's `world` in a step of `.define()`? | what this builder's `.world()` returned |
+| What's `world` in a plain step file? | what the project registered |
+| What are the arguments? | read from the text: `"I add {int} {fruit}"` gives a `number` and what `fruit`'s transformer returns |
+| And for a regular expression? | `unknown`: nobody can check it |
+
+"Registered" is this, written once in the project:
+
+```ts
+declare module "@lotun/vitest-cucumber" {
+  interface Register {
+    support: typeof support;
+  }
+}
+```
+
+It works because `Given` in our code has the type "whatever `Register` says". Without it, the World
+is `unknown`.
+
+## Details
+
+### Rules to keep
+
+- **`defineSupport` once per project.** A second one is an error that shows both places. Otherwise
+  nobody could say which World Cucumber's `this` is.
+- **An extension is marked as added before its function runs.** Two extensions that extend each
+  other then don't loop.
+- **The names of extensions are strings that aren't numbers.** JavaScript lists `{ b, 1 }` with `1`
+  first, and the order matters here.
+- **The builder can't be async.** A promise returned from its function is an error, or calls would
+  be recorded too late.
+- **`.timeouts()` isn't a call of the runtime.** It's kept beside the list, and used for each run's
+  limits.
+- **An error is always at the user's call**, also for a mistake in an extension of a package.
+- **Two extensions with one parameter type aren't an error in the editor**, only when the support
+  code loads. To TypeScript it looks the same as one extension added twice, and that's allowed.
+
+### Finding the line of a call
+
+The stack is only text while the files load. Its first line below our own function is the user's.
+Later it's turned into a file and a line:
+
+| Where | How |
+|---|---|
+| node mode | the worker reads it. Its stacks are already right |
+| browser mode | the page sends all stacks to the main process at once, which has the source maps |
+
+Safari leaves a function out of the stack if its last act is a call, as in `(sb) => sb.world(…)`.
+Then we use the place of `defineSupport` itself.
+
+### Types a project can export
+
+A project may publish its own types, and then TypeScript has to write ours into them. It can only
+use what we export. So every type of the builder is exported, although nobody writes them by hand,
+and Cucumber's message types have an entry of their own,
+`@lotun/vitest-cucumber/@cucumber/messages`. The project `e2e/declarations/` checks it on the packed
+package.
+
+### No type arguments
+
+There's no `defineSupport<MyWorld>()`. TypeScript infers all type arguments of a call or none, so
+writing one would lose the rest.
+
+### No check of an import cycle
+
+An extension must not import the project's `Given`: the project imports the extension. It ends with
+`Given is not a function`, and no message of ours can say more, because our code isn't running at
+that moment. The docs show the layout that avoids it.
+
+### Files behind this page
+
+All in `src/`:
+
+| File | What it does |
+|---|---|
+| `defineSupport.ts` in `worker/support/` | `Given` and the rest, the builder, extensions |
+| `recording.ts` | the list, and the stack of each call |
+| `locate.ts` in `worker/platform/` | the calls with their places |
+| `loadRuntime.ts` | imports the files, then makes the runtime |
+| `api.ts` in `types/` | all the types |
+| `supportFiles.ts` in `core/support/` | finds the support files |
+| `importSupportCode.ts` | the `import()` calls in the test module |

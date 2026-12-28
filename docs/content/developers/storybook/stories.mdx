@@ -1,0 +1,139 @@
+# From steps to stories
+
+How the addon finds the story of each scenario, checks it, and writes the module that Storybook
+reads. How a user writes the steps is in [the docs](/guides/storybook/stories-and-steps).
+
+## The four steps
+
+```mermaid
+flowchart TB
+  support["1. the support files, as text<br/>which steps have a placeholder?"] --> links
+  feature["2. the scenarios' steps<br/>which of them match?"] --> links
+  links["a stories file and<br/>a story for each scenario"] --> check["3. does Storybook<br/>know this story?"]
+  check --> module["4. the stories module"]
+  check -->|"no"| error["the feature's error"]
+```
+
+An example. The support code has:
+
+```ts
+Given("the {storybook:story} story", () => {});
+```
+
+and a scenario says `Given the "Empty" story`. The first is found in the file's text, the second
+matches it, and the value is `Empty`. Then Storybook is asked what's in the stories file: is there
+an `Empty`?
+
+## Finding the steps without running anything
+
+A support file can't run in Node.js: it may import components, or `storybook/test`. So we parse it,
+as a compiler does, and look for one thing: a call of `Given`, `When` or `Then` whose first argument
+is a text with one of our three placeholders.
+
+| Placeholder | Its value |
+|---|---|
+| `{storybook:storiesFile}` | the stories file |
+| `{storybook:story}` | a story that's rendered before the steps |
+| `{storybook:storyUnmounted}` | a story that one of the steps renders |
+
+The text is then compiled by **Cucumber's own code**. So what matches here will match in the page
+too, and what's ambiguous there is ambiguous here.
+
+## Asking Storybook, not guessing
+
+| Question | Who answers |
+|---|---|
+| Which stories are in this file? | the project's own indexers |
+| What's the file's title? | Storybook's own function, with the `titlePrefix` of its pattern |
+| Which id will a story have? | Storybook's own functions |
+
+That's why Svelte's `.stories.svelte` works, although it isn't JavaScript: Svelte's indexer reads
+it, not we.
+
+## A scenario's name, title and id
+
+The title is a path in the sidebar. The id is made by Storybook from the module's title and the name
+of the export:
+
+| Scenario | Export | Id |
+|---|---|---|
+| `One item` | `_One_item` | `shop-cart-feature-cart--one-item` |
+| `1.5 kg` | `_1_5_kg` | `shop-cart-feature-cart--1-5-kg` |
+| `delete` | `_delete` | `shop-cart-feature-cart--delete` |
+| `???` | `Scenario` | `shop-cart-feature-cart--scenario` |
+
+Storybook ignores case and punctuation. So `One item` and `one item!` have the same id, and
+Storybook would silently show only one of them. For us that's an error, with both lines.
+
+## Details
+
+### The module
+
+It's shown in [A run](/developers/storybook/run#a-real-example). What's behind each part:
+
+- **`...feature.metaOf(stories)`** is the stories file's own meta, without its `play`, its `id` and
+  what it includes or excludes. A module has one meta, and Storybook composes stories only with the
+  meta of their module. That's why **a feature can use only one stories file**.
+- **`...feature.storyOf(stories["Empty"])`** is the user's story: its args, decorators, loaders and
+  render.
+- **`play`** is written as text on purpose. Storybook looks into the text of a `play` for the word
+  `mount`, to know if it should render first. An unmounted scenario has
+  `play: ({ mount, context }) => …`, and this form also survives minifying.
+- **The user's stories aren't exported again.** They would be in the sidebar twice.
+
+### Tags
+
+A story gets its tags in this order: the stories file's meta, the story, the scenario. A later
+`!dev` takes `dev` away. Then we always add `!autodocs` and `!manifest`: a scenario isn't
+documentation of the component.
+
+Its **test** has the same tags without Storybook's own (`dev`, `test`, …), because these say what a
+story is in Storybook, not what the test is.
+
+### Rules to keep
+
+- **Every link is checked, and every error is reported at once.** Fixing one shouldn't only show the
+  next.
+- **A stories file has to be one of Storybook's stories.** Else its scenarios would hang under a
+  component that isn't in the sidebar.
+- **Two features with the same name on one stories file are an error.** Their ids would be the same.
+- **Only support files are read**, not what they import. A step in a package's extension isn't
+  found.
+- **Another parameter type of the user in such a step is an error.** Its pattern isn't known without
+  running the code.
+- **The Storybook steps do nothing when they run.** In a test without Storybook they simply pass.
+
+### A broken feature
+
+In Storybook's own process the error is thrown, and Storybook shows it. Storybook keeps only the
+text of an error, so the places are written into the text.
+
+In story tests a thrown error would stop every test. There the feature becomes **one hidden story**,
+so Storybook has something to list, and its test file fails with the real error.
+
+### What we turned down
+
+| Idea | Why not |
+|---|---|
+| take the stories file next to the feature | a typo would silently test another story |
+| a tag like `@story:Empty` | a row of `Examples` can't fill a tag, but it can fill a step |
+| fixed words for the steps | every team words its steps differently, in its own language |
+| scenarios added to the user's stories file | it changes the user's files, and one broken feature breaks them |
+| scenarios as `.test()`s of the user's story (CSF factories) | Storybook accepts `.test()` only in the file that declares the story |
+
+### Files behind this page
+
+All in the addon's `src/core/`:
+
+| File | What it does |
+|---|---|
+| `storybookSteps.ts` in `stories/` | finds the steps in the support files |
+| `featureLinks.ts` | a stories file and a story for each scenario |
+| `linkedFeature.ts` | checks them against the real stories |
+| `storiesFile.ts`, `storiesTitle.ts` | ask Storybook |
+| `storyIds.ts` | two stories with one id |
+| `storybookTags.ts`, `previewTags.ts` | the tags |
+| `featureStories.ts` | writes the module |
+| `indexEntries.ts` | its entries for Storybook's index |
+| `storybookPlans.ts` | all of it cached, and what a changed file affects |
+| `indexer.ts`, `indexingError.ts` in `preset/` | our indexer, and its errors as text |

@@ -1,0 +1,110 @@
+# Cucumber compatibility
+
+How a support file written for `@cucumber/cucumber` runs here without a change. What it supports is
+in [the docs](/guides/support-code/cucumber-compatibility); this page is how it works.
+
+## The trick
+
+Cucumber's own `Given` puts a step into Cucumber's own list, and only `cucumber-js` reads that. So
+we swap the function: whoever asks for `@cucumber/cucumber` gets **our** `Given`, which writes into
+our [recording](/developers/vitest/support-code).
+
+```mermaid
+flowchart TB
+  theirs["Given of @cucumber/cucumber"] --> list["one recording<br/>in the order of the calls"]
+  ours["Given of @lotun/vitest-cucumber"] --> list
+  list --> runtime["one runtime"]
+```
+
+Each call says in whose style it was written. The runtime then runs it in that style: Cucumber's
+with `this`, ours with one object. The two can be mixed in one scenario:
+
+```text
+cucumber Before
+our Before
+our step
+cucumber step      same World: true
+```
+
+## Two ways in
+
+There are two ways a file can reach Cucumber, and one trick doesn't cover both:
+
+| How the file loads it | What we do |
+|---|---|
+| `import` in a file of the project | an alias: Vite gives it our module instead |
+| `require()`, or a package in `node_modules` | a setup file changes the functions on Cucumber's exports, before anything else loads |
+
+Both give the same functions. All that isn't replaced is Cucumber's own: `World`, `DataTable`,
+`Status`.
+
+## What's replaced
+
+Cucumber's 15 methods that define something, and two objects:
+
+- `world`: the World of the running step
+- `context`: the context of the running `BeforeAll` or `AfterAll`
+
+## Settings are ignored, not refused
+
+`setDefaultTimeout`, `setWorldConstructor` and `setParallelCanAssign` have nothing to set here. They
+are checked as Cucumber checks them, then ignored, with a warning that says what to use:
+
+```text
+[@lotun/vitest-cucumber] setDefaultTimeout is ignored, set defineSupport's .timeouts(), or Vitest's testTimeout and hookTimeout, instead
+```
+
+An error would force people to change their files, and the idea is that they don't have to.
+
+## Details
+
+### Rules to keep
+
+- **It's a plugin of its own**, next to `cucumber()`. Without it nothing here is loaded, and
+  `@cucumber/cucumber` doesn't have to be installed.
+- **Node mode only.** Cucumber's own code needs Node.js. A browser project is an error, and so is a
+  project without `cucumber()`.
+- **The World is the project's**, from `defineSupport`. There's no default one of Cucumber's.
+- **Cucumber's functions are swapped, its list isn't touched.** So nothing has to be put back.
+- **The alias matches `@cucumber/cucumber` exactly.** `@cucumber/cucumber/api` stays Cucumber's.
+- **The alias goes to Cucumber's CommonJS file.** Its ES module copies the functions as it loads,
+  and the copies would be the old ones.
+
+### The same parameter type twice
+
+If both styles define `{fruit}`, ours is used and a warning says so. Two would be an error of
+Cucumber's library, and a project moving to our style often has both for a while. In the example
+above the Cucumber step got our value too.
+
+### Data tables
+
+A step written for Cucumber may ask `table instanceof DataTable`. So it gets Cucumber's own class,
+while our steps get the runtime's. The setup file loads Cucumber anyway, so this costs nothing.
+
+### `world` and `context`
+
+They are proxies. Each access looks for the World of the **running** step, in an
+`AsyncLocalStorage`. Outside a step they fall back to Cucumber's own, which throws its own error.
+
+A World class with a private `#field` works through `this`, but a method that reads it fails through
+`world`: JavaScript allows no proxy there. Cucumber's own `world` has the same limit.
+
+### Cucumber's workers
+
+Some support code asks for `CUCUMBER_WORKER_ID`, to use another port in each worker. The setup file
+sets it from Vitest's worker number, with `CUCUMBER_PARALLEL` and `CUCUMBER_TOTAL_WORKERS`.
+
+### Files behind this page
+
+All in `src/`:
+
+| File | What it does |
+|---|---|
+| `compatibility.ts` in `core/plugin/` | the plugin: the alias and its checks |
+| `cucumberMethods.ts` in `utils/` | the names of the 15 methods |
+| `cucumberMethods.ts` in `worker/node/` | what they become |
+| `compatibilitySetup.ts` | the setup file |
+| `conventions.ts` | Cucumber's `DataTable` for its steps |
+| `scope.ts` | the running step's World |
+| `conventions.ts` in `worker/platform/` | the ignored settings |
+| `parameterTypes.ts` | a parameter type defined twice |

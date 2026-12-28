@@ -1,0 +1,95 @@
+---
+description: How to see what a feature file becomes, and how to stop the code with a debugger, in every mode.
+---
+
+# Debugging
+
+How to look inside a run: first at the test file we make from a feature, then at the code as it
+runs.
+
+## Run one scenario
+
+Name its line. Everything below is easier with one scenario:
+
+```bash
+pnpm vitest run --project node features/simple.feature:3
+```
+
+If the bug isn't about `features/`, make a small project in `tmp/`: a config, one feature and one
+steps file are enough. Git ignores the folder.
+
+## See what a feature becomes
+
+A feature file is turned into JavaScript, and Vitest or Storybook runs that. To read it, add this
+plugin after ours in the `plugins` of a Vitest config, or of Storybook's `viteFinal`:
+
+```ts
+{
+  name: "show-features",
+  enforce: "post",
+  transform(code, id) {
+    if (id.endsWith(".feature")) console.log(code);
+  },
+}
+```
+
+It prints something like this, with each test on the line of its scenario:
+
+```js
+import { feature } from "/…/src/worker/node/feature.ts"; const { describe, scenarioTest } = …
+scenarioTest("Adding", { tags: [] }, { line: 2 });
+```
+
+In a browser you can also open DevTools: the feature file is in the list of the Network tab.
+Vitest's own `server.debug` option does nothing in Vitest 5.
+
+What the parts of the module do: [the plugin's module](/developers/vitest/feature-files), [the addon's
+stories](/developers/storybook/stories).
+
+## Stop the code with a debugger
+
+Write `debugger` in the code, a step or our own, then:
+
+```bash
+pnpm vitest run --project node features/simple.feature:3 \
+  --inspect-brk --no-file-parallelism --testTimeout=0 --hookTimeout=0
+```
+
+1. Vitest waits: `Debugger listening on ws://127.0.0.1:9229`.
+2. Open `chrome://inspect` in Chrome and choose the target, or attach your editor to port 9229.
+3. It stops first at the top of the feature's module, so you can read it there too. Let it go on.
+4. It stops at your `debugger`.
+
+**Always turn the limits off**, as the two last options do. Without them, time runs on while you
+look, and the scenario fails with `Scenario timed out in 5000ms`. A `timeout` written in the support
+code or on a tag still counts: take it away too.
+
+The same command works in the other modes:
+
+| Where | What to change |
+|---|---|
+| Browser mode | `--project browser`. The target is the page |
+| Story tests | `--project storybook`. The target is the page |
+| Storybook's UI | no command: open DevTools in the browser. The limits are the Vitest config's: set `testTimeout` and `hookTimeout` to `0` there, and start Storybook again |
+| The main process: the options, the plan, the module we make | the command below |
+
+`--inspect-brk` stops only the code of the tests. For everything in `core/`, start Vitest itself
+under Node's debugger:
+
+```bash
+node --inspect-brk node_modules/vitest/vitest.mjs run --project node features/simple.feature
+```
+
+## Watch the browser
+
+`--browser.headless=false` opens a window. The setup installs only the browser without one, so get
+the whole Chromium once:
+
+```bash
+pnpm exec playwright install chromium
+```
+
+## A failing e2e test
+
+Its project stays on the disk until the next case, so you can look at its files:
+[When a case fails](/developers/repository/e2e#when-a-case-fails).

@@ -1,0 +1,81 @@
+# Watch mode
+
+What runs again when a file changes. Vitest does most of it, and we only fill one gap.
+
+## What runs again
+
+Measured with two feature files, `a` and `b`, and one support file that imports a helper:
+
+| What you do | What runs | Who does it |
+|---|---|---|
+| save `a.feature` | `a` | Vitest |
+| save the support file | `a`, `b` | Vitest |
+| save the helper | `a`, `b` | Vitest |
+| add `c.feature` | `c` | Vitest |
+| add a support file | all | **we** |
+| delete a support file | all | **we** |
+| add another file | nothing | |
+| delete `c.feature` | nothing | |
+
+## Why Vitest can do it alone
+
+The test module of a feature file has an `import()` for each support file. So for Vitest they're
+connected like any test and the code it tests:
+
+```mermaid
+flowchart LR
+  a["a.feature"] --> support["support file"]
+  b["b.feature"] --> support
+  support --> helper["helper"]
+```
+
+A changed file runs everything that leads to it.
+
+## The gap
+
+A **new** support file isn't imported by anyone yet, so Vitest does nothing. A deleted one is still
+imported by the old modules. In both cases the list of support files is different, and every module
+has the old list written into it.
+
+So we listen for added and deleted files:
+
+1. Is it a feature file? Then it's Vitest's.
+2. Else we search for the support files again.
+3. Is the list the same as before? Then nothing.
+4. Else we tell Vitest that every feature file changed. It makes the modules again and runs them.
+
+## Details
+
+### Rules to keep
+
+- **We listen to Vitest's root watcher.** The server of a project never watches, so Vite's own
+  `watchChange` hook is never called there.
+- **We don't touch files on disk.** Vitest has a function for "this file changed", and we call it.
+- **The feature files are searched at that moment**, not remembered. One may be new.
+- **Compared with what the modules were made from**, not with the last search. Two changes that come
+  quickly after each other would hide the first one.
+- **A search that fails counts as another list.** What was made with the failure is out of date.
+- **Without watch mode, a new run starts fresh anyway**: all modules are made again at its start.
+
+### The addon has more to watch
+
+A story test also depends on its stories file. The addon tells us which feature files are out of
+date after a change, through `onFileChange` of its extension.
+
+### Only for our tests
+
+`fileEvents.ts` remembers which changes are still being handled. Nothing in the plugin reads it: our
+e2e tests wait for it, to know when Vitest is really idle.
+
+### Files behind this page
+
+All in `src/core/`:
+
+| File | What it does |
+|---|---|
+| `vitestWatcher.ts` in `plugin/` | listens to Vitest's watcher |
+| `watchReruns.ts` | tells Vitest what to run again |
+| `pluginProject.ts` | `fileChanged`: what to do for a change |
+| `runStart.ts` | what a new run forgets |
+| `fileEvents.ts` | for our e2e tests |
+| `plans.ts` in `feature/` | is the list of support files another? |

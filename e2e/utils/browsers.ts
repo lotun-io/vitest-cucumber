@@ -4,8 +4,8 @@
 // browser launched per Vitest. Chromium always (browser mode's, story tests', Storybook's UI);
 // Firefox and WebKit only where the project's files (its `include` and `exclude`, the command
 // line's `--exclude` too, not its filters) have one of their modes' (`e2e/features/<mode>-<engine>/`:
-// CI excludes them, `notes/issues.md` 49). Idle, all three hold ~400 MB (PSS, measured
-// 2026-12-04: Chromium 119, Firefox 243, WebKit 57). Their endpoints provided to the workers
+// CI excludes them, `docs/content/developers/issues.mdx` 49). Idle, all three hold ~400 MB (PSS,
+// measured 2026-12-04: Chromium 119, Firefox 243, WebKit 57). Their endpoints provided to the workers
 // (`browserEndpoints`); closed as the run ends. Firefox keeps its permissions and certificates in
 // memory, not in its profile's files: a context's profile written to disk under load timed out a
 // connection on Windows ("Failed to connect to the browser session", vitest-dev/vitest#11800's

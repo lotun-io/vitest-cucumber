@@ -1,0 +1,207 @@
+import { Steps } from "nextra/components";
+
+# A run
+
+Everything that happens from Storybook's start to a played scenario, step by step, then a real
+feature file: the module it becomes, and the order things are called in.
+
+## From start to end
+
+The first half is the same for story tests and for Storybook's UI. Then each plays the scenario in
+its own way.
+
+```mermaid
+sequenceDiagram
+  participant S as Storybook
+  participant N as Addon (Node.js)
+  participant P as Addon (page)
+  participant R as Runtime
+
+  S->>N: loads the preset, with the options
+  S->>N: which stories are in cart.feature?
+  Note over N: parses the feature,<br/>reads the support files,<br/>links scenarios to stories
+  N-->>S: one entry per scenario
+
+  S->>N: give me cart.feature
+  N-->>S: the stories module
+
+  Note over P: imports the support files,<br/>records their calls
+  P->>R: createRuntime(calls), beforeAll()
+
+  loop each scenario
+    S->>S: loaders, beforeEach, render
+    S->>P: the story's play
+    P->>R: runScenario()
+    R-->>P: what happened
+    P-->>S: the play ends, or throws
+  end
+```
+
+<Steps>
+
+### Storybook loads the addon
+
+`cucumber(options)` in `.storybook/main.ts` only returns the addon's name with the options
+(`core/config.ts`). Storybook then loads `core/preset.ts` and gives them back to it.
+
+`core/project.ts` keeps one project for each Storybook: what it knows of its feature files.
+
+### Scenarios are linked to stories
+
+Storybook asks our indexer (`core/preset/indexer.ts`) what is in a feature file. To answer:
+
+1. The plugin's code parses the feature file.
+2. `core/stories/storybookSteps.ts` reads the support files and finds the Storybook steps.
+3. `core/stories/featureLinks.ts` matches each scenario's steps with them: a stories file and a
+   story for each.
+4. `core/stories/linkedFeature.ts` checks that the story is really there, and takes the stories
+   file's title from Storybook.
+
+### The stories module is written
+
+`core/stories/featureStories.ts` writes it: a story for each scenario, made from the story it runs
+on, with a `play` of ours. Storybook's own code reads this text and makes the entries of its index.
+
+Later the page asks for `cart.feature` and gets the same module. Only its runtime differs.
+
+### The page loads your support code
+
+It's the plugin's code, as in browser mode: import the files, record the calls, make the runtime,
+run `BeforeAll`.
+
+In story tests it happens in the file's `beforeAll`. In Storybook's UI it's in Storybook's
+`beforeAll`, before the first story renders (`worker/preview/index.ts`).
+
+### The story renders, then plays
+
+Loaders, `beforeEach` and render are Storybook's. Then it calls `play`, and `worker/feature.ts`
+starts the scenario:
+
+1. `worker/story.ts` remembers the running story.
+2. The World is made. This is where `extensions.storybook.story()` finds that story.
+3. The hooks and steps run. Each step's code runs inside Storybook's own `step()`, so the
+   Interactions panel shows it.
+
+An **unmounted** scenario is different in one thing: its `play` starts before the render, and one of
+its steps renders the story.
+
+### The result
+
+In a story test the test passes, is skipped or throws, as in the plugin.
+
+In Storybook's UI the `play` ends or throws, and Storybook shows it. The `After` hooks run inside
+the `play` too, right after the steps.
+
+</Steps>
+
+## A real example
+
+This feature file, on a stories file titled `Shop/Cart`:
+
+```gherkin filename="features/cart.feature" showLineNumbers
+Feature: Cart
+
+  Background:
+    Given the stories of "src/Cart.stories.tsx"
+    And the "Empty" story
+
+  @smoke
+  Scenario: One item
+    When I add 2 apples
+    Then the cart has 2 items
+
+  Scenario Outline: Several, <count>
+    When I add <count> apples
+    Then the cart has <count> items
+
+    Examples:
+      | count |
+      | 3     |
+      | 5     |
+```
+
+becomes this module in Storybook's UI (the feature's JSON and the long names shortened, the third
+story left out):
+
+```js filename="what Storybook's page gets"
+import * as stories from "../src/Cart.stories.tsx";
+import { previewFeature } from "…/worker/preview/feature.ts";
+const feature = previewFeature(JSON.parse("…"));
+export default {
+  ...feature.metaOf(stories),
+  id: "shop-cart-feature-cart",
+  title: "Shop/Cart/Feature: Cart",
+  tags: [],
+};
+export const _One_item = {
+  ...feature.storyOf(stories["Empty"]),
+  name: "One item",
+  tags: ["@smoke","!autodocs","!manifest"],
+  play: (context) => feature.play(8, context),
+};
+export const _Several_3 = {
+  ...feature.storyOf(stories["Empty"]),
+  name: "Several, 3",
+  tags: ["!autodocs","!manifest"],
+  play: (context) => feature.play(18, context),
+};
+```
+
+Everything is here: the story is the user's `Empty` with another name, other tags and another
+`play`. The number is the scenario's line in the feature file. That's how the runtime knows which
+one to run.
+
+### The same module in story tests
+
+There it has two more parts after the stories (shortened the same way):
+
+```js filename="what Vitest gets, after the stories"
+describe("Cart", { line: 1, column: 1 }, () => {
+storyTest("One item", { tags: ["@smoke"] }, { line: 8, column: 3 }, "_One_item");
+describe("Several, <count>", { line: 12, column: 3 }, () => {
+storyTest("Several, 3", { tags: [] }, { line: 18, column: 7 }, "_Several_3");
+storyTest("Several, 5", { tags: [] }, { line: 19, column: 7 }, "_Several_5"); }); });
+
+_test("One item", _testStory({ exportName: "_One_item", story: _One_item, … }));
+_test("Several, 3", _testStory({ exportName: "_Several_3", story: _Several_3, … }));
+_test("Several, 5", _testStory({ exportName: "_Several_5", story: _Several_5, … }));
+```
+
+The first part is ours: the feature's tests, in their suites and at their lines. The second is
+written by Storybook's Vitest addon: a test for each story, in a flat list.
+
+We don't want both. So `_test` isn't Vitest's `test` here, it's ours, and it **only collects** these
+tests. When `storyTest("One item")` runs, it takes the one collected for `_One_item` and runs it.
+Storybook does the rendering, and the test is still in the right place.
+
+### The order things are called in
+
+Story tests, for that file, with one context, one World and one hook of each kind:
+
+```text
+Node.js  cart.feature is indexed
+Node.js  cart.feature is transformed
+page     the support file is imported
+page     context, BeforeAll
+page     loaders, beforeEach, render              Storybook's, for "One item"
+page     World, Before, 4 steps, After            "One item"
+page     loaders, beforeEach, render
+page     World, Before, 4 steps, After            "Several, 3"
+page     loaders, beforeEach, render
+page     World, Before, 4 steps, After            "Several, 5"
+page     AfterAll
+```
+
+In a built Storybook, opening those stories one after another gives the same order in the page, with
+two differences: a second feature file doesn't load the support code again, and `AfterAll` doesn't
+run.
+
+And an unmounted scenario, where `render` is inside the steps:
+
+```text
+page     loaders, beforeEach
+page     World, Before
+page     2 steps                                  the second one calls mount()
+page     render
+page     2 steps, After
+```

@@ -1,0 +1,143 @@
+# Storybook's UI
+
+How a scenario runs when you open its story: the runtime in the page, leaving a story in the middle,
+and the features on a docs page.
+
+## Who does Vitest's work?
+
+There is no Vitest in this page. `worker/preview/runtime.ts` does its work:
+
+| In a story test | Here |
+|---|---|
+| the file's `beforeAll` loads the support code | Storybook's `beforeAll`, or the first story that plays |
+| a test for each scenario | a `play` for each scenario |
+| Vitest cancels the test | Storybook aborts the story |
+| a skipped test | a passed story with a step called `Skipped: …` |
+| a failed test | the `play` throws |
+
+The page is open for a long time, so the support code is loaded once for **all** features.
+
+## Opening a story
+
+```mermaid
+flowchart TB
+  open["Storybook renders the story"] --> play["play"]
+  play --> ready{"support code loaded,<br/>BeforeAll done?"}
+  ready -->|"no"| load["do it now"]
+  load --> run
+  ready -->|"yes"| run["World, Before, steps, After"]
+  run --> panel["each step's code runs in Storybook's step():<br/>a row in the Interactions panel"]
+```
+
+If `BeforeAll` fails, Storybook goes on and renders all stories. Each scenario then fails with a
+step called `BeforeAll`. The user's own stories don't notice.
+
+## Leaving a story in the middle
+
+You click another story while a step waits for something. What now?
+
+1. Storybook aborts the story. The step's `signal` aborts.
+2. The step is waited for, within its limit.
+3. The `After` hooks run.
+4. Only then does Storybook open the next story.
+
+Point 4 is ours. We add one `beforeEach` to every scenario's story. It does nothing, but its
+clean-up function waits for the scenario. Without it the next story would start while the old one
+still cleans up, or Storybook would reload the whole page.
+
+## Timeouts without Vitest
+
+The user has the limits in the Vitest config, and a scenario should have the same ones everywhere.
+So the config is read in Node.js, and the numbers are written into the page.
+
+It needs a process of its own. Storybook's Vitest plugin does nothing without the variable `VITEST`,
+and in Storybook's own process that variable must not be set: we use it to know [who loaded
+us](/developers/storybook/hosts#who-loaded-us).
+
+If it can't be read, `storybook build` stops. Another limit than in the tests would only confuse.
+
+**A pause in the Interactions panel doesn't use up the time.** After "back" and "next", the step or
+hook gets its whole limit again. Storybook tells the panel when a call waits for a click, and we
+listen.
+
+**A stop at a breakpoint does.** The whole page stands still, and nothing in it can tell that from
+code that only blocks. A guess by the clock let a step pass here that failed in the tests.
+
+## Features on a docs page
+
+`<Features />` shows the Gherkin of all features that use the page's stories file.
+
+```mermaid
+flowchart LR
+  links["the links<br/>feature → stories file"] --> map["the features map<br/>a module with all the Gherkin"]
+  map --> block["Features<br/>finds its own by the id"]
+```
+
+The colors are made in Node.js, from the parsed feature. The highlighter in Storybook knows an old
+Gherkin, without `Rule`, and only a few languages. We register a language of our own that has no
+grammar: it takes the ready colors.
+
+## Details
+
+### Rules to keep
+
+- **The support module is imported dynamically.** The real one is served by our Vite plugin in place
+  of an empty file. With a normal import, our own build would put the empty value in, and every
+  scenario would fail.
+- **A page plays one scenario at a time.** On a docs page several stories can play at once; ours
+  wait for each other.
+- **`After` hooks run in the `play`**, right after the steps. If one empties the cart, you see an
+  empty cart. Clean-up for later belongs in what a story's `beforeEach` returns.
+- **`AfterAll` almost never runs.** A closed tab tells nobody.
+- **Hooks have no row in the panel.** Only steps have one.
+- **In story tests this code does nothing.** They load the same `preview.ts`, but there the plugin
+  runs the hooks.
+
+### Reading the Vitest config
+
+- **Only the timeouts and the tags' limits** are written into the page. A built Storybook is public.
+- **No compile cache** (`NODE_COMPILE_CACHE`) for that process. It takes about half a second, and
+  that's fine.
+
+### Errors
+
+- **The `play` throws the error as it is.** Storybook shows it and logs it.
+- **We add a group to the console**, `Scenario: <name>`. No browser shows the errors inside an
+  `AggregateError`, so we log them too.
+- **An assertion error goes to the panel as a copy.** Storybook writes into it, and the user's error
+  would have a broken diff.
+- **A thrown text becomes an error for the panel.** Storybook marks a step red only for a real
+  error.
+
+### Where a call was made
+
+In `storybook dev` the page asks the dev server, which has the source maps. A static build has
+neither, so there you see `assets/steps-….js:1`, as Storybook's own stories do.
+
+### The features map
+
+- **It's a module of its own**, so a docs page can be updated without a reload.
+- **The key is the id of the meta**, made as Storybook makes it. The file's path would be simpler,
+  but Storybook doesn't promise to give it.
+- **A broken feature isn't in it.**
+- **In a build it waits for Storybook's index.** Only then are all features linked.
+- **The colors are a port** of what Cucumber's editor extension uses. As a package it would be 22
+  MB.
+
+### Files behind this page
+
+All in the addon's `src/`:
+
+| File | What it does |
+|---|---|
+| `index.ts` in `worker/preview/` | Storybook's `beforeAll` |
+| `runtime.ts` | runs scenarios without Vitest |
+| `panelPauses.ts` | is the panel waiting? |
+| `consoleGroups.ts` | the group in the console |
+| `locate.ts`, `devServer.ts` | asks where a call was made |
+| `features.tsx`, `gherkin.ts` in `worker/blocks/` | `<Features />` and its colors |
+| `previewPlugin.ts` in `core/preset/` | our Vite plugin for the page |
+| `supportModule.ts` | the module with the support files and the limits |
+| `vitestSettings.ts`, `readVitestSettings.ts` | read the Vitest config |
+| `featuresModule.ts` | the features map |
+| `gherkinTokens.ts` in `core/stories/` | the colors |

@@ -75,7 +75,7 @@ browser mode: that file imports them. Not in Storybook, which looks for the
 and not in what they import.
 
 It's required: there's no default. With `[]`, or globs matching no file, nothing loads and every
-step is undefined, with snippets.
+step is undefined, with snippets. An empty entry (`""`) is skipped.
 
 In `vitest.config.ts` the globs are relative to the project's root. In Storybook's addon entry
 (`.storybook/main.ts`) they're relative to Storybook's config folder, as `stories` is:
@@ -88,9 +88,9 @@ With `strict: false`, a scenario with a pending step is a skipped test, its note
 
 ## dryRun
 
-Every scenario is a skipped test and no step or hook runs, and nothing fails the run. An undefined
-or ambiguous step is its test's note (`undefined step: …`, `ambiguous step: …`): a quick way to
-check every step is defined.
+Every scenario is a skipped test, none fails the run, and no step or hook runs. An undefined or
+ambiguous step is its test's note (`undefined step: …`, `ambiguous step: …`): a quick way to check
+every step is defined. A feature file with no scenarios still fails.
 
 ## backtrace
 

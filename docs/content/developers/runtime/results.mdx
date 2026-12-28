@@ -1,0 +1,129 @@
+# Results and errors
+
+What the runtime gives back after a run, where the real errors are, and how a scenario's status
+becomes "passed" or "failed".
+
+## Two things side by side
+
+Everything that happens is written down as Cucumber's **messages**. But a message holds only text:
+`"Error: boom"`. A test report needs the real error, with its stack and its values. So both are
+kept, next to each other:
+
+```mermaid
+flowchart TB
+  thrown["the user's code throws an error"] --> failure["a failure"]
+  failure -->|"its text"| message["message<br/>testStepFinished: FAILED, 'Error: boom'"]
+  failure -->|"the error itself"| record["failures<br/>value, definition, cancelled?"]
+  message --> query["run.query"]
+  record --> query
+```
+
+`run.query` is where the host reads them:
+
+```ts
+for (const { result, failures } of run.query.results()) {
+  // result.status: "FAILED"
+  // failures[0].value: the thrown error, the same object
+  // failures[0].definition: which function threw it
+}
+```
+
+**The error is never changed or wrapped.** How it looks in a report is the host's work.
+
+## What a failure knows
+
+| Field | |
+|---|---|
+| `value` | what was thrown, whatever it is: an `Error`, a string, `undefined` |
+| `definition` | which function: a step, a hook, a transformer or a maker, and where it was defined |
+| `cancelled` | the run was stopped, this isn't the user's mistake |
+
+`definition` is needed because `throw "text"` has no stack. Without it nobody could say where it
+came from.
+
+A test step mostly has one failure. A step with two bad transformers has two.
+
+## From statuses to success
+
+The worst status of all test steps is the scenario's. Then:
+
+| Status | Success? |
+|---|---|
+| `PASSED`, `SKIPPED` | yes |
+| `PENDING` | only without `strict` |
+| `UNDEFINED`, `AMBIGUOUS`, `FAILED` | no |
+
+`UNDEFINED`, `AMBIGUOUS` and `PENDING` have **no error**. Nobody threw anything. The host finds them
+with `query.firstUnexplained()` and writes its own words.
+
+## Failures of no step
+
+Some things fail outside every step. They are in `query.testRunFailures()`:
+
+- a context's or a World's maker
+- a scenario Cucumber can't plan
+- a bug of the runtime
+
+## Snippets
+
+An undefined step gets a suggestion for each expression that could match it. For
+`I add 2 "red" apples` there are two, because `2` can be `{int}` or `{float}`:
+
+```ts
+Given("I add {int} {string} apples", ({ world }, int, string) => {
+  // Write code here that turns the phrase above into concrete actions
+  return "pending";
+});
+```
+
+Cucumber finds the expressions. The preset's `makeSnippet` writes the code in its own style.
+
+## Details
+
+### The runtime's own errors
+
+All are a `RuntimeError`, with a `kind`:
+
+| `kind` | When | Who has to act |
+|---|---|---|
+| `"user"` | a wrong call in the support code | the user |
+| `"timeout"` | a function's time is up | the user |
+| `"internal"` | something that can't happen | us |
+
+They have no prefix like `[@lotun/…]`. The host adds its own.
+
+### Rules to keep
+
+- **Any value can be thrown.** Some can't even be turned into text (a getter that throws). All of it
+  is read in one place, `failure.ts`, right when it's thrown, so no report can break on it later.
+- **A promise rejected with nothing** gets Cucumber's text, `Promise rejected without a reason`. Its
+  `value` stays `undefined`.
+- **A message has the error's name and its first text only.** No stack, no causes, no diff: the host
+  has the real error.
+- **Real failures come before cancelled ones**, when a step has both.
+- **A dry run is always a success.**
+- **What `BeforeAll` and `AfterAll` return means nothing.** `"skipped"` belongs to scenarios.
+
+### The query
+
+- **It's written while the run goes**, by the runtime only. A host gets it without `update()`.
+- **Each run has its own.** Definitions, hooks and parameter types are looked up in one shared
+  query, which is read once when the support code is built.
+- **The feature and the pickle are read into it for lookups**, but aren't among its messages.
+- **There's no `testRunStarted`.** A run is one scenario here, and the whole run is the host's.
+  That's also why `testRunStartedId` is empty.
+
+### Files behind this page
+
+All in the runtime's `src/`:
+
+| File | What it does |
+|---|---|
+| `failure.ts` in `runner/results/` | a thrown value becomes a failure |
+| `runQuery.ts` | the messages and failures of one run |
+| `statuses.ts` | which status fails a run, which has no error |
+| `formatError.ts` | an error's text for its message |
+| `clock.ts` | times and durations, on the host's timers |
+| `suggestion.ts` in `runner/scenario/` | snippets |
+| `errors.ts` in `utils/` | `RuntimeError` |
+| `query.ts` in `types/` | what a host can ask |

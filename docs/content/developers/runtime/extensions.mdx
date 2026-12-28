@@ -1,0 +1,100 @@
+# Extensions, context and World
+
+Who makes the context and the World, when, and in which order. How a user or a host writes them is
+in [the docs](/packages/runtime/api#extensions).
+
+## Two objects for each builder
+
+A **builder** is the project, or one extension. Each has at most two objects of its own:
+
+| | Made | Lives | Who gets it |
+|---|---|---|---|
+| **context** | once, before everything else | the whole run | `BeforeAll`, `AfterAll`, the World's maker |
+| **World** | for each attempt of a scenario | that attempt | steps, hooks, parameter types |
+
+The function that makes one is a **maker**. A builder without a maker has `undefined`.
+
+## A real example
+
+The project extends `shop`, and `shop` extends `http`:
+
+```mermaid
+flowchart TB
+  project["the project"] -->|"extends, as shop"| shop["shop"]
+  shop -->|"extends, as api"| http["http"]
+```
+
+This is the order the makers were really called in, and what each one saw:
+
+```text
+once per run
+  http context      sees nothing
+  shop context      sees { api: http's context }
+
+each attempt
+  http World        gets http's context
+  shop World        gets shop's context, sees { api: http's World }
+  project World     sees { shop: shop's World }
+```
+
+Three rules are in it:
+
+1. **What is extended comes first.** So a maker can use what it extends.
+2. **A maker sees only what its own builder named.** The project sees `shop`, not `api`.
+3. **A step sees only its own World.** A step of `http` gets `http`'s World, whoever extends it. The
+   project's steps reach it only if the project's maker put it in its own World.
+
+## When a maker fails
+
+A maker is like the first hook of its builder. The rest is skipped, and only what was made is
+cleaned up.
+
+Here two extensions, `a` and `b`, have a World each. `b`'s maker throws:
+
+| What | Runs? |
+|---|---|
+| the project's World maker | no, it comes after |
+| all `Before` hooks, all steps | no |
+| `a`'s `After` hooks | **yes**, `a`'s World is there |
+| `b`'s and the project's `After` hooks | no, they would get `undefined` |
+
+A context's maker works the same way with `BeforeAll` and `AfterAll`, and then **no** scenario runs.
+The context isn't tried again: every scenario fails with the same error.
+
+## Details
+
+### Rules to keep
+
+- **The order is the order of the calls**, extensions first, the project last. The runtime doesn't
+  sort: the host records an extension's calls after those of what it extends.
+- **One after another, each awaited.** Makers never run at the same time.
+- **An extension used twice is made once.** Its identity is the object, not its name. Two builders
+  can name it differently.
+- **The contexts are made by whoever comes first**: `beforeAll()`, or the first scenario. Later runs
+  wait for the same promise.
+- **They are made even if nobody reads them.** A context may just open a database.
+- **A cancel of one scenario doesn't stop the contexts**, because they belong to all scenarios.
+- **The project's own maker may come from the settings.** In Cucumber's preset that's its `World`
+  class. A call in the project replaces it.
+- **A dry run makes nothing.**
+
+### Limits
+
+A context's maker has the limit `globalHook`, a World's maker has `hook`, unless its call gives a
+`timeout`. They are run by the same code as hooks:
+[Running user code](/developers/runtime/user-code).
+
+### World parameters and `attach`
+
+A World's maker also gets the run's world parameters and `attach`. That `attach` belongs to its own
+attempt. So a step that goes on after its time can't add an attachment to the next scenario: it gets
+Cucumber's error, `Cannot attach when a step/hook is not running`.
+
+### Files behind this page
+
+| File, in the runtime's `src/runner/` | What it does |
+|---|---|
+| `makers.ts` in `code/` | the order, what each maker gets, what a failure leaves unmade |
+| `attempt.ts` in `scenario/` | makes the Worlds, gives each definition its builder's |
+| `runner.ts` | keeps the contexts of the run |
+| `supportCalls.ts` in `support/` | reads `makeContext`, `makeWorld` and `extend` |

@@ -1,0 +1,44 @@
+# Story tests and Storybook's UI
+
+What differs between playing a scenario in a story test and playing it by opening its story.
+
+## What differs
+
+The stories module is almost the same, and so is `worker/feature.ts`. The rest:
+
+| | Story tests | Storybook's UI |
+|---|---|---|
+| In Node.js | `core/vitest/` | `core/preset/` |
+| In the page | `worker/vitest/` | `worker/preview/` |
+| Our Vite plugin | the plugin itself, in browser mode, with an extension of ours | a small plugin of our own |
+| A page is opened | for each feature file | once, for all stories |
+| Support code, `BeforeAll` | for each feature file | once for each page |
+| `AfterAll` | at the end of each feature file | almost never: a closed page tells nobody |
+| Timeouts and tags | read from Vitest, which runs the page | read from the Vitest config, written into the page |
+| A cancelled scenario | the test was cancelled | the story was left, or played again |
+| A skipped scenario | a skipped test | a passed story with a `Skipped` step |
+| A pause in the Interactions panel | there is no panel | the step or hook gets its whole time again |
+| Where a call was made | the page asks Node.js | the page asks Node.js; a static build can't |
+
+## Who loaded us?
+
+Storybook's Vitest addon loads the same `.storybook/main.ts` as Storybook does, so `core/preset.ts`
+is loaded by both. It tells them apart by one environment variable:
+
+```ts filename="core/preset.ts"
+...(process.env.VITEST
+  ? storyTestsPlugins(options)
+  : [previewPlugin(options)]),
+```
+
+This is the point where the two ways split.
+
+## No Vitest in Storybook's page
+
+In Storybook's UI nobody gives us tests, hooks or timeouts. So `worker/preview/runtime.ts` does what
+Vitest and the plugin do elsewhere:
+
+- it loads the support code once, whoever asks first;
+- it runs `BeforeAll` once and keeps its error for every scenario;
+- it gives each scenario its limits, from the project's Vitest config;
+- it waits for the `After` hooks when a story is left in the middle.

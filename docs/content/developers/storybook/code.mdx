@@ -1,0 +1,72 @@
+# The code
+
+Where everything is in `packages/storybook-cucumber/src/`, and a good order to read it in.
+
+## The folders
+
+**In Node.js:**
+
+| Folder or file | The question it answers |
+|---|---|
+| `core/config.ts` | What does `cucumber()` in `main.ts` give Storybook? |
+| `core/preset.ts` | What does Storybook load, and who is asking: Storybook or its Vitest addon? |
+| `core/project.ts` | What do we keep for one Storybook project? |
+| `core/storybook.ts` | What do we use of Storybook's own code? It's the only file here that imports it |
+| `core/stories/` | How does a feature file become a stories module? |
+| `core/vitest/` | How do its stories become Vitest tests? |
+| `core/preset/` | What does Storybook's UI need: its index, its page, its saved files? |
+
+**In the page:**
+
+| Folder or file | The question it answers |
+|---|---|
+| `worker/index.ts` | What do users import in their support code? |
+| `worker/storybookExtension.ts` | How does the support code get the running story? |
+| `worker/feature.ts` | What does a story's `play` do? |
+| `worker/story.ts` | Which story is running, and how does a Gherkin step become a step of it? |
+| `worker/vitest/` | How is a scenario played inside a story test? |
+| `worker/preview/` | How is it played in Storybook's UI, where there is no Vitest? |
+| `worker/blocks/` | How are features shown on a docs page? |
+
+`utils/` is for both: it runs anywhere. `core/utils/` is for Node.js alone.
+
+The same split is in both halves: one shared part, one part for story tests (`vitest/`) and one for
+Storybook's UI (`preset/` in Node.js, `preview/` in the page):
+
+```mermaid
+flowchart TB
+  subgraph node["core/"]
+    cv["vitest/"] --> cs["stories/"]
+    cp["preset/"] --> cs
+  end
+  subgraph page["worker/"]
+    wv["vitest/"] --> ws["feature.ts, story.ts"]
+    wp["preview/"] --> ws
+  end
+```
+
+## What it takes from the plugin
+
+The addon doesn't copy the plugin's code. It imports it from three entries made for the addon alone:
+
+| Entry | Used by | For |
+|---|---|---|
+| `/internal/core` | `core/` | parsing features, writing test calls, the plugin itself |
+| `/internal/worker` | `worker/vitest/` | running a scenario in a Vitest page |
+| `/internal/platform` | the rest of `worker/` | loading support code and running it, without Vitest |
+
+That's why the plugin has a folder without any Vitest in it: Storybook's UI has no Vitest in its
+page.
+
+## Where to start reading
+
+Every file starts with a comment that says what it is. A good order for the first time:
+
+1. **`core/preset.ts`**: short, and both ways to run start here.
+2. **`core/stories/featureStories.ts`**: the module a feature file becomes.
+3. **`worker/feature.ts`**, from the bottom: what `play` does with it.
+4. **`worker/preview/runtime.ts`**: a scenario in Storybook's UI.
+5. **`core/stories/storybookSteps.ts`**, then **`core/stories/featureLinks.ts`**: how a scenario
+   finds its story.
+6. **`core/vitest/vitestImport.ts`**, then **`worker/vitest/cucumberTests.ts`**: story tests, the
+   hardest part, best read last.

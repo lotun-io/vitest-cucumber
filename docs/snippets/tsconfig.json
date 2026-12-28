@@ -4,7 +4,7 @@
   // them (`../vitest.config.ts`, `../utils/`), which the site's own `../tsconfig.json` leaves out.
   "compilerOptions": {
     "target": "es2024",
-    "lib": ["es2024", "ESNext.Array", "dom", "dom.iterable"],
+    "lib": ["es2024", "ESNext.Array", "ESNext.Error", "dom", "dom.iterable"],
     "module": "esnext",
     "moduleResolution": "bundler",
     "moduleDetection": "force",

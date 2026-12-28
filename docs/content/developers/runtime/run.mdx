@@ -1,0 +1,117 @@
+import { Steps } from "nextra/components";
+
+# A run
+
+Everything that happens from `createRuntime()` to the last `AfterAll` hook, step by step, then the
+order the functions of a real example were called in.
+
+## From start to end
+
+```mermaid
+sequenceDiagram
+  participant H as Host
+  participant R as Runtime
+  participant U as User's functions
+
+  H->>R: createRuntime(calls, …)
+  Note over R: builds the support code,<br/>a wrong call throws here
+  R-->>H: runtime
+
+  H->>R: beforeAll()
+  R->>U: contexts (once per run)
+  R->>U: BeforeAll hooks
+  R-->>H: Run
+
+  loop each scenario, each attempt
+    H->>R: runScenario(document, pickle)
+    Note over R: plans it: matches<br/>each step to a definition
+    R->>U: Worlds (new for each attempt)
+    R->>U: Before hooks
+    loop each step
+      R->>U: BeforeStep, the step, AfterStep
+    end
+    R->>U: After hooks
+    R-->>H: Run
+  end
+
+  H->>R: afterAll()
+  R->>U: AfterAll hooks
+  R-->>H: Run
+```
+
+<Steps>
+
+### The support code is built
+
+`runner/support/supportCode.ts` goes through the calls in order. For each one it takes the rules of
+the call's convention, lets them read the arguments, and stores the result. A wrong call throws
+right here, and the error points at the user's line, because the call brought its own stack.
+
+At the end `@cucumber/core`'s classes (our copy of them) make the **library**: every step
+expression compiled, every hook with its tags.
+
+### The contexts are made
+
+The first run makes them, whether anything reads them or not (a context may just open a database).
+Every later run gets the same ones: the promise is kept in `runContexts` (`runner/runner.ts`). An
+extension's context is made before the context of what extends it.
+
+### The `BeforeAll` hooks run
+
+One after another, in the order they were defined. Each gets the context of its own builder.
+
+### The scenario is planned
+
+`makeTestPlan` (`@cucumber/core`) takes the pickle and the library, and gives a **test case**: a
+flat list of test steps. Hooks are test steps too. Each step now knows whether one definition
+matches it, none, or several.
+
+### The attempt starts
+
+`runner/scenario/attempt.ts` makes what the whole attempt shares: the Worlds, the time, the results
+so far, and `invoke`, the one function that every hook and step of the scenario goes through.
+
+### Hooks and steps run
+
+`runner/scenario/testCaseRunner.ts` splits the test steps in three parts and runs them in order:
+`Before` hooks, steps, `After` hooks. Every test step writes a "started" and a "finished" message.
+
+### The outcome is returned
+
+The worst status of all test steps decides. One failed step makes a failed scenario, even if every
+`After` hook passed.
+
+</Steps>
+
+## A real example
+
+Two builders (a project that extends one extension, `ext`), two `BeforeAll` and `AfterAll` hooks, a
+scenario with three steps. This is the order the functions were really called in:
+
+```text
+beforeAll()     ext context, context, BeforeAll 1, BeforeAll 2
+
+runScenario()   ext world, world
+                ext Before, Before 1, Before 2
+                BeforeStep, step 1, AfterStep
+                BeforeStep, step 2, AfterStep
+                BeforeStep, step 3, AfterStep
+                After 2, After 1, ext After
+
+afterAll()      AfterAll 2, AfterAll 1
+```
+
+Everything that prepares goes forward. Everything that cleans up goes backward. So what was opened
+last is closed first.
+
+And these are the messages the scenario wrote into its `query`:
+
+```text
+testCase
+testCaseStarted
+  testStepStarted, testStepFinished     (9 times: 3 Before, 3 steps, 3 After)
+testCaseFinished
+```
+
+`BeforeStep` and `AfterStep` hooks have no messages of their own. Their results are part of their
+step's.

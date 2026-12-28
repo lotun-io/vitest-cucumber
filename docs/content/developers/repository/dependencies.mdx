@@ -1,0 +1,202 @@
+---
+description: Where versions are set, how to update a dependency, and how the packages are built.
+---
+
+# Dependencies and build
+
+Most versions are set in one file, `pnpm-workspace.yaml`. The packages are built only when they are
+packed or published, one output file for each source file.
+
+## Where is a version set?
+
+| Dependency of | Where |
+|---|---|
+| two packages or more | `catalog` in `pnpm-workspace.yaml`. The `package.json` says `"catalog:"` |
+| one package only | that package's `package.json` |
+| our own packages, on each other | `"workspace:*"`: the folder here, the exact version once published |
+| the examples | `example/pnpm-workspace.yaml`, a catalog of its own |
+| the project that checks our types | `e2e/declarations/pnpm-workspace.yaml`, its own too |
+
+## Update dependencies
+
+1. See what's new: `pnpm outdated -r`.
+2. Raise it: `pnpm up -r --latest`, or by hand for one.
+3. Look at what changed in `pnpm-workspace.yaml` and every `package.json`. **Put back what must
+   stay**, below.
+4. Run everything [from an empty cache](/developers/setup#when-a-change-doesnt-show).
+
+A change of the last number (5.1.2 to 5.1.3) needs no changeset.
+
+### What must stay, or needs care
+
+| Dependency | Rule |
+|---|---|
+| `typescript` | stays on 6 until ESLint's and Prettier's plugins support 7. The update command raises it: put it back |
+| `vitest`, `@vitest/browser-playwright`, `@vitest/coverage-v8` | exact and equal: our patches are for that version. Raise the peer in the two `package.json` files by hand too |
+| `@cucumber/core` | exact: it's before 1.0 and our runtime has copies of two of its classes |
+| `@cucumber/query` | looks unused in the runtime, but `@cucumber/core` needs it next to itself |
+| `oxc-parser` | before 1.0, so each version may break: read its changes |
+| `react` in the addon | `^18.0.0 \|\| ^19.0.0`, the same range Storybook's docs addon has. The update command leaves it alone |
+| `playwright` | exact: each version has browsers of its own. Run `pnpm exec playwright install --only-shell` after it |
+| `zod` under Nextra | held at 4.3.6 in `overrides`: Nextra 4.6.1 fails with a newer one |
+
+**Cucumber, Vitest and Storybook** need more than a new number: we copy some of their code and use
+parts they don't document. Update one at a time, by its page: [Updating
+Vitest](/developers/vitest/updating), [Updating
+Storybook](/developers/storybook/updating), [Updating
+Cucumber](/developers/runtime/updating).
+
+## Add a dependency
+
+- **Ask first if we need it.** Every one is installed by our users too.
+- **Code of a package may import only what that package lists.** It works here without, and fails
+  for a user.
+- **Does a browser page load it?** Add it to `src/core/browser/browserPackages.ts`. If it isn't
+  there, Vite finds it in the middle of a run and reloads the page.
+- **A second package needs it too?** Move its version to the `catalog`.
+
+## Build
+
+```bash
+pnpm build
+pnpm -F "./packages/*" build
+```
+
+You rarely need it: here everything runs from the sources
+([why](/developers/setup#why-nothing-is-built)). What comes out, in each package's `dist/`:
+
+- **One `.mjs` for each source file**, not one big file. Vitest's workers and browser pages load our
+  modules by their path, so each must exist.
+- **A source map for it**, with the source inside. An error then shows our `src/` lines.
+- **Types only for what users can import.**
+
+## Try the packages as a user gets them
+
+A mistake in the build doesn't show in our tests. CI's `smoke` job looks for it, and you can too. Do
+it in another clone, as it changes files in `example/`:
+
+```bash
+mkdir -p tmp/packs
+pnpm pack --pack-destination "$PWD/tmp/packs"
+pnpm -F "./packages/*" exec pnpm pack --pack-destination "$PWD/tmp/packs"
+```
+
+1. Empty the clone's own `node_modules`: `pnpm clean -y`. Or a package that forgot to list a
+   dependency still finds it there.
+2. In `example/pnpm-workspace.yaml`, replace the three `@lotun/…` versions with the packed files:
+   `file:../tmp/packs/lotun-vitest-cucumber-<version>.tgz`, and so on.
+3. In `example/`: `pnpm install --no-frozen-lockfile`.
+4. In `example/node/`: `pnpm lint` and `pnpm test`.
+
+## Details
+
+### Add something users can import
+
+Write it in `package.json` twice, nowhere else:
+
+| Field | What it names | Who reads it |
+|---|---|---|
+| `exports` | the source: `./src/config.ts` | this repository |
+| `publishConfig.exports` | the build: `./dist/config.mjs`, and `./dist/config.d.mts` for types | npm's copy |
+
+`tsdown.config.ts` reads the second one to know which types to write. An entry without `types` gets
+none, like the addon's `./preset`, which only Storybook loads.
+
+The code's condition is `default`, not `import`. With `import`, a project that isn't an ES module
+can't load the plugin in its `vitest.config.ts`.
+
+**Entries named `/internal/…` are for our addon alone.** They may change in any version. That's safe
+because the plugin and the addon always have the same version, and the addon asks for exactly that
+one. Export something there only if the addon has no other way to it, or if both have to agree on
+it, like what a feature file is. A small helper is copied instead: `slash.ts` is in both on purpose.
+
+### Types that users can name
+
+A user's project may write type files of its own (`declaration: true`). TypeScript then has to name
+every type it got from us, by something the user can import. So:
+
+- A type a user can meet is exported.
+- **Types of another package go through an entry of ours**, as
+  `@lotun/vitest-cucumber/@cucumber/messages`. A user may not have that package.
+
+`e2e/declarations/` is such a project. CI checks it on the packed packages, with one more look for
+`any`, which TypeScript lets through silently.
+
+Two lines look odd because of [a bug in tsdown](/developers/issues#no-50), our build
+tool: `src/types/@cucumber/messages.ts` says `export *`, not `export type *`, and `src/index.ts`
+takes `Status` straight from `@cucumber/messages`. Leave them so.
+
+### Who depends on whom
+
+```mermaid
+flowchart TB
+  addon["@lotun/storybook-cucumber"] -->|"peer: the user installs both"| plugin["@lotun/vitest-cucumber"]
+  plugin -->|"dependency: comes with it"| runtime["@lotun/cucumber-runtime"]
+  runtime --> core["@cucumber/core"]
+```
+
+| Choice | Why |
+|---|---|
+| the plugin is the addon's **peer** | the user's steps import the plugin. There must be one copy of it |
+| the runtime is the plugin's **dependency** | the user never needs to know about it |
+| React is the addon's **dependency** | its docs block runs inside Storybook's docs, which bring their own React. As a peer, a page got two copies and failed |
+| `@cucumber/cucumber` is an **optional peer** | only for code written for Cucumber |
+| Cucumber's small packages are ours, not taken from `@cucumber/cucumber` | we work without it. Two versions of one may be installed: that's fine |
+
+**A peer from the catalog is a promise.** Raising it raises the lowest version a user may have.
+
+### Try an older Vite
+
+CI has only the newest Vite. For 6 and 7, in a copy of the repository:
+
+1. Set `vite` in the catalog to that version, and install.
+2. Run `unit`, `node`, `browser` and `storybook`.
+3. Run e2e's `errors` and `watch` in browser mode, and all of `storybook-ui-dev`. That one found the
+   only bug so far.
+
+### Our patches
+
+Two fixes of Vitest are in `patches/`, for our own work here. **Users don't get them.**
+
+| Patch | What it fixes | Drop it when |
+|---|---|---|
+| `vitest` | an error in `AfterAll` is lost with `isolate: false` ([#11763](https://github.com/vitest-dev/vitest/issues/11763)) | that fix is released |
+| `@vitest/browser` | a page whose first connection fails never connects ([#12304](https://github.com/vitest-dev/vitest/pull/12304)) | we're on Vitest 5.2 |
+
+For a new Vitest, make each again with `pnpm patch`, or drop it. Without the first one, the three
+versions can be ranges again and the peer can be `"catalog:"`.
+
+**Never edit a file in `node_modules`**, not even to try something. It's a link into pnpm's store,
+so the same file changes in every project on your machine. Use `pnpm patch`, which gives you a copy.
+
+### New versions wait a day
+
+pnpm skips a version younger than a day if an older one fits, as bad ones are often found by then.
+Storybook's packages are let through (`minimumReleaseAgeExclude`). In `example/`, ours are too.
+
+Dependabot looks for updates each week.
+
+### Licenses
+
+Each package ships `THIRD-PARTY-LICENSES.md`: the projects whose code it copies. **Copied something
+new? Add its line there**, in the package that has the copy.
+
+### Ideas we turned down
+
+| Idea | Why not |
+|---|---|
+| one `/internal` entry for the addon, not three | a page loads all an entry names: it would get code made for Node |
+| the plugin and the addon with versions of their own | the `/internal/…` entries would then be a promise to keep |
+| the runtime's dependencies bundled into it | 506 KB, and a second copy of packages the plugin has too |
+| a written list of the message types instead of `export *` | 67 names to keep up to date |
+
+### Files behind this page
+
+| File | What it decides |
+|---|---|
+| `pnpm-workspace.yaml` | the packages, the catalog, `overrides`, the patches |
+| `package.json` of each package | its dependencies, its entries |
+| `tsdown.config.ts` of each package | the build |
+| `src/core/browser/browserPackages.ts` | what a browser page gets ready before it starts |
+| `eslint.config.ts` | which code may import what |
+| `.github/workflows/ci.yml`, `smoke` | the check of the packed packages |

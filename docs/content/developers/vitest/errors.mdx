@@ -1,0 +1,144 @@
+# Errors
+
+How an error of a step becomes what you see in the terminal: the feature file's line, the user's
+line, and nothing of ours in between.
+
+## What we do to an error
+
+```mermaid
+flowchart TB
+  thrown["1. thrown in a step"] --> outcome["2. which line of the<br/>feature file is it?"]
+  outcome --> copy["3. a copy, with that line<br/>first in its stack"]
+  copy --> throw["4. the test throws the copy"]
+  throw --> cut["5. main process: our own<br/>lines are cut"]
+```
+
+And this comes out:
+
+```text
+ FAIL  features/b.feature:7 > B > step and After
+Error: boom
+ ❯ features/b.feature:8:5
+      7|   Scenario: step and After
+      8|     Given fails
+       |     ^
+ ❯ support/support.ts:13:30
+```
+
+The first place is the step. The second is the user's code that threw.
+
+## Different things can be thrown
+
+| Thrown | Shown |
+|---|---|
+| an error | as it is, with the step's line |
+| something else, like `throw "text"` | `Error: Given throws text`, with `Caused by: text`. We name the step, because a text has no stack |
+| an error with several errors inside | itself with a list, then **each one** on its own |
+| nothing: a step is undefined | the step's text, then Cucumber's summary with a snippet |
+| a timeout | what took too long, how to give it more time, and the step's line |
+| two errors: the step's and an `After` hook's | both, one after the other |
+
+A hook has no line in the feature file. Its error points to the hook only.
+
+## The errors we write ourselves
+
+They have one form everywhere:
+
+```text
+Error: [@lotun/vitest-cucumber] extend's "shop" should be an extension made with createExtension()
+ ❯ features/support/support.ts:3:26
+```
+
+1. The package's name first, so the user knows who is speaking.
+2. One sentence: what's wrong, a comma, then what to do. It starts with a small letter, unless with
+   a name. More details go at the end, in parentheses. No path in it. A method is just its name:
+   `extend`, not `.extend()`, unless it's code to write.
+3. The place is a real frame. So Vitest shows the code, and the terminal makes it a link.
+
+If two places are to blame, there are two errors inside one:
+
+```text
+AggregateError: [@lotun/vitest-cucumber] defineSupport is called twice, keep one
+Caused by:
+  Error: defineSupport
+  Error: defineSupport
+```
+
+and each of them is then shown with its own line.
+
+## Details
+
+### Why a copy
+
+Vitest changes the error it gets: it makes the values text and adds a diff. If the user keeps that
+error, or an `After` hook looks at it, it would be a different one. So Vitest gets a copy, and the
+user's stays as it was.
+
+The copy is made with Vitest's own function. Only `expected` and `actual` are the real values, or
+the diff of a `Map` would be `{}`.
+
+### Several errors in one
+
+Vitest shows the errors inside an `AggregateError`, but only one level, and without the outer
+message. Deeper ones are printed as a raw object. So we write it ourselves:
+
+- the outer error keeps its message, and its `cause` becomes the list
+- each inner error is then a failure of its own, at any depth
+- an outer error without a message gets one: its code (`[ECONNREFUSED]`), or its count
+- an error that contains itself is cut: `Error: boom [Circular]`. Vitest would crash on it
+
+### Our own lines are cut
+
+A printed stack ends where our code begins. "Our code" is the plugin, the runtime and the two
+Cucumber packages that call the user's functions. An error that **starts** in our code is kept
+whole, because then it's probably our bug. The option `backtrace` turns all of this off.
+
+### Lines in a page
+
+A page's stack has the addresses of the served files. The main process translates them. So we never
+write an already translated line into such a stack: it would be translated twice and point to the
+wrong line. A hook's place is therefore the stack line of its call, exactly as recorded.
+
+Firefox and Safari write stacks in another format. The added line is written in the format of the
+stack it goes into.
+
+### An error of the main process
+
+A feature file that can't be parsed is found in the main process, but reported by the worker. The
+error travels as data in the test module: name, message, cause, and its frames already read.
+
+### The runtime's errors
+
+They come without a prefix. Here they get ours:
+
+| Kind | Shown as |
+|---|---|
+| the user's mistake | our error, at the user's call |
+| a bug | `an internal error`, with a link to report it and the real error as its cause |
+
+### Cucumber's summary
+
+The text for undefined, pending and ambiguous steps is made by a copy of Cucumber's
+`@cucumber/pretty-formatter`. It's part of the error's message, so every reporter has it. The first
+line, the scenario's name, is left out: the test says it already.
+
+It also has something of ours: a step can be missing because **its parameter type** is missing. Then
+the summary says which one.
+
+### Files behind this page
+
+All in `src/`:
+
+| File | What it does |
+|---|---|
+| `outcome.ts` in `worker/scenario/` | finds the failures and their places |
+| `timeoutError.ts` | a timeout's words and lines |
+| `frames.ts` | the line of a step, the place of a definition |
+| `serializedErrors.ts` in `worker/errors/` | the copies, and the errors inside errors |
+| `stacks.ts` | adds a line to a stack |
+| `shownError.ts` | the runtime's errors as ours |
+| `failedModule.ts` | an error of the main process, made again |
+| `worker/summary/` | Cucumber's summary |
+| `errors.ts` in `utils/` | makes our own errors |
+| `errorTree.ts` | reads an error, and copies it |
+| `frames.ts` in `core/plugin/` | cuts our own lines |

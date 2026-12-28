@@ -34,7 +34,9 @@ Feature: Run
       expect.outputWithout("worker/vitest/workerFixture.ts"),
     ),
     expect.storybook.ui(
-      expect.skipped("the project's hookTimeout, Storybook's UI has no limit"),
+      expect.skipped(
+        "Vitest's `isolate`, the preview is one page for every feature file",
+      ),
     ),
   ],
 });

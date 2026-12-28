@@ -1,0 +1,155 @@
+---
+description: What the addon uses of Storybook that isn't public, and what to do for a new Storybook version.
+---
+
+# Updating Storybook
+
+The addon uses many parts of Storybook that it doesn't promise to keep. This page lists them, and
+says what to do when a new Storybook comes out. Do it for every minor version (11.1 to 11.2), not
+only for a major one.
+
+## The steps
+
+1. **Raise the versions** in the `catalog`: `storybook` and every `@storybook/…` package, all to
+   the same one. Then `pnpm install`.
+2. **Compare React's range** in the addon's `package.json` with the one in `@storybook/addon-docs`.
+   They must be [the same](/developers/repository/dependencies#what-must-stay-or-needs-care).
+3. **Compare the code we follow**, below.
+4. **Look at the known bugs** ([Storybook's](/developers/issues#storybook)). If one is
+   fixed, remove our workaround.
+5. **Run everything** [from an empty cache](/developers/setup#when-a-change-doesnt-show).
+6. **Look at a failing story by hand**: `pnpm -F ./storybook storybook`, with the browser's console
+   open. No test checks how the error is grouped there.
+
+If a test fails, look for its topic in the list below.
+
+**Watch for green tests that do nothing.** If Storybook changes how it makes or runs a story test,
+the scenarios may pass without running a step. Two rows below say so. To check, run a feature that
+must fail, its first scenario: `pnpm test --project storybook features/fail/simple.feature`.
+
+## Code we follow
+
+Storybook doesn't export these, so our code does the same thing its own way. When Storybook changes
+one, ours stays old.
+
+| Ours | Storybook's | What it is |
+|---|---|---|
+| `previewTags.ts` | `extractTagsFromPreview` in `vitest-plugin/index.ts` | reading the preview's `tags` |
+| `vitestSettings.ts` | `vitest-manager.ts` | which Vitest config belongs to this Storybook |
+| `storiesFile.ts` | `StoryIndexGenerator.ts` | which indexer reads a stories file |
+| `devWatch.ts`, `importPathOf` | `StoryIndexGenerator.ts` | a file's path in Storybook's index |
+| `storyMount.ts`, `defaultMount` | `prepareStory.ts` | how a story is rendered |
+| `featureStories.ts` | `mount-utils.ts` | how `mount` is found in the text of a `play` |
+| `vitestImport.ts` | `transformer.ts` | the code of a story test |
+| `feature.ts` in `worker/`, `ownMetaOf` | `processCSFFile.ts` | where a stories file has its meta |
+
+To see what changed, in a clone of Storybook's repository:
+
+```bash
+git diff v11.1.0 v11.2.0 -- \
+  code/addons/vitest/src/vitest-plugin \
+  code/addons/vitest/src/node/vitest-manager.ts \
+  code/core/src/csf-tools/vitest-plugin/transformer.ts \
+  code/core/src/core-server/utils/StoryIndexGenerator.ts \
+  code/core/src/preview-api/modules/preview-web/render \
+  code/core/src/preview-api/modules/store/csf
+```
+
+## What we use that isn't public
+
+Only what isn't documented, or is documented for something else. The names after each title are the
+e2e topics that check it.
+
+### As Storybook starts (`storybook`, `storybookErrors`)
+
+| What we use | What for | If it changes | File |
+|---|---|---|---|
+| an addon's `options` reach every function of its preset | the user's `import` and the rest | our error: the "import" option is missing | `project.ts` |
+| `presetsList` is the same array in all of them | one set of plans per Storybook | "Invalid value used as weak map key" | `project.ts` |
+| the Vitest addon uses the preset's `viteFinal` too, with `VITEST` set | the plugins for story tests | tests lose their suites and lines | `preset.ts` |
+| an addon's `/preview` is loaded by itself | `BeforeAll` before the first story, and `AfterAll` | in Storybook's UI, `BeforeAll` runs in the first story and `AfterAll` never | `index.ts` in `worker/preview/` |
+
+### From a feature to its stories (`storybook`, `storybookErrors`)
+
+| What we use | What for | If it changes | File |
+|---|---|---|---|
+| `experimental_indexers`, ours and the others' | feature files in the sidebar, and reading a stories file | no feature in the sidebar, or a story isn't found | `indexer.ts`, `storiesFile.ts` |
+| `loadCsf` and its `indexInputs` | our module's entries in the index | the same | `indexEntries.ts` |
+| `getStoryTitle` | a stories file's title | features under another title | `storiesTitle.ts` |
+| `toId`, `sanitize`, `storyNameFromExport` | a story's id | links and docs pages don't find it | `storyIds.ts`, `storybookPlan.ts` |
+| `combineTags`; Svelte's tags start with `svelte-csf` | a story's tags on its test | wrong tags | `storybookTags.ts` |
+| `_tag`, `input` and `meta` of a CSF factory | a story made with `meta.story()` | the story renders wrong | `feature.ts` in `worker/` |
+
+### Story tests (`storybook`)
+
+| What we use | What for | If it changes | File |
+|---|---|---|---|
+| the code the Vitest addon makes: its two imports, its skipped suite if no story is left, and our lines kept as they are | its story tests become the scenarios' tests | our error in each feature file: "Story tests aren't written as the addon expects" | `vitestImport.ts` |
+| the `exportName` in its `testStory` calls | which story test is which scenario's | **green, and no step runs** | `cucumberTests.ts` |
+| `testStory` takes the `mount` of the meta it's given | giving the story its scenario | **green, and no step runs** | `storyMount.ts` |
+| Storybook calls `applyLoaders`, `applyBeforeEach` and `applyAfterEach` on the story | their time limits | a scenario longer than `hookTimeout` fails | `storyMount.ts` |
+| `usesMount` on the story | is it the scenario that renders? | a wrong limit for the render | `storyMount.ts` |
+| `globalProjectAnnotations` | the project's own `mount` | it isn't used | `storyMount.ts` |
+
+### Running from the sidebar (`storybookRun`)
+
+| What we use | What for | If it changes | File |
+|---|---|---|---|
+| the Vitest addon's `runTests` and `buildStoryTestNamePattern`, both private and wrapped | a click runs one scenario | gone: we print a warning. Changed: no test runs, and Storybook says "completed" | `uiRuns.ts` |
+| the addon's reporter has its manager (`testManager.vitestManager`) | finding the two | the warning | `uiRuns.ts` |
+| `VITEST_CHILD_PROCESS` | did Storybook start this Vitest? | no warning | `uiRuns.ts` |
+
+### Storybook's UI (`storybook`, `storybookDev`)
+
+| What we use | What for | If it changes | File |
+|---|---|---|---|
+| the `storyIndexGenerator` preset: `invalidate`, `getIndex` | telling the sidebar what changed; a build waits for all features | an old sidebar; a docs page without its features | `devWatch.ts`, `previewPlugin.ts` |
+| `normalizeStoryPath`, `slash` | the path we give to `invalidate` | an old sidebar | `devWatch.ts` |
+| `storybookTest` names its project `storybook:` and the config folder, with `VITEST` and `VITEST_STORYBOOK` set | the time limits and tags | our error: "has no project for this Storybook". A build stops | `vitestSettings.ts`, `readVitestSettings.ts` |
+| leaving a story aborts its `play`, then waits for the `beforeEach` cleanups | `After` hooks run before the next story | they're cut off | `runtime.ts` in `worker/preview/` |
+| Storybook's `step` changes an `AssertionError` it gets | we give it a copy | the error's text is wrong | `story.ts` |
+| the event `storybook/instrumenter/sync` | is the Interactions panel paused? | a pause counts as time: a timeout | `panelPauses.ts` |
+| the event `STORY_RENDER_PHASE_CHANGED`, `throwPlayFunctionExceptions` and `LOGLEVEL` | one group per failure in the console | errors in the wrong group, or a group never closed | `consoleGroups.ts` |
+
+### Docs pages (`storybook`, `storybookDev`)
+
+| What we use | What for | If it changes | File |
+|---|---|---|---|
+| `useOf("meta")` gives the meta's `id` | which features to show | `<Features />` is empty | `features.tsx` |
+| `SyntaxHighlighter.registerLanguage`, and Prism's `after-tokenize` | Gherkin in color | no colors | `highlighter.ts`, `gherkin.ts` |
+| the `optimizeViteDeps` preset | does the project have docs pages? | the first docs page loads twice, or story tests stop | `docsBlock.ts` |
+
+### Vitest and Vite
+
+Most of what we use of Vitest is the plugin's: see [Updating
+Vitest](/developers/vitest/updating). These are the addon's own.
+
+| What we use | What for | If it changes | File |
+|---|---|---|---|
+| a test's `location`, written by us | `file:line` finds a scenario | it finds none | `cucumberTests.ts` |
+| `TestRunner.getCurrentSuite()` and the last of its `tasks` | the test we've just made | the same | `cucumberTests.ts`, `tests.ts` |
+| `resolveConfig` gives `resolvedProjects` | time limits and tags in Storybook's UI | our error, a build stops | `readVitestSettings.ts` |
+| `reloadModule` and the module graph | a page follows a saved file | the page stays old | `devWatch.ts` |
+| `server.fs.allow`, added to after Vite read it | serving our files when we're outside the project | the page can't load them | `previewPlugin.ts` |
+| the event `vite:ws:disconnect` | a question to a server that's gone | it waits longer | `devServer.ts` |
+
+## Details
+
+- **The files** are in the addon's `src/`. Where a name is there twice, its folder is given.
+- **All the main process imports from Storybook** is in one file, `core/storybook.ts`. ESLint
+  refuses such an import anywhere else in `core/`. Each `storybook/internal/…` package is internal,
+  with no promise to stay. Two are named only as text, so they aren't in that file:
+  `@storybook/addon-vitest/internal/test-utils` (`featureRuntimeModule.ts`) and
+  `storybook/internal/components` (`docsBlock.ts`).
+- **The e2e suite relies on more**: `storybookDevSeen.ts` tells a running Storybook what was saved,
+  and `storybookPage.ts` waits for the page. If all of `storybookDev` fails at once, look there
+  first.
+- **`csfIndexer.ts`**, in the unit tests, is a copy of Storybook's own indexer. Compare it with
+  `common-preset.ts`.
+- **Frameworks**: the suite tests React only. All 12 [frameworks](/packages/storybook#frameworks)
+  passed by hand with Storybook 11.0.6 and the packed addon: story tests, and a build with every
+  scenario opened. `storybook dev` was tried with Svelte only. For a new major version, do it again
+  with a small project of each. Svelte differs most: its stories files aren't JavaScript. Two traps:
+  React Native Web needs `react-native-web` 0.21, and Angular needs a `.storybook/tsconfig.json`.
+- **Using something new that isn't public?** Try a public way first. If there's none, add it here,
+  and make sure an e2e case fails without it.

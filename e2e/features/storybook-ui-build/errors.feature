@@ -139,8 +139,8 @@ Feature: Errors
       """
     When I build its Storybook
     Then its stories show:
-      | STORY                                | STATUS | STEPS            |
-      | empty-feature-hooks--a-throwing-hook | passed | ✓ Given a basket |
+      | STORY                                | STATUS | STEPS            | ERROR |
+      | empty-feature-hooks--a-throwing-hook | failed | ✓ Given a basket | After |
     And the console of the story "empty-feature-hooks--a-throwing-hook" shows:
       """
       ▼ Scenario: A throwing hook
@@ -389,13 +389,13 @@ Feature: Errors
       """
     When I build its Storybook
     Then its stories show:
-      | STORY                          | STATUS | STEPS                     | ERROR                                    |
-      | empty-feature-after--both-fail | failed | ✗ Given a step that fails | expected 2 to be 3 // Object.is equality |
+      | STORY                          | STATUS | STEPS                     | ERROR                             |
+      | empty-feature-after--both-fail | failed | ✗ Given a step that fails | the scenario failed with 2 errors |
     And the console of the story "empty-feature-after--both-fail" shows:
       """
       ▼ Scenario: Both fail
+        AggregateError: the scenario failed with 2 errors
         AssertionError: expected 2 to be 3 // Object.is equality
-      ▼ Scenario: Both fail
         Error: the After hook failed
       """
 

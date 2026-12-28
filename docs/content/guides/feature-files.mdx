@@ -66,7 +66,8 @@ npx vitest run features/cart/pricing.feature
          [32m✓[39m Shipping with 3 leather bags[32m 2[2mms[22m[39m
 ```
 
-Vitest lists every scenario when a run has one test file, and one line per file when it has more.
+In a terminal, Vitest lists every scenario when a run has one test file. With more, or in CI, it
+prints a line per file: `--reporter=verbose` lists the scenarios there.
 Scenarios with the same name are separate tests, each running its own steps. A Feature with no name
 has no suite: its scenarios are the file's own tests. A Rule, Scenario or Outline with no name is
 named by its keyword (`Rule`, `Scenario`, `Scenario Outline`), an unnamed Outline's examples
@@ -114,6 +115,8 @@ story's:
 - a later `@tag(slow)` puts it back;
 - a tag with `!` is never a test's tag;
 - a tag is taken off as it's named: `@tag(!slow)` takes off `slow`, `@tag(!@slow)` a plain `@slow`.
+
+A name can start with `@`, but not have one later: `@tag(a@b)` is an error.
 
 A hook's `tags` sees the combined tags too: the plugin combines them before the scenario runs.
 

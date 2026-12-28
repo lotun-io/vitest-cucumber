@@ -1,0 +1,44 @@
+# When something fails
+
+Where a mistake is found, and what you see. Measured with two feature files on one stories file,
+with one thing broken each time.
+
+## What you see
+
+| What's wrong | Found in | Story tests | Storybook's UI |
+|---|---|---|---|
+| no `import` option | Node.js, as Storybook loads the addon | Vitest doesn't start | Storybook doesn't start |
+| a feature file that can't be parsed | Node.js, as its stories are made | that file fails, at the wrong line; the other files run | Storybook shows the error, see below |
+| a link that can't be made (no such story, no story step) | Node.js, the same | the same | the same |
+| Vitest's timeouts and tags can't be read | Node.js | – | a build stops; in `storybook dev` each scenario's story fails with the error |
+| a support file that throws | the page, as it loads | every feature file fails, its tests are skipped | every scenario's story renders, then fails |
+| a wrong call (`Given` without a function) | the page, as the runtime is made | the same | the same |
+| a `BeforeAll` hook | the page | the same; `AfterAll` still runs | the same; the hook isn't run again |
+| a step without a definition | the page, as the scenario runs | only that test fails, with a snippet to copy | only that story fails, with the same text |
+| a step that throws | the page | only that test fails, at the step's line and at your code | only that story fails, at that step |
+
+## A broken feature file in Storybook
+
+Storybook needs one list of all stories. If one file can't be listed, there is no list. So what you
+see depends on the moment:
+
+| When | What happens |
+|---|---|
+| `storybook build` | it stops with the error |
+| `storybook dev` starts | it stops with the error |
+| you break the file while `storybook dev` runs | Storybook shows the error until you fix the file |
+
+It isn't our choice: a broken `.stories.tsx` file stops Storybook in the same way.
+
+In story tests it would stop every test, so there we do something else. A broken feature gives
+Storybook **one hidden story**, only to have something in the list. Then its test file fails with
+the real error, and the other files run.
+
+## The two rules
+
+Two rules are behind the first table:
+
+1. **An error belongs to the smallest thing that can't work without it.** It's the plugin's rule
+   too, but Storybook's list of stories is one thing for the whole project.
+2. **The other stories always work.** Broken support code fails only the stories that need it: the
+   scenarios'. The user's own stories don't notice.

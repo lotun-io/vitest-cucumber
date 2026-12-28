@@ -1,0 +1,137 @@
+---
+description: What the plugin uses of Vitest that isn't public, and what to do for a new Vitest version.
+---
+
+# Updating Vitest
+
+The plugin uses parts of Vitest and Vite that they don't promise to keep. This page lists them, and
+says what to do when a new Vitest comes out.
+
+## The steps
+
+1. **Raise the versions**: the three exact ones and the peer in two packages ([which
+   ones](/developers/repository/dependencies#what-must-stay-or-needs-care)). Then `pnpm install`.
+2. **Make our patches again**, or drop them if Vitest has the fix ([the
+   patches](/developers/repository/dependencies#our-patches)).
+3. **Compare the code we copied**, below. Our tests don't notice most of it.
+4. **Look at the known bugs** ([Vitest's](/developers/issues#vitest)). If one is fixed,
+   remove our workaround.
+5. **Run everything** [from an empty cache](/developers/setup#when-a-change-doesnt-show). Do it on
+   your machine: CI leaves out Firefox and WebKit.
+
+If a test fails, look for its topic in the list below.
+
+## Code we copied
+
+Vitest doesn't export these, so we have our own copy. When Vitest changes one, ours stays old.
+
+| Ours | Vitest's | Does a test notice? |
+|---|---|---|
+| `callDeadline.ts` | `deadline.ts` | only a method added or removed |
+| `tagNames.ts` | `resolveConfig.ts`, at "Tag names cannot" | no |
+| `devServerLocate.ts`, `getSourceMap` | `projectParent.ts` | no |
+| `stackFrames.ts`, `v8Frame` | `source-map.ts`, `CHROME_IE_STACK_REGEXP` | no |
+| `vitestTagExpression.ts`, in the runtime | `tags.ts` | no |
+| `platform/limits.ts`, `tagsTimeout` | `suite.ts` | yes, any change of the rule |
+
+To see what changed, in a clone of Vitest's repository:
+
+```bash
+git diff v5.1.2 v5.2.0 -- \
+  packages/vitest/src/runtime/runner/deadline.ts \
+  packages/vitest/src/runtime/runner/utils/tags.ts \
+  packages/vitest/src/runtime/runner/suite.ts \
+  packages/vitest/src/node/config/resolveConfig.ts \
+  packages/browser/src/node/projectParent.ts \
+  packages/utils/src/source-map.ts
+```
+
+`stackFrames.ts` is in the runtime too, the same file. Change both: a test fails if they differ.
+
+## What we use that isn't public
+
+Only what isn't documented, or is documented for something else. The names after each title are the
+e2e topics that check it.
+
+### As Vitest starts (`running`, `tags`, `timers`)
+
+| What we use | What for | If it changes | File |
+|---|---|---|---|
+| the project's resolved config is the same object in every hook | finding what we keep of a project | feature files are read as JavaScript: `Parse failure` | `createPlugin.ts` |
+| the project's `tags`, added to | Gherkin tags are Vitest tags | Vitest's error: "doesn't define any `tags`" | `tags.ts` |
+| the project's `setupFiles`, ours put first | saving the real timers | our error: "timers faked before…" | `pluginProject.ts` |
+| Vitest's `reporters`, ours added | knowing that a run starts | a second run through Vitest's API misses new files and tags | `runStart.ts` |
+| `invalidateFile`, as a run starts | making the feature's test module again | the same | `runStart.ts` |
+| Vitest's `formatError` | does Vitest print colors? | no run starts: an error in `configureVitest` | `colors.ts` |
+
+One more in `pluginProject.ts`: `defineCacheKeyGenerator` (experimental) keeps feature files out of
+Vitest's disk cache. Without it, a changed option isn't seen.
+
+### Finding tests (`filters`, `environments`)
+
+| What we use | What for | If it changes | File |
+|---|---|---|---|
+| how `vitest list` reads a file: calls named `describe` and `…Test`, with plain text names and tags | our scenarios are in the list | scenarios or their tags are missing from it | `treeCalls.ts` |
+| Vitest looks for `@vitest-environment` in the text of any test file | `# @vitest-environment happy-dom` works in a feature file | the comment does nothing | none |
+
+### Watch mode (`watch`)
+
+| What we use | What for | If it changes | File |
+|---|---|---|---|
+| `vitest.vite.watcher` | seeing files added and deleted | a new support file isn't noticed | `vitestWatcher.ts` |
+| Vitest's `onFileChange` | running the features again | the same | `watchReruns.ts` |
+
+### Running (`hooks`, `pools`, `errors`)
+
+| What we use | What for | If it changes | File |
+|---|---|---|---|
+| `onBeforeRunSuite` of Vitest's `TestRunner`, wrapped | getting hold of Vitest's runner | our error: "Vitest's runner isn't known" | `vitestRunner.ts` |
+| the runner's `config` | `testTimeout`, `hookTimeout` and the tags' timeouts | wrong time limits | `limits.ts` in `worker/vitest/` |
+| the runner's `_deadline` | a click ends before its step does, and says what it waited for | a timeout no longer names the click | `callDeadline.ts`, `hostParts.ts` |
+| Vitest's listener for uncaught errors leaves an error alone if there's another listener | an error thrown by a step's timer fails that step | such an error may be lost | `environment.ts` |
+| `VITEST_POOL_ID` | Cucumber's worker number | a wrong worker number | `compatibilitySetup.ts` |
+| `vi.importActual` gives our module in place of Cucumber's | code written for Cucumber | it isn't connected to us | `compatibilitySetup.ts` |
+
+### Errors (`errors`, `engines`)
+
+| What we use | What for | If it changes | File |
+|---|---|---|---|
+| Vitest changes an error it gets, and splits an `AggregateError` | we give it copies, in a shape it prints well | messages missing or printed twice | `serializedErrors.ts` |
+| `stacks` on an error is printed as it is | an error found in the main process | its lines are wrong | `failingModule.ts` |
+| an error in a `describe` is the file's error | the same | "Failed to import test file" around it | `failingModule.ts` |
+| the stack's first line is shown in the code | the step's line in the feature file | another line is shown | `stacks.ts` |
+| the browser's `parseStacktrace` | where a step was defined, in a page | steps without their place | `locate.ts` in `core/browser/` |
+
+### `@vitest/utils`
+
+All of this package is internal: it says so itself. It's also a dependency of ours, so a user may
+have a copy that's newer than their Vitest.
+
+| What we use | What for | File |
+|---|---|---|
+| `serializeValue` | the copies of errors. **The riskiest one**: every failure goes through it | `errorTree.ts` |
+| `inspect` | showing a thrown value that isn't an error | `errorTree.ts`, the runtime's `failure.ts` |
+| `parseStacktrace` | where a step was defined | `host.ts` in `worker/node/`, `stackLocate.ts`, `devServerLocate.ts` |
+| `parseErrorStacktrace` | the lines of an error from the main process | `failingModule.ts` |
+| `parseSingleFFOrSafariStack` | reading Firefox's and Safari's stacks | `stackFrames.ts`, in both packages |
+| `extractSourcemapFromFile` | source maps in `storybook dev` | `devServerLocate.ts` |
+
+### Vite and the browsers (`monorepo`, `engines`)
+
+| What we use | What for | If it changes | File |
+|---|---|---|---|
+| `server.fs.allow`, added to after Vite read it | serving our files when we're outside the project | a page can't load our setup file | `servedOwnFiles.ts` |
+| a served module's `transformResult` | its source map, in `storybook dev` | wrong lines there | `devServerLocate.ts` |
+| how each browser writes a stack | adding the step's line to it | the line isn't shown | `stacks.ts` |
+
+## Details
+
+- **The files** are in the plugin's `src/`, if no other package is named. Where a name is there
+  twice, its folder is given.
+- **The addon uses more of Vitest**, in story tests: see [Updating
+  Storybook](/developers/storybook/updating#vitest-and-vite).
+- **The plugin follows Cucumber too**: see [Updating
+  Cucumber](/developers/runtime/updating).
+- **We import only what a package exports.** Nothing is loaded by a path into its files.
+- **Using something new that isn't public?** Try a public way first. If there's none, add it here,
+  and make sure an e2e case fails without it.

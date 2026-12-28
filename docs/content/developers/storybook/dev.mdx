@@ -1,0 +1,106 @@
+# `storybook dev`
+
+What happens when you save a file while Storybook is open. The aim: show the change, and disturb as
+little as possible.
+
+## What you see
+
+| You save | What happens in the page |
+|---|---|
+| a feature file | its open story plays again, with the new steps |
+| a support file, or something it imports | the page reloads |
+| a stories file | Storybook updates it; features that no longer fit show an error |
+| a stories file's title | its features move in the sidebar too |
+| a Storybook step, like `the {storybook:story} story` | all features are linked again |
+| a comment in a stories file | nothing of ours |
+
+And a docs page with `<Features />` shows the new Gherkin without a reload.
+
+## Three things to keep up to date
+
+```mermaid
+flowchart TB
+  save["a file is saved"] --> plans["which features<br/>depend on it?"]
+  plans --> module["the page<br/>their stories modules"]
+  plans --> index["Storybook's index<br/>the sidebar"]
+  plans --> map["the features map<br/>docs pages"]
+```
+
+Vite and Storybook know which file they made from **that** file. They don't know that `cart.feature`
+also depends on `Cart.stories.tsx` and on the support files. We do, so we tell them.
+
+## Compare before you tell
+
+Every update makes Storybook render the open story again, and its steps play again. If you only
+changed a comment, that's a nuisance. So we first make the module again and compare:
+
+| Compared with | If it's different |
+|---|---|
+| what the page was last given | the page gets the new module |
+| what Storybook's index was last made from | the index is told |
+| the features map as it was last served | docs pages are told |
+
+If all are the same, nobody hears about the save.
+
+## Details
+
+### Why support code reloads the page
+
+The browser would load only the saved file again. The runtime would then have the steps of that one
+file, and all other steps would be undefined. A reload is simple and always right.
+
+It's done by one line in the support module: it accepts its own update, and reloads.
+
+### Which features depend on a file
+
+For each feature we remember what its last plan **read**: which stories file, which steps, which
+names of other features. A changed file is looked up there. Making all plans again and comparing
+them would be simpler, but it was measured: 166 ms for each save with 1,000 features, against 0.9
+ms.
+
+### Rules to keep
+
+- **A feature is one module.** The Gherkin is written into its stories module. As a module of its
+  own, a save would be two updates, and Storybook would play the story twice, one over the other.
+- **We don't touch files to cause an update.** The Vitest that Storybook starts watches the same
+  files and would run the tests.
+- **Only features Storybook lists** count. The watcher reports every file in the folder, also
+  features that run only in node mode.
+- **The index is told by Storybook's own index generator.** There's no public way, so it's on the
+  list in [Updating Storybook](/developers/storybook/updating).
+- **The features map is made once for a burst of changes.** A question that comes while another
+  waits joins it.
+- **A changed Vitest config needs a restart.** The limits are read once, at the start.
+
+### When two updates meet
+
+The page's update and the index's update can arrive at the same moment. Storybook then sometimes
+empties the canvas of the story that just started
+([number 47](/developers/issues#no-47)), or stops a longer play
+([number 54](/developers/issues#no-54)). Both are Storybook's. The comparing above makes them rare.
+
+### What we turned down
+
+Other ways to tell Storybook's index that a file changed:
+
+| Idea | Why not |
+|---|---|
+| `invalidateAll()` | just as internal, and it reads every file again |
+| only the event `STORY_INDEX_INVALIDATED` | the page asks for the index and gets the old entries |
+| `experimental_importParsers`, Storybook's module graph | they are for the "modified" badges, not for the index |
+
+The clean way would be Storybook's: an indexer says which other files its entries depend on. Nobody
+has asked for it yet.
+
+### Files behind this page
+
+All in the addon's `src/core/`:
+
+| File | What it does |
+|---|---|
+| `devWatch.ts` in `preset/` | what to do for a changed file |
+| `madeStories.ts` | what the page and the index were last given |
+| `supportModule.ts` | reloads the page |
+| `featuresModule.ts` | the features map |
+| `storybookPlans.ts` in `stories/` | which features a file affects |
+| `planReads.ts`, `storiesLinks.ts` | what each plan read, which feature uses which stories file |

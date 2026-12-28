@@ -1,0 +1,160 @@
+---
+description: How to run and change the docs site, what goes on which page, and how it's published.
+---
+
+# Docs site
+
+The docs and these pages are the folder `docs/`: Markdown, shown by [Nextra](https://nextra.site).
+They're published on GitHub Pages with each release.
+
+## Run it
+
+| Command | What it does |
+|---|---|
+| `pnpm docs:dev` | both sites at `localhost:3000/vitest-cucumber` |
+| `pnpm docs:build` | both as they are published, in `docs/out/`. About 20 s |
+| `pnpm test` in `docs/` | runs the examples of the pages. About 7 s |
+| `pnpm docs:storybook` | builds the Storybook the pages link to. Run `pnpm -C example install` first |
+
+A saved page shows at once. Search works only in the published site: its index is made after a
+build.
+
+## What goes where?
+
+| You want to say | Put it in |
+|---|---|
+| what an option, a function or an entry does | the **package's own pages**: the reference. Each thing is said once |
+| how to start in one mode | **Modes**: short, only what differs, with links |
+| how something works, across modes | **Guides** |
+| what differs from Cucumber | the **Introduction**, in short |
+| what doesn't work | Guides › Limitations |
+| an error a user may see, and what to do | Guides › Troubleshooting |
+| how our code works inside | Developers › the package's pages |
+| what someone needs to start working on the repository | Developers › **Setup and commands** |
+| how we work on it, past the start | Developers › **Repository** |
+
+If a thing would be said twice, say it once and link to it.
+
+## Write a page
+
+- **Start with one short paragraph, without code.** All the rest goes under a `##`, or it isn't in
+  "On this page".
+- **Short sentences, plain words.** An example says more than a paragraph.
+- **Check what you say**, in the code or by running it.
+- **Break lines at 100 characters**, by hand. No tool formats the pages.
+- **No classes in an example.** The World is an object with an interface, and the app's code is a
+  function too: `createCart()`. Only code in Cucumber's own style has `class … extends World`.
+- **All support code is in `features/support/`**, and `defineSupport` in its `support.ts`, in every
+  example.
+
+**To add a page**, make its `.mdx` file and name it in the `_meta.ts` of its folder: that's its
+place in the menu. A developers' page about a package also gets a line in the package's Overview.
+
+**To move a page**, keep a small page at the old address that says where it went, and hide it in
+`_meta.ts` with `{ display: "hidden" }`. Other sites link to the old one.
+
+**The README** is the plugin's page on npm. Its example is the one in Getting started, so change
+both.
+
+## Change an example
+
+The code on a page is copied from a small project that runs, in `docs/snippets/`:
+
+| Page | Its projects |
+|---|---|
+| Getting started | `docs/snippets/getting-started/cart/` |
+| Guides › Support code › Hooks | `docs/snippets/guides/support-code/hooks/shop/` |
+
+1. Change the project.
+2. Copy the code to the page. If you started on the page, copy it to the project.
+3. Run `pnpm test` in `docs/`.
+
+**Nothing compares the two for you**, and CI doesn't run these projects.
+
+## Publishing
+
+A release publishes the site by itself, once a version is on npm. To publish without a release, run
+the **Docs** workflow on GitHub by hand. It takes `main` as it is, so features that aren't released
+yet show too.
+
+## Details
+
+### The examples' projects
+
+- **Each is written by following its page.** It has what a reader would have, no more.
+- **What the page doesn't show is in files of its own**, mostly `checks.ts`: steps that check what
+  the page says.
+- **`docs/vitest.config.ts` lists them**, with the modes each one runs in. A new project does
+  nothing until it's there.
+- **A mode may be `cucumber-js`**: the code written for Cucumber in the Introduction is run by
+  Cucumber itself.
+- **Three have a `tsconfig.json` of their own.** Two of them use `Register`, which holds for a whole
+  program. The third imports a package that exists only there. One more like them also goes into
+  `exclude` in `docs/snippets/tsconfig.json` and into `lint:tsc` in `docs/package.json`. Forget the
+  second, and nobody checks its types.
+
+Without a project: the config files on the modes' Setup pages, short fragments, and the
+packages' pages. Check those by hand.
+
+`pnpm lint` checks the projects' types and formatting, and the site's own types. It doesn't read the
+pages.
+
+### The projects in `example/`
+
+- **They are one small shop**, tested in each way. Without Storybook, the feature files are the same
+  in every project, and so are the components and the cart where two projects have them.
+- **They are copies, kept the same by hand.** Nothing compares them: change one, change all.
+- **Every scenario passes.** The docs show this code, so none fails on purpose.
+
+### Check the links
+
+`next build` doesn't fail on a broken link. After you move a page or change a heading, build the
+site and look for the link's page and its heading's `id` in `docs/out/`.
+
+### Two sites in one build
+
+The docs and the developers' pages are one Nextra project, with one build and one search index.
+
+- **Each site has its own layout**: `docs/app/(docs)/` and `docs/app/developers/`. Both use
+  `docs/components/site.tsx`, so a change there is on both sites.
+- **Search stays in its site.** Every page is marked with its site's name, and each search box asks
+  only for its own.
+- **The links in the header** are entries of `type: "page"` in the two `_meta.ts` files. The one in
+  the docs is named `developers-site`: named `developers`, like the folder, it doesn't show.
+- **The 404 page** is `docs/app/global-not-found.tsx`. With two layouts Next.js needs its
+  `globalNotFound` option for it, which is still experimental.
+- **Nothing private on the developers' pages.** They are published.
+
+Diagrams are Mermaid, in a `mermaid` code block.
+
+### The Storybook
+
+The pages link to a real Storybook: `example/storybook`, published next to the site. The release
+builds it with the packages of that commit, since the example itself names versions from npm.
+
+`docs/components/storybook-url.ts` has its address. In `pnpm docs:dev` it's your own copy, so the
+link is broken until you run `pnpm docs:storybook`.
+
+### The changelogs
+
+Each package's Changelog page shows its `CHANGELOG.md` as it is. Change the text there, by a
+changeset, never in the page.
+
+### Ideas we turned down
+
+| Idea | Why not |
+|---|---|
+| a script that copies the examples into the pages | built once, then dropped: copying by hand is simpler |
+| the examples in the root's `pnpm test` | they are for work on the docs |
+
+### Files behind this page
+
+| File | What it does |
+|---|---|
+| `docs/content/` | the pages, and `_meta.ts` for the menu; the developers' in `developers/` |
+| `docs/snippets/` | the examples' projects |
+| `docs/vitest.config.ts` | which project runs in which mode |
+| `docs/app/`, `docs/next.config.mjs` | the two sites: their layouts, their address, a static export |
+| `docs/components/` | what both sites share (`site.tsx`), the logo, the drawn Storybook sidebar |
+| `docs/AGENTS.md` | written by Next.js itself: leave it |
+| `.github/workflows/docs.yml` | builds and publishes the site |

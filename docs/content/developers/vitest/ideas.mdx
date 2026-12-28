@@ -1,0 +1,90 @@
+# Ideas and decisions
+
+Five ideas that come back in every file, and the reasons behind the biggest decisions.
+
+## Five ideas to know
+
+With these the code is much easier to read.
+
+### 1. The test module is the letter
+
+If the worker needs to know something about the feature, it has to be in the module. That's also why
+Vitest may not cache these modules on disk: they depend on the options and the list of support
+files, not only on the feature file's text.
+
+### 2. Loading only records
+
+`Given()` in a support file only adds to a list, with the place it was called from. The runtime is
+made once the list is complete. So it needs nothing global, and a wrong call is reported at its own
+line.
+
+### 3. Everything belongs to one project
+
+One Vitest can run many projects, and one `cucumber()` can be in several of them. So `core/`
+keeps nothing of a project in a global variable. Each project has its own `pluginProject`, found by
+its resolved config.
+
+### 4. The runtime keeps the time, not Vitest
+
+Our tests and hooks are declared with Vitest's timeout off (`0`). The limits are still the user's:
+`testTimeout`, which the steps of a scenario share, and `hookTimeout`, for each hook. But it's the
+runtime that watches them.
+
+If Vitest did it, the test would be over while the scenario is still running. The runtime fails the
+one step that took too long, and the `After` hooks still run inside the test.
+
+### 5. An error is thrown once, at the very end
+
+The runtime never throws a step's error, it gives a list. The plugin adds the feature file's line to
+each error, copies it (Vitest changes the errors it gets), and only then throws.
+
+```mermaid
+flowchart LR
+  runtime["Runtime<br/>list of failures"] --> outcome["scenario/outcome.ts<br/>which line is it at?"]
+  outcome --> errors["errors/serializedErrors.ts<br/>copies, with the step's line"]
+  errors --> test["the test throws"]
+  test --> print["core/plugin/frames.ts<br/>cuts our own lines"]
+```
+
+## Why it's built this way
+
+| Decision | Why |
+|---|---|
+| a feature file is a test module | filters, watch mode, reports and editors work almost without code of ours |
+| one test per scenario | it can be filtered, retried and skipped alone |
+| Gherkin parsed in the main process | done once, and the page doesn't have to load the parser |
+| calls on their Gherkin lines | `file:line` filters and errors point at the feature file |
+| the runtime in a package of its own | it knows nothing of Vitest, so Storybook's own UI can run it too |
+| support code loaded in `beforeAll` | `vitest list` runs no user code, and a broken support file is the error of the feature file |
+| our setup file comes first | it keeps the real timers before a setup file of the user's fakes them |
+
+## Ideas we turned down
+
+**Time and hooks.** We'd like Vitest to do more here. Each of these was tried or read through:
+
+| Idea | Why not |
+|---|---|
+| each hook of the user as a Vitest hook | the support code would have to load earlier, so `vitest list` would run it |
+| each step as a Vitest test | a retry would run only the failed step again, and a story has only one test |
+| Vitest's `aroundEach` and `aroundAll` | a click in the page gets no deadline from them |
+| a test runner of our own (`config.runner`) | a page doesn't use it |
+| Vitest's own deadline | its methods are private |
+| one deadline for the whole scenario | the error would name another step's click |
+| our setup as a Node.js preload (`--import`) | `vmForks` and `vmThreads` load their own copies, which it never reaches |
+| an option `stepTimeout` | `testTimeout` already is the time of all steps, and a step can have its own `timeout` |
+| `.timeouts()` for extensions, or limits with names | too many rules to know which one counts |
+
+**The support code's API:**
+
+| Idea | Why not |
+|---|---|
+| a step's arguments inside its first object | more to write in every step |
+| an option that leaves the World out | two ways to write a step |
+| a `dataTable` that's always typed as there | one step can be used with and without a table |
+| a doc string with `json()` or checks | reading it is the step's job |
+| `extensions` in steps and hooks | a step has one place to look: its World. The World's maker puts there what it needs |
+| all extensions' Worlds merged into one | merging copies them, and names can clash |
+| `.extend(shop)` without a name | the maker reads it by its name |
+| `worldParameters` by Vitest's `provide` | Storybook's UI has no Vitest |
+| `@!smoke` as a short form of `@tag(!@smoke)` | a second way to write the same |
+| `onMessage`, or Cucumber's message stream | the results are Vitest's reports |

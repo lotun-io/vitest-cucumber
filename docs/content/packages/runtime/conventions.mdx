@@ -99,8 +99,8 @@ createRuntime({
 | `parseArguments.step`, `.scenarioHook`, `.stepHook`, `.runHook` | `(method, args)`: what a call's arguments say (its code, its `timeout` as written, a hook's `tags` and `name`, a run hook's `on`) |
 | `parseArguments.parameterType` | `(method, args)`: a parameter type as Cucumber takes one, its transformer called with `this` the World, and its `timeout` as written |
 | `parseArguments.makeWorld`, `.makeContext`, `.timeouts`, `.parallelCanAssign` | `(method, args)`: a maker's or a settings call's value, `{ makeWorld, timeout }`, `{ makeContext, timeout }`, `{ timeouts }` ([`Timeouts`](/packages/runtime/api#timeouts)) or `{ parallelCanAssign }`; `{}` sets nothing (the call ignored). `makeWorld` reads `makeWorld` and `setWorldConstructor` |
-| `timeoutOf` | `(timeout, method)`: a definition's own `timeout` as written (a number, or a name the convention knows: the plugin's a Vitest tag's), in milliseconds: negative for none of its own, `0` at once, `undefined` for the run's limit. Asked each time the definition runs |
-| `call` | `(code, { parameters, data, lengths }, world, signal)`: the `args` and `thisArg` a step's or hook's code is called with, or `invalid`, why it can't be. `parameters` are a step's expression's arguments (a hook has none), `data` what Cucumber passes after them (a step's `stepData`, a hook's parameter `{ pickle, … }`), `lengths` how many arguments its code may take. `world` is its builder's World (the support's: the scenario's; [Extensions](/packages/runtime/api#extensions)). The presets put `data` after the expression's arguments |
+| `timeoutOf` | `(timeout, method)`: a definition's own `timeout` as written (a number, or a name the convention knows: the plugin's a Vitest tag's), in milliseconds: `0` for none of its own, `undefined` for the run's limit. Asked each time the definition runs. `readTimeout(timeout, refuse)` is the plugin's preset's check of one as written: `null` is none, anything but a number or a string throws `refuse(expected)`'s error |
+| `call` | `(code, { parameters, data, lengths }, world, signal)`: the `args` and `thisArg` a step's or hook's code is called with, or `invalid`, why it can't be. `parameters` are a step's expression's arguments (a hook has none), `data` what Cucumber passes after them (a step's `stepData`, a hook's parameter `{ pickle, … }`), `lengths` how many arguments its code may take. `world` is its builder's World (the support's: the scenario's; [Extensions](/packages/runtime/api#extensions)). Cucumber's preset puts `data` after the expression's arguments, the plugin's in the first argument, with `world` |
 | `runHookCall` | `(context, signal)`: the same for a `BeforeAll` or `AfterAll` hook, with its builder's context (the support's: the run's), without `world` |
 | `transformerThis` | Optional, `(world, signal)`: what a parameter type's transformer gets as `this`, given the World of the builder that defined the parameter type, whichever step uses it. The plugin's preset gives `{ world, signal }`, which its transformers get as their first argument. None (Cucumber's): the scenario's World |
 | `stepData` | `(stepArguments)`: what a step's code gets of its data table and doc string, placed by `call`. The presets make a table the runtime's `DataTable`; a host's own gives its own (the plugin gives Cucumber's steps the installed `@cucumber/cucumber`'s, so their `instanceof` holds) |
@@ -137,8 +137,9 @@ one is yes, `undefined` no, and it always returns a boolean.
 
 `timeouts` are a run's limits ([`Timeouts`](/packages/runtime/api#timeouts)), unless the host gives a
 run its own. `skipRemainingHooks` says, for each group of hooks, whether a failed one skips the ones
-left in it; the groups after it never depend on it: a failed `Before` hook still skips the steps, and
-the `After` hooks run. A host that wants another starting value spreads the preset's settings:
+left in it (a `Before` or `BeforeStep` hook also by returning `"skipped"` or `"pending"`); the groups
+after it never depend on it: a failed `Before` hook still skips the steps, and the `After` hooks run.
+A host that wants another starting value spreads the preset's settings:
 
 ```ts
 createRuntime({

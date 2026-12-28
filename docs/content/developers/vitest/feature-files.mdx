@@ -1,0 +1,133 @@
+# From feature file to tests
+
+How `cart.feature` becomes JavaScript with a test for each scenario, and how Gherkin tags become
+Vitest tags. A whole example is in [A run](/developers/vitest/run#a-real-example).
+
+## Three steps
+
+```mermaid
+flowchart TB
+  text["text of cart.feature"] -->|"Cucumber's parser"| plan["plan<br/>a tree of tests, the pickles,<br/>or the parse errors"]
+  plan -->|"does it parse?<br/>are the tags fine?"| checked["checked plan"]
+  checked --> code["test module<br/>JavaScript and a source map"]
+  plan -->|"no"| failing["a module that throws the error"]
+```
+
+1. **Plan**: Cucumber's own parser reads the file. We only group the result the way Vitest wants it.
+2. **Check**: a file that can't be used stops here.
+3. **Write**: each `describe` and each test goes on the line of its Gherkin keyword.
+
+## What becomes what
+
+| Gherkin | Vitest |
+|---|---|
+| `Feature`, `Rule`, `Scenario Outline` | a `describe` |
+| `Scenario`, and each row of `Examples` | a test |
+| `Background` | nothing: its steps are already in each pickle |
+| a step | nothing: the runtime runs it inside the test |
+
+Names are taken as they are. A scenario without a name is called by its keyword, so `Scenario`. A
+feature without a name gets no `describe`.
+
+## Lines are never moved
+
+The module has the same number of lines as the feature file. A line with nothing for Vitest is
+empty. This gives us three things for free:
+
+- `vitest cart.feature:7` runs the scenario on line 7
+- a failed test points to the feature file
+- editors show the run button at the right place
+
+## Tags
+
+A Gherkin tag is a Vitest tag with the same name, `@` included. Three problems have to be solved for
+it:
+
+**1. Vitest wants to know all tags before it starts.** So we read the tags of every feature file as
+the project is set up, declare them, and do it again for new files at each run.
+
+**2. Vitest knows only a flat list.** In Gherkin, a scenario also has its feature's and rule's tags.
+We put them together before anything else sees them:
+
+```gherkin
+@smoke
+Feature: Cart
+
+  @fast
+  Scenario: One          # @smoke @fast
+
+  @tag(!@smoke)
+  Scenario: Two          # nothing
+
+  @tag(dev)
+  Scenario: Three        # @smoke dev
+```
+
+**3. Some tags have no `@`.** Storybook's `dev` is one. `@tag(dev)` means "the tag named exactly
+`dev`", and `@tag(!dev)` takes it away.
+
+## Details
+
+### The module's first line
+
+All our code is on the line of `Feature:`: an import of our `feature()`, the pickles as JSON, and a
+function that imports the support files. The pickles are given as `JSON.parse("…")`, because
+JavaScript engines read that faster than the same data written as code.
+
+`describe` and `scenarioTest` are written as plain calls with plain strings. `vitest list` doesn't
+run a file, it only reads the text, and it understands calls named `describe` and `…Test`.
+
+### Tag rules
+
+- **A tag the user declared stays theirs**, with its `timeout` or `retry`. If another project
+  declares it, we use that one. A plain one of ours would hide it.
+- **Tags are checked with Vitest's rules**, copied from Vitest, because it checks only its own
+  config. A bad tag fails that one file, at the tag:
+  `Tag name "@tag(b" is invalid. Tag names cannot contain …`
+- **Gherkin cuts a tag line at every `@`.** So `@tag(!@smoke)` arrives as two tags, and we join them
+  again. An `@` inside a name is refused.
+- **Tags are combined in the order feature, rule, scenario, examples.** One taken away can be added
+  again by a later one.
+- **Hooks see the combined tags too**, because the pickles are changed, not only the tests.
+
+### The cache
+
+| What | Kept until |
+|---|---|
+| a file's tags and its plan | its text changes |
+| the list of support files | the next run starts, or a file is added or deleted |
+| a read that failed | not kept at all |
+
+A plan depends on nothing but the text, so this cache can't be wrong. Vitest's own cache on disk is
+different: our **module** also depends on the options and on the list of support files. So feature
+files are left out of it.
+
+### A file that can't be used
+
+`transform` never throws. The error is written into a module as data, with its lines already
+translated to the user's files, and thrown again in the worker, inside a `describe`. Thrown outside
+of it, a browser would report "Failed to import test file" instead.
+
+### Files with a query
+
+`cart.feature?raw` is the text of the file, not its tests. That's Vite's own feature and we leave it
+alone.
+
+### Files behind this page
+
+All in `src/core/feature/`:
+
+| File | What it does |
+|---|---|
+| `plan.ts` | runs Cucumber's parser |
+| `featureTree.ts` | the tree of suites and tests |
+| `gherkinTags.ts` | reads `@tag(…)`, combines the tags |
+| `featureTags.ts` | only the tags, for declaring them |
+| `tagNames.ts` | Vitest's rules for a tag's name |
+| `checkedPlan.ts` | the parse error or tag error |
+| `treeCalls.ts` | the calls on their lines, with the source map |
+| `featureModule.ts` | the module |
+| `failingModule.ts` | the module that throws |
+| `plans.ts`, `planCache.ts` | everything known of the feature files, cached |
+
+And `tags.ts` in `src/core/plugin/` declares them.

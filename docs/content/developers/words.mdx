@@ -1,0 +1,85 @@
+---
+description: What the words in our code and on these pages mean, for all three packages.
+---
+
+# Words
+
+What each word means in our code and on these pages.
+
+## Words with two meanings
+
+Look here first. These mean something else in each package.
+
+| Word | In one place | In another |
+|---|---|---|
+| host | the runtime: the program that uses it | the plugin: the part of a mode that runs in the worker or the page. It's the runtime's host |
+| extension | support code: what a user makes with `createExtension()` | the plugin's `core/`: another plugin built on ours, which is Storybook's |
+| preset | the runtime: a convention and the settings that fit it | the addon: the file Storybook loads from an addon, in Node.js |
+| mode | the plugin: node mode or browser mode, chosen for each project | the e2e suite: one way to run a case, like `browser-firefox` |
+
+## In every package
+
+| Word | Meaning |
+|---|---|
+| support code | everything the user defines: steps, hooks, parameter types, makers |
+| builder | who defined it: the project or an extension |
+| maker | the function that makes a World or a context |
+| pickle | one scenario, ready to run |
+| main | the main process of Vitest or Storybook, where the config is read |
+| worker | the process or thread that runs test files; in browser mode, the page |
+
+Each file does one thing, and its first comment ends with where it may run:
+
+| Last words | Meaning |
+|---|---|
+| Main only | the main process, never a worker or a page |
+| Node mode only | a worker, but never a page |
+| Browser-safe | a page can load it too: nothing of Node.js in it |
+| Vitest's hosts only | a worker, and a page that Vitest runs: not Storybook's own UI |
+| Vitest-free | no Vitest in it either, so Storybook's own UI can load it |
+| The preview only | only Storybook's own UI |
+| Anywhere | all of these |
+
+## The runtime
+
+| Word | Meaning |
+|---|---|
+| call | one use of `Given`, `Before`, … written down as data |
+| convention | the rules of one style of support code, ours or Cucumber's: how a call is read and how its code is called |
+| settings | what a whole run starts with: its World, its context, its time limits |
+| definition | a step or hook as the runtime keeps it: its code, rules, timeout and builder |
+| test case | a pickle with its hooks, each step matched |
+| test step | one line of a test case: a step or a hook |
+| attempt | one try at a test case; a retry is another attempt |
+| envelope | one Cucumber message |
+
+## The plugin
+
+| Word | Meaning |
+|---|---|
+| plan | what we know of a feature file: its tree, its pickles, its parse errors |
+| test module | the JavaScript a feature file becomes |
+| support files | the files the `import` option finds |
+| feature runner | loads the runtime once, runs `BeforeAll`, scenarios and `AfterAll` on it |
+| outcome | what a run means for its test: pass, skip, cancelled, or a list of errors |
+
+## The Storybook addon
+
+| Word | Meaning |
+|---|---|
+| preview | the page that shows a story, without the sidebar around it |
+| Storybook's UI | what people open: the sidebar, the panels and the preview |
+| index | Storybook's list of all stories; the sidebar is made of it |
+| indexer | what tells Storybook which stories are in a file |
+| stories file | the user's file with stories (`Cart.stories.tsx`) |
+| stories module | the JavaScript a feature file becomes, here with a story for each scenario |
+| meta | a stories file's default export: what all its stories share |
+| Storybook step | a step that names a stories file or a story |
+| placeholder | `{storybook:story}` and the others: how we know a Storybook step |
+| link | which story a scenario runs on |
+| label | a feature's name in the sidebar, `Feature: Cart` |
+| play | the function Storybook calls after it rendered a story; here, the scenario |
+| unmounted scenario | its steps start before the story is rendered, and one of them renders it |
+| story test | a story run as a Vitest test, by Storybook's Vitest addon |
+| part | one thing Storybook does around a scenario: loaders, render, …; each has its own limit |
+| features map | which features are on which stories file, for `<Features />` |

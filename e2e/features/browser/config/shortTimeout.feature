@@ -122,9 +122,8 @@ Feature: The shortTimeout config
         return new Promise(() => {});
       });
       
-      /** An error's first line (a timeout's has a second, its advice). */
       const shown = (error: unknown) =>
-        error instanceof Error ? error.message.split("\n")[0] : "-";
+        error instanceof Error ? error.message : "-";
       
       AfterStep(({ pickleStep, result, error }) =>
         log(`AfterStep ${pickleStep.text} ${result?.status} ${shown(error)}`),
@@ -159,10 +158,72 @@ Feature: The shortTimeout config
     And the file "log.txt" is:
       """
       Before
-      aborted: function timed out, ensure the promise resolves within 2000 milliseconds
-      AfterStep a step that never ends FAILED function timed out, ensure the promise resolves within 2000 milliseconds
-      After FAILED function timed out, ensure the promise resolves within 2000 milliseconds
+      aborted: Scenario timed out in 2000ms
+      AfterStep a step that never ends FAILED Scenario timed out in 2000ms
+      After FAILED Scenario timed out in 2000ms
       """
+
+  Scenario: hooks: a step that blocks past its limit times out
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport((sb) =>
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
+        );
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/log.ts":
+      """ts
+      import { commands } from "vitest/browser";
+      
+      // The e2e harness's command: `line` appended to `log.txt`, at the project's root.
+      export const log = (line: string) => {
+        void commands.appendLog(line);
+      };
+      """
+    And the file "features/support/hooks.ts":
+      """ts
+      import { Given } from "./api.ts";
+      
+      const blocks = (ms: number) => {
+        const end = performance.now() + ms;
+        while (performance.now() < end) { /* no timer fires */ }
+      };
+      
+      Given("a step that blocks", () => blocks(2300));
+      Given("a step that blocks, then never ends", () => { blocks(2300); return new Promise(() => {}); });
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { Given, log } from "../support/api.ts";
+      
+      Given("step {word}", (_, name) => {
+        log(`step ${name}`);
+      });
+      Given("a step fails", () => {
+        throw new Error("the step failed");
+      });
+      """
+    And the file "features/blocked.feature":
+      """gherkin
+      Feature: Blocked
+      
+        Scenario: Blocking
+          Given a step that blocks
+      
+        Scenario: Never ending
+          Given a step that blocks, then never ends
+      """
+    When I run Vitest in browser mode
+    Then the tests are:
+      | TEST                   | STATE  | ERROR                         |
+      | Blocked > Blocking     | failed | Scenario timed out in 2000ms. |
+      | Blocked > Never ending | failed | Scenario timed out in 2000ms. |
 
   Scenario: hooks: a scenario's steps share its test's time, each hook and parameter type has its own, and a timeout option replaces either
     Given the file "features/steps/steps.ts":

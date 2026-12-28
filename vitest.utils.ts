@@ -60,7 +60,7 @@ export const allocatorEnv = {
 };
 
 // This repository's fix of Vitest's v8 coverage for the plugin's modules and the workspace packages'
-// (`./vitest.config.ts`: `nodeSourceCoverage`).
+// (`./vitest.config.ts`: `nodeSourceCoverage`; `docs/content/developers/issues.mdx` 42).
 // They run as Node loads them (`server.deps.external`, its types stripped, their positions kept),
 // but coverage maps each file through its server's transform of it, Vite's (other positions:
 // counts on other lines). For them, the server's `ssr` environment transforms as Node does: Vitest's

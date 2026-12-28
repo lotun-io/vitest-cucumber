@@ -3,9 +3,7 @@ Feature: The bailTwoWorkers config
 
   Background:
     Given the config "bailTwoWorkers"
-
-  Scenario: hooks: a run cancelled while a step runs: its signal aborts, no later step runs, its AfterStep and the After hooks do
-    Given the file "features/support/api.ts":
+    And the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
       
@@ -27,25 +25,6 @@ Feature: The bailTwoWorkers config
         void commands.appendLog(line);
       };
       """
-    And the file "features/support/hooks.ts":
-      """ts
-      import { After, AfterStep, Given, log } from "./api.ts";
-      
-      Given("a step that ends as it's told to", ({ signal }) =>
-        new Promise<void>((resolve) => {
-          signal.addEventListener("abort", () => {
-            log("aborted");
-            resolve();
-          });
-        }),
-      );
-      Given("a failure in {int} ms", async (_, time) => {
-        await new Promise((resolve) => setTimeout(resolve, time));
-        throw new Error("the step failed");
-      });
-      AfterStep({ tags: "@cancelled" }, ({ pickleStep }) => log(`AfterStep ${pickleStep.text}`));
-      After({ tags: "@cancelled" }, ({ signal }) => log(`After, aborted: ${String(signal.aborted)}`));
-      """
     And the file "features/steps/steps.ts":
       """ts
       import { Given, log } from "../support/api.ts";
@@ -57,6 +36,37 @@ Feature: The bailTwoWorkers config
         throw new Error("the step failed");
       });
       """
+    And the file "features/failing.feature":
+      """gherkin
+      Feature: Failing
+      
+        Scenario: Failing
+          Given a failure in 2500 ms
+      """
+
+  Scenario: hooks: a run cancelled while a step runs: its signal aborts, no later step runs, its AfterStep and the After hooks do
+    Given the file "features/support/hooks.ts":
+      """ts
+      import { After, AfterStep, Given, log } from "./api.ts";
+      
+      Given("a step that ends as it's told to", ({ signal }) =>
+        new Promise<void>((resolve) => {
+          signal.addEventListener("abort", () => {
+            log("aborted");
+            setTimeout(() => {
+              log("ended");
+              resolve();
+            }, 800);
+          });
+        }),
+      );
+      Given("a failure in {int} ms", async (_, time) => {
+        await new Promise((resolve) => setTimeout(resolve, time));
+        throw new Error("the step failed");
+      });
+      AfterStep({ tags: "@cancelled" }, ({ pickleStep }) => log(`AfterStep ${pickleStep.text}`));
+      After({ tags: "@cancelled" }, ({ signal }) => log(`After, aborted: ${String(signal.aborted)}`));
+      """
     And the file "features/cancelled.feature":
       """gherkin
       Feature: Cancelled
@@ -66,13 +76,6 @@ Feature: The bailTwoWorkers config
           Given a step that ends as it's told to
           And step b
       """
-    And the file "features/failing.feature":
-      """gherkin
-      Feature: Failing
-      
-        Scenario: Failing
-          Given a failure in 2500 ms
-      """
     When I run Vitest in storybook mode
     Then the tests are:
       | TEST                | STATE   | ERROR           |
@@ -81,6 +84,45 @@ Feature: The bailTwoWorkers config
     And the file "log.txt" is:
       """
       aborted
+      ended
       AfterStep a step that ends as it's told to
       After, aborted: false
+      """
+
+  Scenario: hooks: a run cancelled while a step runs, its After hook then failing: the scenario fails with the hook's error alone
+    Given the file "features/support/hooks.ts":
+      """ts
+      import { After, Given } from "./api.ts";
+      
+      Given("a step that throws its signal's reason", ({ signal }) =>
+        new Promise<void>((_, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason));
+        }),
+      );
+      Given("a failure in {int} ms", async (_, time) => {
+        await new Promise((resolve) => setTimeout(resolve, time));
+        throw new Error("the step failed");
+      });
+      After({ tags: "@cancelled" }, async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        throw new Error("can't delete the database");
+      });
+      """
+    And the file "features/cancelled.feature":
+      """gherkin
+      Feature: Cancelled
+      
+        @cancelled
+        Scenario: Running
+          Given a step that throws its signal's reason
+          And step b
+      """
+    When I run Vitest in storybook mode
+    Then the tests are:
+      | TEST                | STATE  | ERROR                     |
+      | Cancelled > Running | failed | can't delete the database |
+      | Failing > Failing   | failed | the step failed           |
+    And the output doesn't have:
+      """
+      was aborted by the user
       """

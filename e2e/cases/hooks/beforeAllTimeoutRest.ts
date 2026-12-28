@@ -40,7 +40,9 @@ AfterAll
       ),
     ),
     expect.storybook.ui(
-      expect.skipped("the project's hookTimeout, Storybook's UI has no limit"),
+      expect.skipped(
+        "the runtime's own, `beforeAllTimeout.ts` has the limit in Storybook's UI",
+      ),
     ),
   ],
 });

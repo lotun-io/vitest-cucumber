@@ -1,0 +1,257 @@
+---
+description: What is still to fix or to do in our own code, and what was decided to stay as it is.
+---
+
+# Open work
+
+Bugs and small things we know about and haven't fixed yet. Only our own: bugs of other tools are in
+[Upstream issues](/developers/issues).
+
+Each has a number that never changes. The two pages have numbers of their own: 8 here isn't 8 there.
+
+## Where to start
+
+| No. | The problem | Who meets it | When |
+|---|---|---|---|
+| [8](#no-8) | a table in `.feature.md` is ignored if it isn't indented, and the run is green | Markdown features | first |
+| [17](#no-17) | `storybook dev` misses files saved outside its own folder | monorepos | first |
+| [1](#no-1) | no time limit after "Go to start" or "back" in the Interactions panel | Storybook's UI | next |
+| [4](#no-4) | a cancel while a story loads isn't waited for | story tests | next |
+| [5](#no-5) | a part of a story that blocks past its limit passes | story tests | next |
+| [22](#no-22) | with a later Storybook, scenarios could pass without running a step | nobody yet | next |
+| [10](#no-10) | a wide `import` glob loads steps from `node_modules` | monorepos | next |
+| [23](#no-23) | an error whose own `toJSON` throws hides what failed | very few | small |
+| [19](#no-19) | a build that fails can leave a process of 200 MB | mostly our e2e suite | small |
+| [20](#no-20) | a page loads 5 s slower without Vite's websocket | behind some proxies | small |
+| [24](#no-24) | `BeforeAll` runs for a feature with every scenario left out | story tests | small |
+| [14](#no-14) | an option given as `undefined` replaces its default | the runtime's other hosts | small |
+| [16](#no-16), [21](#no-21) | wrong comments, unclear errors | | small |
+| [18](#no-18) | a build fails with Vite's `configLoader: "runner"` | very few | skip |
+
+## You fix one
+
+1. **See it fail first**, in a small project or a test. Each number below says how.
+2. **Fix it, and add a test** that fails without the fix. Most of these have none yet.
+3. **Take it off this page.** Its number isn't used again.
+
+## You found a new one
+
+Add it here with the next number: **25**. Say what happens, where in the code, and how to see it. If
+you've only read the code and not run it, say that too.
+
+First look at [what stays as it is](#stays-as-it-is). It may be known already.
+
+## Details
+
+### 1. No limit after "Go to start" [#no-1]
+
+In the Interactions panel, after "Go to start" or "back", a hook that never ends isn't stopped.
+"End" doesn't help, leaving the story does.
+
+- **Why:** we give no time limit while the panel is paused, and after "start" Storybook says
+  "paused" before anything is. `panelPauses.ts` in the addon.
+- **Fix, tried:** ask also whether a call is really waiting. Storybook keeps that in
+  `window.parent.__STORYBOOK_ADDON_INTERACTIONS_INSTRUMENTER_STATE__[storyId].resolvers`: empty
+  means nothing waits. Read it each time `isPaused` is called. It's one more [private
+  name](/developers/storybook/updating).
+- **See it:** a `Before` hook that never ends, then "Go to start".
+
+### 4. A cancel while a story loads [#no-4]
+
+Cancel a run while a story's loader or `beforeEach` runs. The test is skipped at once, the part's
+own error is lost, and `AfterAll` starts while the part still runs.
+
+- **Why:** the `afterEach` in the plugin's `worker/vitest/feature.ts` waits for the scenario, which
+  hasn't started yet. The header of `hostParts.ts` says the part is waited for: that's wrong today.
+- **Fix:** wait for the part too. Or accept it, and correct the header.
+
+### 5. A part that blocks too long passes [#no-5]
+
+A story's loader or `beforeEach` that blocks for 900 ms with a limit of 700 passes. A step or a hook
+doing the same fails.
+
+- **Why:** only a timer checks the limit, and it can't fire while code blocks. `hostParts.ts` in the
+  plugin.
+- **Fix:** look at the clock too when the part ends, as the runtime does.
+
+### 8. A Markdown table that isn't indented [#no-8]
+
+In a `.feature.md`, Gherkin reads a table only if it's indented by 2 to 5 spaces. Prettier takes
+that indent away. Then a Scenario Outline has **no scenarios**, a step's `dataTable` is `undefined`,
+and the run is **green**.
+
+- **Why:** it's Gherkin's own rule. The rows end up in the description of `Examples`.
+- **Fix:** in `checkedPlan.ts`, make an `Examples` without a table, but with a `|` line in its
+  description, an error at that line. For a step's table we don't know yet if the parser tells. Say
+  the indent in [Feature files](/guides/feature-files) too.
+- **See it:** the same file with and without the indent.
+
+### 10. Steps from `node_modules` [#no-10]
+
+With `import: ["**/*.steps.ts"]`, the steps of a linked package in `node_modules` load as the
+project's own: "Ambiguous steps". It's slow too: 3.5 s in our `docs/`, and 4 ms without
+`node_modules`.
+
+- **Fix:** in `supportFiles.ts`, leave out `node_modules` and `.git`, unless the glob names them.
+  The e2e case `supportCode/installedStepPackage` must still pass.
+- **Until then:** add `"!**/node_modules/**"` to `import`.
+
+### 14. An option given as `undefined` [#no-14]
+
+`strict: undefined` turns strict off, where its default is on. Only for someone who uses the runtime
+alone: the plugin never gives `undefined`.
+
+- **Why:** the options are spread over the defaults in `runner.ts`.
+- **Decide first:** `timeouts: { step: undefined }` removes a limit the same way. Is that meant?
+
+### 16. Wrong in the runtime's comments and docs [#no-16]
+
+- `vitestCucumber.ts` and `types/convention.ts` say `@cucumber/core` refuses a wrong transformer. It
+  doesn't: `transformer: "s"` fails in each step.
+- [API](/packages/runtime/api), `CurrentDefinition`: a timeout's error has it as `definition`, not
+  `timeout.definition`.
+- [Conventions](/packages/runtime/conventions): "Each refuses the others" isn't true of
+  `setDefinitionFunctionWrapper`, which our convention ignores without a word.
+
+### 17. `storybook dev` outside its own folder [#no-17]
+
+With Storybook in `apps/storybook` and the features in `packages/ui`, a save isn't followed: a docs
+page keeps the old Gherkin, a new title isn't taken, a deleted feature stays.
+
+- **Why:** Vite watches only its own root and the files it has loaded. `watchDevServer` in
+  `devWatch.ts` listens to that alone.
+- **Fix, tried:** add the folders of `stories` and `import` to Vite's watcher. Then say it in
+  [Configuration](/packages/storybook/configuration) and [Projects](/guides/projects).
+
+### 18. `configLoader: "runner"` [#no-18]
+
+A Storybook build fails if the Vitest config needs this option of Vite's, because we don't pass it
+on when we read the timeouts (`readVitestSettings.ts`). Rare, and Vite 9 drops the option: skip it.
+
+### 19. A process left behind [#no-19]
+
+We read the Vitest config in a process of its own. If a build fails before it answers, and its
+folder is deleted, it stays: about 200 MB each.
+
+- **Fix, tried, none left:** in `readVitestSettings.ts`,
+  `process.once("disconnect", () => process.exit())`.
+
+### 20. 5 seconds without the websocket [#no-20]
+
+If a page can't reach Vite's websocket, each load waits 5 s for an answer that doesn't come, plain
+stories too.
+
+- **Fix:** about 1 s in `devServer.ts` (`answerTimeout`). Only the places of the step definitions
+  are lost.
+
+### 21. Small things in the addon [#no-21]
+
+- A static build publishes the full path of each support file (`importSupportCode.ts`).
+- `the stories of ""`, or a folder's name, gives `EISDIR`, which says nothing.
+- Each run from the sidebar plans every feature again (`uiRuns.ts`). Read, not measured.
+
+### 22. Green, and no step ran [#no-22]
+
+Not with today's Storybook. But if a later one doesn't call the `mount` we give it, or its
+`testStory` calls have no `exportName`, story tests pass and run nothing.
+
+- **Fix for `mount`, tried:** in `cucumberTests.ts`, after a story test passes, fail it if its
+  scenario never ran. Better than an error in the `play`, which can't see a `play` that's never
+  called. Three unit tests change with it.
+- **For `exportName`:** an error as the file loads. Not tried.
+- **See it:** in `cucumberTests.ts`, don't pass the `mount`, then run
+  `features/fail/simple.feature`. It should fail and doesn't.
+
+### 23. An error whose `toJSON` throws [#no-23]
+
+The test fails with what `toJSON` threw. The step's real error isn't shown, nor an `After` hook's.
+Vitest shows "Failed to fully serialize error" instead. `errorTree.ts` in the plugin.
+
+### 24. A feature with every scenario left out [#no-24]
+
+In story tests, if tags leave out every scenario of a feature, its support code still loads, and
+`BeforeAll` and `AfterAll` run. In node mode, nothing runs.
+
+- **Why:** each test skips itself only as it runs. `cucumberTests.ts`.
+- **See it:** `@tag(!test)` on a feature, and a `console.log` in `BeforeAll`.
+
+## Smaller still
+
+**The runtime**
+
+- A step with a callback that calls `callback(error)` and then throws: it fails, but the first error
+  is also an unhandled rejection. Cucumber does the same.
+- A function in `worldParameters` gives a bare `DataCloneError`, which doesn't name the option.
+- `attachmentManager.ts` asks `data instanceof Uint8Array`. Bytes from another frame or `vm` are
+  probably refused. Nobody has tried.
+
+**Speed**
+
+- A new support file: the list is read again for each file added in watch mode.
+- Thousands of different tags: finding their timeouts takes 125 ms with 6,000, 5 ms with 1,000.
+- `storybook dev`: one saved feature remakes the docs data of all, about 0.2 s with 300 features.
+- 200 files of 25 scenarios take 12.3 s, plain Vitest tests 5.5 s, and 2.1 s with `isolate: false`.
+  Most of it is loading our packages in each worker.
+- A scenario in a file of 100 costs 0.1 ms in the runtime, in a file of 4,000 it's 2.35 ms:
+  `runQuery.ts` reads the whole document again for each one.
+
+**The examples** (`example/`)
+
+- Raise our packages' versions right after a release. The code already needs the next one.
+- `node-playwright`: Playwright's `expect` waits 5 s, as long as the test may take, so a failed
+  check shows only the timeout. Give the tests 15 s.
+- `storybook`: `allowWrite` in `vite.config.ts` and the README is for attachments it no longer has.
+- The comment on `pnpm lint` in `ci.yml` explains `Register` as it was before users wrote it
+  themselves.
+
+## Never tried
+
+- **Windows and macOS:** the checks behind this list ran on Linux alone.
+- **Cancels and timeouts:** Storybook in Firefox and WebKit, a render that hangs, runs from the
+  sidebar, `AfterAll` in Storybook's UI, and a cancel during a rerun in watch mode.
+- **The plugin:** `vitest --changed` and `related`, `viteModuleRunner: false`, `preserveSymlinks`,
+  and Vitest without our patches.
+- **The runtime:** any engine but Node.js, very long runs, and its built package on its own.
+- **The addon:** a support file added outside the root.
+- **The packed addon in Storybook's UI:** CI runs the Storybook example as story tests only. Nobody
+  opens its stories in a built Storybook, so a bug that's only in the packed files isn't seen.
+
+## Stays as it is
+
+These were looked at and decided. They aren't bugs to report or to fix again.
+
+### What it does
+
+| What | Good to know |
+|---|---|
+| **7.** A docs page can reload itself, even forever, with a scenario that isn't the feature's first | [Storybook's bug](/developers/issues#no-55) |
+| **12.** A step's regular expression with the flag `g` or `y` matches only every second time | it's how JavaScript works, and Cucumber has it too. `d` and `v` are refused, `i`, `m`, `s` and `u` work |
+| A failed `After` hook skips the other `After` hooks | [our rule](/guides/support-code/hooks#when-a-hook-fails) |
+| A stop at a `debugger` counts as time, in every mode | nothing tells us it's one: [turn the limits off](/developers/debugging#stop-the-code-with-a-debugger) |
+| An `After` hook of a cancelled scenario gets the status `FAILED` | Cucumber has no status for a cancel |
+| Ctrl+C in `vitest run` ends everything at once | no `After` or `AfterAll` hook runs. Vitest's own hooks don't either |
+| In watch mode, a second Ctrl+C kills node mode's worker | the first one is a cancel, and the hooks run |
+| With `retry`, the error of a cancelled attempt isn't printed | it's in the attempt's data |
+| An `After` hook that waits for something the step's `signal` aborted fails with that error | |
+| A `timeout` with the name of an unknown tag is ignored, without a warning | as if it weren't written. It was an error once |
+| A doc string with the line `//# sourceMappingURL=…` | Vite prints a warning, the test passes |
+| A new feature file outside the project's root doesn't start a run in watch mode | probably Vitest's own limit |
+| Two features with one name on one stories file: only the later one fails | in story tests it can be either |
+| The first wrong step definition is the only error shown | on purpose: stop at the first |
+| A stories file on another Windows drive isn't supported | |
+
+### Ideas we turned down
+
+| Idea | Why not |
+|---|---|
+| TypeScript 7 | ESLint's and Prettier's plugins don't support it yet |
+| CI for older Vite versions | we try Vite 6 and 7 by hand |
+| the running test in the context's maker | support code can ask Vitest: `TestRunner.getCurrentTest()` |
+| no color codes in the JSON report | one message goes to every reporter |
+| feature modules as CSF factories | nobody writes them, and Storybook reads both |
+| Storybook's `getCsfFactoryAnnotations` | it does what we do, and every page would have to load it |
+| one shared plan for Storybook's index and its story tests | they start and end at different times |
+| sending `storybook dev`'s reloads from Vite's `hotUpdate` | most of them are for another file than the saved one |
+| finding a stories file by the feature's name | a feature says it itself: nothing is guessed |
+| rows for hooks in the Interactions panel | only steps are shown: they are what the feature says |
+| features in Storybook's component manifests, for AI tools | not now. A feature can be listed as docs of its component (preset `experimental_manifests`, it worked in a trial). Scenarios as stories would need one more experimental preset |

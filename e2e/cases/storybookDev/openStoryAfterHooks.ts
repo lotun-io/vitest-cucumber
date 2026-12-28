@@ -1,5 +1,5 @@
-// The After hooks in Storybook's own UI: they run as the story is left (what they'd clean up stays for
-// the one looking at it), here as its feature is saved, before it plays again.
+// The After hooks in Storybook's own UI: they run in the story's play, right after its steps, once per
+// play: saving the feature plays it again and runs none for the play before.
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import {
@@ -11,7 +11,7 @@ import {
 } from "./_meta.ts";
 
 export default testCase({
-  name: "an open story's After hooks run as its feature is saved, not as its play ends, then it plays again",
+  name: "an open story's After hooks run as its steps end, once per play, its feature saved playing it again",
   files: project({
     "features/support/api.ts": supportWithHooks.replace(
       "Before, BeforeAll",
@@ -34,7 +34,10 @@ After(({ world, result }) => {
     expect.storybook.ui.dev(
       expect.openStory(pressedStory, {
         story: pressed("Primary"),
-        console: "Before Primary",
+        console: `
+Before Primary
+After Primary PASSED
+`,
       }),
     ),
   ],
@@ -47,8 +50,8 @@ After(({ world, result }) => {
           expect.openStory(pressedStory, {
             story: pressed("Secondary"),
             console: `
-After Primary PASSED
 Before Secondary
+After Secondary PASSED
 `,
           }),
         ),

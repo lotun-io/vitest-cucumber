@@ -37,7 +37,10 @@ Feature: The bailTwoWorkers config
         new Promise<void>((resolve) => {
           signal.addEventListener("abort", () => {
             log("aborted");
-            resolve();
+            setTimeout(() => {
+              log("ended");
+              resolve();
+            }, 800);
           });
         }),
       );
@@ -83,6 +86,7 @@ Feature: The bailTwoWorkers config
     And the file "log.txt" is:
       """
       aborted
+      ended
       AfterStep a step that ends as it's told to
       After, aborted: false
       """

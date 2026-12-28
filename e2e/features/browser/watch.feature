@@ -144,6 +144,42 @@ Feature: Watch
       | TEST                | STATE  |
       | Cart > Checking out | passed |
 
+  Scenario: a module a step file imports saved reruns the feature files with its new code
+    Given the file "src/checkOut.ts":
+      """ts
+      export const checkOut = () => {};
+      """
+    And the file "features/steps/checkout.ts":
+      """ts
+      import { checkOut } from "../../src/checkOut.ts";
+      import { Then } from "../support/api.ts";
+      
+      Then("the cart is checked out", () => checkOut());
+      """
+    And the file "features/cart.feature":
+      """gherkin
+      Feature: Cart
+      
+        Scenario: Checking out
+          Given an empty cart
+          Then the cart is checked out
+      """
+    When I start Vitest in watch mode in browser mode
+    Then the tests are:
+      | TEST                | STATE  |
+      | Cart > Checking out | passed |
+    When I save the file "src/checkOut.ts":
+      """ts
+      export const checkOut = () => { throw new Error("not checked out"); };
+      """
+    Then the tests are:
+      | TEST                | STATE  |
+      | Cart > Checking out | failed |
+    And the test "Cart > Checking out" fails with:
+      """
+      not checked out
+      """
+
   Scenario: a line filter is kept: a support file saved reruns only the scenario at that line
     Given the file "features/cart.feature":
       """gherkin

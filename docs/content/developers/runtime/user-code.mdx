@@ -1,0 +1,132 @@
+# Running user code
+
+How one function of the user is run: its time limit, its signal, and what ends it. Every step, hook,
+transformer and maker goes through the same code, `runUserCode`.
+
+## What can end a function
+
+```mermaid
+flowchart TB
+  start["the function starts<br/>its time counts"] --> which{"what comes first?"}
+  which --> returns["it returns or throws"]
+  which --> time["its time is up"]
+  which --> uncaught["an uncaught error"]
+  returns --> result["its result, or its error"]
+  time --> timeout["fails with a timeout<br/>we stop waiting"]
+  uncaught --> fails["fails with that error"]
+```
+
+A **cancel** isn't in the picture, because it doesn't end a function. It only asks it to stop:
+
+| | Time is up | Cancelled |
+|---|---|---|
+| its `signal` | aborts | aborts |
+| do we wait for it? | **no**, the next one starts | **yes**, for as long as its limit allows |
+| it ends well after that | too late, ignored | fails with the reason of the cancel |
+| it throws after that | too late, ignored | fails with its own error |
+
+Why the difference? After a timeout there's nothing left to wait for. After a cancel there's still
+time, and if we don't wait, the `After` hooks would close a database the step still uses.
+
+**Nothing can stop a JavaScript function from outside.** A step whose time is up goes on in the
+background. If it matters, the user's code has to listen to its `signal`.
+
+## Which limit counts?
+
+The first one that's there:
+
+1. the function's own `timeout`
+2. the limit of its kind: `step`, `hook`, `afterHook` or `globalHook`
+3. what's left of the scenario's shared time, `scenario`
+
+An example of shared time: a scenario has 60 ms, and no step has its own limit. The first step takes
+40 ms. The second has 20 ms left, and fails with `Scenario timed out in 60ms`. The message says the
+whole time, because that's the number the user wrote.
+
+The `After` hooks then share **another 60 ms**. Without it, a scenario that ran out of time could
+never clean up.
+
+## What a cancel stops
+
+| Kind | Cancelled? |
+|---|---|
+| makers, `BeforeAll`, `Before`, `BeforeStep`, steps, transformers | yes |
+| `AfterStep`, `After`, `AfterAll` | never, and their `signal` doesn't abort for it |
+
+After a cancel the rest is skipped, but for these last three.
+
+## How the host takes part
+
+All of these are optional:
+
+| The host gives | It's for |
+|---|---|
+| `around` | running each step and hook inside something of its own, like a step in a report |
+| `beforeDefinition` | knowing what starts now, with its limit and its signal |
+| `beforeError` | showing another error than the one thrown |
+| `isPaused` | the host's own pause button: after a pause, the function gets its whole time again |
+| `timers` | the real timers, when a test may replace the global ones |
+| `uncaught` | hearing uncaught errors in its own way |
+
+The arguments and results of each are in [the docs](/packages/runtime/api#every-runs-options).
+
+## Details
+
+### Limits
+
+- **Code that blocks fails too.** A `while` loop lets no timer fire, so when the function ends, its
+  time is checked by the clock as well.
+- **Its own error wins.** If the function throws after its time, while it blocked, we show what it
+  threw.
+- **`0` and negative numbers mean "no limit of its own"**, so the function shares the scenario's
+  time. Only Cucumber's style [reads them
+  differently](/developers/runtime/conventions#small-differences-that-surprise).
+- **`Infinity` is a limit that never comes**, so such a function doesn't share the scenario's time.
+  The plugin turns it into `0`.
+- **Shared time is spent only while a function runs**, and once for transformers that run together.
+  Functions with a limit of their own don't spend it.
+- **An `AfterStep` hook uses the `After` hooks' time** if the scenario's is used up.
+- **The arguments are made before the step's limit starts.** Each transformer has its own.
+
+### After a timeout
+
+1. The timeout is the function's failure, whatever it does later.
+2. `beforeError` is asked, while the signal hasn't aborted yet. A page can still say what it was
+   waiting for.
+3. The signal aborts, with the timeout as its `reason`.
+4. We wait one turn of the event loop. What rejects because of the abort is dropped here,
+   or the next function would fail with it.
+
+### Uncaught errors
+
+They are heard only while an async function runs. In Node.js it's `uncaughtException`, in a page
+the window's `error` event, and both when both exist (jsdom). An error that comes after the function
+ended isn't ours: the host reports it.
+
+### Cancels
+
+- **`cancelled` is marked on the failure**, so the host can tell "stopped" from "broken". A failure
+  is cancelled only if it's the cancel's own reason.
+- **If nothing was running**, the next function to start fails with the reason, and its code isn't
+  called.
+- **If only clean-up was left**, the scenario keeps its result.
+
+### `around` can't change the result
+
+It may forget to rethrow, or throw something else: the function's own outcome still counts. Only two
+things of its own count: it throws while the function passed, or it never calls `run`. The time an
+`around` takes isn't counted.
+
+### Files behind this page
+
+All in the runtime's `src/`:
+
+| File | What it does |
+|---|---|
+| `userCode.ts` in `runner/code/` | runs one function: limit, signal, callback, uncaught errors |
+| `definition.ts` | a step's or hook's code: its call, its status, its duration |
+| `timeoutController.ts` | the time, the signal, the pauses |
+| `sharedTime.ts` | the time a scenario's functions share |
+| `hooks.ts` | the rules of the six kinds of hooks, and a group of them |
+| `around.ts` | the host's `around` |
+| `uncaught.ts`, `timers.ts`, `scope.ts` in `environment/` | the defaults of what a host can give |

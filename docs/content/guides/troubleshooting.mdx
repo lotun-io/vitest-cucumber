@@ -102,7 +102,7 @@ test: { passWithNoTests: true },
 ### A step or hook times out
 
 ```text
-TimeoutError: Scenario timed out in 5000ms.
+Error: Scenario timed out in 5000ms.
 If this is a long-running scenario, give it a tag with a timeout or configure it globally with "testTimeout".
 ```
 
@@ -130,7 +130,7 @@ TypeScript says `'world' is of type 'unknown'` in a step:
 ### An extension is undefined, or Given is not a function
 
 ```text
-[@lotun/vitest-cucumber] .extend's argument should be an extension (createExtension's)
+[@lotun/vitest-cucumber] extend's "cart" should be an extension made with createExtension()
 ```
 
 ```text
@@ -173,12 +173,12 @@ Cucumber's own error, at a call of `@cucumber/cucumber`'s `Given`, hook or param
 ```
 
 A package your steps import was found only while the run was going, so Vite optimized it then and
-reloaded the page. Vite looks for the packages to optimize in the test files before the run, and a
-feature file isn't JavaScript, so it can't see what your support code imports. CommonJS packages
-(React, for one) are the ones it has to optimize. Tests may then fail, be flaky or run twice. Add
-the package to
+reloaded the page. Tests may then fail, be flaky or run twice. Vite looks for the packages to
+optimize in the files `import` names, but only when it has no cache yet: a package a step starts to
+import later is found during the next run. Run again: the package is in the cache now. If the
+reload comes back, add the package to
 [`optimizeDeps.include`](https://vite.dev/config/dep-optimization-options#optimizedeps-include), so
-it's optimized before the run:
+it's always optimized before the run:
 
 ```ts filename="vitest.config.ts"
 optimizeDeps: { include: ["react"] },

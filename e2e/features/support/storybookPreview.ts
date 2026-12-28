@@ -12,10 +12,10 @@
 // `console.error`s, where Storybook writes a module's error as it fails to load), and its console:
 // its groups and errors (`./storybookPage.ts`), as the addon logs a failure
 // (`packages/storybook-cucumber/src/worker/preview/consoleGroups.ts`).
-// Measured before choosing it (`notes/packages.md`, "reading
-// without the UI"): 400 story reads, 8 pages at once beside 8 busy processes, every one the same.
-// Each story is left once it ended (`leaveStory`), before its console is read: its After hooks run then,
-// so their lines are in the project's log and their failures in the story's own console.
+// Measured before choosing it: 400 story reads, 8 pages at once beside 8 busy processes, every one
+// the same.
+// Each story is left once it ended (`leaveStory`), before its console is read: what its cleanups log is
+// in the story's own console.
 // One page per case, on the e2e run's Chromium (`../../utils/browsers.ts`); the case's folder this
 // worker's (`./harness.ts`' `folderOf`), made again for each case. `storybook dev`'s stories are read
 // the same way, from its server (`./storybookDev.ts`).
@@ -243,8 +243,8 @@ export const resultOf = (
 };
 
 /**
- * Leaves the story the page shows, as choosing another does (its cleanups awaited, the addon's After
- * hooks among them), without one to choose: the preview's own `teardownRender` (called again as the
+ * Leaves the story the page shows, as choosing another does (its cleanups awaited), without
+ * one to choose: the preview's own `teardownRender` (called again as the
  * next story is chosen, it gives the same promise).
  */
 const leaveStory = ({ page }: PreviewPage) =>

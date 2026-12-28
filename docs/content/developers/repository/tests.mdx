@@ -1,0 +1,165 @@
+---
+description: The kinds of tests in the repository, what each one proves, and where a new test goes.
+---
+
+# Tests
+
+We have many small, quick tests and one big, slow suite. This page says what each kind is for, and
+where to put yours. The commands are in [Setup and commands](/developers/setup).
+
+## The kinds of tests
+
+| Kind | What it proves | Tests | Time |
+|---|---|---|---|
+| Unit tests | one file of ours does its job | about 1,000 | 8 s |
+| Compatibility kit | our runtime behaves like Cucumber | 93 | 1 s |
+| `features/` | nothing special: you run it to see results | 21 in each mode | 1 to 2 s |
+| e2e | a user's project works, in a real Vitest or Storybook | about 800 | minutes |
+| The docs' examples | the docs' code works | 57 | 7 s |
+| `example/` and `e2e/declarations/` | the packages work as published | – | CI only |
+
+The first four are in `pnpm test`. The docs' examples have their own command, `pnpm test` in
+`docs/`. CI doesn't run it, so run it when you change a page's code.
+
+## Where does my test go?
+
+| You changed | Put the test in |
+|---|---|
+| what one function returns | `__tests__/` next to its file |
+| what a user sees in Vitest or Storybook: a result, an error, an order | [an e2e case](/developers/repository/e2e), `e2e/cases/` |
+| a type users write against | `src/types/__tests__/register.test.ts` |
+| a type we export | `e2e/declarations/src/` |
+| how the runtime runs a scenario | the runtime's `runner/__tests__/` |
+| an example in the docs | `docs/snippets/`, next to that page's other examples |
+
+**Not sure? Ask who would notice the bug.** If a user would, write an e2e case. If only another file
+of ours would, write a unit test. A bug often gets both: the e2e case shows it's fixed, the unit
+test covers its odd cases.
+
+`features/` is no place for checks. It's there to look at.
+
+## Writing a unit test
+
+- It's named after the file it tests, with few exceptions: `core/feature/plans.ts` has
+  `core/feature/__tests__/plans.test.ts`.
+- Its name says what should happen: `"an action's timeout is what's left less 100 ms, 1 at least"`.
+- It uses our real code. **We don't use `vi.mock`.** What a function needs is given to it, so a test
+  gives it a small stand-in.
+- Files it needs go in a new temporary folder, removed at the end.
+
+It runs in Node.js, code for the browser too. What needs a real page is e2e's.
+
+### Run it again as you save
+
+```bash
+pnpm exec vitest --project unit src/core/feature
+```
+
+Saving a test runs it again. **Saving a file in `src/` doesn't**: save the test too.
+
+## Details
+
+### Tests that guard something
+
+Some tests don't check a feature. They fail when something they watch over has changed, often in a
+package we don't own. When one fails, don't change what it expects first: read what changed.
+
+| Test | Fails when |
+|---|---|
+| `e2e/utils/__tests__/generate.test.ts` | a case changed and `pnpm e2e:generate` wasn't run |
+| the runtime's `src/__tests__/anywhere.test.ts` | the runtime uses Node.js, imports `@cucumber/cucumber`, or keeps state in a module |
+| the runtime's `supportCodeBuilder.test.ts` | a new `@cucumber/core` builds support code in another way than our port |
+| `src/utils/__tests__/stackFrames.test.ts` | the plugin's and the runtime's copies of `stackFrames.ts` differ |
+| `src/worker/vitest/__tests__/callDeadline.test.ts` | Vitest's own deadline has a method ours doesn't |
+| `src/worker/vitest/__tests__/limits.test.ts` | Vitest changed how a tag's timeout is chosen |
+| `src/types/__tests__/declarations.test.ts` | a type we export can't be named by a user's project |
+
+### Helpers for unit tests
+
+| File | What it gives |
+|---|---|
+| `src/worker/__tests__/scenarioRun.ts` | runs a feature's first scenario, on steps written in the test |
+| `src/__tests__/typeErrors.ts` | the type errors of a small program |
+| `src/__tests__/withProvided.ts` | other values than the ones the plugin gives its workers |
+| the runtime's `src/__tests__/gherkinOf.ts` | a feature's scenarios from its text |
+| the runtime's `src/__tests__/presets.ts` | both conventions, and the plugin's settings |
+| the addon's `src/__tests__/planOf.ts` | a feature file's plan from its text |
+| the addon's `core/stories/__tests__/csfIndexer.ts` | Storybook's own reader of stories files |
+
+No plugin runs in the `unit` project. `src/__tests__/provide.ts` gives the tests what the plugin
+would give them.
+
+**Type tests** compile a small program each and read its errors. They are programs of their own
+because `Register` holds for a whole program: one test's World would be every file's.
+
+**"2 expected fail"** in the output is right. Those two are written with `test.fails`: they check an
+error that is thrown after a test's end, where the test itself can't catch it.
+
+### The compatibility kit
+
+Cucumber publishes a set of small samples, for every version of Cucumber to pass. We run each sample
+with the real cucumber-js and with our runtime, and compare what they report, message by message.
+
+- **Two times each**: once in Cucumber's convention (`this` is the World), once in ours.
+- **It doesn't use our plugin.** A broken runtime can't hide its own bug that way.
+- **cucumber-js runs once.** Its results are kept by version, in
+  `packages/cucumber-runtime/tmp/cck/`. Delete a sample's file there to run it again. Without any,
+  the kit takes about 4 s.
+- **The exceptions** are in `cck/known.ts`, each with its reason:
+
+| Exception | How many | What happens |
+|---|---|---|
+| left out | 4 of 49 samples | not run |
+| compared with the kit's own results, not cucumber-js's | 3 runs | any difference fails |
+| known to differ | 1 run | fails once it no longer differs, so you remove it from the list |
+
+One sample: `pnpm test --project cck -t "rules"`.
+
+### Our code runs as a user's would
+
+Vitest usually transforms the files it tests. Ours are loaded by Node.js itself, as they are from
+`node_modules` in a user's project (`server.deps.external` in `vitest.config.ts`). Three things
+follow:
+
+- Watch mode doesn't know these files, so saving one starts nothing.
+- `vi.mock` doesn't reach what they import: the test gets the real module, without a warning.
+- Coverage needs a fix of ours to count the right lines: `nodeSourceCoverage` in `vitest.utils.ts`.
+
+### Coverage
+
+`pnpm test` prints it for the three packages together. The whole suite needs 90% of statements,
+functions and lines, and 80% of branches. A part of the suite has no minimum.
+
+`pnpm test --project storybook` alone shows no coverage: Vitest counts only files in the folder of
+the chosen project, and that's `storybook/suite/`.
+
+### What CI runs
+
+| Job | Where | What |
+|---|---|---|
+| `lint` | Linux | `pnpm lint` |
+| `test` | Linux, Windows and macOS, on Node.js 24 and 26 | `pnpm test`, without e2e in Firefox and WebKit |
+| `smoke` | Linux | packs the three packages, then types and tests of `e2e/declarations/` and `example/` on them |
+
+Firefox and WebKit are left out because Playwright's Firefox sometimes never opens a page on CI's
+busy machines.
+
+**Windows finds what the others don't**: a path has `\`, and git may write `\r\n`. Compare paths
+with `/` (`slash()`), and don't count on `\n` in a file you read.
+
+### Ideas we turned down
+
+| Idea | Why not |
+|---|---|
+| each package its own Vitest config | we had one: its tests were in neither `pnpm test` nor CI |
+| the kit in the e2e suite | our plugin would check itself, and it has no messages to compare |
+
+### Files behind this page
+
+| File | What it decides |
+|---|---|
+| `vitest.config.ts` | the projects, their order, the coverage |
+| `vitest.utils.ts` | what a partial run is, coverage of our files, e2e's workers |
+| `storybook/suite/vitest.config.ts` | the `storybook` project |
+| `docs/vitest.config.ts` | which of the docs' examples runs in which mode |
+| `.github/workflows/ci.yml` | what CI runs |

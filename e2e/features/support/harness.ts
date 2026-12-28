@@ -52,6 +52,7 @@ import {
   hostOf,
   isStorybookProject,
   isStorybookVitestProject,
+  storybookUIModes,
   textIn,
 } from "../../utils/cases.ts";
 import { resultsOf, withoutDebugLinks } from "../../utils/testResults.ts";
@@ -149,8 +150,8 @@ const browserOptions = (mode: Mode) => ({
  * plugin's worker code is counted.
  *
  * A vm pool (`vmForks`, `vmThreads`) loads an external module itself, a `.ts` one without stripping
- * its types (a `SyntaxError`: the repository's only, a user's plugin is JavaScript): `src/` is left
- * to Vite there, and its workers write no coverage (`NODE_V8_COVERAGE` emptied in their `env`): an
+ * its types (a `SyntaxError`, `docs/content/developers/issues.mdx` 43: the repository's only, a
+ * user's plugin is JavaScript): `src/` is left to Vite there, and its workers write no coverage (`NODE_V8_COVERAGE` emptied in their `env`): an
  * inlined module's counts, read as Node's type stripping places them, land on other lines, and
  * merged with the other rows' they wiped those (`vmThreads`' threads run in this process and wrote
  * theirs as they ended: 88.6% statements on 2026-12-04, `errorAt` never counted).
@@ -327,12 +328,14 @@ export default {
 };
 
 /**
- * A kept `storybook dev`'s project's `vitest.config.ts` (in `dir`), as Storybook's Vitest addon has a
- * user write it, which Storybook's own Vitest runs on as stories are run from its UI
- * (`./storybookRun.ts`; nothing else reads it): the run's browser server, and the harness' plugin.
+ * The `vitest.config.ts` of a project of Storybook's own UI (in `dir`), as Storybook's Vitest addon has
+ * a user write it, with `config`'s timeouts and tags: the addon reads them for the UI, and Storybook's
+ * own Vitest runs on it as stories are run from the UI (`./storybookRun.ts`: the run's browser server,
+ * the harness' plugin).
  */
 const vitestConfig = (
   dir: string,
+  { testTimeout, hookTimeout, tags }: Config["vitest"] = {},
 ) => `import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import { playwright } from "@vitest/browser-playwright";
 import { runResults } from ${JSON.stringify(runResultsModule)};
@@ -343,6 +346,7 @@ export default {
     runResults(${JSON.stringify(dir)}),
   ],
   test: {
+    ...${JSON.stringify({ testTimeout, hookTimeout, tags })},
     browser: {
       enabled: true,
       headless: true,
@@ -432,10 +436,7 @@ export const projectFilesOf = (
   files: Record<string, string>,
   /** Whether its `main.ts` sets the default links (Storybook's own process: `storybookFiles`). */
   defaultLinks = false,
-  /**
-   * Whether it's a kept `storybook dev`'s: its addons end with the harness' preset
-   * (`storybookFiles`), and it has a `vitest.config.ts` (`vitestConfig`).
-   */
+  /** Whether it's a kept `storybook dev`'s: its addons end with the harness' preset (`storybookFiles`). */
   devSeen = false,
 ): Record<string, string> => ({
   ...(isStorybookProject(mode)
@@ -449,7 +450,9 @@ export const projectFilesOf = (
         devSeen,
       )
     : {}),
-  ...(devSeen && { "vitest.config.ts": vitestConfig(dir) }),
+  ...(storybookUIModes.includes(mode) && {
+    "vitest.config.ts": vitestConfig(dir, config?.vitest),
+  }),
   ...Object.fromEntries(
     Object.entries(config?.files ?? {}).map(([name, text]) => [
       name,

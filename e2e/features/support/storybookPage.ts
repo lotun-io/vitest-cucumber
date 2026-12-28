@@ -25,9 +25,9 @@ export interface RecordedEvent {
  * change) handled one at a time, the next once the one before has prepared its story, as a real
  * save's come (Storybook's own watcher tells the index 100 ms after Vite's hot update): Storybook
  * empties an open story's canvas (the old render's teardown, after the new one's render) when the
- * two meet (`notes/issues.md` 47), and the harness tells them together. A case that saves while a
- * story is open checks it played once (`./storybookOpenStory.ts`), so two changes of one save (two
- * hot updates) still show.
+ * two meet (`docs/content/developers/issues.mdx` 47), and the harness tells them together. A case
+ * that saves while a story is open checks it played once (`./storybookOpenStory.ts`), so two changes
+ * of one save (two hot updates) still show.
  */
 const recorder = () => {
   const events: unknown[] = [];
@@ -301,8 +301,28 @@ export const updatesHandled = (
     .length >= updates;
 
 /**
+ * `events` from where story `storyId` last started rendering, if it did more than once (left as it
+ * played, then played again): what a play that was left threw, the cancel, isn't the story's.
+ */
+const lastRenderOf = (events: RecordedEvent[], storyId: string) => {
+  const starts = events.flatMap(({ type, args: [state] }, index) => {
+    const { newPhase, storyId: id } = (state ?? {}) as {
+      newPhase?: string;
+      storyId?: string;
+    };
+    return type === "storyRenderPhaseChanged" &&
+      newPhase === "loading" &&
+      id === storyId
+      ? [index]
+      : [];
+  });
+  return starts.length > 1 ? events.slice(starts.at(-1)) : events;
+};
+
+/**
  * Story `storyId`'s events in page `kept` from its unread ones (`unreadFrom`) to its end, once it
- * ended (all of them so far, `end` undefined, at `timeout`), and how many events the page had.
+ * ended (all of them so far, `end` undefined, at `timeout`), its last play's if it was left and
+ * played again (`lastRenderOf`), and how many events the page had.
  */
 export const storyEnded = async (
   kept: PreviewPage,
@@ -319,7 +339,7 @@ export const storyEnded = async (
     const endEvent = events[last];
     if (endEvent) {
       return {
-        events: events.slice(0, last + 1),
+        events: lastRenderOf(events.slice(0, last + 1), storyId),
         end: endOf(endEvent, storyId),
         count: from + events.length,
       };

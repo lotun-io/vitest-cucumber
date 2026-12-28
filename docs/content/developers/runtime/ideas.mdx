@@ -1,0 +1,80 @@
+# Ideas and decisions
+
+Six ideas that come back in every file, and the reasons behind the biggest decisions.
+
+## Six ideas to know
+
+With these the code is much easier to read.
+
+### 1. Support code is data
+
+The runtime never sees `Given()`. The host's `Given()` only writes down that it was called, and the
+runtime gets the list. So it doesn't matter how the files were loaded, and nothing global is needed.
+
+### 2. A convention is an object, not an `if`
+
+The code never asks "is this Cucumber's style?". It asks the call's rules:
+
+```ts filename="runner/scenario/attempt.ts"
+definition.rules.call(
+  definition.code,
+  invocation,
+  worlds.of(definition.builder),
+  signal,
+);
+```
+
+Our rules put the World in the first argument, Cucumber's rules put it in `this`. Each definition
+keeps its own rules, so both styles can be in one scenario.
+
+### 3. Settings are not a convention
+
+A convention belongs to **one call**. The settings belong to **the whole run**: there is one set of
+limits, whatever style the steps use. A **preset** is just one of each, made to fit together.
+
+### 4. Every definition belongs to a builder
+
+A builder is the project (`undefined`) or one extension (an object). A definition gets **its own
+builder's** World and context. That's how two extensions can live in one scenario without seeing
+each other.
+
+### 5. All user code goes through one function
+
+Steps, hooks, parameter types' transformers, World and context makers: all of them are run by
+`runUserCode` (`runner/code/userCode.ts`). So limits, signals, cancels and uncaught errors work the
+same everywhere, and there's one place to fix.
+
+```mermaid
+flowchart LR
+  step["Step"] --> definition["runDefinition"]
+  hook["Hook"] --> definition
+  definition --> user["runUserCode"]
+  transformer["Transformer"] --> user
+  maker["World / context maker"] --> user
+  user --> outcome["result or failure"]
+```
+
+### 6. A failure is a value
+
+`runUserCode` never rejects. It gives back either a result or a `FailedOutcome`, which has:
+
+- the **real thrown value**, for the host to show;
+- its **text**, for Cucumber's message.
+
+A message can only hold text, so the real error is kept next to it and never lost.
+
+## Why it's built this way
+
+| Decision | Why |
+|---|---|
+| a runtime of our own | cucumber-js needs Node.js, and our steps also run in browser pages |
+| started as a port of cucumber-js, now our own code | with a new Cucumber version we look at what changed in Cucumber, and the compatibility kit shows where we differ |
+| on `@cucumber/core` | matching steps and planning scenarios is Cucumber's own code, so it behaves the same |
+| no `node:*` import | the same code runs in Node.js and in a page |
+| no retries | Vitest already has them, and an attempt is easy to run again |
+| no global state | two runtimes in one process can't disturb each other |
+| Cucumber's messages inside | our results can be compared with cucumber-js's, message by message |
+
+That comparison is the **compatibility kit** (`cck/`, next to `src/`): Cucumber's own sample
+features, run by our runtime in both conventions and by cucumber-js. Any new difference fails the
+tests.

@@ -1,0 +1,109 @@
+# Runtime internals
+
+How `@lotun/cucumber-runtime` works inside: its parts, what each one does, and what happens from the
+first call to the last hook. This page is the map. Each topic then has its own page.
+
+## The idea
+
+The runtime takes **a list of support code calls** and **one scenario**, runs it as Cucumber would,
+and gives back **what happened**.
+
+It doesn't read files, find features, print reports or decide what runs. The program that uses it
+does all that. We call that program the **host**: Vitest's worker, a browser page, Storybook's
+preview.
+
+So there is one rule that explains most of the code:
+
+> The host decides **what** runs and **when**. The runtime knows **how**.
+
+## The whole picture
+
+```mermaid
+flowchart TB
+  files["Support files"] -->|"the host records them"| calls["calls"]
+  feature["Feature file"] -->|"the host parses it"| pickle["document + pickle"]
+
+  subgraph runtime["The runtime"]
+    support["Support code<br/>steps, hooks, makers"] --> run["A run<br/>hooks, or one scenario"]
+    run --> code["The user's functions<br/>each with a limit and a signal"]
+  end
+
+  calls -->|"createRuntime()"| support
+  pickle -->|"runScenario()"| run
+  code --> result["Run<br/>success + query"]
+  result -->|"the host reports it"| report["Test result"]
+```
+
+A **pickle** is Cucumber's word for one scenario ready to run: its background's steps are already in
+it, and an outline gives one pickle for each example.
+
+## What goes in
+
+`createRuntime()` gets everything at once (`runner/runner.ts`):
+
+| Option | What it is | Who usually makes it |
+|---|---|---|
+| `calls` | every `Given`, `Before`, … the support files called, as plain objects | the host, by recording them |
+| `conventions` | how to read each call and how to call its function | a preset |
+| `settings` | what a run starts with: World, context, limits, snippet, … | a preset |
+| `options` | Cucumber's `strict`, `dryRun`, `worldParameters` | the user's config |
+| `environment` | timers, uncaught errors, where the World is kept | the host, or the defaults |
+| `newId` | makes ids for the messages | the default (random UUIDs) |
+
+One call looks like this. It's data only, nothing has run yet:
+
+```ts
+{
+  method: "When",
+  convention: "@lotun/vitest-cucumber",
+  args: ["I add {int} apples", ({ world }, count) => { world.items += count; }],
+  location: { uri: "features/support/cart.ts", line: 12, column: 1 },
+  stack: "Error\n    at …",
+}
+```
+
+## What comes out
+
+`createRuntime()` returns an object with a few functions. Three of them run something:
+
+| Function | Runs |
+|---|---|
+| `beforeAll()` | the `BeforeAll` hooks |
+| `runScenario(document, pickle)` | **one attempt** of one scenario |
+| `afterAll()` | the `AfterAll` hooks, last one first |
+
+Each gives back a `Run`:
+
+- **`success`**: did it pass, as Cucumber counts it. A pending step fails only with `strict`.
+- **`query`**: everything that happened. It holds Cucumber's messages in order, and next to each
+  result the **real errors** behind it.
+
+A user's failing step doesn't make `runScenario()` throw. The failure is part of the result, and the
+host decides how to show it.
+
+The other functions are small: `supportMessages()` (the messages about the definitions), `attach()`
+(for a World made another way) and `parallelCanAssign()` (for a host with its own scheduler).
+
+## The other pages
+
+These describe the whole package:
+
+- [The code](/developers/runtime/code): the folders, and where to start reading.
+- [A run](/developers/runtime/run): everything that happens, from start to end.
+- [When something fails](/developers/runtime/failures): what still runs, and what doesn't.
+- [Updating Cucumber](/developers/runtime/updating): what we follow of Cucumber's code, and
+  what to do for a new version.
+- [Ideas and decisions](/developers/runtime/ideas): what to know before reading
+  the code, and why it's this way.
+- [Words](/developers/words): what each word means, for all three packages.
+
+And one page for each topic, in this order:
+
+1. [Support code](/developers/runtime/support-code): how a call becomes a definition.
+2. [Conventions and presets](/developers/runtime/conventions): how two styles run on the same code.
+3. [Extensions, context and World](/developers/runtime/extensions): who makes them, when, and in
+   which order.
+4. [A scenario and its steps](/developers/runtime/scenario): what is skipped, and how a step gets
+   its arguments.
+5. [Running user code](/developers/runtime/user-code): limits, signals and cancels.
+6. [Results and errors](/developers/runtime/results): messages, failures and snippets.

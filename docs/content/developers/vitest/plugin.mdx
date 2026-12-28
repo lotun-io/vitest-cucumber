@@ -1,0 +1,127 @@
+# The plugin in Vitest
+
+What `cucumber()` does in Vitest's main process: which hooks it has, what it adds to the config, and
+how one Vitest with many projects works.
+
+## What the plugin is
+
+`cucumber(options)` gives Vitest a normal Vite plugin with four hooks:
+
+| Hook | When | What we do |
+|---|---|---|
+| `config` | the config is being read | add our settings |
+| `configResolved` | the config is final | make this project's `pluginProject` |
+| `configureVitest` | Vitest sets the project up | declare the tags, add our setup file and reporter |
+| `transform` | Vitest wants a file | turn a feature file into a test module |
+
+The options are checked even before that, in the call itself. A wrong `import` or `language` stops
+Vitest as it reads the config.
+
+## What we add to the config
+
+| What | Mode | Why |
+|---|---|---|
+| `includeTaskLocation: true` | both | `cart.feature:7` finds a test by its line |
+| our setup file, before the user's | both | it keeps the real timers |
+| a reporter | both | the only way to know that a run starts |
+| `onStackTrace` | both | cuts our own lines from errors; the user's own one is asked first |
+| the Gherkin tags | both | Vitest refuses a tag it doesn't know |
+| `optimizeDeps` | browser | packages are ready before the page opens |
+| our folder in `server.fs.allow` | browser | the page may load our files |
+| a command, `vitestCucumberLocate` | browser | the page asks where a call was made |
+| `fsModuleCache: false` | browser | feature files must not be cached on disk |
+
+Nothing else of the user's config is touched.
+
+## One plugin, many projects
+
+One Vitest can run many projects. This is allowed too, the same plugin in two of them:
+
+```ts
+const shared = cucumber({ import: ["features/support"] });
+
+projects: [
+  { plugins: [shared], test: { name: "node" } },
+  { plugins: [shared], test: { name: "browser", browser: { enabled: true } } },
+];
+```
+
+```mermaid
+flowchart TB
+  plugin["one cucumber()"] --> node["pluginProject of node<br/>its root, mode, plans, tags"]
+  plugin --> browser["pluginProject of browser<br/>its root, mode, plans, tags"]
+```
+
+So the plugin itself remembers nothing. Everything is in the `pluginProject`, and the key to find it
+is **the project's resolved config**, because that's the only object every hook gets.
+
+## How the worker is told
+
+A worker can't read the config of the main process. We give it three values with Vitest's `provide`:
+
+| Value | For |
+|---|---|
+| `isolate` | when to run `AfterAll` |
+| `colors` | the summary of undefined steps has colors only when Vitest's output has |
+| `maxWorkers` | Cucumber's own environment variables |
+
+All other things travel in the test module.
+
+## Details
+
+### Rules to keep
+
+- **The mode is read in `config`, never in `apply`.** `--browser` on the command line reaches the
+  config later than `apply` is called.
+- **A `WeakMap`, not a `Map`.** Vitest restarts when its config file changes. The old config is then
+  gone, and what we kept for it too.
+- **A browser project has one Vitest project per browser**, but one config. So one `pluginProject`
+  can have several.
+- **The reporter is only pushed onto a list.** Vitest makes its reporters after
+  `configureVitest`, so ours is kept next to the user's.
+- **Colors are asked of Vitest's own printer.** We print an empty error with it and look for color
+  codes. So we never have to copy Vitest's rules.
+- **A run's start clears what was read from disk.** A Vitest without watch mode can be run again
+  through its API, and nothing tells us what changed.
+
+### Packages in the page
+
+Vite looks through the test files to find packages it should prepare. It can't read a feature file,
+so it would find ours only when the page asks, prepare them then, and **reload the page in the
+middle of the run**. That's why `browserPackages.ts` lists them all. An ESLint rule keeps the list
+complete.
+
+Our own packages are never prepared this way. They would then exist twice, and one copy wouldn't see
+the calls that the other copy recorded.
+
+### Two plugins in one project
+
+It can happen: Storybook's story tests inherit the root config. Each plugin leaves a mark in Vite's
+`api` field:
+
+| In the project | What happens |
+|---|---|
+| ours and the Storybook addon's | the addon's runs, ours does nothing |
+| two of the same kind | an error: `keep one` |
+
+### A plugin built on ours
+
+The addon uses this plugin as it is, with an **extension**: a few hooks of its own, the biggest
+being `featureModule`, which writes another test module for the same plan. It's in `extension.ts`,
+and it's only for the addon. This has nothing to do with `createExtension()` of the support code.
+
+### Files behind this page
+
+All in `src/core/`:
+
+| File | What it does |
+|---|---|
+| `createPlugin.ts` in `plugin/` | the hooks |
+| `pluginProject.ts` | everything of one project |
+| `options.ts` | checks the options, gives the defaults |
+| `runStart.ts` | the reporter |
+| `instances.ts` | which plugin runs a project |
+| `extension.ts` | what a plugin built on ours can do |
+| `colors.ts`, `frames.ts` | colors, and our own lines cut from errors |
+| `nodeMode.ts`, `browserMode.ts` | what each mode adds |
+| `browser/` | packages, folders and the command for a page |

@@ -2,13 +2,13 @@ import { Callout } from "nextra/components";
 
 # Hooks
 
-Code that runs around each scenario or step, or once per run. The convention:
+Code that runs around each scenario or step, or once per Vitest worker. The convention:
 [Support code](/#support-code).
 
 ## Scenario and step hooks
 
-`Before` and `After` run around each scenario, `BeforeStep` and `AfterStep` around each step. They're
-defined in an [extension](/guides/support-code/extensions)'s `.define()`, as its steps are:
+`Before` and `After` run around each scenario, `BeforeStep` and `AfterStep` around each step.
+They're defined in an [extension](/guides/support-code/extensions)'s `.define()`, as its steps are:
 
 ```ts filename="features/support/extensions/cart.ts"
 import { createExtension, Status } from "@lotun/vitest-cucumber";
@@ -30,7 +30,7 @@ export const cart = createExtension((eb) =>
       });
 
       After(({ pickle, error }) => {
-        // What the scenario's last step threw, if it failed
+        // The scenario's first error, if it failed
         if (error) {
           console.log(`${pickle.name} failed`, error);
         }
@@ -42,11 +42,11 @@ export const cart = createExtension((eb) =>
 - **They run for every scenario** of the project, not only for those using the extension's steps:
   `tags` chooses.
 - **What a hook gets**: one object, its `world` and
-  [`signal`](/guides/support-code/timeouts#stop-when-the-time-is-up), the scenario's `pickle` and `gherkinDocument`; an `After` hook also the scenario's worst `result`
-  so far and its last step's `error`; a `BeforeStep` or `AfterStep` hook also the step's
-  `pickleStep`, an `AfterStep` hook its `result` (none if a `BeforeStep` hook failed: the step never
-  ran) and `error`. Each kind has its type:
-  [`Before`, `After`](/packages/vitest/api#before-after).
+  [`signal`](/guides/support-code/timeouts#stop-when-the-time-is-up), the scenario's `pickle` and
+  `gherkinDocument`; an `After` hook also the scenario's worst `result` so far and the `error`
+  behind it (its first); a `BeforeStep` or `AfterStep` hook also the step's `pickleStep`, an
+  `AfterStep` hook its `result` (none if a `BeforeStep` hook failed or skipped it: the step never
+  ran) and `error`. Each kind has its type: [`Before`, `After`](/packages/vitest/api#before-after).
 - **Options**: `tags` and `timeout` ([Timeouts](/guides/support-code/timeouts)). A hook has no
   `name`: its errors name its kind and its place.
 - **`tags`** is a Vitest [tag expression](https://vitest.dev/guide/test-tags#syntax), a Gherkin
@@ -56,7 +56,10 @@ export const cart = createExtension((eb) =>
 - **Order**: `Before` and `BeforeStep` hooks run in the order they're defined, `After` and
   `AfterStep` hooks in reverse. An extension's are defined where it's added, after those of the
   extensions it extends.
-- **A `Before` hook returning `"skipped"`** skips the scenario.
+- **A hook returning `"skipped"`** skips the rest of the scenario, as a step returning it does; one
+  returning `"pending"` leaves it [pending](/guides/results#undefined-pending-and-ambiguous-steps).
+  No later step runs, nor the step of a `BeforeStep` hook: only `AfterStep` and `After` hooks, which
+  clean up.
 - **A hook's `result` is a copy**, for reading (a screenshot when it failed): writing to it changes
   nothing. To pass something to a later hook, keep it on the World.
 
@@ -64,7 +67,8 @@ export const cart = createExtension((eb) =>
 
 They run once per Vitest worker (a page in browser mode): `BeforeAll` before the worker's first
 scenario, `AfterAll` when the worker is done, in reverse. No scenario is running, so they get the
-extension's `context`, not a World, and `signal`:
+extension's `context`, not a World, and `signal`. `startServer` is the app's own code here: it
+starts the shop's server, and gives an object with `close()`:
 
 ```ts filename="features/support/extensions/server.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
@@ -85,6 +89,8 @@ export const server = createExtension((eb) =>
 );
 ```
 
+- **What they return is ignored**, `"skipped"` too: they belong to no scenario. To skip scenarios,
+  return it from a `Before` hook.
 - With Vitest's default [`isolate: true`](https://vitest.dev/config/isolate), every feature file
   has a fresh worker: they run once **per feature file**.
 - With `isolate: false`, a worker loads your support code once and runs them once for all the files
@@ -105,8 +111,9 @@ In node mode with `isolate: false`, a failing `AfterAll`'s error is lost:
 
 ## When a hook fails
 
-A hook that throws or times out fails its scenario (or its feature file, `BeforeAll` and `AfterAll`),
-and the hooks of the same kind left are skipped, as Vitest's own are. What cleans up still runs:
+A hook that throws or times out fails its scenario (or its feature file, `BeforeAll` and
+`AfterAll`), and the hooks of the same kind left are skipped, as Vitest's own are. What cleans up
+still runs:
 
 | What fails | What's skipped | What still runs |
 | --- | --- | --- |

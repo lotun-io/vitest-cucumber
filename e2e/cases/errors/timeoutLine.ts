@@ -64,9 +64,23 @@ Feature: Timed out
       expect.outputWithout("worker/vitest/feature.ts"),
     ),
     expect.storybook.ui(
-      expect.skipped(
-        "the project's testTimeout and hookTimeout, Storybook's UI has no limit",
-      ),
+      expect.stories({
+        "empty-feature-timed-out--a-step": {
+          status: "failed",
+          steps: ["✗ Given a step that never ends"],
+          error: "Scenario timed out in 2000ms.",
+        },
+        "empty-feature-timed-out--a-hook": {
+          status: "failed",
+          steps: [],
+          error: "Hook timed out in 2000ms.",
+        },
+        "empty-feature-timed-out--a-parameter-type": {
+          status: "failed",
+          steps: ["✗ Given a hanging argument"],
+          error: "Hook timed out in 2000ms.",
+        },
+      }),
     ),
   ],
 });

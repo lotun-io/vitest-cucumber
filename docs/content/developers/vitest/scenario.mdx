@@ -1,0 +1,143 @@
+# A scenario as a test
+
+What happens in the worker: when support code is loaded, how `BeforeAll` and `AfterAll` fit in, and
+how a scenario's result becomes its test's.
+
+## The worker
+
+One thing is made once per worker, a **worker fixture**. It holds the runtime. This is what it does
+in a file with two scenarios:
+
+```text
+the file's beforeAll
+  import the support files
+  context, BeforeAll
+test 1
+  World, Before, steps, After
+test 2
+  World, Before, steps, After
+the file's afterAll
+  AfterAll
+```
+
+With `isolate: false`, a second file finds the fixture ready:
+
+```text
+file 1, beforeAll       import the support files, context, BeforeAll
+file 1, its tests
+file 2, its tests
+the worker ends         AfterAll
+```
+
+If loading or `BeforeAll` fails, **every** file of the worker fails with that error.
+
+## From result to test
+
+The runtime never throws. It says what happened, and we read it:
+
+| What happened | The test |
+|---|---|
+| all passed | passes |
+| something failed | throws the errors, all of them |
+| a step is undefined or ambiguous | throws, with Cucumber's summary |
+| a step is pending | throws; with `strict: false` it's skipped |
+| a step or hook returned `"skipped"` | is skipped, with a note: `skipped step: Given …` |
+| the run was cancelled | is skipped |
+
+## Time
+
+Our tests have Vitest's timeout turned off. The runtime does it, with limits made from Vitest's own
+settings:
+
+| Limit | Comes from |
+|---|---|
+| all steps of a scenario together | the `timeout` of one of its tags, else `testTimeout` |
+| each hook, maker and transformer | `.timeouts()`, else `hookTimeout` |
+| one step | its own `timeout`, else `.timeouts()`, else only the shared time |
+
+An example, with `testTimeout: 120` and a tag `@slow` with `timeout: 1000`. Both scenarios have a
+step of 60 ms and one of 80 ms:
+
+| Scenario | Result |
+|---|---|
+| without a tag | fails in the second step: `Scenario timed out in 120ms.` |
+| with `@slow` | passes |
+
+Why not Vitest's own timeout? It would end the test, while the step still runs and before the
+`After` hooks. Now the step fails, and `After` runs inside the test.
+
+## Retries
+
+A retry is Vitest calling the test again. We do nothing for it. Each attempt has a new World, and
+all hooks run again:
+
+```text
+World, attempt 1, After FAILED
+World, attempt 2, After PASSED
+```
+
+## Details
+
+### Rules to keep
+
+- **Support code is loaded in `beforeAll`, not as the file is imported.** So `vitest list` runs
+  nothing of the user's.
+- **A failed load is kept.** Vitest sets a failed fixture up again for the next file. Node wouldn't
+  import the files again, so the second runtime would have no steps at all.
+- **Only `beforeAll` uses the fixture.** If `afterAll` used it too, one error would be reported
+  twice.
+- **Loading has a limit too**, `hookTimeout`, because Vitest's is off. The error names the file that
+  was loading.
+- **Scenarios are never concurrent**, whatever `sequence.concurrent` says. They share the modules of
+  the support code, the globals and the mocks.
+- **An error in `AfterAll` without `isolate` is lost** by Vitest. It's
+  [reported](/developers/issues), and we don't work around it.
+
+### Real timers
+
+A setup file of the user may call `vi.useFakeTimers()`. Then our `setTimeout` would never fire. So
+our setup file runs first and keeps the real ones. If they are already fake at that moment, every
+feature file fails with an error that says so.
+
+`@vitest/utils/timers` has `getSafeTimers()`, which looks like the same. It isn't: Vitest has a copy
+of its own inside, so ours would return the fake ones. And it has no clock.
+
+### Finding Vitest's settings in the worker
+
+Vitest gives a test no way to read `hookTimeout`. Our setup file wraps `onBeforeRunSuite` of
+Vitest's runner, only to remember the runner itself. The settings are then read for each file, so
+`vi.setConfig()` in a setup file works.
+
+A tag's timeout is chosen as Vitest does it: the tag with the highest priority wins.
+
+### A cancelled test
+
+It's cancelled by `bail`, or by someone stopping the run.
+
+1. Vitest marks the test as skipped **at once**, and ignores what it does later.
+2. The scenario still goes on: its step ends, its `After` hooks run.
+3. The file's `afterEach` waits for it. If something really failed, the error is thrown there, so it
+   isn't lost.
+
+### A page's actions
+
+In a browser, `click()` and `expect.element()` wait for something too. They ask Vitest's runner how
+much time is left. We put the time of the **running step** there, so `click()` gives up a little
+earlier than the step does, with a message that says what it was waiting for. If it's still waiting,
+the step's timeout names it: `while waiting for click`.
+
+### Files behind this page
+
+All in `src/worker/`:
+
+| File | What it does |
+|---|---|
+| `workerFixture.ts` in `vitest/` | loading, `BeforeAll`, `AfterAll` |
+| `feature.ts` | the tests, and a scenario run in one |
+| `limits.ts`, and `limits.ts` in `platform/` | the limits from Vitest's settings |
+| `vitestRunner.ts` | keeps Vitest's runner |
+| `callDeadline.ts` | the time a page's action has |
+| `realTimers.ts` | the real timers |
+| `hostParts.ts` | the time of what a story does, for the addon |
+| `featureRunner.ts` in `platform/` | runs a scenario by its line, without Vitest |
+| `outcome.ts` in `scenario/` | what a result means for its test |

@@ -35,11 +35,11 @@ Feature: After
     expect.storybook.ui(
       expect.stories({
         "empty-feature-after--failing": {
-          status: "passed",
+          status: "failed",
           steps: ["✓ Given step a"],
+          error: "the cart can't be emptied",
         },
       }),
-      // Run as the story is left, once its play ended.
       expect.storyConsole(
         "empty-feature-after--failing",
         `

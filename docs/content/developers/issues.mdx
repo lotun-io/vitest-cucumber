@@ -1,0 +1,329 @@
+---
+description: Bugs of Vitest, Storybook, Cucumber and other tools that we met, and what our code does about each.
+---
+
+# Upstream issues
+
+Bugs we met in the tools we build on. Each has a number that never changes, because comments in the
+code name it: "33" there is number 33 here. Our own bugs are in
+[Open work](/developers/open-work).
+
+## You found a bug in another tool
+
+1. **Show it without our packages**, in the smallest project you can make. Often it turns out to be
+   ours.
+2. **Look for it** in the tool's issues. If it's there, use that one.
+3. **Report it.** That's the fix we want.
+4. **Work around it only if our users or our tests can't wait.** Keep it small, and name the number
+   in a comment, so it's found when the bug is fixed.
+5. **Add it here** with the next number: **60**.
+
+If our users can meet it, it also goes into Guides › Limitations.
+
+## You update a tool
+
+Look at these numbers. If one is fixed, remove what the last column says.
+
+### Vitest
+
+| No. | The bug | Reported | Remove when fixed |
+|---|---|---|---|
+| [8](#no-8) | an error at a worker's end is lost | [#11763](https://github.com/vitest-dev/vitest/issues/11763), open | the patch `vitest@5.1.2` |
+| [22](#no-22) | the printer crashes on a circular `cause` | no | the cut in `serializedErrors.ts` |
+| [28](#no-28) | an `AggregateError` loses its own message | no | the shape of our copies |
+| [32](#no-32) | `file:line` finds no test in browser mode | no | `locate` in the addon's `cucumberTests.ts` |
+| [33](#no-33) | a plugin can't keep a file out of the module cache in browser mode | [#12154](https://github.com/vitest-dev/vitest/issues/12154), open | `fsModuleCache: false` in `browserMode.ts` |
+| [34](#no-34) | one empty coverage file fails the run | no | `e2e/utils/exitOnSigterm.ts` |
+| [36](#no-36) | `--tags-filter '@x&y'` never ends | no | nothing: our parser stays |
+| [42](#no-42) | coverage lands on wrong lines | [#11541](https://github.com/vitest-dev/vitest/issues/11541), related, open | `nodeSourceCoverage` in `vitest.utils.ts` |
+| [43](#no-43) | `vmForks` and `vmThreads` can't load a package's `.ts` file | no | `vmPool` in e2e's `harness.ts` |
+| [51](#no-51) | a page whose first connection fails never connects | [#12304](https://github.com/vitest-dev/vitest/pull/12304), fixed in 5.2 | the patch `@vitest__browser@5.1.2` |
+| [56](#no-56) | a timed-out test leaves its deadline to the next one | no | nothing: we need our own deadlines |
+
+### Storybook
+
+| No. | The bug | Reported | Remove when fixed |
+|---|---|---|---|
+| [40](#no-40) | a re-export from `storybook/test` breaks the preview | no | import, then export, in our code and e2e cases |
+| [46](#no-46) | a story's `abortSignal` never aborts in story tests | no | the combined signal in `storyMount.ts` |
+| [47](#no-47) | an open story's canvas is emptied while it plays | looks fixed in 11.1.0 | the queue in e2e's `storybookPage.ts` |
+| [48](#no-48) | the preview's `tags` are read only once | no | nothing: ours are right already |
+
+### Cucumber, Node.js, Playwright and tsdown
+
+| No. | The bug | Reported | Remove when fixed |
+|---|---|---|---|
+| [37](#no-37) | Cucumber: `After` gets no `error` if a step is skipped after the failed one | [#3029](https://github.com/cucumber/cucumber-js/issues/3029), open | nothing: compare the fix with ours |
+| [45](#no-45) | Node.js 26.14 and later: an error loses the lines of who imported the file | [#68218](https://github.com/nodejs/node/issues/68218), open | the 26.13 in `.nvmrc` and `ci.yml` |
+| [49](#no-49) | Playwright: a page that opens while its context closes hangs | [#44628](https://github.com/microsoft/playwright/issues/44628), closed, not fixed | the `--exclude` in `ci.yml` |
+| [50](#no-50) | tsdown: `export type *` loses its types | [#300](https://github.com/sxzz/rolldown-plugin-dts/issues/300), alike, open | `export *` in `messages.ts`, `Status` in `index.ts` |
+| [52](#no-52) | Cucumber: its ids fail on a page without https | no | `idGenerator.ts` and the `uuid` package |
+| [59](#no-59) | Cucumber: a step runs although its `BeforeStep` hook said `"skipped"` | no | nothing: ours stops it |
+
+## Known, and nothing to do in our code
+
+| No. | Tool | The bug | Reported |
+|---|---|---|---|
+| 3a | Vitest | a browser page that reloads by itself can end the whole process, in watch mode | no |
+| 20 | Vitest | in `vmForks` and `vmThreads`, `require()` of an ES module loses its default export | no |
+| 21 | Cucumber | its ES entry doesn't export `HookTarget` | no |
+| [24](#no-24) | Vitest | in browser mode, an error with a `BigInt` in it loses the whole file's results | [#12275](https://github.com/vitest-dev/vitest/pull/12275), fixed, not released |
+| 24a | Vitest | in browser mode, an error at a worker's end keeps only its name, message and stack | no |
+| 25 | Vitest | a value provided for the next run can reach workers of this one | no |
+| 26 | Vitest | two reruns asked for during a run start at the same time | no |
+| 27 | Storybook | an error that contains itself, from the preview's `beforeAll`, crashes the manager | no |
+| 29 | Vitest | an error with a very deep object (20,000 levels) hangs a `threads` worker | no |
+| 30 | Vitest | a worker's end has no way to report an error to a test file | no |
+| [39](#no-39) | Vitest | `toMatchInlineSnapshot()` in a step fails in browser mode | no |
+| 41 | Vitest | in watch mode, after a change of the config, a saved test may not rerun | no |
+| 44 | Storybook | its Vitest addon keeps every closed Vitest in memory | no |
+| [54](#no-54) | Storybook | after a save, a longer play is cut and doesn't run again | no |
+| [55](#no-55) | Storybook | a docs page may render a story twice, and reload itself | no |
+| 57 | Vitest | `TestRunner.setTestFn` and `setSuiteHooks` do nothing | [#11639](https://github.com/vitest-dev/vitest/issues/11639), open |
+| [58](#no-58) | Vitest | with `bail`, a cancelled test that also fails loses its error | no |
+
+## Details
+
+For each: what happens, how to see it, and what we do.
+
+### 8. An error at a worker's end is lost [#no-8]
+
+Vitest ends the run before its worker stops, so an error in a worker fixture's cleanup is never
+shown, and the run passes. We run `AfterAll` there with `isolate: false`.
+
+**We** develop on a patch. Users have the bug, so it's in Limitations.
+
+### 22. The printer crashes on a circular `cause` [#no-22]
+
+**See it:** throw an error whose `cause` leads back to itself, in plain Vitest.
+
+**We** throw copies of errors, and cut the chain where it repeats: `[Circular]`.
+
+### 28. An `AggregateError` loses its own message [#no-28]
+
+Vitest shows the errors inside it, but not its own message, stack and cause. An empty one shows
+nothing. It's more a wish than a bug.
+
+**We** give our copies a shape that keeps the message.
+
+### 32. `file:line` finds no test in browser mode [#no-32]
+
+The page compares the line with the file as it was served, before the source map is read. If
+anything moved the lines, no test matches.
+
+**See it:** in a plain Storybook project, `vitest list src/Cart.stories.ts:5` lists the story, and
+`vitest run src/Cart.stories.ts:5` skips everything. Seen again on Vitest 5.1.2.
+
+**We** put each scenario's test at its Gherkin line by hand, in story tests.
+
+### 33. A plugin can't keep a file out of the module cache in browser mode [#no-33]
+
+`defineCacheKeyGenerator` is stored for the browser instance, but looked up for its parent. The
+cache is used there by `vitest list` and `--changed`.
+
+**We** turn the cache off in browser mode: a feature's module depends on more than its own text.
+
+### 34. One empty coverage file fails the run [#no-34]
+
+With `coverage.autoAttachSubprocess`, Vitest reads every file the other processes wrote, and one it
+can't parse stops it: `Unexpected end of JSON input`. A process killed while writing leaves such a
+file. A fix could skip it, or write the coverage before the process says it has stopped: Vitest
+kills it 500 ms later.
+
+**We** had it in CI only. The e2e tests write their coverage before they're stopped.
+
+### 36. `--tags-filter '@x&y'` never ends [#no-36]
+
+A single `&` or `|` inside a name is neither a letter nor an operator to Vitest's parser, so it
+waits at the same place forever.
+
+**We** have a parser of our own for the `tags` of hooks. There, `@x&y` is simply a tag's name.
+
+### 37. `After` gets no `error` if a step is skipped after the failed one [#no-37]
+
+Cucumber keeps the last step's error, and a skipped step has none.
+
+**We** give the scenario's first error, whatever failed. Cucumber's own fix
+([#3032](https://github.com/cucumber/cucumber-js/pull/3032)) isn't merged yet. Ours goes further: it
+includes the error of a hook.
+
+### 40. A re-export from `storybook/test` breaks the preview [#no-40]
+
+`export { expect } from "storybook/test"` becomes invalid code, as Storybook's builder replaces the
+import as text. A build stops with `PARSE_ERROR`, and a page with `Unexpected token '='`.
+
+**We** write it in two steps: import, then export. A user's support file needs the same.
+
+### 42. Coverage lands on wrong lines [#no-42]
+
+Node.js loads some files itself and keeps their lines. Vitest counts them by Vite's version of the
+file, where lines differ.
+
+**We** need it only here, as our own `src/` is loaded that way.
+
+### 43. `vmForks` and `vmThreads` can't load a package's `.ts` file [#no-43]
+
+They read it as JavaScript, and fail with a `SyntaxError` that names no file.
+
+**We** meet it only here: a published package is JavaScript.
+
+### 45. An error loses the lines of who imported the file [#no-45]
+
+Since Node.js 26.14, an error thrown while a file loads through `import()` has no `at async …`
+lines. If a step package fails as it loads, Vitest can't show which support file imported it.
+
+**We** stay on 26.13 here and in CI, because one e2e case checks that line
+(`compatibility/stepPackageRefused`). So CI doesn't test the newest Node.js 26.
+
+### 46. A story's `abortSignal` never aborts in story tests [#no-46]
+
+Storybook's Vitest addon doesn't pass Vitest's signal on, so a story isn't told of a timeout or a
+cancelled run. The fix would be one line: `run({ abortSignal: context.signal })`.
+
+**We** join the two signals before the story loads.
+
+### 47. An open story's canvas is emptied while it plays [#no-47]
+
+A save sends the page two messages: the new file, and the new index. If they arrive together, the
+second stops the first render, which then clears the canvas of the second.
+
+**We** render again only when the feature's module really changed, so it's rare. In e2e, the
+messages wait for each other.
+
+Storybook 11.1.0 doesn't clear the canvas any more when a newer render has started. A plain story,
+saved 20 times with both messages at once, was never empty. Before, it was every second time. So try
+the `storybook-ui-dev` tests without the queue.
+
+### 48. The preview's `tags` are read only once [#no-48]
+
+**See it:** with `vitest --watch`, save `tags: ["!test"]` in `.storybook/preview.ts`. The stories
+still run. After a restart they don't.
+
+The Vitest addon reads the `tags` of `.storybook/preview.ts` as it starts. Saved in watch mode, they
+count only after a restart.
+
+**We** read them again for our scenarios. Which stories the addon runs stays wrong until it's
+restarted.
+
+### 49. A page that opens while its context closes hangs [#no-49]
+
+`newPage()` never ends.
+
+**See it:** call `context.newPage()`, wait 10 ms, then `context.close()`. On Playwright 1.64.1 it
+hangs in Chromium and Firefox. Firefox is worse, as its pages open slowly: it still hung after a
+wait of 120 ms, Chromium only up to 10 ms.
+
+Playwright closed the report as a known gap, and didn't merge a proposed fix.
+
+**We** leave the Firefox and WebKit e2e tests out of CI, where they failed now and then. We think
+this is why, but it isn't proven. They run on your machine.
+
+### 50. `export type *` loses its types [#no-50]
+
+In a build with one output file per source file, the types behind `export type * from "a-package"`
+become `any` for users, without an error.
+
+**We** use `export *` in `src/types/@cucumber/messages.ts`, and take `Status` straight from
+Cucumber's package. `e2e/declarations/` checks the result.
+
+### 51. A page whose first connection fails never connects [#no-51]
+
+It connects again after 2 seconds, but Vitest still waits for the first try: `Failed to connect to
+the browser session`, after 60 seconds.
+
+**We** develop on a patch. That message can have other reasons too.
+
+### 52. Cucumber's ids fail on a page without https [#no-52]
+
+`crypto.randomUUID` exists only on https and `localhost`. In a static Storybook opened by an address
+in your network, no scenario could run.
+
+**We** make the ids with the `uuid` package, in the runtime.
+
+### 56. A timed-out test leaves its deadline to the next one [#no-56]
+
+The next test without a time limit then gives its clicks 1 ms: `Timeout 1ms exceeded`. Vitest puts
+the deadline back when a test's code ends, and the code of a timed-out test may never end.
+
+**See it:** in Chromium, a test that never ends with a short timeout, then a test with the timeout
+`0` that clicks.
+
+**We** set a deadline for each function we run, so ours don't have it.
+
+### 24. An error with a `BigInt` [#no-24]
+
+Vitest sent errors from the page as JSON, which can't hold one. The fix is merged after
+5.2.0-beta.3. Once it's released, check that such an error shows.
+
+### 39. `toMatchInlineSnapshot()` in a step [#no-39]
+
+`Access denied to /features/support/steps.ts`: a page may write snapshots only into the test file
+itself. It works in node mode.
+
+### 54. A play is cut after a save [#no-54]
+
+A save starts the play, and about 0.1 s later a second update stops it. Storybook then sees nothing
+new, so it doesn't start it again. The rest of the steps don't run until you press rerun.
+
+**See it:** in plain Storybook, open a story whose play takes longer than 0.1 s, and save its file.
+
+Storybook has changes that look like the fix
+([#36925](https://github.com/storybookjs/storybook/pull/36925),
+[#36927](https://github.com/storybookjs/storybook/pull/36927)), on a branch that isn't released.
+
+### 55. A docs page renders a story twice [#no-55]
+
+It happens to a story whose title isn't the title of its file's first story. Our scenarios can have
+such titles, as a rule or an outline is a folder in the sidebar. Only a `<Story>` you write by hand
+in an MDX page has it. `<Features />` is fine.
+
+The page loads the file under the title of its first story, and `<Story>` loads the story under its
+own. Storybook keeps both, so there are two copies of one story, and both render. The fix would be
+to load each story under its own title.
+
+To report it, show it with a small indexer and without our addon.
+
+### 58. A cancelled test loses its error [#no-58]
+
+**See it:** two files, `bail: 1` and `maxWorkers: 2`. One test fails after 1.5 s. The other never
+ends, and an `onTestFinished` of it throws. The second is shown as skipped, without its error. In
+browser mode it's shown.
+
+The error of an `After` hook is lost the same way. The e2e case `hooks/cancelledFailing` leaves node
+mode out: add it once this is fixed.
+
+The first failure cancels the run. The cancelled test then fails too, and its worker asks for a
+cancel again. Vitest takes the second one for a second Ctrl+C and kills the worker before it has
+sent the result. We saw it with [our patches](/developers/repository/dependencies#our-patches) on:
+try it without them before you report it.
+
+### 59. A step runs although its `BeforeStep` hook said `"skipped"` [#no-59]
+
+Cucumber runs the step's code, and then shows the step as skipped. The same with `"pending"`. For
+`Before` hooks it was fixed long ago, step hooks came later. Seen on Cucumber 13.3.0.
+
+**We** stop the step. It's in Limitations.
+
+### The ones without a section
+
+What we know of the cause, for a report:
+
+| No. | Cause, or how to see it |
+|---|---|
+| 3a | the page starts its test file before Vitest's `runTests` has returned. A reload then rejects a promise that nobody waits for |
+| 24a | also, the clean-ups of a fixture stop at the first one that throws |
+| 25 | the root project's `getProvidedContext()` returns the live object. A copy would fix it |
+| 27 | a `RangeError` in the `JSON.parse` of Storybook's channel |
+| 29 | with `forks` the same error is printed well |
+| 44 | the addon's plugins hold Vite's config, and Node.js never unloads a config file that exports an object. One that exports a function is fine |
+| 57 | both are given the getter: `setTestFn = getFn`, `setSuiteHooks = getHooks` |
+
+### Closed
+
+| No. | What it was |
+|---|---|
+| 31 | a call of `Given` inside a step had no line: it's a clear error now |
+| 35 | Storybook 10 forgot a file saved while it made its index: fixed in 11 |
+| 23 | Vitest showed the prepared file's lines for an error inside a prepared package: fixed in 5.1.2 |
+| 38 | Storybook's lines were two off in `storybook dev`: fixed in 11.0.6 |
+| 53 | Storybook cleaned up a story up to three times: fixed in 11.1.0 |

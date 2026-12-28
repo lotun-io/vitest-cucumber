@@ -158,7 +158,7 @@ defineSupport((sb) => sb.extend({ cart, payment }));
 ## How the files import each other
 
 - **An extension never imports `support.ts`**, which imports the extensions. As the support code
-  loads, that fails with `.extend's argument should be an extension` or `Given is not a function`
+  loads, that fails with `extend's "cart" should be an extension` or `Given is not a function`
   ([Troubleshooting](/guides/troubleshooting#an-extension-is-undefined-or-given-is-not-a-function)).
 - **Imports between extensions point one way**: the shop imports none of the groups. Two extensions
   that import and extend each other run, but TypeScript types both `any` (an error under `strict`).

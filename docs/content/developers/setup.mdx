@@ -1,0 +1,160 @@
+---
+description: Installing the repository, its folders, and the commands to check, run and build it.
+---
+
+# Setup and commands
+
+From a fresh clone to a checked change: what to install, where things are, and which command does
+what.
+
+## What you need
+
+| Tool | Version | Note |
+|---|---|---|
+| Node.js | the one in `.nvmrc` | the packages support 24, and 26 and later |
+| pnpm | the one in `package.json`, `packageManager` | pnpm switches to it by itself |
+| Browsers | Playwright's | only for browser and Storybook tests |
+
+## The first time
+
+```bash
+pnpm install
+pnpm exec playwright install --with-deps --only-shell
+pnpm test --project unit --project node
+```
+
+**There's nothing to build.** The packages use each other's TypeScript files directly, so a change
+in `src/` is there the next time you run something.
+
+On Linux, `--with-deps` also installs system packages and asks for `sudo`. Without the browsers,
+`unit` and `node` still run.
+
+## The folders
+
+There are three published packages. The plugin is the repository's root, the other two are in
+`packages/`.
+
+| Folder | What's in it |
+|---|---|
+| `src/` | the plugin, `@lotun/vitest-cucumber` |
+| `packages/cucumber-runtime/` | the runtime, `@lotun/cucumber-runtime` |
+| `packages/storybook-cucumber/` | the addon, `@lotun/storybook-cucumber` |
+| `features/` | a few features to see results with, in every mode |
+| `e2e/` | the big test suite: small projects run by a real Vitest and a real Storybook |
+| `storybook/` | a Storybook to try the addon in, and the packages our Storybook tests need |
+| `docs/` | the docs and these pages, and the checked code of the examples |
+| `example/` | projects as a user has them, on the published packages |
+| `patches/` | our fixes of Vitest, until they are released |
+| `.changeset/` | what the next release says it changed |
+| `tmp/` | not in git: test projects, caches, anything you try |
+
+How each package works inside is on its own pages: [the plugin](/developers/vitest), [the
+runtime](/developers/runtime) and [the addon](/developers/storybook).
+
+## Commands
+
+Run them in the repository's root.
+
+| Command | What it does |
+|---|---|
+| `pnpm lint` | types, formatting and ESLint, in every package |
+| `pnpm format` | formats everything, and fixes what ESLint can |
+| `pnpm test` | the whole suite with coverage. It takes minutes and a lot of memory |
+| `pnpm test --project <name>` | one part of it, see below |
+| `pnpm e2e:generate` | writes the e2e feature files again, after a change in `e2e/cases/` |
+| `pnpm docs:dev` | the docs and these pages, at `localhost:3000/vitest-cucumber` |
+| `pnpm docs:build` | both as they are published, in `docs/out/` |
+| `pnpm -F ./storybook storybook` | the Storybook in `storybook/`, on port 6006 |
+| `pnpm build` | the plugin's `dist/`. Only a release needs it |
+| `pnpm changeset add` | says what your change means for users |
+
+### The test projects
+
+| `--project` | What it runs | Needs a browser |
+|---|---|---|
+| `unit` | the unit tests of all packages | no |
+| `cck` | Cucumber's own compatibility kit, on the runtime | no |
+| `node` | `features/` in node mode | no |
+| `browser` | `features/` in browser mode | yes |
+| `storybook` | `features/` as story tests | yes |
+| `e2e` | the big suite | yes |
+
+You can name several, and add a file:
+
+```bash
+pnpm test --project unit src/core/feature
+pnpm test --project node --project browser features/outline.feature
+```
+
+## Seeing your change
+
+- **How a result looks**: change something in `features/` and run it in the three modes. The files
+  in `features/fail/` fail on purpose, to look at errors. They run only when you name them:
+  `pnpm test --project node features/fail/`.
+- **In Storybook's UI**: the Storybook in `storybook/` uses the addon from this repository. It
+  has no stories yet: put yours in its `src/`, your features in its `features/`, then start it.
+- **Something bigger**: make a small project in `tmp/`. Git and Vitest's watch mode ignore it.
+
+## Before you send it
+
+1. `pnpm lint`
+2. `pnpm test`, or at least the projects your change can touch
+3. `pnpm changeset add`, if a user will notice the change
+
+CI does the same on Linux, Windows and macOS, on two versions of Node.js. It leaves out the e2e
+tests in Firefox and WebKit, so these run only on your machine.
+
+## Details
+
+What you need only when something surprises you.
+
+### Why nothing is built
+
+`exports` in each `package.json` names the source files (`./src/index.ts`), and Node.js removes the
+types as it loads them. A published package has other paths, `publishConfig.exports`, which name
+`dist/`. So a mistake in the build doesn't show here: CI's `smoke` job packs the three packages and
+runs the examples on them.
+
+### There are three workspaces, not one
+
+| Workspace | Install | Why it's apart |
+|---|---|---|
+| the root, with `packages/*`, `storybook/` and `docs/` | `pnpm install` | – |
+| `example/` | `pnpm -C example install` | it has to use the published packages, as a user does |
+| `e2e/declarations/` | by CI only | it checks the types of the packed packages |
+
+`pnpm -r <script>` runs a script in every package but the root. That's why the root's `lint` calls
+`pnpm -r lint` first, then its own.
+
+### When a change doesn't show
+
+Vite keeps prepared packages, and its key doesn't include our code. They're in `node_modules/.vite`,
+and for story tests in Storybook's own cache. After a change in how the page's packages are
+prepared, or an update of a dependency, start empty:
+
+```bash
+rm -rf node_modules/.vite node_modules/.cache/storybook storybook/node_modules/.cache/storybook
+pnpm test
+```
+
+### Memory and time
+
+The e2e tests start many Vitests, browsers and Storybooks. Their number follows your free memory:
+about 2 GB for each worker, and at most half of the CPU threads. To set it yourself:
+
+```bash
+E2E_WORKERS=2 pnpm test --project e2e
+```
+
+Coverage has its minimum only for the whole suite, never for a part of it.
+
+### Files behind this page
+
+| File | What it decides |
+|---|---|
+| `package.json` | the commands |
+| `pnpm-workspace.yaml` | the packages, one version of each shared dependency, the patches |
+| `vitest.config.ts` | the test projects |
+| `vitest.utils.ts` | e2e's workers, `features/fail/`, when coverage counts |
+| `eslint.config.ts`, `prettier.config.ts` | the rules `pnpm lint` checks |
+| `.github/workflows/ci.yml` | what CI runs |

@@ -4,7 +4,7 @@ Feature: The slowTag config
   Background:
     Given the config "slowTag"
 
-  Scenario: hooks: the project's timeouts are its steps' and hooks' limits, a scenario's tag's timeout its steps' instead, a tag's name a hook's
+  Scenario: hooks: the project's timeouts are its steps' and hooks' limits, a scenario's tag's timeout its steps' instead, a tag's name its timeout, a name that's no tag the default
     Given the file "features/steps/steps.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
@@ -15,6 +15,7 @@ Feature: The slowTag config
       
       Before({ tags: "@hanging" }, () => new Promise(() => {}));
       Before({ tags: "@slowHook", timeout: "@slow" }, () => wait(2300));
+      Before({ tags: "@noSuchTag", timeout: "@none" }, () => new Promise(() => {}));
       Given("{int} ms", (_, time) => wait(time));
       """
     And the file "features/time.feature":
@@ -35,11 +36,16 @@ Feature: The slowTag config
         @slowHook
         Scenario: A hook with a tag's
           Given 1 ms
+      
+        @noSuchTag
+        Scenario: A hook with no such tag's
+          Given 1 ms
       """
     When I run Vitest in storybook mode
     Then the tests are:
-      | TEST                       | STATE  | ERROR                     |
-      | Time > A step              | failed | Step timed out in 300ms.  |
-      | Time > A hook              | failed | Hook timed out in 2000ms. |
-      | Time > Its tag's           | passed |                           |
-      | Time > A hook with a tag's | passed |                           |
+      | TEST                             | STATE  | ERROR                     |
+      | Time > A step                    | failed | Step timed out in 300ms.  |
+      | Time > A hook                    | failed | Hook timed out in 2000ms. |
+      | Time > Its tag's                 | passed |                           |
+      | Time > A hook with a tag's       | passed |                           |
+      | Time > A hook with no such tag's | failed | Hook timed out in 2000ms. |

@@ -1,0 +1,69 @@
+# Running from the sidebar
+
+How the test button of one story finds the right test. It's a small page, because it's one trick.
+
+## The problem
+
+Storybook can run a story's test from the sidebar. It starts Vitest with a filter made of the
+story's **name**, and Vitest compares it with a test's **full** name:
+
+| | |
+|---|---|
+| Storybook asks for | `^One item$` |
+| our test is called | `Cart > One item` |
+
+They don't match. Vitest runs nothing, and Storybook says "completed". For Storybook's own stories
+it works, because their tests aren't in suites.
+
+## The trick
+
+We give Storybook the full name just before it makes the filter:
+
+```mermaid
+flowchart LR
+  click["a click"] --> runTests["1. runTests<br/>we read the names<br/>of all scenarios"]
+  runTests --> pattern["2. buildStoryTestNamePattern<br/>we swap the name"]
+  pattern --> vitest["3. Vitest runs<br/>Cart > One item"]
+```
+
+The scenario is found by the **story's id**, so two scenarios with one name, in two rules, are no
+problem.
+
+These two functions belong to Storybook's Vitest addon and aren't public. We wrap them: ours does
+its part, then calls Storybook's with the changed name. For a normal story nothing changes.
+
+## Details
+
+### Rules to keep
+
+- **The names are read again for each click.** Storybook switches off Vitest's own file watching, so
+  nothing tells us what was saved. A feature with a new name would be looked for by its old one.
+- **We always call the method of the class**, never what's on the object. When Storybook restarts
+  Vitest, it keeps the object, and we would wrap our own wrapper.
+- **"Run all" needs nothing.** It has no filter.
+- **Started from the command line, there's nothing to wrap**, and we do nothing.
+
+### If Storybook changes it
+
+| What changed | What happens |
+|---|---|
+| the functions are gone | a warning: run every test there instead |
+| they work in another way | nothing runs, and Storybook says "completed" |
+
+Only our e2e tests notice the second one. They are in the topic `storybookRun`.
+
+### What we turned down
+
+| Idea | Why not |
+|---|---|
+| tests without suites | reports and filters would lose the feature's name |
+| the full name as the story's name | it would be in the sidebar too |
+| adding names to the filter as the run starts | Storybook doesn't expect the extra tests |
+
+### Files behind this page
+
+| File, in the addon's `src/core/` | What it does |
+|---|---|
+| `uiRuns.ts` in `vitest/` | all of it |
+| `storyIds.ts` in `stories/` | the story's id |
+| `placesOf.ts` | the suites of a test |

@@ -1,0 +1,26 @@
+# When something fails
+
+Where a mistake is found, and what you see in Vitest. Measured with two feature files, each in its
+own worker, with one thing broken each time.
+
+## What you see
+
+| What's wrong | Where it's found | What you see |
+|---|---|---|
+| a wrong option | main, as the config loads | Vitest doesn't start |
+| a feature file that can't be parsed | main, as its module is made | that file fails, at the wrong line; the other files run |
+| a support file that throws | worker, as it loads | every feature file fails, its tests are skipped |
+| a wrong call (`Given` without a function) | worker, as the runtime is made | the same, with the error at the call |
+| a `BeforeAll` hook | worker, before the first test | the same; `AfterAll` still runs |
+| a step without a definition | worker, in the test | only that test fails, with a snippet to copy |
+| a step that throws | worker, in the test | only that test fails, at the step's line and at your code |
+
+## The two rules
+
+Two rules are behind this table:
+
+1. **An error belongs to the smallest thing that can't work without it.** A bad feature file is one
+   file's problem. Broken support code is everybody's.
+2. **A run never dies because of one feature file.** The `transform` doesn't throw. It gives back a
+   module that fails with the error (`core/feature/failingModule.ts`), so Vitest reports it like any
+   failed test file.

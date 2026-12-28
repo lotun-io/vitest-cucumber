@@ -1,0 +1,142 @@
+# Conventions and presets
+
+How our style of support code and Cucumber's run on the same code, even in one scenario. What each
+style looks like for a user, and every rule by name, is in [the
+docs](/packages/runtime/conventions). This page is about how it works.
+
+## Two styles, one scenario
+
+The same step, written in each style:
+
+```ts
+// Ours: one object first, then the step's own arguments.
+Given("I add {int} apples", ({ world, dataTable }, count) => {});
+
+// Cucumber's: the World is `this`, the table comes last.
+Given("I add {int} apples", function (count, dataTable) {});
+```
+
+A **convention** is the list of what differs. It's an object with a rule for each difference:
+
+```mermaid
+flowchart TB
+  ours["a call in our style"] --> oursRules["our rules"]
+  theirs["a call in Cucumber's style"] --> theirRules["Cucumber's rules"]
+  oursRules --> same["the same definition:<br/>code, timeout, rules"]
+  theirRules --> same
+  same --> runner["the runner<br/>asks the definition's own rules"]
+```
+
+Each call says which convention it's in, and its definition keeps those rules. So the runner never
+asks "whose style is this?". Both steps get the **same World**, the project's, each in its own
+place.
+
+## When each rule is asked
+
+| When | Rules | What they answer |
+|---|---|---|
+| the call is read | `parseArguments` | what are the pattern, the options, the function? Is something wrong? |
+| the support code is built | `compileTags`, `wrapped` | what do the tags mean? Does Cucumber's wrapper apply? |
+| a step or hook is about to run | `stepData`, `timeoutOf`, `call` | what does the code get, and for how long may it run? |
+| a `BeforeAll` or `AfterAll` hook runs | `runHookCall` | where does the context go? |
+| a parameter type's transformer runs | `transformerThis` | where does the World go? |
+| the code runs | `callback` | may it finish by calling `done()`? |
+
+## Convention or setting?
+
+They look alike, but they belong to different things:
+
+| | A convention | The settings |
+|---|---|---|
+| belongs to | one call | the whole run |
+| how many | as many as the calls name | one set |
+| example | where the World goes | which World there is, if nobody makes one |
+
+This shows best when they're mixed. The **same** two failing `After` hooks in our style, with each
+preset's settings:
+
+| Settings | What runs |
+|---|---|
+| ours | `After 2`. The other is skipped |
+| Cucumber's | `After 2`, then `After 1` |
+
+The hooks' style didn't change, only the run's settings did.
+
+**Why not settings for each style?** We tried it. One scenario then had two Worlds, a parameter type
+got the World of the step's style, and nobody could say "there's no maker".
+
+A **preset** is one convention and the settings that fit it. There are two, `createPreset()` gives
+either one, and nothing uses them by itself: the host picks.
+
+## What the plugin does with them
+
+The plugin takes **both conventions**, but only **our settings**. So Cucumber's steps run in a run
+of ours: no 5-second limit, no `World` class of Cucumber's.
+
+It also changes a few rules, always in a copy:
+
+| Rule | Changed to | Why |
+|---|---|---|
+| Cucumber's `setDefaultTimeout`, `setWorldConstructor`, `setParallelCanAssign` | checked, then ignored with a warning | Vitest and `defineSupport` have these settings |
+| our `timeoutOf` | knows Vitest's tags | `timeout: "@slow"` is a tag's name, and the runtime has no tags |
+| Cucumber's `stepData`, in Node.js | the `DataTable` of the installed Cucumber | `instanceof` holds in the user's code |
+
+## Where to change something
+
+| You want to | Change |
+|---|---|
+| read a new option of a step or hook | `parseArguments` of that preset, and its type in `convention.ts` |
+| give our code one more thing | `call`, and `runHookCall` for the run's hooks, in `vitestCucumber.ts` |
+| follow a change in Cucumber's style | `cucumber.ts` and `cucumberArguments.ts` |
+| change what a run starts with | `settings` of that preset |
+| add a difference no rule covers | a new rule in `ConventionRules`, then in **both** presets |
+
+The last one is rare. If the runner needs an `if` for one style, a rule is missing.
+
+## Details
+
+### Small differences that surprise
+
+| | Ours | Cucumber's |
+|---|---|---|
+| `timeout: 0` | no limit of its own | out of time at once, after 1 ms |
+| `timeout: -1` | the same as `0` | no limit |
+| `Before("@smoke", code)` | refused: tags go in the options | fine |
+| `Before({ name: "db" }, code)` | the name isn't read | the hook's name |
+| a function with too many arguments | runs, the extra ones are `undefined` | fails: `function has 3 arguments, should have 1 …` |
+| tags as `@smoke && !@slow` | fine | refused |
+
+Tags as `@smoke and not @slow` work in both: Vitest's tag expressions know the words too.
+
+### Rules to keep
+
+- **The runtime has no convention of its own.** It takes what the host gives and merges nothing. A
+  call that names an unknown one is an error, `no convention "x"`.
+- **Every rule is required**, but `transformerThis`. Without it, a transformer's `this` is the
+  scenario's World, which is what Cucumber does.
+- **A preset is made new on each call.** A host may change what it gets, and no other host sees it.
+- **All rules give one form back.** `parseArguments` returns the same fields in both styles, so
+  the code after it has no special cases.
+- **A wrong call throws a `RuntimeError` of kind `"user"`**, and gets the user's line. Anything else
+  a rule throws while it reads a call is reported as a bug of that rule, by its name.
+- **A setting can be replaced by the project's calls**: its World, its context, its limits and
+  `parallelCanAssign`. The style of the call doesn't matter.
+- **`"COORDINATOR"` hooks are a setting**, not a rule: whether one can run depends on the host, not
+  on how it's written.
+
+### Files behind this page
+
+All in the runtime's `src/`, but the last two:
+
+| File | What it has |
+|---|---|
+| `convention.ts` in `types/` | `ConventionRules`, `Settings`, `Preset` |
+| `presets.ts` in `presets/` | `createPreset()` |
+| `vitestCucumber.ts` | our convention and settings |
+| `cucumber.ts` | Cucumber's |
+| `cucumberArguments.ts`, `validateArguments.ts` | how Cucumber reads and checks a call |
+| `settingsArguments.ts` | the makers and the settings calls, for both |
+| `vitestTagExpression.ts` | our tags: a port of Vitest's parser, which isn't public |
+| `conventions.ts` in `runner/support/` | finds a convention's rules by name |
+| `conventions.ts` in the plugin's `worker/platform/` | what the plugin takes and changes |
+| `limits.ts`, next to it | our `timeoutOf`, with Vitest's tags |

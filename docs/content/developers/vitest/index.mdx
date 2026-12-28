@@ -1,0 +1,115 @@
+# Plugin internals
+
+How `@lotun/vitest-cucumber` works inside: its parts, what each one does, and what happens from
+Vitest's start to the last `AfterAll` hook. This page is the map. Each topic then has its own page.
+
+## The idea
+
+The plugin makes Vitest believe that **a feature file is a test file**.
+
+When Vitest asks for `cart.feature`, it gets JavaScript with a `describe` for each feature and a
+test for each scenario. Everything else is then Vitest's own: finding files, filters, workers,
+retries, reports, watch mode.
+
+So there is one rule that explains most of the code:
+
+> Vitest decides **what** runs and **when**. The runtime knows **how** a scenario runs. The plugin
+> only connects them.
+
+The runtime is our other package, `@lotun/cucumber-runtime`. It has
+[its own pages](/developers/runtime).
+
+## The whole picture
+
+```mermaid
+flowchart TB
+  feature["cart.feature"] --> plan
+  options["cucumber() options"] --> module
+
+  subgraph main["Vitest's main process: core/"]
+    plan["Plan<br/>suites, tests, pickles"] --> module["Test module<br/>JavaScript"]
+  end
+
+  module -->|"Vitest loads it"| tests
+
+  subgraph worker["A worker, or a browser page: worker/"]
+    tests["Vitest tests<br/>one per scenario"] --> runner["Feature runner"]
+    support["Support files"] -->|"calls are recorded"| runner
+    runner --> runtime["@lotun/cucumber-runtime"]
+    runtime --> outcome["Outcome<br/>pass, skip or errors"]
+  end
+
+  outcome --> report["Vitest's report"]
+```
+
+## Two places
+
+This is the most important thing to know. The plugin's code runs in **two places that share no
+memory**:
+
+| | Main process | Worker or page |
+|---|---|---|
+| Folder | `core/` | `worker/` |
+| How many | one | one per feature file (with `isolate`, the default) |
+| Runs in | Node.js | Node.js, or a browser |
+| Knows | the config, the files on disk, the source maps | the user's functions |
+| Does | parses Gherkin, makes test modules, declares tags, watches files | loads support code, runs scenarios, makes the errors |
+| Never | runs a step | parses Gherkin |
+
+`core/` and `worker/` don't import each other, not even once. What one has to tell the other goes
+one of these ways:
+
+| What | How it gets there |
+|---|---|
+| the feature, its pickles, `strict`, `dryRun`, … | written into the test module, as JSON |
+| which support files to load | written into the test module, as `import()` calls |
+| `isolate`, colors, `maxWorkers` | Vitest's `provide` and `inject` |
+| Vitest's timeouts and tags | read from Vitest's own runner, in the worker |
+| an error from the main process | written into the test module, as data |
+| where a call was made (a page only) | the page asks the main process, which has the source maps |
+
+So the test module isn't only tests. It's also **the letter** from the main process to the worker.
+
+## What goes in, what comes out
+
+**In:** the options, given to `cucumber()` in the Vitest config (`types/options.ts`):
+
+| Option | Used in | For |
+|---|---|---|
+| `import` | main | finding the support files |
+| `language` | main | parsing the feature files |
+| `backtrace` | main | whether our own lines are cut from a printed error |
+| `strict`, `dryRun` | worker | the runtime takes them as they are |
+| `worldParameters` | worker | the runtime gives them to the context's maker |
+
+**Out:** nothing of our own. A scenario's result is its Vitest test's: passed, skipped, or failed
+with errors. That's why every Vitest reporter works.
+
+## The other pages
+
+These describe the whole package:
+
+- [The code](/developers/vitest/code): the folders, and where to start reading.
+- [A run](/developers/vitest/run): everything that happens, from start to end.
+- [When something fails](/developers/vitest/failures): where a mistake is found, and
+  what you see.
+- [Node and browser mode](/developers/vitest/modes): what differs between the two.
+- [Updating Vitest](/developers/vitest/updating): what we use of Vitest that isn't public.
+- [Ideas and decisions](/developers/vitest/ideas): what to know before reading
+  the code, and why it's this way.
+- [Words](/developers/words): what each word means, for all three packages.
+
+And one page for each topic, in this order:
+
+1. [The plugin in Vitest](/developers/vitest/plugin): its hooks, projects, and what we add to the
+   config.
+2. [From feature file to tests](/developers/vitest/feature-files): Gherkin, the test module, tags
+   and the cache.
+3. [Support code and its types](/developers/vitest/support-code): `Given`, `defineSupport`,
+   extensions, and how calls are recorded.
+4. [A scenario as a test](/developers/vitest/scenario): loading, `BeforeAll`, `AfterAll`, time,
+   retries and cancels.
+5. [Errors](/developers/vitest/errors): from a thrown value to what you see.
+6. [Watch mode](/developers/vitest/watch): what runs again when a file changes.
+7. [Cucumber compatibility](/developers/vitest/compatibility): code written for
+   `@cucumber/cucumber`.

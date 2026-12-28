@@ -1,0 +1,37 @@
+---
+description: How to work on vitest-cucumber, and how its three packages work inside.
+---
+
+# Developers
+
+How to work on vitest-cucumber, and how its three packages work inside. To use the packages, go to
+[the docs](/).
+
+## Where to start
+
+| You want to | Read |
+|---|---|
+| run the tests and change something | [Setup and commands](/developers/setup) |
+| know how a package works | its Overview, then "A run": [the plugin](/developers/vitest), [the runtime](/developers/runtime), [the addon](/developers/storybook) |
+| see what the code does as it runs | [Debugging](/developers/debugging) |
+| add a test | [Tests](/developers/repository/tests) |
+| find something to fix | [Open work](/developers/open-work) |
+| know why the code works around a bug | [Upstream issues](/developers/issues) |
+| update Vitest, Storybook or Cucumber | [Updating Vitest](/developers/vitest/updating), [Storybook](/developers/storybook/updating), [Cucumber](/developers/runtime/updating) |
+| know what a word means | [Words](/developers/words) |
+
+## The three packages
+
+```mermaid
+flowchart TB
+  addon["@lotun/storybook-cucumber<br/>features as stories"] --> plugin["@lotun/vitest-cucumber<br/>features as Vitest tests"]
+  plugin --> runtime["@lotun/cucumber-runtime<br/>runs one scenario"]
+```
+
+Each uses the one below it. To understand all three, read from the bottom.
+
+## How the pages are written
+
+Each page starts simple. What you need only sometimes is at its end, mostly under "Details": the
+rules, the reasons, the files. In the code, every file starts with a comment that says what it is
+and where it runs.

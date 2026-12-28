@@ -1,0 +1,48 @@
+# The code
+
+Where everything is in `src/`, and a good order to read it in.
+
+## The folders
+
+Users import two files, right in `src/`: `config.ts` gives `cucumber()` for the Vitest
+config, `index.ts` gives `Given`, `defineSupport` and the rest for support files.
+
+**The main process:**
+
+| Folder | The question it answers |
+|---|---|
+| `core/nodeMode.ts`, `core/browserMode.ts` | What does each mode give the plugin? |
+| `core/plugin/` | What do we add to Vitest, and when? |
+| `core/feature/` | How does a feature file become a test module? |
+| `core/support/` | Which files are support files? |
+| `core/browser/` | What does a page need from Vite? |
+
+**The worker or page:**
+
+| Folder | The question it answers |
+|---|---|
+| `worker/support/` | What do `Given` and `defineSupport` do when they're called? |
+| `worker/vitest/` | How do scenarios, `BeforeAll` and `AfterAll` fit into Vitest's tests and hooks? |
+| `worker/platform/` | How is the runtime made and used, whoever runs it? No Vitest in here |
+| `worker/node/`, `worker/browser/` | What's different in each mode? |
+| `worker/scenario/` | What does a run's result mean for its test? |
+| `worker/errors/` | How is an error made ready for Vitest to print? |
+| `worker/summary/` | What does Cucumber's text about undefined and pending steps look like? |
+
+`types/` and `utils/` are for both sides: they run anywhere. `core/utils/` is for the main process
+alone.
+
+`worker/platform/` has no Vitest so that Storybook's own UI can use it too: there, no Vitest runs in
+the page.
+
+## Where to start reading
+
+Every file starts with a comment that says what it is. A good order for the first time:
+
+1. **`core/plugin/createPlugin.ts`**: the plugin's hooks, in the order Vitest calls them.
+2. **`core/feature/featureModule.ts`**: short, and it shows what the module is made of.
+3. **`worker/vitest/feature.ts`**: the other side, what `feature()` and `scenarioTest` do.
+4. **`worker/vitest/workerFixture.ts`**: when support code, `BeforeAll` and `AfterAll` run.
+5. **`worker/platform/loadRuntime.ts`**: from support files to a runtime.
+6. **`worker/scenario/outcome.ts`**, then **`worker/errors/serializedErrors.ts`**: the hardest
+   part, best read last.

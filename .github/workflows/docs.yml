@@ -35,7 +35,7 @@ jobs:
         run: |
           mkdir -p tmp/packs
           pnpm pack --pack-destination "$GITHUB_WORKSPACE/tmp/packs"
-          pnpm --filter "./packages/*" exec pnpm pack --pack-destination "$GITHUB_WORKSPACE/tmp/packs"
+          pnpm -F "./packages/*" exec pnpm pack --pack-destination "$GITHUB_WORKSPACE/tmp/packs"
       - name: Install the packed packages into the examples
         working-directory: example
         run: |

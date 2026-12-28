@@ -19,9 +19,8 @@ Given("a step that never ends", ({ signal }) => {
   return new Promise(() => {});
 });
 
-/** An error's first line (a timeout's has a second, its advice). */
 const shown = (error: unknown) =>
-  error instanceof Error ? error.message.split("\\n")[0] : "-";
+  error instanceof Error ? error.message : "-";
 
 AfterStep(({ pickleStep, result, error }) =>
   log(\`AfterStep \${pickleStep.text} \${result?.status} \${shown(error)}\`),
@@ -48,18 +47,26 @@ Feature: Aborted
           error: "Scenario timed out in 2000ms.",
         },
       }),
+    ),
+    expect.storybook.ui(
+      expect.stories({
+        "empty-feature-aborted--never-ending": {
+          status: "failed",
+          steps: ["✗ Given a step that never ends"],
+          error: "Scenario timed out in 2000ms.",
+        },
+      }),
+    ),
+    expect.all(
       expect.written(
         "log.txt",
         `
 Before
-aborted: function timed out, ensure the promise resolves within 2000 milliseconds
-AfterStep a step that never ends FAILED function timed out, ensure the promise resolves within 2000 milliseconds
-After FAILED function timed out, ensure the promise resolves within 2000 milliseconds
+aborted: Scenario timed out in 2000ms
+AfterStep a step that never ends FAILED Scenario timed out in 2000ms
+After FAILED Scenario timed out in 2000ms
 `,
       ),
-    ),
-    expect.storybook.ui(
-      expect.skipped("the test's time, Storybook's UI has no limit"),
     ),
   ],
 });

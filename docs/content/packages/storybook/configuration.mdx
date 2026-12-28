@@ -85,6 +85,22 @@ export default defineConfig({
 
 Node and browser projects next to it: [Projects and monorepos](/guides/projects).
 
+### Timeouts in Storybook's UI
+
+In `storybook dev` and static builds too, your steps and hooks have the
+[limits](/guides/support-code/timeouts) of this project: its `testTimeout`, `hookTimeout` and `tags`,
+read from the Vitest config as Storybook starts. So the project is needed for Storybook's UI as well:
+
+- **The config is found as the Vitest addon finds it**: from the folder of `.storybook` up to your
+  repository's root, the first `vitest.config` or `vite.config` with `storybookTest` in it.
+- **If it can't be read, or has no `storybookTest` for this `.storybook`**, `storybook build` stops with
+  an error. `storybook dev` starts, and each scenario's story shows the error; your other stories work.
+- **After you change it**, start `storybook dev` again.
+- **A pause in the Interactions panel doesn't use up the time**: as you step through a story, the
+  running step or hook gets its whole limit again. A stop at a breakpoint does use it up, as in Vitest:
+  set `testTimeout` and `hookTimeout` to `0` in the config while you debug.
+- **Limits given elsewhere aren't seen**: `--testTimeout` on the command line, `vi.setConfig()`.
+
 ## The preview
 
 `.storybook/preview.ts(x)` stays yours: a scenario's story gets its decorators, parameters, loaders

@@ -1,0 +1,132 @@
+---
+description: What we follow of Cucumber's code, and what to do for a new Cucumber version.
+---
+
+# Updating Cucumber
+
+The runtime started as a port of cucumber-js and is our own code now. But it must still behave like
+Cucumber. So with each new version we ask: **what changed there, and do we want it too?**
+
+This page is about the runtime and the plugin, because both follow Cucumber.
+
+## The steps
+
+1. **Raise the version** of `@cucumber/cucumber` in the `catalog`. Then `pnpm install`.
+2. **Raise the kit**: `@cucumber/compatibility-kit` in the runtime's `package.json`, to the version
+   in the new Cucumber's own `package.json`, or a newer one.
+3. **Run the compatibility kit**: `pnpm test --project cck --coverage.enabled=false`. It runs the
+   new Cucumber too and compares it with us. It takes a few seconds.
+4. **Read what changed**: Cucumber's changelog, then the code we follow, below. The kit doesn't see
+   everything.
+5. **Look at the known bugs**
+   ([Cucumber's](/developers/issues#cucumber-nodejs-playwright-and-tsdown)). If one is
+   fixed, compare the fix with ours.
+6. **Change the version in our comments**: a file's header names the version it was compared with.
+7. **Run everything** [from an empty cache](/developers/setup#when-a-change-doesnt-show).
+
+Cucumber's smaller packages (`@cucumber/gherkin`, `@cucumber/messages`, …) are our own dependencies.
+Raise them like any other, whatever version Cucumber itself has. Only `@cucumber/core` [needs
+care](#cucumbercore).
+
+## Code we follow
+
+When Cucumber changes one of these, ours stays old. To see if the kit would tell us, we changed our
+own code, one or two things in each file, and ran it. "Partly" says what it missed.
+
+### In the runtime
+
+| Ours | Cucumber's, in `src/` | Does the kit notice? |
+|---|---|---|
+| `runner.ts` | `runtime/executor.ts` | yes, the order of `AfterAll` |
+| `testCaseRunner.ts`, `stepRunner.ts`, `scenarioHooks.ts` | `runtime/test_case_runner.ts` | partly: not the order of `AfterStep` |
+| `definition.ts` | `runtime/step_runner.ts` | yes |
+| `userCode.ts` | `user_code_runner.ts` | **no**: not an error given to a callback, nor a timeout |
+| `statuses.ts` | `runtime/helpers.ts` | yes |
+| `formatError.ts` | `runtime/format_error.ts` | partly: not the line that puts the error's name and text together |
+| `clock.ts` | `runtime/stopwatch.ts` | no: times aren't compared |
+| `suggestion.ts` | `runtime/make_suggestion.ts`, `step_definition_snippet_builder/` in `formatter/` | yes |
+| `supportCode.ts`, `cucumberArguments.ts` | `index.ts` in `support_code_library_builder/` | partly: not a hook's tags given as text, `Before("@a", …)` |
+| `validateArguments.ts` | `validate_arguments.ts` in `support_code_library_builder/` | **no** |
+| `cucumber.ts` in `presets/` | `models/step_definition.ts`, `step_arguments.ts` | partly: the number of arguments, not the default timeout |
+| `dataTable.ts` | `models/data_table.ts` | **no** |
+| `world.ts` | `world.ts` in `support_code_library_builder/` | **no**: not its `parameters` |
+| `attachmentManager.ts` | `runtime/attachment_manager/index.ts` | yes |
+
+### In the plugin
+
+The kit never runs the plugin, so it can't notice any of these.
+
+| Ours | Cucumber's | What it is |
+|---|---|---|
+| `options.ts` | `configuration/default_configuration.ts` | the defaults of `strict`, `language` and the rest |
+| `plan.ts` | `@cucumber/gherkin-streams` | how a feature file is parsed |
+| `cucumberMethods.ts` in `utils/` | `methods` in `support_code_library_builder/index.ts` | the names of its 15 methods |
+| `cucumberMethods.ts` in `worker/node/` | `runtime/scope/make_proxy.ts` | how `world` and `context` work |
+| the same file, `stepData` | our `presets/cucumber.ts`, which follows `runtime/step_runner.ts` | how a step gets its table and doc string. The kit checks only the runtime's |
+| `compatibilitySetup.ts` | `runtime/parallel/adapter.ts` | the variables `CUCUMBER_WORKER_ID` and so on |
+| `summary/` | `@cucumber/pretty-formatter`: `composition/`, `formatting/`, `theme.ts` | the text under a failed scenario |
+
+**A new method is easy to miss.** If Cucumber gets a 16th one, no test fails. Code that calls it
+gets Cucumber's own error: "You're calling functions on an instance of Cucumber that isn't running".
+
+To see what changed, in a clone of cucumber-js:
+
+```bash
+git diff v13.3.0 v13.4.0 -- \
+  src/runtime \
+  src/support_code_library_builder \
+  src/models \
+  src/formatter/step_definition_snippet_builder \
+  src/configuration/default_configuration.ts \
+  src/user_code_runner.ts \
+  src/step_arguments.ts \
+  src/index.ts
+```
+
+## What we use that isn't public
+
+Only for [code written for Cucumber](/guides/support-code/cucumber-compatibility), in Node.js: the
+plugin puts its own `Given`, `When` and hooks into Cucumber's package. The e2e topic is
+`compatibility`.
+
+| What we use | What for | If it changes | File |
+|---|---|---|---|
+| Cucumber's CommonJS exports can be written to | a `require` gets our methods | "Cannot assign to read only property 'Given'" | `compatibilitySetup.ts` |
+| its ES entry, `wrapper.mjs`, copies those exports as it loads | a step package's `import` gets them too | Cucumber's own error, at the package's `Given` | `compatibilitySetup.ts` |
+| `world` and `context` can be defined again | they work in our steps | an error as the tests start | `compatibilitySetup.ts` |
+| Node.js can read the names in its `lib/index.js` | the project's `import` gets the rest, like `Status` | a name is missing | `compatibility.ts` |
+
+## `@cucumber/core` [#cucumbercore]
+
+Matching steps and planning a scenario is its job, not ours. Its version is exact in the `catalog`,
+because it's before 1.0.
+
+- **Two of its classes are copied**, because it doesn't export them: `SupportCodeBuilderImpl.ts` is
+  our `supportCodeBuilder.ts`, `SupportCodeLibraryImpl.ts` is our `supportCodeLibrary.ts`. Our copy
+  says which definition is wrong, and theirs doesn't.
+- **A test compares the two**: `supportCodeBuilder.test.ts` builds the same support code with both,
+  and fails if the results differ.
+- **Before you raise it**, look at its peers: they must accept our `@cucumber/messages`.
+
+## Details
+
+- **The files** are in the runtime's or the plugin's `src/`. Where a name is there twice, its folder
+  is given.
+- **Behaving differently is allowed**, if we say so. The kit's list of [known
+  differences](/developers/repository/tests#the-compatibility-kit) is `cck/known.ts`, each with its
+  reason. A difference that's gone fails too: take it off the list.
+- **Some differences the kit can't see.** Don't port Cucumber's way back:
+
+  | What | Cucumber | We |
+  |---|---|---|
+  | a parameter type's transformer | has no limit | has a hook's |
+  | code that blocks past its limit | passes | fails |
+  | a World that can't be made | ends the whole run | fails its scenario |
+  | `BeforeAll` and `AfterAll` | each gets a new `this` | share one context |
+
+- **Left out on purpose**: Cucumber's retries (Vitest has its own), its cut of stack traces, and the
+  diff in an error's text. Vitest shows both from the real error.
+- **`@cucumber/pretty-formatter`**: follow the version Cucumber itself uses, not the newest. The
+  text should be what a Cucumber user sees.
+- **An unnamed example's name** is the first word in a language's `scenario` list, in
+  `@cucumber/gherkin`. `featureTree.ts` counts on that order.

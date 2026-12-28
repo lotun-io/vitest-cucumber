@@ -17,7 +17,7 @@ export const cart = createExtension((eb) =>
       });
 
       After(({ pickle, error }) => {
-        // What the scenario's last step threw, if it failed
+        // The scenario's first error, if it failed
         if (error) {
           console.log(`${pickle.name} failed`, error);
         }

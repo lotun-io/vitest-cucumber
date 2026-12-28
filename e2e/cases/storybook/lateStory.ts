@@ -27,7 +27,7 @@ let loads = 0;
 
 export const Slow = {
   args: { label: "Slow" },
-  // Its first load alone outlasts its limit (2000 ms), and the half second it has to end.
+  // Its first load alone outlasts its limit (2000 ms).
   loaders: [
     async () => {
       loads += 1;

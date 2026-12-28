@@ -1,0 +1,147 @@
+# Support code
+
+How the list of calls becomes steps, hooks and makers that can run. It happens once, inside
+`createRuntime()`, before any step or hook runs.
+
+## In two parts
+
+```mermaid
+flowchart TB
+  calls["calls<br/>Given, Before, makeWorld, …"] --> read
+  read["1. Read each call, in order<br/>by its convention's rules"]
+  read -->|"steps, hooks,<br/>parameter types"| builder["the builder<br/>keeps them for later"]
+  read -->|"step hooks, makers,<br/>settings, extensions"| ours["our own lists"]
+  builder --> compile["2. Compile<br/>expressions and tags"]
+  compile --> support["the support code"]
+  ours --> support
+```
+
+1. **Read**: every call is taken in order. Its convention's rules read the arguments, so
+   `Given("a cart", { timeout: 500 }, code)` becomes a pattern, a timeout and a function.
+2. **Compile**: only when every call was read, the expressions and tags are compiled. That's why a
+   step can use a parameter type that's defined after it.
+
+A wrong call throws in either part, and nothing is built.
+
+## One step, from start to end
+
+The user wrote this at line 12 of `cart.ts`:
+
+```ts
+When("I add {int} apples", { timeout: 500 }, ({ world }, count) => {
+  world.items += count;
+});
+```
+
+It becomes two things that belong together:
+
+| | Who keeps it | What's in it |
+|---|---|---|
+| a **library step** | Cucumber's library | an id, the compiled expression, the line |
+| a **definition** | the runtime | the user's function, its timeout, its convention's rules, its builder |
+
+The library answers "which steps match this text?". The definition says how to run the one that
+matched.
+
+They are joined by a small function of ours, the **handle**. The library keeps it in the place of
+the user's function, and `definitionOf(handle)` gives the definition back. Nobody runs the handle.
+
+## What each call becomes
+
+| Call | Becomes | Twice? |
+|---|---|---|
+| `Given`, `When`, `Then`, `defineStep` | a library step and a definition | fine here; a scenario that uses it is ambiguous |
+| `Before`, `After`, `BeforeAll`, `AfterAll` | a library hook and a definition | fine, both run |
+| `BeforeStep`, `AfterStep` | a definition in our own list: `@cucumber/core` has no step hooks | fine, both run |
+| `defineParameterType` | a type for every expression, the extensions' too | an error |
+| `makeWorld`, `makeContext` | its builder's maker | an error for the same builder |
+| `extend` | a name, by which a builder finds its extension | an error for the same name in one builder |
+| `setWorldConstructor` | the World's maker, in Cucumber's style | the last one wins |
+| `setDefaultTimeout`, `setParallelCanAssign` | a setting of the run | the last one wins |
+| `setDefinitionFunctionWrapper` | a wrapper around every step and hook in Cucumber's style | the last one wins |
+
+`Given`, `When` and `Then` do exactly the same. As in Cucumber, a step in a feature file matches by
+its text alone.
+
+## When a call is wrong
+
+The error always points at the user's line. The runtime didn't see that line itself: the call
+brought its stack with it.
+
+| What's wrong | The error |
+|---|---|
+| an argument | `When's first argument should be its expression (a string or a regular expression)` |
+| an expression, tags or a parameter type Cucumber refuses | `Given can't be defined`, with Cucumber's reason as its `cause` |
+| a method the convention doesn't take | `setDefaultTimeout isn't supported` |
+| a second maker | `makeWorld can't be called twice for one builder, call it once` |
+
+Only the **first** problem is thrown, and it isn't always the highest line. Every call is read
+before anything is compiled, so a wrong argument at line 20 comes before a wrong expression at
+line 5.
+
+An unknown parameter type is **not** an error here: `a {colour} car` is left out of the library,
+and noted. A scenario that uses that step is then undefined, as in Cucumber.
+
+## Details
+
+### The order of compiling
+
+Parameter types, then steps, then `Before` tags, then `After` tags. The tags of `BeforeStep` and
+`AfterStep` are compiled earlier, as their call is read, because they never go to the builder.
+
+### Why our own builder [#own-builder]
+
+`@cucumber/core` has the same builder. But when it refuses a definition, it throws Cucumber's error
+alone, and that doesn't say which definition it was. Ours builds each one in its own `try`, so the
+error can point at its call. [Updating Cucumber](/developers/runtime/updating#cucumbercore)
+says how the two are kept the same.
+
+It has two small additions: a hook's tags can have their own parser (our convention uses Vitest's
+tag expressions), and a host can add parameter types that count as built in.
+
+### Why a handle, not the user's function
+
+One function can be used in two calls:
+
+```ts
+Given("a cart", { timeout: 100 }, addCart);
+Given("a new cart", { timeout: 900 }, addCart);
+```
+
+Looked up by `addCart`, both steps would have one timeout. Each call gets a handle of its own, so
+each keeps its own definition.
+
+### Rules to keep
+
+- **The runtime takes the list as it is.** Which extensions are in it, and in which order, is up to
+  the host. The plugin records an extension's calls only when something extends it.
+- **A timeout isn't turned into milliseconds here.** The definition keeps a function,
+  `ownTimeout()`, which is asked each time the code runs. A tag's name is looked up at that moment.
+- **The wrapper is found first.** `setDefinitionFunctionWrapper` also wraps the definitions made
+  before it, so it's looked up before the calls are read. It never touches our convention's
+  functions.
+- **A wrapped function keeps its length.** Cucumber's style counts a function's arguments to know
+  whether it takes a callback.
+- **Messages are read once.** The library's messages (steps, hooks, parameter types) are kept in one
+  place, and every run looks them up there. `BeforeStep` and `AfterStep` hooks have none.
+- **Two kinds of error.** `"user"` is a wrong call. `"internal"` is a bug: an unknown method, an
+  unknown convention, or a convention's reader that broke. Only the first gets the user's line.
+
+### Files behind this page
+
+All in the runtime's `src/`:
+
+| File | What it does |
+|---|---|
+| `supportCode.ts` in `runner/support/` | goes through the calls, then builds |
+| `supportCalls.ts` | what each method does |
+| `callErrors.ts` | the errors, and the user's line on them |
+| `conventions.ts` | finds a convention's rules by name |
+| `supportCodeBuilder.ts` | our copy of core's builder: compiles |
+| `supportCodeLibrary.ts` | our copy of core's library: finds steps and hooks |
+| `parameterTypes.ts` | the built-in types and the host's own |
+| `supportQuery.ts` | the messages, read once |
+| `supportCode.ts` in `types/` | `SupportCall`, `Definition`, `SupportCode` |
+
+How a convention reads its arguments is in `presets/`. How the plugin makes the list is in the
+plugin's `recording.ts`.

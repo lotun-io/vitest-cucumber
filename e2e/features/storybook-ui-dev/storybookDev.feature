@@ -327,7 +327,7 @@ Feature: Storybook dev
         TypeError: the second AfterAll hook failed
       """
 
-  Scenario: an open story's After hooks run as its feature is saved, not as its play ends, then it plays again
+  Scenario: an open story's After hooks run as its steps end, once per play, its feature saved playing it again
     Given the file "features/support/api.ts":
       """ts
       import { storybook } from "@lotun/storybook-cucumber";
@@ -381,6 +381,7 @@ Feature: Storybook dev
         ✓ Then the button says "Primary"
       console:
         Before Primary
+        After Primary PASSED
       """
     When I save the file "features/button.feature":
       """gherkin
@@ -401,8 +402,8 @@ Feature: Storybook dev
         ✓ Given the "Secondary" story
         ✓ Then the button says "Secondary"
       console:
-        After Primary PASSED
         Before Secondary
+        After Secondary PASSED
       """
 
   Scenario: a feature saved while its story is open: the page plays the story once, its new steps at its new line, in place

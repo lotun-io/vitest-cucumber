@@ -1,0 +1,162 @@
+import { Steps } from "nextra/components";
+
+# A run
+
+Everything that happens from Vitest's start to the last `AfterAll` hook, step by step, then a real
+feature file: the test module it becomes, and the order things are called in.
+
+## From start to end
+
+```mermaid
+sequenceDiagram
+  participant V as Vitest
+  participant P as Plugin (main)
+  participant W as Plugin (worker)
+  participant R as Runtime
+
+  V->>P: cucumber(options)
+  V->>P: config, configResolved, configureVitest
+  Note over P: declares the Gherkin tags,<br/>adds our setup file
+
+  V->>P: a run starts
+  Note over P: forgets what it read<br/>for the last run
+
+  V->>W: starts a worker, runs setup files
+  W->>P: asks for cart.feature
+  Note over P: parses it,<br/>writes the test module
+  P-->>W: test module
+  Note over W: declares the tests
+
+  V->>W: the file's beforeAll
+  Note over W: imports the support files,<br/>records their calls
+  W->>R: createRuntime(calls), beforeAll()
+
+  loop each test
+    V->>W: runs the test
+    W->>R: runScenario()
+    R-->>W: what happened
+    Note over W: passes, skips or throws
+  end
+
+  V->>W: the file's afterAll
+  W->>R: afterAll()
+```
+
+<Steps>
+
+### Vitest starts and loads the plugin
+
+`core/plugin/createPlugin.ts` is the plugin itself. It chooses the mode: browser mode if the project
+has `test.browser.enabled`, else node mode.
+
+Then `core/plugin/pluginProject.ts` sets the project up. It parses every feature file once to know
+its tags, because Vitest refuses a tag nobody declared. It also puts our setup file before the
+user's.
+
+### A feature file becomes a test file
+
+Vitest asks for the feature file as it asks for any test file, and our `transform` answers:
+
+1. `core/feature/plan.ts` parses it with Cucumber's own parser: a tree of suites and tests, and the
+   pickles.
+2. `core/feature/checkedPlan.ts` makes sure it parsed and its tags can be read.
+3. `core/feature/featureModule.ts` writes the JavaScript.
+
+### The worker loads your support code
+
+It happens in the file's `beforeAll`, not when the file is imported. So `vitest list` never runs any
+support code.
+
+`worker/platform/loadRuntime.ts` imports the support files one after another. `Given()` and the
+others don't define anything yet: they only write down that they were called
+(`worker/support/recording.ts`). Then the runtime is made from that list.
+
+### `BeforeAll` runs
+
+Right after that, still in the file's `beforeAll`. The context is made first.
+
+With `isolate: false`, one worker runs many files. The support code is then loaded, and `BeforeAll`
+run, only for the first of them.
+
+### A scenario runs as a test
+
+`worker/vitest/feature.ts` finds the pickle by its line and gives it to the runtime. When the
+runtime is done, `worker/scenario/outcome.ts` reads what happened, and the test passes, is skipped,
+or throws the errors.
+
+A retry is simply Vitest running the test again.
+
+### `AfterAll` runs
+
+In the file's `afterAll`. With `isolate: false` it waits for the end of the worker.
+
+</Steps>
+
+## A real example
+
+This feature file:
+
+```gherkin filename="features/cart.feature" showLineNumbers
+Feature: Cart
+
+  Background:
+    Given an empty cart
+
+  @smoke
+  Scenario: One item
+    When I add 2 apples
+    Then the cart has 2 items
+
+  Scenario Outline: Several
+    When I add <count> apples
+    Then the cart has <count> items
+
+    Examples:
+      | count |
+      | 3     |
+      | 5     |
+```
+
+becomes this module (the long first line shortened, the rest as it is):
+
+```js filename="what Vitest gets" showLineNumbers
+import { feature } from "…/worker/node/feature.ts"; const { describe, scenarioTest } = feature({ feature: JSON.parse("…"), importSupport: async (loading) => { … } }); describe("Cart", () => {
+
+
+
+
+
+scenarioTest("One item", { tags: ["@smoke"] }, { line: 7 });
+
+
+
+describe("Several", () => {
+
+
+
+
+
+scenarioTest("Several", { tags: [] }, { line: 17 });
+scenarioTest("Several", { tags: [] }, { line: 18 }); }); });
+```
+
+The empty lines are on purpose: **every call is on the line of its scenario**. So
+`vitest cart.feature:7` works, and a failed test points to the right line. The background's step
+isn't here, because it's already inside each pickle.
+
+And this is the order things were really called in for that file, with one context, one World and
+one hook of each kind:
+
+```text
+main     config, configResolved, configureVitest
+main     the run starts
+worker   the project's setup file
+main     cart.feature is transformed
+worker   the support file is imported
+worker   context, BeforeAll
+worker   World, Before, 3 steps, After        "One item"
+worker   World, Before, 3 steps, After        "Several", 3
+worker   World, Before, 3 steps, After        "Several", 5
+worker   AfterAll
+main     the run ends
+```

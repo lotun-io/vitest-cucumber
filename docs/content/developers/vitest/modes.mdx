@@ -1,0 +1,19 @@
+# Node and browser mode
+
+What differs between running the steps in a Vitest worker and running them in a browser page.
+
+## What differs
+
+Most of the code is the same. A mode is two small objects, one for each place:
+
+| | Node mode | Browser mode |
+|---|---|---|
+| In the main process | `core/nodeMode.ts` | `core/browserMode.ts` |
+| In the worker or page: the **host** | `worker/node/host.ts` | `worker/browser/host.ts` |
+| Steps run in | a Vitest worker | the page |
+| Where a call was made | read from its stack | the page asks the main process |
+| Where the World is kept for Cucumber's `world` | `AsyncLocalStorage` | a plain variable |
+| What Vite has to do | nothing extra | prepare packages before the page loads, serve our folder |
+| Code written for `@cucumber/cucumber` | yes, with `cucumberCompatibility()` | no, it needs Node.js |
+
+The test module differs in one word only: which `feature.ts` it imports.

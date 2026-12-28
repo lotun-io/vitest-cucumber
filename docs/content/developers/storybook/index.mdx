@@ -1,0 +1,131 @@
+# Addon internals
+
+How `@lotun/storybook-cucumber` works inside: its parts, what each one does, and what happens from
+Storybook's start to a played scenario. This page is the map. Each topic then has its own page.
+
+## The idea
+
+The addon makes Storybook believe that **a feature file is a stories file**.
+
+When Storybook asks for `cart.feature`, it gets a module with one story for each scenario. The
+story's `play` function runs the scenario's steps. Everything else is then Storybook's own: the
+sidebar, rendering, the Interactions panel, story tests, static builds.
+
+So there is one rule that explains most of the code:
+
+> Storybook decides **which** story is shown and **when** it plays. The runtime knows **how** a
+> scenario runs. The addon only connects them.
+
+The addon stands on our two other packages, and each has its own pages:
+[the plugin](/developers/vitest), which already knows how to read a feature file and record
+support code, and [the runtime](/developers/runtime).
+
+## The whole picture
+
+```mermaid
+flowchart TB
+  feature["cart.feature"] --> links
+  support["Support files"] -->|"only read, not run"| links
+
+  subgraph main["Node.js: core/"]
+    links["Links<br/>scenario → story"] --> module["Stories module<br/>one story per scenario"]
+    stories["Cart.stories.tsx"] -->|"its stories, its title"| links
+  end
+
+  module --> index["Storybook's index<br/>the sidebar"]
+  module --> play
+
+  subgraph page["A browser page: worker/"]
+    play["The story's play"] --> runtime["@lotun/cucumber-runtime"]
+    runtime --> steps["Your steps<br/>with the story in the World"]
+  end
+
+  steps --> tests["Story test result<br/>or Interactions panel"]
+```
+
+## A scenario needs a story
+
+This is what the addon adds to the plugin. A scenario has to say **which story it runs on**, and it
+says it with two steps:
+
+```gherkin filename="features/cart.feature"
+Given the stories of "src/Cart.stories.tsx"
+And the "Empty" story
+```
+
+The words are the user's. The addon finds these steps by the placeholders in their definitions:
+
+```ts filename="features/support/support.ts"
+Given("the stories of {storybook:storiesFile}", () => {});
+Given("the {storybook:story} story", () => {});
+```
+
+Storybook needs its list of stories before any page is open. So the addon **reads the support files
+as text** and never runs them in Node.js. When the scenario runs, these are ordinary steps that do
+nothing.
+
+## Two places, two ways to run
+
+The code runs in two places that share no memory, as the plugin's does:
+
+| | Node.js | The page |
+|---|---|---|
+| Folder | `core/` | `worker/` |
+| Knows | the files, Storybook's options, the links | the user's functions, the running story |
+| Does | makes stories modules, feeds Storybook's index, watches files | plays scenarios |
+| Never | runs support code | parses Gherkin |
+
+And a scenario can be played in two ways:
+
+| | Story tests | Storybook's UI |
+|---|---|---|
+| Started by | `vitest`, or the test button in Storybook | opening the story |
+| Works in | Storybook's Vitest addon | `storybook dev` and `storybook build` |
+| The result is | a Vitest test | the story's Interactions panel |
+
+Most of the code is shared. What differs is on
+[its own page](/developers/storybook/hosts).
+
+## What goes in, what comes out
+
+**In:** the plugin's options, given to `cucumber()` in `.storybook/main.ts`. The addon has none of
+its own. Only the `import` globs are read differently: from the `.storybook` folder, as `stories`
+is.
+
+**Out:** what Storybook asks an addon for. Storybook finds each part by its name:
+
+| Storybook asks for | File | It gets |
+|---|---|---|
+| `experimental_indexers` | `core/preset.ts` | how to list a feature file's stories |
+| `viteFinal` | `core/preset.ts` | our Vite plugins |
+| `/preview` | `worker/preview/index.ts` | `beforeAll`, which runs the `BeforeAll` hooks in Storybook's UI |
+
+Users import two more things: `storybook`, the extension with the placeholders and the running
+story, and `<Features />`, the block for docs pages.
+
+## The other pages
+
+These describe the whole package:
+
+- [The code](/developers/storybook/code): the folders, and where to start reading.
+- [A run](/developers/storybook/run): everything that happens, from start to end.
+- [When something fails](/developers/storybook/failures): where a mistake is found, and
+  what you see.
+- [Story tests and Storybook's UI](/developers/storybook/hosts): what differs between the
+  two.
+- [Updating Storybook](/developers/storybook/updating): what we use of Storybook that isn't
+  public, and what to do for a new version.
+- [Ideas and decisions](/developers/storybook/ideas): what to know before reading the code,
+  and why it's this way.
+- [Words](/developers/words): what each word means, for all three packages.
+
+And one page for each topic, in this order:
+
+1. [From steps to stories](/developers/storybook/stories): finding the Storybook steps, checking the
+   links, and the stories module.
+2. [Story tests](/developers/storybook/story-tests): how Storybook's tests become the feature's, and
+   a story's time.
+3. [Storybook's UI](/developers/storybook/ui): the runtime in the page, leaving a story, and docs
+   pages.
+4. [`storybook dev`](/developers/storybook/dev): what is made again when a file is saved.
+5. [Running from the sidebar](/developers/storybook/sidebar): how a click finds its test.

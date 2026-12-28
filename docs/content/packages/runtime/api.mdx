@@ -74,7 +74,7 @@ for (const pickle of pickles) {
   const run = await runtime.runScenario(document, pickle);
   console.log(pickle.name, run.success ? "passed" : "failed");
   for (const { failures } of run.query.testStepResults()) {
-    for (const error of failures) console.log(" ", String(error));
+    for (const { value } of failures) console.log(" ", String(value));
   }
 }
 await runtime.afterAll();
@@ -164,24 +164,21 @@ runScenario(
     testCase?: AssembledTestCase;
     signal?: AbortSignal;
     around?: Around<ScenarioInfo>;
-    stepsEnded?: (run: Run) => Promise<void> | void;
     timeouts?: Timeouts;
     beforeDefinition?: BeforeDefinition;
-    onTimeout?: OnTimeout;
+    beforeError?: BeforeError;
   },
 ): Promise<ScenarioRun>
 ```
 
 - **`attempt`, `moreAttemptsRemaining`**: for a host that retries. A failed run with attempts
   remaining has `willBeRetried`; the next attempt is given the run's `testCase`.
-- **`signal`**: cancels the scenario. The code running has its own signal aborted and half a second to
-  end; what fails then has the reason, the rest is skipped. The `AfterStep` hooks of a step that
-  began and the `After` hooks still run, never told of the cancel.
+- **`signal`**: cancels the scenario. The code running has its own signal aborted, for the same reason,
+  and is waited for within its limit. It fails with that reason if it ends well, its failure
+  [`cancelled`](#failures), else with what it threw or its timeout. The rest is skipped. The
+  `AfterStep` hooks of a step that began and the `After` hooks still run, never told of the cancel.
 - **`around`**: runs each step's and hook's code [inside the host's own](#around).
-- **`stepsEnded`**: called once as the steps ended, with the run so far (its outcome but for the
-  `After` hooks). The `After` hooks wait for what it returns, however long. If it fails, the run
-  does, and they don't run.
-- **`timeouts`**, **`beforeDefinition`**, **`onTimeout`**: [every run's](#every-runs-options).
+- **`timeouts`**, **`beforeDefinition`**, **`beforeError`**: [every run's](#every-runs-options).
 
 ### Every run's options
 
@@ -195,21 +192,28 @@ interface RunControl {
     timeout: number | undefined;
     signal: AbortSignal;
   }) => void;
-  onTimeout?: (error: RuntimeError<"timeout">) => ((thrown: unknown) => boolean) | undefined;
+  beforeError?: (failed: {
+    definition: CurrentDefinition;
+    error: unknown;
+  }) => unknown;
 }
 ```
 
 - **`timeouts`**: this run's [limits](#timeouts), each over the settings'.
 - **`beforeDefinition`**: called as each function of the support code starts: what runs
   ([`CurrentDefinition`](#currentdefinition)), its limit in milliseconds (`undefined`: none; what's
-  left of the scenario's time, where it shares that) and its signal.
-- **`onTimeout`**: called as a function's limit passes, before its signal aborts, with its
-  [`RuntimeError`](#errors) of kind `"timeout"`. It may return a function that is asked whether what the code throws as
-  it's stopped is why it timed out (`true`: that's the failure, in place of the timeout).
+  left of the scenario's time, where it shares that) and its signal. The signal aborts as the limit
+  passes, its `reason` the [`RuntimeError`](#errors) of kind `"timeout"`, or as the run is cancelled,
+  its `reason` the cancel's.
+- **`beforeError`**: called as one of them fails, before its failure is reported: the function, by the
+  same `definition` object, and its `error`: what it threw, its timeout, or the cancel's reason (compare it
+  with your `signal.reason`). Return the error to report, the same or another, or a promise of it. A
+  timeout's signal aborts, and the run goes on, once that settles. A cancel stays one, whatever you
+  return.
 
 ### `Timeouts`
 
-A run's limits, in milliseconds: none without one, or negative; `0` is at once, as Cucumber's.
+A run's limits, in milliseconds: none without one, or `0`, as Vitest's.
 
 | Limit | Of |
 | --- | --- |
@@ -219,9 +223,9 @@ A run's limits, in milliseconds: none without one, or negative; `0` is at once, 
 | `step` | each step |
 | `scenario` | what a scenario's functions with no limit of their own have together, spent by their code alone; its `After` hooks have a fresh one between them |
 
-A function's own timeout, its call's, replaces its kind's. When a limit passes, the function's
-signal aborts and its code has half a second to end; it fails with a [`RuntimeError`](#errors)
-of kind `"timeout"`, and the run goes on as after any failure.
+A function's own timeout, its call's, replaces its kind's. When a limit passes, the function fails with
+a [`RuntimeError`](#errors) of kind `"timeout"`, its signal aborts and the run goes on as after any
+failure. Its code is left running: whatever it does then is ignored.
 
 ### `around`
 
@@ -278,7 +282,8 @@ support code or the settings that the runtime starts, told apart by `kind`.
 | A parameter type's transformer, making a step's argument | `ParameterTypeInfo`: `kind` (`"ParameterType"`), `name`, `text` (what it transforms), `sourceReference` (none for a built-in or a host's own), `step` (its `StepInfo`) |
 | The World's or the run's context's maker | `SettingInfo`: `kind` (`"World"`, `"Context"`), `sourceReference` (its call's; none for the run's settings' own) |
 
-A step's transformers start together, as Cucumber's do, before its own code.
+A step's transformers start together, as Cucumber's do, before its own code. One that fails doesn't
+stop the others: the step waits for them all, and has the failure of each.
 
 ### `Run`, `ScenarioRun`
 
@@ -290,11 +295,12 @@ interface Run {
 
 interface ScenarioRun extends Run {
   willBeRetried: boolean;
-  testCase: AssembledTestCase;
+  testCase: AssembledTestCase | undefined;
 }
 ```
 
-`success` is Cucumber's: a dry run never fails, a pending step fails only with `strict`.
+`success` is Cucumber's: a dry run never fails, a pending step fails only with `strict`. A scenario
+that can't be planned (two parameter types take the same text) is a failed run without a `testCase`.
 
 ## `SupportCall`
 
@@ -388,6 +394,7 @@ Every setting is optional.
 | `scope` | Where the running World and context are kept while code runs | `variableScope()`: plain variables. A host with `AsyncLocalStorage` passes `asyncScope(AsyncLocalStorage)` |
 | `uncaught` | How an uncaught error is heard of while an async definition runs | `detectedUncaught`: a window's or worker's `error` event, `process`' `uncaughtException` |
 | `timers` | `setTimeout`, `clearTimeout`, `now`, `performanceNow` | `currentTimers()`: the globals as the runtime is created |
+| `isPaused` | Whether the host holds what runs, for someone debugging it: what runs gets its whole limit again after a pause. A stop at a `debugger` isn't one: time runs on | None: a limit counts whatever happens |
 | `parameterTypes` | The host's own parameter types, as built-in as Cucumber's | None |
 
 For a host building its own: `variableScope`, `asyncScope`, `currentTimers`, `detectedUncaught`,
@@ -424,12 +431,15 @@ Cucumber's messages carry only an error's text. The query keeps the real errors 
 ```ts
 interface RunFailure {
   value: unknown;
+  cancelled?: true;
   definition?: CurrentDefinition;
 }
 ```
 
 - **`value`**: what the user's code threw, rejected with or passed its callback, or the runtime's own
-  error (a timeout, a wrong arity).
+  error (a timeout, a wrong arity); or what `beforeError` returned for it.
+- **`cancelled`**: whether the run's cancel is what failed it. A scenario whose failures are all
+  cancelled was stopped, nothing in it failed.
 - **`definition`**: the function that failed, its `kind` and where it was defined: a step, a hook, a
   transformer, or the World's or context's maker. A thrown string has no stack, so this says where it
   came from. None when no function failed: a crash of the run, or a step cancelled before it began.
@@ -439,33 +449,37 @@ interface RunFailure {
 The runtime's own errors are all a `RuntimeError`, told apart by `kind`:
 
 ```ts
-new RuntimeError(message: string, options:
-  | { kind: "user"; stack?: string; cause?: unknown }
-  | { kind: "internal"; cause?: unknown }
-  | { kind: "timeout"; timeout: TimeoutDetails }
-)
+new RuntimeError(message: string, options: {
+  kind: "user" | "internal" | "timeout";
+  stack?: string;
+  cause?: unknown;
+  definition?: CurrentDefinition;
+  timeout?: TimeoutDetails;
+})
 ```
 
-| `kind` | | Its `name` |
-| --- | --- | --- |
-| `"user"` | The user's mistake, a refused call: its frames are the call's recorded `stack` (none without one). A convention's reader throws it for a wrong call | `Error` |
-| `"internal"` | A bug of the runtime's own | `RuntimeError` |
-| `"timeout"` | A function that ran out of its limit, with Cucumber's message. Its `timeout` is what a host words its own of | `TimeoutError` |
+| `kind` | |
+| --- | --- |
+| `"user"` | The user's mistake, a refused call: its frames are the call's recorded `stack` (none without one). A convention's reader throws it for a wrong call |
+| `"internal"` | A bug of the runtime's own |
+| `"timeout"` | A function that ran out of its limit, `Step timed out in 50ms`: a host adds what it knows to that |
 
-`timeout`, on a `"timeout"` one alone (`TimeoutDetails`):
+Each prints as `Error: …`.
 
-- **`limit`**: `"hook"` (a hook's, a maker's or a transformer's), `"step"` or `"scenario"` (the
-  shared time).
-- **`milliseconds`**: the limit's; for `"scenario"`, all the time shared.
+A `"timeout"` one says more:
+
 - **`definition`**: what ran, a [`CurrentDefinition`](#currentdefinition).
+- **`timeout`** (`TimeoutDetails`): the limit that ran out. Its `kind` is `"step"`, `"hook"` (a hook's,
+  a maker's or a transformer's) or `"scenario"` (the shared time), its `milliseconds` the limit's
+  (for `"scenario"`, all the time shared).
 
 ```ts
-if (error instanceof RuntimeError && error.kind === "timeout") {
-  console.log(error.timeout.limit, error.timeout.milliseconds);
+if (error instanceof RuntimeError && error.timeout) {
+  console.log(error.timeout.kind, error.timeout.milliseconds, error.definition?.kind);
 }
 ```
 
-`instanceof` holds across two copies of the runtime, and TypeScript narrows the error by its `kind`.
+`instanceof` holds across two copies of the runtime.
 
 ## `DataTable`
 
@@ -476,10 +490,9 @@ plugin exports as its own: [`DataTable`](/packages/vitest/api#datatable).
 
 `Runtime`, `RuntimeOptions`, `RuntimeEnvironment`, `Run`, `RunOptions`, `ScenarioRun`, `Query`,
 `Finished`, `RunFailure`, `SupportCall`, `ConventionName`, `DefinitionLocation`, `DocString`, `Scope`, `Timers`,
-`Uncaught`, `HostParameterType`, `AttachmentBody`, `RecordAttachment`, `RuntimeErrorKind`, `AnyRuntimeError`, `TimeoutDetails`,
-`TimeoutLimit`; a
-run's options: `RunControl`, `ScenarioControl`, `Timeouts`, `BeforeDefinition`, `OnTimeout`,
-`TimeoutCause`; an around's: `Around`, `ScenarioInfo` (`StepInfo`, `CaseHookInfo`,
+`Uncaught`, `HostParameterType`, `AttachmentBody`, `RecordAttachment`, `TimeoutDetails`; a
+run's options: `RunControl`, `ScenarioControl`, `Timeouts`, `BeforeDefinition`, `BeforeError`;
+an around's: `Around`, `ScenarioInfo` (`StepInfo`, `CaseHookInfo`,
 `StepHookInfo`), `RunHookInfo` (a run hook as
 `beforeAll`'s and `afterAll`'s predicate sees it too), `CurrentDefinition` (with
 `ParameterTypeInfo`, `SettingInfo`), `RunHooks`,

@@ -4,7 +4,7 @@ import { Callout } from "nextra/components";
 
 Cucumber's runtime in any JavaScript environment: a port of
 [cucumber-js](https://github.com/cucumber/cucumber-js) 13.3's runtime onto
-[`@cucumber/core`](https://github.com/cucumber/core), with no Node.js module in it. It's what runs
+[`@cucumber/core`](https://github.com/cucumber/javascript-core), with no Node.js module in it. It's what runs
 your scenarios under [`@lotun/vitest-cucumber`](/packages/vitest): in Vitest's workers, in browser
 pages and in Storybook's preview.
 
@@ -40,7 +40,7 @@ pages and in Storybook's preview.
 - **Feature files**: parsing them (`@cucumber/gherkin`) and choosing their scenarios.
 - **Retries and reports**: a run says whether Cucumber would retry it; no formatter, no summary.
 - **The World's `attach`, `log` and `link`**: whoever makes the World gives it those, on the
-  runtime's `attach`. Cucumber's `World`, which Cucumber's preset's settings make, has
+  `attach` its maker gets. Cucumber's `World`, which Cucumber's preset's settings make, has
   Cucumber's own.
 - **The environment**: timers, how an uncaught error is heard of, where the running World is kept.
   Each has a default ([`RuntimeEnvironment`](/packages/runtime/api#runtimeenvironment)).

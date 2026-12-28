@@ -5,20 +5,7 @@ Feature: Hooks
   each gets, and what a failing, skipped or pending hook does to its scenario.
 
   Background:
-    Given the file "features/support/api.ts":
-      """ts
-      import { defineSupport } from "@lotun/vitest-cucumber";
-      
-      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
-        defineSupport((sb) =>
-          sb
-            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
-            .world(() => ({ name: "" })),
-        );
-      
-      export { log } from "./log.ts";
-      """
-    And the file "features/support/log.ts":
+    Given the file "features/support/log.ts":
       """ts
       // Kept in the page: the e2e harness saves them as `log.txt`, at the project's root, once it
       // read the stories.
@@ -41,7 +28,20 @@ Feature: Hooks
       """
 
   Scenario Outline: a Before hook returning <outcome> makes its scenario <state>, its steps not run, its After hooks given <status>
-    Given the file "features/support/hooks.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport((sb) =>
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
+        );
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/hooks.ts":
       """ts
       import { After, Before, log } from "./api.ts";
       
@@ -70,7 +70,20 @@ Feature: Hooks
       | pending | failed  | PENDING | failed |                                 |
 
   Scenario: a failing After hook fails its scenario, the After hooks after it (defined before it) don't run
-    Given the file "features/support/hooks.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport((sb) =>
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
+        );
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/hooks.ts":
       """ts
       import { After, log } from "./api.ts";
       
@@ -89,8 +102,8 @@ Feature: Hooks
       """
     When I build its Storybook
     Then its stories show:
-      | STORY                        | STATUS | STEPS          |
-      | empty-feature-after--failing | passed | ✓ Given step a |
+      | STORY                        | STATUS | STEPS          | ERROR                     |
+      | empty-feature-after--failing | failed | ✓ Given step a | the cart can't be emptied |
     And the console of the story "empty-feature-after--failing" shows:
       """
       ▼ Scenario: Failing
@@ -102,8 +115,21 @@ Feature: Hooks
       After 2
       """
 
-  Scenario: a failing Before hook fails its scenario: its steps skipped, its After hooks run
-    Given the file "features/support/hooks.ts":
+  Scenario: a failing Before hook fails its scenario: the Before hooks after it and its steps don't run, its After hooks do, given its error
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport((sb) =>
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
+        );
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/hooks.ts":
       """ts
       import { After, Before, log } from "./api.ts";
       
@@ -111,7 +137,10 @@ Feature: Hooks
         log("Before");
         throw new Error("the cart is gone");
       });
-      After(({ result }) => log(`After ${String(result?.status)}`));
+      Before(() => log("second Before"));
+      After(({ result, error }) =>
+        log(`After ${String(result?.status)} ${error instanceof Error ? error.message : "-"}`),
+      );
       """
     And the file "features/before.feature":
       """gherkin
@@ -127,11 +156,24 @@ Feature: Hooks
     And the file "log.txt" is:
       """
       Before
-      After FAILED
+      After FAILED the cart is gone
       """
 
   Scenario: a failing BeforeAll hook is its feature file's error, its scenarios skipped, the BeforeAll hooks after it not run, AfterAll still run
-    Given the file "features/support/hooks.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport((sb) =>
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
+        );
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/hooks.ts":
       """ts
       import { AfterAll, BeforeAll, log } from "./api.ts";
       
@@ -163,7 +205,20 @@ Feature: Hooks
       """
 
   Scenario: a failing step skips the steps after it (no step hooks for them); After gets the failing step's error
-    Given the file "features/support/hooks.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport((sb) =>
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
+        );
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/hooks.ts":
       """ts
       import { After, AfterStep, log } from "./api.ts";
       
@@ -203,7 +258,20 @@ Feature: Hooks
       """
 
   Scenario: hooks run in cucumber's order, each given what it's for
-    Given the file "features/support/hooks.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport((sb) =>
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
+        );
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/hooks.ts":
       """ts
       import { Status } from "@lotun/vitest-cucumber";
       import { After, AfterAll, AfterStep, Before, BeforeAll, BeforeStep, log } from "./api.ts";
@@ -285,8 +353,51 @@ Feature: Hooks
       After 1 Two PASSED, Status.PASSED: true
       """
 
+  Scenario: the project's globalHook timeout is its BeforeAll and AfterAll hooks' limit
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, BeforeAll, AfterAll } = defineSupport((sb) =>
+        sb.timeouts({ globalHook: 500 }),
+      );
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/hooks.ts":
+      """ts
+      import { AfterAll, BeforeAll, log } from "./api.ts";
+      
+      BeforeAll(() => { log("BeforeAll"); return new Promise<void>(() => {}); });
+      AfterAll(() => { log("AfterAll"); return new Promise<void>(() => {}); });
+      """
+    And the file "features/run.feature":
+      """gherkin
+      Feature: Run
+      
+        Scenario: One
+          Given step a
+      """
+    When I build its Storybook
+    Then its stories show:
+      | STORY                  | STATUS | STEPS       | ERROR                    |
+      | empty-feature-run--one | failed | ✗ BeforeAll | Hook timed out in 500ms. |
+
   Scenario: a scenario without steps: its After hooks run after a failing Before hook, given the result
-    Given the file "features/support/hooks.ts":
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport((sb) =>
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
+        );
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/hooks.ts":
       """ts
       import { After, Before, log } from "./api.ts";
       

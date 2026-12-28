@@ -1,0 +1,45 @@
+# The code
+
+Where everything is in `packages/cucumber-runtime/src/`, and a good order to read it in.
+
+## The folders
+
+| Folder | The question it answers |
+|---|---|
+| `index.ts` | What can a host import? |
+| `runner/runner.ts` | What are the entry points, and how do the parts fit together? |
+| `runner/support/` | How do calls become steps, hooks and makers? |
+| `runner/scenario/` | In which order does one scenario run? |
+| `runner/code/` | How is **one function** of the user's run: limit, signal, cancel? |
+| `runner/results/` | What is a failure, and where are results kept? |
+| `presets/` | How do Cucumber's style and ours differ? |
+| `environment/` | What are the defaults for timers, uncaught errors, the World's place? |
+| `cucumber/` | Cucumber's own `DataTable`, `World` and attachments |
+| `types/` | What do the parts give each other? |
+| `utils/` | Small helpers for all of them |
+
+Inside `runner/`, imports go one way only. Lower parts know nothing about the parts above them:
+
+```mermaid
+flowchart TB
+  runner["runner.ts"] --> support["support/"]
+  runner --> scenario["scenario/"]
+  runner --> code["code/"]
+  runner --> results["results/"]
+  scenario --> code
+  scenario --> results
+  code --> results
+```
+
+That's why you can read `results/` and `code/` alone, without the rest.
+
+## Where to start reading
+
+Every file starts with a comment that says what it is. A good order for the first time:
+
+1. **`types/supportCode.ts`**: `SupportCall` and `Definition`, what goes in and what it becomes.
+2. **`runner/runner.ts`**, from the bottom: the returned object first, then the helpers above it.
+3. **`runner/scenario/testCaseRunner.ts`**: short, and it shows a whole scenario.
+4. **`runner/scenario/attempt.ts`**: `invoke`, where a definition gets its World.
+5. **`runner/code/definition.ts`**, then **`runner/code/userCode.ts`**: the hardest file, best read
+   last.
