@@ -2,7 +2,7 @@
 // `include`); a folder means its support files, every extension Vite transforms. Each glob's files
 // sorted and the globs kept in order: the definitions' order. A negated glob (`!old/**`; a folder,
 // everything in it) leaves its files out of every other one's, wherever it's written: each glob is
-// expanded alone, so it's given them all. An empty list loads no support code.
+// expanded alone, so it's given them all. An empty list loads no support code. Main only.
 import { glob } from "tinyglobby";
 import { isNegated } from "../utils/negatedGlob.ts";
 

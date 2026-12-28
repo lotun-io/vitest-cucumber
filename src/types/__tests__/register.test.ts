@@ -1,81 +1,20 @@
 // The root's `Given`, `When`, … typed by what a project registers (`Register`, `../api.ts`): each
-// case a TypeScript program of its own (a `Register` in the repo's program would type every file of
-// it), its files in a folder of their own, `@lotun/vitest-cucumber` this package's `src/index.ts`.
+// case a TypeScript program of its own (`../../__tests__/typeErrors.ts`), `@lotun/vitest-cucumber`
+// this package's `src/index.ts`.
 // And `defineSupport()`'s builder, `createExtension()`'s (a step package, a project's groups),
 // against a project adding them by name (`.extend({ name: extension })`, read by its makers alone).
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
-import { afterAll, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+import { typeErrorsOf } from "../../__tests__/typeErrors.ts";
 
 // The first case reads TypeScript's libraries and the plugin's `src/` (seconds on a busy CI runner).
 vi.setConfig({ testTimeout: 30_000 });
 
 const entry = fileURLToPath(new URL("../../index.ts", import.meta.url));
-const folders: string[] = [];
 
-/** TypeScript's host, each file outside the cases' folders read once for every case. */
-const host = ts.createCompilerHost({});
-const readSourceFile = host.getSourceFile.bind(host);
-const sharedFiles = new Map<string, ts.SourceFile | undefined>();
-host.getSourceFile = (name, ...rest) => {
-  if (folders.some((folder) => isIn(folder, name))) {
-    return readSourceFile(name, ...rest);
-  }
-  if (!sharedFiles.has(name)) {
-    sharedFiles.set(name, readSourceFile(name, ...rest));
-  }
-  return sharedFiles.get(name);
-};
-
-/** Whether `file` is in `folder` (TypeScript's names have `/`, Windows' folder `\`: compared as paths). */
-const isIn = (folder: string, file: string) => {
-  const relative = path.relative(folder, file);
-  return (
-    relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative)
-  );
-};
-
-afterAll(() => {
-  for (const folder of folders) {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
-
-/** The type errors of a program of `files` (name → text), each `file(line): TScode`. */
-const typeErrors = (files: Record<string, string>) => {
-  const folder = mkdtempSync(path.join(tmpdir(), "register-"));
-  folders.push(folder);
-  for (const [name, text] of Object.entries(files)) {
-    writeFileSync(path.join(folder, name), text);
-  }
-  const program = ts.createProgram(
-    Object.keys(files).map((name) => path.join(folder, name)),
-    {
-      strict: true,
-      noEmit: true,
-      module: ts.ModuleKind.NodeNext,
-      moduleResolution: ts.ModuleResolutionKind.NodeNext,
-      target: ts.ScriptTarget.ES2024,
-      allowImportingTsExtensions: true,
-      skipLibCheck: true,
-      paths: { "@lotun/vitest-cucumber": [entry] },
-    },
-    host,
-  );
-  // The case's own files checked, not the plugin's (`lint:tsc`'s).
-  return program
-    .getSourceFiles()
-    .filter(({ fileName }) => isIn(folder, fileName))
-    .flatMap((file) =>
-      ts.getPreEmitDiagnostics(program, file).map(({ start, code }) => {
-        const { line } = file.getLineAndCharacterOfPosition(start ?? 0);
-        return `${path.basename(file.fileName)}(${line + 1}): TS${code}`;
-      }),
-    );
-};
+/** The type errors of a program of `files`, `@lotun/vitest-cucumber` this package's source. */
+const typeErrors = (files: Record<string, string>) =>
+  typeErrorsOf(files, { "@lotun/vitest-cucumber": entry });
 
 const support = `
 import { defineSupport } from "@lotun/vitest-cucumber";
@@ -419,7 +358,7 @@ const shop = createExtension((eb) => eb.world(() => ({ total: 1 })));
 defineSupport((sb) =>
   sb
     .extend({ shop })
-    .timeouts({ step: 5_000, hook: 0, globalHook: 60_000 })
+    .timeouts({ step: 5_000, hook: 0, globalHook: "@slow" })
     .context(() => ({ url: "" }))
     .world(({ context, extensions }) => ({ url: context.url, total: extensions.shop.total }))
     .define(({ Given }) => {
@@ -438,7 +377,7 @@ defineSupport((sb) => sb.timeouts({}).timeouts({}));
 defineSupport((sb) => sb.timeouts({}).extend({ shop }));
 defineSupport((sb) => sb.context(() => 1).timeouts({}));
 defineSupport((sb) => sb.timeouts({ steps: 5 }));
-defineSupport((sb) => sb.timeouts({ step: "slow" }));
+defineSupport((sb) => sb.timeouts({ step: true }));
 createExtension((eb) => eb.timeouts({ step: 5 }));
 `,
       }),

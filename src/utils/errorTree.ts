@@ -1,5 +1,5 @@
-// An error and what hangs off it, as the plugin reads them (`notes/rewrite.md`, "Printing errors:
-// the shape"): whether a value is an error Vitest can print (another realm's, a serialized copy),
+// An error and what hangs off it, as the plugin reads them (why errors have the shape they have:
+// `docs/content/developers/vitest/errors.mdx`): whether a value is an error Vitest can print (another realm's, a serialized copy),
 // whether it's an AggregateError, its name, message and header (`Name: <first line>`), the message
 // an AggregateError without one is given (its code in brackets, `[ECONNREFUSED]`, as Node shows it,
 // else its count: Vitest dumps an error without a message; any other such error is as it is, the
@@ -74,7 +74,8 @@ interface ErrorCopy {
  * `toJSON` returned, ends the walk there). An assertion's `expected` and `actual` the originals on
  * its copy, so Vitest's diff is the one it would make (serialized, a `Set` or a `Map` would diff as
  * `{}`); one that has its diff already keeps it, its copy without `expected`, `actual` and
- * `showDiff`, which Vitest would diff again.
+ * `showDiff`, which Vitest would diff again. A copy without a stack (its error's deleted, or not
+ * text) has its error's header as one, for its step's frame.
  */
 export const copyOf = (value: unknown): ErrorCopy => {
   const copy: unknown = serializeValue(value);
@@ -85,6 +86,9 @@ export const copyOf = (value: unknown): ErrorCopy => {
       return;
     }
     visited.add(each);
+    if (typeof each.stack !== "string") {
+      each.stack = headerOf(error);
+    }
     if (hasDiff(error)) {
       for (const key of ["expected", "actual", "showDiff"]) {
         Reflect.deleteProperty(each, key);

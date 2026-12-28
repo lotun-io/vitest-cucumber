@@ -13,19 +13,23 @@
 // written order), each extension's own calls after its own; `.context()` and `.world()` its
 // builder's `makeContext` and `makeWorld`, each
 // with its options (`{ timeout }`) if given; `.timeouts()`, the support's alone, no call of the
-// runtime's: the recording's (`Recorded["timeouts"]`: the host gives each run its limits);
+// runtime's: the recording's (`Recorded["timeouts"]`: the host gives each run its limits); each of
+// the three once per builder (a second call's error a list of both);
 // `.parameterType()` a parameter type; `.define()`'s functions its steps and hooks. Each extension's
 // function runs once per support (by identity, the first time it's reached, depth first), however
 // many extend it; an extension is marked added before its own extensions run (two extending each
 // other don't loop). Its mark is a registered symbol, the same in every copy of the plugin (an
 // extension a library made with another copy is still one; its builder is the adding copy's).
 // Anywhere.
+import { readTimeout } from "@lotun/cucumber-runtime";
 import type {
   CreateExtension,
   DefaultTimeouts,
   DefineSupport,
   Registered,
 } from "../../types/api.ts";
+import { placeError, pluginErrors } from "../../utils/errors.ts";
+import { extensionKey } from "../../utils/names.ts";
 import {
   callError,
   callStackBelow,
@@ -83,9 +87,6 @@ const isThenable = (value: unknown) =>
   "then" in value &&
   typeof value.then === "function";
 
-/** An extension's key: its function, under a symbol every copy of the plugin registers alike. */
-const extensionKey = Symbol.for("@lotun/vitest-cucumber.extension");
-
 /** An extension's function, given its builder. */
 type ExtensionFunction = (eb: unknown) => unknown;
 
@@ -114,26 +115,25 @@ const isArrayIndex = (key: string) => {
 };
 
 /**
- * Refuses `options`' `timeout` that's no number or name, in the builder's method's own words
- * (`label`; the runtime's name the call it's recorded as).
+ * A `timeout` as written (the runtime's `readTimeout`, its definitions' own), a wrong one the call's
+ * error, in the builder's method's own words (`what`; the runtime's name the call it's recorded as).
  */
+const timeoutWritten = (
+  timeout: unknown,
+  what: string,
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+  below: Function,
+) =>
+  readTimeout(timeout, (expected) => callError(`${what} ${expected}`, below));
+
+/** `options`' `timeout`, `label`'s own, checked where it's called. */
 const checkTimeout = (
   options: { timeout?: unknown },
   label: string,
   // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
   below: Function,
 ) => {
-  const { timeout } = options;
-  if (
-    timeout !== undefined &&
-    typeof timeout !== "string" &&
-    (typeof timeout !== "number" || Number.isNaN(timeout))
-  ) {
-    throw callError(
-      `${label}'s timeout option should be a number of milliseconds or a tag's name (a string)`,
-      below,
-    );
-  }
+  timeoutWritten(options.timeout, `${label}'s timeout option`, below);
 };
 
 /** What `.timeouts()` takes. */
@@ -147,6 +147,24 @@ const timeoutNames = ["step", "hook", "globalHook"];
 const builderOf = (builder: object | undefined, added: Set<object>) => {
   /** The names this builder gave (`.extend()`'s keys): each once. */
   const names = new Set<string>();
+  /** Where each method that's called once was called (its stack). */
+  const called = new Map<string, string>();
+  /**
+   * Refuses a second call of `.name` on this builder, listing both: its stages leave it out, but a kept
+   * builder (`sb` itself) still has it, for the types too.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+  const once = (name: string, below: Function) => {
+    const stack = callStackBelow(below);
+    const first = called.get(name);
+    if (first !== undefined) {
+      throw pluginErrors(
+        `${name} is called twice, keep one`,
+        [first, stack].map((place) => placeError({ what: name, stack: place })),
+      );
+    }
+    called.set(name, stack);
+  };
   /**
    * `.extend({ name: extension, … })`: an `extend` call per name, each extension's own calls where
    * it's first reached.
@@ -159,13 +177,13 @@ const builderOf = (builder: object | undefined, added: Set<object>) => {
       isExtension(extensions)
     ) {
       throw callError(
-        ".extend's argument should be its extensions by name (an object: .extend({ shop }))",
+        "extend's argument should be its extensions by name (an object: .extend({ shop }))",
         extend,
       );
     }
     if (Object.getOwnPropertySymbols(extensions).length > 0) {
       throw callError(
-        ".extend's names should be strings, name each extension by a string key",
+        "extend's names should be strings, name each extension by a string key",
         extend,
       );
     }
@@ -173,19 +191,19 @@ const builderOf = (builder: object | undefined, added: Set<object>) => {
     for (const [name, extension] of named) {
       if (isArrayIndex(name)) {
         throw callError(
-          `.extend's name "${name}" is an array index (JavaScript lists those first, not in their written order), give it another name`,
+          `extend's name "${name}" is an array index (JavaScript lists those first, not in their written order), give it another name`,
           extend,
         );
       }
       if (names.has(name)) {
         throw callError(
-          `.extend's name "${name}" is this builder's already, give each extension its own name`,
+          `extend's name "${name}" is this builder's already, give each extension its own name`,
           extend,
         );
       }
       if (!isExtension(extension)) {
         throw callError(
-          `.extend's "${name}" should be an extension (createExtension's)`,
+          `extend's "${name}" should be an extension made with createExtension()`,
           extend,
         );
       }
@@ -193,7 +211,6 @@ const builderOf = (builder: object | undefined, added: Set<object>) => {
     for (const [name, extension] of named as [string, Extended][]) {
       names.add(name);
       record("extend", [extension, name], extend, {
-        label: ".extend",
         builder,
       });
       if (!added.has(extension)) {
@@ -218,25 +235,21 @@ const builderOf = (builder: object | undefined, added: Set<object>) => {
   const timeouts = (defaults: unknown) => {
     if (typeof defaults !== "object" || defaults === null) {
       throw callError(
-        ".timeouts' argument should be an object ({ step, hook, globalHook })",
+        "timeouts' argument should be an object ({ step, hook, globalHook })",
         timeouts,
       );
     }
-    for (const [name, value] of Object.entries(defaults)) {
+    const written = Object.entries(defaults).map(([name, value]) => {
       if (!timeoutNames.includes(name)) {
         throw callError(
-          `.timeouts has no "${name}", give it step, hook or globalHook`,
+          `timeouts has no "${name}", give it step, hook or globalHook`,
           timeouts,
         );
       }
-      if (value !== undefined && (typeof value !== "number" || !(value >= 0))) {
-        throw callError(
-          `.timeouts' ${name} should be a number of milliseconds (0: no limit of its own)`,
-          timeouts,
-        );
-      }
-    }
-    recordTimeouts({ ...(defaults as DefaultTimeouts) }, timeouts);
+      return [name, timeoutWritten(value, `timeouts' ${name}`, timeouts)];
+    });
+    once("timeouts", timeouts);
+    recordTimeouts(Object.fromEntries(written) as DefaultTimeouts, timeouts);
     return makersStage;
   };
   /**
@@ -249,19 +262,20 @@ const builderOf = (builder: object | undefined, added: Set<object>) => {
       if (typeof first !== "function") {
         if (typeof first !== "object" || first === null) {
           throw callError(
-            `.${name}'s first argument should be its options (an object) or its maker (a function)`,
+            `${name}'s first argument should be its options (an object) or its maker (a function)`,
             make,
           );
         }
-        checkTimeout(first, `.${name}`, make);
+        checkTimeout(first, name, make);
         if (typeof second !== "function") {
           throw callError(
-            `.${name}'s second argument should be its maker (a function)`,
+            `${name}'s second argument should be its maker (a function)`,
             make,
           );
         }
       }
-      record(method, args, make, { label: `.${name}`, builder });
+      once(name, make);
+      record(method, args, make, { label: name, builder });
       return name === "context" ? contextStage : typesStage;
     };
     return make;
@@ -279,28 +293,28 @@ const builderOf = (builder: object | undefined, added: Set<object>) => {
   ) => {
     if (typeof name !== "string") {
       throw callError(
-        ".parameterType's name should be a string (the name a step writes in braces: {name})",
+        "parameterType's name should be a string (the name a step writes in braces: {name})",
         parameterType,
       );
     }
     if (typeof options !== "object" || options === null) {
       throw callError(
-        `.parameterType("${name}")'s options should be an object (its regexp, timeout, …)`,
+        `parameterType("${name}")'s options should be an object (its regexp, timeout, …)`,
         parameterType,
       );
     }
     if (transformer !== undefined && typeof transformer !== "function") {
       throw callError(
-        `.parameterType("${name}")'s third argument should be its transformer (a function)`,
+        `parameterType("${name}")'s third argument should be its transformer (a function)`,
         parameterType,
       );
     }
-    checkTimeout(options, `.parameterType("${name}")`, parameterType);
+    checkTimeout(options, `parameterType("${name}")`, parameterType);
     record(
       "defineParameterType",
       [{ ...options, transformer, name }],
       parameterType,
-      { label: ".parameterType", builder },
+      { label: "parameterType", builder },
     );
     return typesStage;
   };
@@ -309,7 +323,7 @@ const builderOf = (builder: object | undefined, added: Set<object>) => {
   const define = (code: unknown) => {
     if (typeof code !== "function") {
       throw callError(
-        ".define's argument should be a function (given the builder's functions: Given, Before, …)",
+        "define's argument should be a function (given the builder's functions: Given, Before, …)",
         define,
       );
     }
@@ -317,7 +331,7 @@ const builderOf = (builder: object | undefined, added: Set<object>) => {
       isThenable(callUser(define, code as (given: unknown) => unknown, own))
     ) {
       throw callError(
-        ".define's function returned a promise, define the steps and hooks as it's called (synchronously)",
+        "define's function returned a promise, define the steps and hooks as it's called (synchronously)",
         define,
       );
     }

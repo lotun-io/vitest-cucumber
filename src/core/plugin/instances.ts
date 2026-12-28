@@ -3,9 +3,10 @@
 // tests, its addon's preset's), or `cucumber()` written twice. The extension's runs it, a plain one
 // steps aside (its hooks doing nothing from `configResolved` on: `./createPlugin.ts`); two of one
 // kind are an error. Each instance marks itself in Vite's `api` field under a registered symbol
-// (`Symbol.for`): the same in every copy of the plugin (the config file's, the addon's preset's,
-// loaded by Storybook's own loader).
+// (`../../utils/names.ts`): the same in every copy of the plugin (the config file's, the addon's preset's,
+// loaded by Storybook's own loader). Main only.
 import { pluginError } from "../../utils/errors.ts";
+import { instanceKey } from "../../utils/names.ts";
 
 /** What an instance tells the others in its project. */
 export interface InstanceMark {
@@ -14,15 +15,12 @@ export interface InstanceMark {
   extended: boolean;
 }
 
-/** The mark's key, the same in every copy of the plugin. */
-const key = Symbol.for("@lotun/vitest-cucumber:instance");
-
 /** A plugin's `api` with `mark`. */
-export const markedApi = (mark: InstanceMark) => ({ [key]: mark });
+export const markedApi = (mark: InstanceMark) => ({ [instanceKey]: mark });
 
 const markOf = ({ api }: { api?: unknown }): InstanceMark | undefined =>
-  typeof api === "object" && api !== null && key in api
-    ? (api as { [key]: InstanceMark })[key]
+  typeof api === "object" && api !== null && instanceKey in api
+    ? (api as { [instanceKey]: InstanceMark })[instanceKey]
     : undefined;
 
 /** Whether `plugin` is an instance of the plugin (`cucumber()`'s or an extension's), any copy. */

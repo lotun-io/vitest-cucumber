@@ -34,6 +34,24 @@ describe("a tag as written", () => {
         `Tag name "${text}" is invalid. Tag names cannot contain "!", "*", "&", "|", "(", or ")".`,
       );
     }
+    expect(readTag("@tag(@tag(yolo))").error).toBe(
+      'Tag name "@tag(yolo)" is invalid. Tag names cannot contain "!", "*", "&", "|", "(", or ")".',
+    );
+  });
+
+  test("an @ only as the name's first character, an emoji anywhere", () => {
+    expect(readTag("@tag(@😀)")).toEqual({ name: "@😀", remove: false });
+    expect(readTag("@tag(!@😀)")).toEqual({ name: "@😀", remove: true });
+    expect(readTag("@tag(😀shop)")).toEqual({ name: "😀shop", remove: false });
+    for (const [text, name] of [
+      ["@tag(a@x)", "a@x"],
+      ["@tag(!a@x)", "a@x"],
+      ["@tag(@a@x)", "@a@x"],
+    ] as const) {
+      expect(readTag(text).error).toBe(
+        `Tag name "${name}" is invalid. Tag names can have "@" only as the first character.`,
+      );
+    }
   });
 });
 
@@ -95,6 +113,21 @@ Feature: Cart
     expect(tagError(split.gherkin?.document)).toEqual({
       message:
         'Tag name "@tag(!" is invalid. Tag names cannot contain "!", "*", "&", "|", "(", or ")".',
+      line: 3,
+      column: 7,
+    });
+  });
+
+  test("a piece with an emoji is joined to the next: the error names the whole tag", () => {
+    const feature = planned(`Feature: F
+
+  @ok @tag(😀@x)
+  Scenario: S
+    Given a step
+`);
+    expect(tagError(feature.gherkin?.document)).toEqual({
+      message:
+        'Tag name "😀@x" is invalid. Tag names can have "@" only as the first character.',
       line: 3,
       column: 7,
     });

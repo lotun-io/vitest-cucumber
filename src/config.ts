@@ -1,5 +1,6 @@
 // `@lotun/vitest-cucumber/config`: the plugin, for a project's Vitest config, and
 // `cucumberCompatibility()`, next to it in node mode for support code written for cucumber.
+// Main only.
 import type { Plugin } from "vitest/config";
 import { createPlugin } from "./core/plugin/createPlugin.ts";
 import type { CucumberOptions } from "./types/options.ts";

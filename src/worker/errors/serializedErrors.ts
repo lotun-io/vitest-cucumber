@@ -2,15 +2,15 @@
 // `processError`, which builds the diff from its `expected` and `actual`, makes them text, and
 // returns its `serializeValue` copy, changing the error it's given. So the host throws its own
 // copies, made first: Vitest changes those, the user's errors never touched. Each copy:
-// - the copy: `copyOf` (`../../utils/errorTree.ts`, main's text printer's too): an assertion's
+// - the copy: `copyOf` (`../../utils/errorTree.ts`): an assertion's
 //   `expected` and `actual` the originals (Vitest's diff the one it would make), one with its diff
 //   (Storybook's instrumented `expect` made it) without them; its AggregateErrors told by the
 //   originals (one with its own `toJSON` is copied from what that returns: not spread);
 // - a scenario step's error: its step's line as the first frame of its copy's stack (`./stacks.ts`);
 // - a user's AggregateError, at any depth (a member's, a cause's), spread as Vitest's runner
-//   spreads a test's own one level (`notes/rewrite.md`, "Printing errors: the shape"): its copy
-//   without `errors` (Vitest would dump them), its message its own (none: its fallback, `[code]`,
-//   else its count), its cause the list of its members' headers (a cause without a name and
+//   spreads a test's own one level (`docs/content/developers/vitest/errors.mdx`): its copy
+//   without `errors` (Vitest would dump them, and lose its message: `docs/content/developers/issues.mdx`
+//   28), its message its own (none: its fallback, `[code]`, else its count), its cause the list of its members' headers (a cause without a name and
 //   frames: Vitest prints it under its own `Caused by:`; a reporter
 //   that shows no cause, Vitest's JSON and TAP, has no list; a member that isn't an error as
 //   Vitest's `inspect` writes it), its own cause after the list; then each member's copy as a
@@ -18,7 +18,8 @@
 //   error. A copy seen before isn't spread again (`serializeValue` keeps a cycle as a cycle);
 // - a cycle (an error that's its own ancestor, through `cause` or `errors`): cut, the repeated
 //   error its header and `[Circular]` as text (Vitest recurses into a cyclic cause until a
-//   `RangeError`; it prints a cause that's text as `Caused by: <text>`).
+//   `RangeError`, `docs/content/developers/issues.mdx` 22; it prints a cause that's text as
+//   `Caused by: <text>`).
 // Several in one AggregateError, which Vitest spreads into its members. Anywhere.
 import {
   copyOf,

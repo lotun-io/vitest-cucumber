@@ -11,14 +11,14 @@ export const shownError = (value: unknown) => {
   if (!(value instanceof RuntimeError) || value.kind === "timeout") {
     return value;
   }
-  const { kind, name, message, cause, stack = "" } = value;
+  const { kind, message, cause, stack = "" } = value;
   if (kind === "user") {
     return pluginError(message, { cause, stack });
   }
   const bug = new Error(message, cause === undefined ? undefined : { cause });
   return pluginError("an internal error", {
     internal: true,
-    cause: Object.assign(bug, { name, stack }),
+    cause: Object.assign(bug, { stack }),
     stack: "",
   });
 };

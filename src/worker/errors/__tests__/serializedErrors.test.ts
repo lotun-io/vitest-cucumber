@@ -170,6 +170,25 @@ test("a member shared by two aggregates: listed in both, spread once", () => {
   );
 });
 
+test("an error without a stack (deleted, or not text): its copy's is its header, then its step's frame; its own untouched", () => {
+  const deleted = new TypeError("card declined\nfor good");
+  delete deleted.stack;
+  const notText = Object.assign(new Error("no bank"), { stack: 7 });
+  for (const [error, header] of [
+    [deleted, "TypeError: card declined"],
+    [notText, "Error: no bank"],
+  ] as const) {
+    const own: unknown = Reflect.get(error, "stack");
+    const [copy] = thrownOf(error);
+    expect(copy?.message).toBe(error.message);
+    const [first, second, ...rest] = String(copy?.stack).split("\n");
+    expect(first).toBe(header);
+    expect(second).toContain("/root/features/cart.feature:4:5");
+    expect(rest).toEqual([]);
+    expect(Reflect.get(error, "stack")).toBe(own);
+  }
+});
+
 test("the user's errors untouched", () => {
   const member = new Error("first");
   const error = new AggregateError([member], "two failed", {

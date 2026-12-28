@@ -4,13 +4,14 @@
 // with `)`. A tag is a plain one (`@smoke`), `@tag(<name>)` (the tag `<name>` exactly as written:
 // Storybook's `dev`, or `@smoke`), or `@tag(!<name>)`, which takes `<name>` away from the tags before
 // it. Every name checked by Vitest's rules (`./tagNames.ts`): a `!` only as `@tag(!…)`'s first
-// character; a `@tag(` that isn't closed, or names nothing, Vitest's message for the text as
-// written (it has `(`: no message of the plugin's own). A pickle's tags combined in Gherkin's order (its
+// character. One rule of ours: an `@` only as the name's first character, as in a plain tag, which
+// Gherkin ends at the next `@`. A `@tag(` that isn't closed, or names nothing: Vitest's message for
+// the text as written (it has `(`). A pickle's tags combined in Gherkin's order (its
 // feature's, its rule's, its scenario's, its examples'): a removal takes the tag away, a later one
 // puts it back; a removal is never a tag of its own. The pickles get the combined tags, so every
 // hook, test and filter sees the same; the document keeps the text as written, and a pickle's tags
 // as written can be read from it (`readTagsOf`: a removal kept, for whoever combines them with tags
-// of its own, Storybook's stories).
+// of its own, Storybook's stories). Main only.
 import type {
   GherkinDocument,
   Pickle,
@@ -37,10 +38,12 @@ const joined = (tags: readonly Tag[]): WrittenTag[] => {
   let open: { tag: WrittenTag; line: number; end: number } | undefined;
   for (const { name, id, location } of tags) {
     const { line, column = 1 } = location;
+    // Gherkin's columns count characters: an emoji is one, two in a string's length.
+    const end = column + [...name].length;
     if (open && line === open.line && column === open.end) {
       open.tag.text += name;
       open.tag.ids.push(id);
-      open.end = column + name.length;
+      open.end = end;
       if (name.endsWith(")")) {
         open = undefined;
       }
@@ -50,7 +53,7 @@ const joined = (tags: readonly Tag[]): WrittenTag[] => {
     const tag = { text: name, line, column, ids: [id] };
     written.push(tag);
     if (name.startsWith("@tag(") && !name.endsWith(")")) {
-      open = { tag, line, end: column + name.length };
+      open = { tag, line, end };
     }
   }
   return written;
@@ -87,6 +90,11 @@ export const readTag = (text: string): ReadTag => {
     // Not closed, or naming nothing: the text as written isn't a tag Vitest takes.
     return {
       error: invalidTagReason(text) ?? `Tag name "${text}" is invalid.`,
+    };
+  }
+  if (name.includes("@", 1)) {
+    return {
+      error: `Tag name "${name}" is invalid. Tag names can have "@" only as the first character.`,
     };
   }
   const reason = invalidTagReason(name);

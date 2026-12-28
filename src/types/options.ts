@@ -16,7 +16,7 @@ export interface CucumberOptions {
   language?: string;
   /** A pending step fails its scenario (cucumber's `strict`). Default: `true`. */
   strict?: boolean;
-  /** The World's parameters (`world`'s `{ parameters }`). Default: `{}`. */
+  /** The run's parameters, which each `.context()` maker gets as `parameters`. Default: `{}`. */
   worldParameters?: { [key: string]: JsonValue };
 }
 

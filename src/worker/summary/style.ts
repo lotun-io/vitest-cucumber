@@ -13,7 +13,6 @@ const defaultColors = "\u001b[39;49m";
 /** Each style's opening and closing codes (Node's `util.inspect.colors`; a color's close ours). */
 const codes = {
   bold: ["\u001b[1m", "\u001b[22m"],
-  italic: ["\u001b[3m", "\u001b[23m"],
   red: ["\u001b[31m", defaultColors],
   green: ["\u001b[32m", defaultColors],
   yellow: ["\u001b[33m", defaultColors],
@@ -27,7 +26,7 @@ const codes = {
 export type Style = keyof typeof codes;
 
 /** Styles text, or not: pretty-formatter's `TextBuilder` writes through it. */
-export type Styler = (text: string, style?: Style | readonly Style[]) => string;
+export type Styler = (text: string, style?: Style) => string;
 
 /** A styler that writes the codes with `colors`, and none without. */
 export const stylerOf =
@@ -36,13 +35,8 @@ export const stylerOf =
     if (!colors || !style) {
       return text;
     }
-    // As `styleText`: the first style outermost.
-    return [style]
-      .flat()
-      .reduceRight(
-        (styled, name) => `${codes[name][0]}${styled}${codes[name][1]}`,
-        text,
-      );
+    const [open, close] = codes[style];
+    return `${open}${text}${close}`;
   };
 
 /** What the summary's text starts with: the terminal's own colors (none without `colors`). */

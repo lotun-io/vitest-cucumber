@@ -4,7 +4,7 @@
 // definition: its call's frame as recorded (`CallFrame`), which Vitest maps as it maps the call's
 // stack (in the page, the served module's place, mapped by main; a frame written at the
 // definition's own place would be mapped again). A scenario's timeout at what was running: its
-// frames first in Vitest's error's stack (`withFrames`, `../vitest/timeoutFrames.ts`). Anywhere.
+// frames first in Vitest's error's stack (`withFrames`, `../scenario/timeoutError.ts`). Anywhere.
 import {
   ffOrSafariLineOf,
   framesOf,

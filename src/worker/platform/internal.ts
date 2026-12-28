@@ -4,7 +4,8 @@
 // (`./featureRunner.ts`: the support code loaded and the runtime made as in every host, BeforeAll
 // and AfterAll once, a scenario by its line, each run's outcome), a thrown value as the plugin
 // shows it (`shownFailure`), an error's parts as the plugin names them (`headerOf`, the preview's
-// console groups), the plugin's errors, a built-in parameter type as a host defines it again (the
+// console groups), the plugin's errors, the limits of a run, of
+// Vitest's settings (`createLimits`), a built-in parameter type as a host defines it again (the
 // Storybook placeholders; safe in Node too: the addon's main shares them), `createExtension` (the
 // root's: the addon's extension, `storybook`), and the runtime's types of what a host wraps a step's code in
 // (`Around`, `ScenarioInfo`: the addon's `around`). Imported
@@ -32,5 +33,6 @@ export { shownFailure } from "../scenario/outcome.ts";
 export { createExtension } from "../support/defineSupport.ts";
 export { createFeatureRunner } from "./featureRunner.ts";
 export type { FeatureRun, Host } from "./host.ts";
+export { createLimits, type VitestTimeouts } from "./limits.ts";
 export type { Locate } from "./locate.ts";
 export { stackLocate } from "./stackLocate.ts";

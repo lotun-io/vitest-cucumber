@@ -4,7 +4,7 @@
 // project's setup files: `../vitest/realTimers.ts`); an uncaught error the running call's failure
 // only if that call's own code threw it (Node calls the listener in the throwing code's async
 // context): one a call that ended left behind (a step that timed out, its timer throwing later)
-// fails no other call, it's Vitest's unhandled error.
+// fails no other call, it's Vitest's unhandled error. Node mode only.
 import {
   detectedUncaught,
   type RuntimeEnvironment,

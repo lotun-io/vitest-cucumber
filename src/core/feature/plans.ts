@@ -7,17 +7,17 @@
 // - `supportFiles`: the `import` option's files, every feature module's.
 // Made of the user's options, cucumber's defaults for the rest (`configuration`: a wrong one
 // throws as the plans are made, `../plugin/options.ts`).
-// A feature file's text is its caller's (node mode reads none: Vite reads a module's file, the
-// tags' declaration reads the files it declares). Each is cached by the text it's made from
+// A feature file's text is its caller's (a module's, Vite's read of it; the tags' declaration reads
+// the files it declares). Each is cached by the text it's made from
 // (`../utils/fileCache.ts`: never wrong), the support files' list once per run.
 //
 // The cache (`./planCache.ts`): only the host says when a part may be another on disk:
-// - a Vitest run's start (`../plugin/tags.ts`'s reporter): `cache.clear()`, so every run lists the
+// - a Vitest run's start (`../plugin/runStart.ts`): `cache.clear()`, so every run lists the
 //   support files once, whatever happened since the last one (nothing reports it without a
 //   watcher);
 // - a file event of a watching Vitest (`onFileChange`): a deleted feature file's parts are
 //   dropped, and the support files are listed again as a file is added or removed; what it
-//   gives back is what's left for the host to do (`../plugin/watchReruns.ts`).
+//   gives back is what's left for the host to do (`../plugin/watchReruns.ts`). Main only.
 import path from "node:path";
 import type { CucumberOptions } from "../../types/options.ts";
 import { slash } from "../../utils/slash.ts";
@@ -45,8 +45,8 @@ export const createFeaturePlans = ({
   const { language, import: imports } = configuration;
   const cache = createPlanCache();
   // What a feature file's text alone decides: kept across runs.
-  const tagsByText = cache.keep(fileCache<string[]>());
-  const plansByText = cache.keep(fileCache<Plan>());
+  const tagsByText = fileCache<string[]>();
+  const plansByText = fileCache<Plan>();
   /** The support files' list, listed once until the cache says otherwise. */
   const supportFiles = cache.single({
     make: () => supportFilesOf(root(), imports),
@@ -106,7 +106,7 @@ export const createFeaturePlans = ({
           type !== "change" && (await supportFiles.changed()),
       };
     },
-    /** The parts' cache: `clear()` at a run's start, `dispose()` as the plugin's Vitest closes. */
+    /** The parts' cache: `clear()` at a run's start. */
     cache,
   };
 };

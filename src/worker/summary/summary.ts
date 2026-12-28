@@ -2,8 +2,8 @@
 // under each status's heading (`Undefined steps:`), the missing parameter types it could use, and
 // snippets for the undefined steps. Composed from the run's messages (our query) with our copy of
 // `@cucumber/pretty-formatter`'s pieces (`./compose.ts`, `./formatting.ts`), in the colors Vitest's
-// output uses (`colors`: `./style.ts`; its plain text the terminal's own color), its paths with `/`. Composed where the run ran (node mode's
-// worker). Anywhere.
+// output uses (`colors`: `./style.ts`; its plain text the terminal's own color), its paths with `/`.
+// Composed where the run ran (a worker, a page). Anywhere.
 import { TestStepResultStatus } from "@cucumber/messages";
 import type { Query } from "@lotun/cucumber-runtime";
 import { composeScenarioSteps, composeSnippets } from "./compose.ts";

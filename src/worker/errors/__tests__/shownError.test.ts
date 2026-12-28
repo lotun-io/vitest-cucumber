@@ -68,15 +68,10 @@ test("the runtime's bug: the plugin's error asking to report it, no frames, the 
   );
   expect(shown.stack).toBe("");
   const cause = shown.cause as Error;
-  expect([cause.name, cause.message, cause.stack]).toEqual([
-    "RuntimeError",
-    bug.message,
-    bug.stack,
-  ]);
-  // Vitest prints every own property but these (`name`, `stack`, `message`).
+  expect([cause.message, cause.stack]).toEqual([bug.message, bug.stack]);
+  // Vitest prints every own property but these.
   expect(Object.getOwnPropertyNames(cause).sort()).toEqual([
     "message",
-    "name",
     "stack",
   ]);
 });

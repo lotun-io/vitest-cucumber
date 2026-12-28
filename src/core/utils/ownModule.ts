@@ -1,5 +1,5 @@
 // The absolute path of one of the plugin's own modules, which a generated module imports by path:
-// `src/`'s `.ts` while the plugin runs from its sources, `dist/`'s `.mjs` once built.
+// `src/`'s `.ts` while the plugin runs from its sources, `dist/`'s `.mjs` once built. Main only.
 import { fileURLToPath } from "node:url";
 
 const extension = import.meta.url.endsWith(".ts") ? ".ts" : ".mjs";

@@ -3,18 +3,16 @@
 // value's step text or a summary), the places an error is about, a bug's report link. A package
 // built on the plugin (Storybook's addon, `@lotun/storybook-cucumber`) writes its own errors here
 // too, its name theirs (`owner`): the user reads which package to look at. Errors as trees
-// (`notes/rewrite.md`, "Plugin errors as trees"): an error's frames the user's call's (its recorded
+// (`docs/content/developers/vitest/errors.mdx`): an error's frames the user's call's (its recorded
 // stack: Vitest's code frame of the call), or a position's (a feature file's line), else where it's
 // made (a config error: Vite's loading; a bug: its own); a list kind an AggregateError whatever its
 // count (`pluginErrors`, the prefix on the top error only), each place a member with its own frames
 // (`placeError`: two places are never one stack); a reason someone else wrote a `cause`.
 // The runtime's errors get the prefix where a worker or page receives them
-// (`../worker/errors/shownError.ts`: the runtime throws only where the support code runs). The messages' standard:
-// `notes/rewrite.md`, "Error messages". Anywhere.
+// (`../worker/errors/shownError.ts`: the runtime throws only where the support code runs). How a message
+// is written: `docs/content/developers/vitest/errors.mdx`. Anywhere.
+import { packageName } from "./names.ts";
 import { v8LineOf, withHeader } from "./stackFrames.ts";
-
-/** The plugin's package: an error's owner unless it says another. */
-const plugin = "@lotun/vitest-cucumber";
 
 /** An owner's prefix: its name in brackets. */
 const prefixOf = (owner: string) => `[${owner}] `;
@@ -46,11 +44,11 @@ export const isPluginError = (error: unknown): error is Error =>
   error instanceof Error && ownPrefix.test(error.message);
 
 /** `owner`'s message (the plugin's unless it says another): `message` after its name. */
-export const pluginMessage = (message: string, owner = plugin) =>
+export const pluginMessage = (message: string, owner = packageName) =>
   messageOf(owner, message);
 
 /** `owner`'s message for a bug of its own: `message`, its sentence asking to report it. */
-export const internalMessage = (message: string, owner = plugin) =>
+export const internalMessage = (message: string, owner = packageName) =>
   messageOf(
     owner,
     message,
@@ -114,7 +112,7 @@ export const pluginError = (
     stack,
     position,
     internal = false,
-    owner = plugin,
+    owner = packageName,
   }: PluginErrorOptions = {},
 ) => {
   const text = internal
@@ -168,19 +166,8 @@ export const placeError = (place: ErrorPlace): Error => {
  * of another list: an AggregateError, `message` as it is (no prefix: only the top error has it),
  * no frames (its members have theirs).
  */
-export const errorList = (
-  message: string,
-  members: readonly Error[],
-  cause?: unknown,
-) =>
-  Object.assign(
-    new AggregateError(
-      members,
-      message,
-      cause === undefined ? undefined : { cause },
-    ),
-    { stack: "" },
-  );
+export const errorList = (message: string, members: readonly Error[]) =>
+  Object.assign(new AggregateError(members, message), { stack: "" });
 
 /**
  * The plugin's error that's a list (`errorList`), or `owner`'s: `message` after its name, the one
@@ -189,5 +176,5 @@ export const errorList = (
 export const pluginErrors = (
   message: string,
   members: readonly Error[],
-  { owner = plugin, cause }: { owner?: string; cause?: unknown } = {},
-) => errorList(pluginMessage(message, owner), members, cause);
+  { owner = packageName }: { owner?: string } = {},
+) => errorList(pluginMessage(message, owner), members);

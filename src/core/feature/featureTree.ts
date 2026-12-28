@@ -4,6 +4,7 @@
 // An empty name has a fallback: an unnamed feature has no suite (its children under the file); a
 // rule, a scenario or an outline is named by its keyword as written; an unnamed example by its
 // language's `Example` keyword (Gherkin's primary scenario keyword, first in each dialect's list).
+// Main only.
 import { dialects } from "@cucumber/gherkin";
 import type {
   GherkinDocument,
@@ -14,8 +15,13 @@ import type {
 } from "@cucumber/messages";
 import type { FeatureSuite } from "../../types/feature.ts";
 
-const suite = (name: string, { line, column = 1 }: Location): FeatureSuite => ({
+const suite = (
+  name: string,
+  keyword: string,
+  { line, column = 1 }: Location,
+): FeatureSuite => ({
   name,
+  keyword,
   line,
   column,
   children: [],
@@ -30,7 +36,11 @@ export const featureTree = (
   pickles: readonly Pickle[],
 ): FeatureSuite => {
   const feature = gherkinDocument?.feature;
-  const root = suite(feature?.name ?? "", feature?.location ?? { line: 1 });
+  const root = suite(
+    feature?.name ?? "",
+    feature?.keyword ?? "Feature",
+    feature?.location ?? { line: 1 },
+  );
   /** Each scenario by its id, with its rule if it has one. */
   const scenarios = new Map<string, { scenario: Scenario; rule?: Rule }>();
   for (const { scenario, rule } of feature?.children ?? []) {
@@ -51,7 +61,7 @@ export const featureTree = (
   ) => {
     let child = suites.get(node.id);
     if (!child) {
-      child = suite(node.name || node.keyword, node.location);
+      child = suite(node.name || node.keyword, node.keyword, node.location);
       suites.set(node.id, child);
       parent.children.push(child);
     }
@@ -70,10 +80,12 @@ export const featureTree = (
       parent = suiteOf(parent, scenario);
     }
     const { line, column = 1 } = pickle.location ?? scenario.location;
+    const keyword = isExample
+      ? exampleName(feature?.language ?? "en")
+      : scenario.keyword;
     parent.children.push({
-      name:
-        pickle.name ||
-        (isExample ? exampleName(feature?.language ?? "en") : scenario.keyword),
+      name: pickle.name || keyword,
+      keyword,
       line,
       column,
       // Its pickle's, combined (`./gherkinTags.ts`).

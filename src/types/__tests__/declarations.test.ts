@@ -29,7 +29,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { afterAll, expect, test, vi } from "vitest";
 
-// It compiles the plugin's whole `src/` (seconds on a busy CI runner).
+// It reads TypeScript's libraries and the packages' `src/` (seconds on a busy CI runner).
 vi.setConfig({ testTimeout: 30_000 });
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
@@ -94,24 +94,20 @@ const emit = (files: Record<string, string>) => {
       jsx: ts.JsxEmit.ReactJSX,
     },
   );
-  const { diagnostics } = program.emit();
-  const errors = [...ts.getPreEmitDiagnostics(program), ...diagnostics].flatMap(
-    ({ file, start, code }) => {
-      // The program's own files only (TypeScript's names have `/`, Windows' folder `\`: compared as paths).
-      const relative = file && path.relative(folder, file.fileName);
-      if (
-        !file ||
-        !relative ||
-        relative.startsWith("..") ||
-        relative.startsWith("node_modules") ||
-        path.isAbsolute(relative)
-      ) {
-        return [];
-      }
-      const { line } = file.getLineAndCharacterOfPosition(start ?? 0);
-      return [`${path.basename(file.fileName)}(${line + 1}): TS${code}`];
-    },
-  );
+  // The project's own files alone, checked and written: the packages' are `lint:tsc`'s
+  // (TypeScript's names have `/`, Windows' folder `\`: compared as paths).
+  const errors = program
+    .getSourceFiles()
+    .filter(({ fileName }) => path.relative(folder, fileName) in files)
+    .flatMap((file) =>
+      [
+        ...ts.getPreEmitDiagnostics(program, file),
+        ...program.emit(file).diagnostics,
+      ].map(({ start, code }) => {
+        const { line } = file.getLineAndCharacterOfPosition(start ?? 0);
+        return `${path.basename(file.fileName)}(${line + 1}): TS${code}`;
+      }),
+    );
   // A file TypeScript wrote no declarations for (its error) reads as none: the errors tell why.
   const declarations = Object.fromEntries(
     Object.keys(files).map((name) => {

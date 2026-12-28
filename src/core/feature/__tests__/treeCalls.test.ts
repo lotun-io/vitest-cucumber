@@ -39,9 +39,12 @@ test("the prelude is first on the feature's line, mapped to its `Feature:` keywo
   ].join("\n");
   const tree: FeatureSuite = {
     name: "Cart",
+    keyword: "Feature",
     line: 3,
     column: 1,
-    children: [{ name: "Adding", line: 5, column: 3, tags: [] }],
+    children: [
+      { name: "Adding", keyword: "Scenario", line: 5, column: 3, tags: [] },
+    ],
   };
   const code = treeCalls({ content, tree, prelude, calls });
   const lines = code.toString().split("\n");
@@ -60,15 +63,43 @@ test("the prelude is first on the feature's line, mapped to its `Feature:` keywo
   });
 });
 
+test("a line separator that ends no line in Gherkin (U+2028, U+2029, a `\\r` alone): what's after it still at its own line; `\\r\\n` too", () => {
+  const tree: FeatureSuite = {
+    name: "Cart",
+    keyword: "Feature",
+    line: 1,
+    column: 1,
+    children: [
+      { name: "Adding", keyword: "Scenario", line: 4, column: 3, tags: [] },
+    ],
+  };
+  for (const separator of ["\u2028", "\u2029", "\r"]) {
+    for (const lineEnd of ["\n", "\r\n"]) {
+      const content = [
+        "Feature: Cart",
+        `  Copied${separator}text`,
+        "",
+        "  Scenario: Adding",
+        "    Given a step",
+      ].join(lineEnd);
+      const code = treeCalls({ content, tree, calls });
+      expect(mappedAt(code, 4, 0)).toEqual({ line: 4, column: 3 });
+    }
+  }
+});
+
 test("an unnamed feature: the prelude alone on its line, its scenarios the file's", () => {
   const content = ["Feature:", "  Scenario: Adding", "    Given a step"].join(
     "\n",
   );
   const tree: FeatureSuite = {
     name: "",
+    keyword: "Feature",
     line: 1,
     column: 1,
-    children: [{ name: "Adding", line: 2, column: 3, tags: [] }],
+    children: [
+      { name: "Adding", keyword: "Scenario", line: 2, column: 3, tags: [] },
+    ],
   };
   const code = treeCalls({ content, tree, prelude, calls });
   expect(code.toString().split("\n")).toEqual([

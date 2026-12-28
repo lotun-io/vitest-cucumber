@@ -5,7 +5,7 @@
 // resolves it (`a > b`): the plugin's own through the plugin, the runtime's own
 // (`@lotun/cucumber-runtime`, the plugin's dependency) through the runtime, since the plugin has
 // none of them itself. ESLint's browser rule allows the plugin's browser code its own packages
-// alone (`eslint.config.ts`).
+// alone (`eslint.config.ts`). Main only.
 
 /** Every package the plugin's browser code imports, by name. */
 export const browserPackages = [

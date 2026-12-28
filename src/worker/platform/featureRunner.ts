@@ -28,16 +28,12 @@ export interface FeatureSupport {
 
 /**
  * A scenario's run: what the runtime's `runScenario` takes (its abort, the host's around), and
- * how its outcome says things (its summary's colors, a hook's timeout's advice: `ScenarioOf`);
- * `stepsEnded` given its outcome so far, the run's own then its After hooks' alone.
+ * how its outcome says things (its summary's colors: `ScenarioOf`).
  */
-export type ScenarioRunnerOptions = Omit<
-  NonNullable<Parameters<Runtime["runScenario"]>[2]>,
-  "stepsEnded"
+export type ScenarioRunnerOptions = NonNullable<
+  Parameters<Runtime["runScenario"]>[2]
 > & {
   colors: boolean;
-  hookAdvice?: string;
-  stepsEnded?: (outcome: RunOutcome) => Promise<void> | void;
 };
 
 /**
@@ -116,55 +112,22 @@ export const createFeatureRunner = ({
     runScenario: async (
       feature: Feature,
       line: number,
-      { colors, hookAdvice, stepsEnded, ...options }: ScenarioRunnerOptions,
+      { colors, ...options }: ScenarioRunnerOptions,
     ): Promise<RunOutcome> => {
       const pickle = scenarioAt(feature, line);
       const { runtime, callFrames } = await load();
-      const scenario = {
-        root: feature.cwd.replace(/\/$/, ""),
-        uri: feature.uri,
-        colors,
-        hookAdvice,
-        callFrames,
-      };
-      /** What `stepsEnded` was told of: how many results, which failures of the run. */
-      let told: { results: number; failures: readonly unknown[] } | undefined;
       const run = await runtime
-        .runScenario(feature.gherkin.document, pickle, {
-          ...options,
-          ...(stepsEnded && {
-            stepsEnded: (ran) => {
-              told = {
-                results: ran.query.results().length,
-                failures: ran.query.testRunFailures(),
-              };
-              return stepsEnded(outcomeOf(ran, scenario));
-            },
-          }),
-        })
+        .runScenario(feature.gherkin.document, pickle, options)
         .catch((error: unknown) => {
           // A bug of the runtime's (a run's own failures are its results).
           throw shownError(error);
         });
-      if (!told) {
-        return outcomeOf(run, scenario);
-      }
-      const { results, failures } = told;
-      const { query } = run;
-      return outcomeOf(
-        {
-          success: true,
-          query: {
-            ...query,
-            results: () => query.results().slice(results),
-            testRunFailures: () =>
-              query
-                .testRunFailures()
-                .filter((failure) => !failures.includes(failure)),
-          },
-        },
-        scenario,
-      );
+      return outcomeOf(run, {
+        root: feature.cwd.replace(/\/$/, ""),
+        uri: feature.uri,
+        colors,
+        callFrames,
+      });
     },
   };
 };

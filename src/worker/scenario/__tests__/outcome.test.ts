@@ -120,7 +120,7 @@ test("a value a maker throws is an error named after it, at its call", async () 
     await outcome([call("makeWorld", 7, throws("no page"))]),
   );
   expect(world.stack).toBe(
-    "Error: .world()\n    at /project/features/steps.ts:7:1",
+    "Error: world\n    at /project/features/steps.ts:7:1",
   );
   expect(world.cause).toBe("no page");
   const runtime = runtimeOf([call("makeContext", 7, throws("no database"))]);
@@ -128,7 +128,7 @@ test("a value a maker throws is an error named after it, at its call", async () 
     outcomeOf(await runtime.beforeAll(), undefined, scenario),
   );
   expect(context.stack).toBe(
-    "Error: .context()\n    at /project/features/steps.ts:7:1",
+    "Error: context\n    at /project/features/steps.ts:7:1",
   );
   expect(context.cause).toBe("no database");
 });

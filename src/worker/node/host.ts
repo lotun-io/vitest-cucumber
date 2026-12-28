@@ -1,6 +1,7 @@
 // Node mode's host (`../platform/host.ts`): the runtime's settings (`./environment.ts`), a call's
 // place, its stack's first frame, which the worker has mapped to its source already, a warning,
 // `console.warn`'s, and its change of the plugin's conventions (`./conventions.ts`).
+// Node mode only.
 import type { DefinitionLocation } from "@lotun/cucumber-runtime";
 import { parseStacktrace } from "@vitest/utils/source-map";
 import { slash } from "../../utils/slash.ts";

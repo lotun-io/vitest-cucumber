@@ -3,6 +3,7 @@
 // one instance): the runtime keeps them there (`./environment.ts`), and with
 // `cucumberCompatibility("@cucumber/cucumber")`, cucumber's `world` and `context` read them
 // (`./cucumberMethods.ts`). And which call is running, for its uncaught errors (`runningCall`).
+// Node mode only.
 import { asyncScope, type Scope } from "@lotun/cucumber-runtime";
 import { AsyncLocalStorage } from "node:async_hooks";
 

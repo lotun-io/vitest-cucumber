@@ -2,7 +2,7 @@
 // cucumber's own `gherkin-streams`: the media type by the file's extension, `.md` Gherkin in
 // Markdown, then `generateMessages`): its test tree, its parse errors, its Gherkin document and
 // pickles. Of the plugin's options only the default language applies. Vitest, not cucumber,
-// filters the tests (names, tags, lines).
+// filters the tests (names, tags, lines). Main only.
 import { generateMessages, makeSourceEnvelope } from "@cucumber/gherkin";
 import {
   IdGenerator,

@@ -10,11 +10,12 @@
 // (`parseErrorStacktrace`: the filter asked once per error, its frames kept on it as `stacks`), so
 // an error in several modules (the cause of every feature's error when the support files can't be
 // listed) has the same frames in each: the filter holds a state per error (`../plugin/frames.ts`),
-// and a second pass through it would leave every frame out. a stack of main's as text would be read where it's
-// printed, a page's maps applied to main's files. Thrown in a `describe`'s body: thrown as the
-// module is imported, Vitest's browser tester wraps it ("Failed to import test file", ours its
-// cause), while the runner takes a suite's error as the file's own in a worker and in a page
-// alike. Main's.
+// and a second pass through it would leave every frame out. Parsed frames, not main's stack as text:
+// where that's printed, a page's source maps would be applied to main's files.
+//
+// Thrown in a `describe`'s body, which the runner takes as the file's own error in a worker and in a
+// page alike. Thrown as the module is imported, Vitest's browser tester would wrap it ("Failed to
+// import test file", ours its cause). Main only.
 import { parseErrorStacktrace } from "@vitest/utils/source-map";
 import type { TestProject } from "vitest/node";
 import type { ErrorData, PartData } from "../../types/errorData.ts";

@@ -40,7 +40,7 @@ test("cucumber's of a name .parameterType() has is dropped, warned; by its name 
   ]);
   expect(kept).toEqual([ours]);
   expect(warnings).toEqual([
-    `defineParameterType "color" is defined by .parameterType too: that one is used`,
+    `defineParameterType "color" is defined by parameterType too: that one is used`,
   ]);
 });
 

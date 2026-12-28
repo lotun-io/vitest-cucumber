@@ -1,6 +1,6 @@
-// A function's timeout as the plugin shows it: the runtime's timeout (`RuntimeError`, which knows the limit
-// that ran out, its milliseconds and what ran) in the plugin's words, one wording for both
-// conventions, with a browser action it still waited for (Vitest's " while waiting for click":
+// A function's timeout as the plugin shows it: the runtime's (a `RuntimeError`, its sentence "Step timed out
+// in 50ms"), with how to give it more time (by its limit, `timeout.kind`: Vitest's options), one wording for
+// both conventions, and a browser action it still waited for (Vitest's " while waiting for click":
 // `../vitest/callDeadline.ts` says which), at what timed out. Its frames, its own none (it was made in a
 // timer): a Gherkin step's line, for its code, its step hooks and its arguments, then the
 // definition's, then the pending action's; for anything else the pending action's first, as
@@ -22,14 +22,11 @@ export interface PendingAction {
 }
 
 /** What each timeout's function still waited for. */
-const waiting = new WeakMap<
-  RuntimeError<"timeout">,
-  readonly PendingAction[]
->();
+const waiting = new WeakMap<RuntimeError, readonly PendingAction[]>();
 
 /** Says what `error`'s function still waited for, as it timed out. */
 export const waitingFor = (
-  error: RuntimeError<"timeout">,
+  error: RuntimeError,
   actions: readonly PendingAction[],
 ) => {
   waiting.set(error, actions);
@@ -42,7 +39,6 @@ const advice = {
     '\nIf this is a long-running scenario, give it a tag with a timeout or configure it globally with "testTimeout".',
   step: "",
 };
-const subject = { hook: "Hook", scenario: "Scenario", step: "Step" };
 
 /** Where `definition` was defined, if it has a place (a preset's or a host's own hasn't). */
 export const placeOf = (
@@ -68,32 +64,28 @@ export const timeoutErrorAt = (
   frames: readonly (StepFrame | CallFrame)[],
 ) => {
   const error = new Error(message);
-  error.name = "TimeoutError";
-  error.stack = withFrames(`${error.name}: ${message}`, frames);
+  error.stack = withFrames(`Error: ${message}`, frames);
   return error;
 };
 
 /**
- * The runtime's `error` as the plugin shows it, at `step`'s line (what timed out ran for a Gherkin
- * step) and its definition (`places` finds it); `hookAdvice`, a hook's how to give it more time, where
- * Vitest's options aren't the host's.
+ * The runtime's timeout, `error`, as the plugin shows it, at `step`'s line (what timed out ran for a Gherkin
+ * step) and its definition (`places` finds it).
  */
 export const shownTimeout = (
-  error: RuntimeError<"timeout">,
+  error: RuntimeError,
   {
     step,
     places,
-    hookAdvice = advice.hook,
   }: {
     step?: StepFrame;
     places?: DefinitionPlaces;
-    hookAdvice?: string | undefined;
   } = {},
 ) => {
-  const { limit, milliseconds, definition } = error.timeout;
+  const { message, definition, timeout } = error;
   const actions = waiting.get(error) ?? [];
   const names = actions.map(({ name }) => name).join(", ");
-  const { uri, location } = placeOf(definition) ?? {};
+  const { uri, location } = (definition && placeOf(definition)) ?? {};
   const defined =
     places && uri !== undefined && location
       ? [definitionFrame(places, uri, location)]
@@ -101,8 +93,9 @@ export const shownTimeout = (
   const action = framesOf(actions.at(-1)?.source?.stack ?? "").frames.map(
     (call): CallFrame => ({ call }),
   );
+  const moreTime = advice[timeout?.kind ?? "step"];
   return timeoutErrorAt(
-    `${subject[limit]} timed out in ${String(milliseconds)}ms${names && ` while waiting for ${names}`}.${limit === "hook" ? hookAdvice : advice[limit]}`,
+    `${message}${names && ` while waiting for ${names}`}.${moreTime}`,
     step ? [step, ...defined, ...action] : [...action, ...defined],
   );
 };

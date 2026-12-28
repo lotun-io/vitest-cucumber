@@ -127,7 +127,10 @@ type NewNames<E, N> = E & { [Name in keyof E & keyof N]: never };
 
 /** What every piece of code gets in its first argument: its own signal. */
 export interface Signaled {
-  /** Aborted when this code runs out of its time or its run is cancelled, never once it's done. */
+  /**
+   * Aborted when this code runs out of its time, never once it's done. A cancelled run aborts it too,
+   * but not a `BeforeAll`, `AfterStep`, `After` or `AfterAll` hook's, nor a context's maker's.
+   */
   signal: AbortSignal;
 }
 
@@ -136,7 +139,7 @@ export interface Timed {
   /**
    * Its own limit instead of Vitest's `hookTimeout`: milliseconds (`0`: none of its own; inside a
    * scenario it then shares the scenario's `testTimeout`), or the name of a Vitest tag, whose
-   * `timeout` it takes.
+   * `timeout` it takes (one it hasn't, or no such tag: as if it weren't written).
    */
   timeout?: number | string;
 }
@@ -163,7 +166,8 @@ export interface StepOptions {
   /**
    * Its own limit, instead of its share of the time its scenario's steps have together (Vitest's
    * `testTimeout`, or the scenario's tag's `timeout`): milliseconds (`0`: none of its own, it
-   * shares), or the name of a Vitest tag, whose `timeout` it takes.
+   * shares), or the name of a Vitest tag, whose `timeout` it takes (one it hasn't, or no such tag: as
+   * if it weren't written).
    */
   timeout?: number | string;
 }
@@ -190,10 +194,7 @@ export interface BeforeParameter {
 export interface AfterParameter extends BeforeParameter {
   /** The scenario's worst result so far. */
   result: TestStepResult;
-  /**
-   * What the scenario's last step threw, as cucumber gives it (none when that step was skipped
-   * after a failing one).
-   */
+  /** The error behind it: the scenario's first (a step's, a hook's, a World maker's). */
   error?: unknown;
 }
 
@@ -204,7 +205,7 @@ export interface BeforeStepParameter extends BeforeParameter {
 
 /** What an `AfterStep` hook gets with its `world`. */
 export interface AfterStepParameter extends BeforeStepParameter {
-  /** The step's result. None after a failing BeforeStep hook (the step never ran). */
+  /** The step's result. None after a BeforeStep hook that failed or skipped it (it never ran). */
   result?: TestStepResult;
   /** What the step threw, as cucumber gives it. */
   error?: unknown;
@@ -371,20 +372,21 @@ export interface ExtendStage<C, W, N, PT> extends MakersStage<C, W, N, PT> {
 }
 
 /**
- * The project's default limits, in milliseconds, for what has no `timeout` of its own (an
- * extension's definitions too). `0`: none of its own, so inside a scenario it shares the scenario's
- * time (Vitest's `testTimeout`, or a tag's `timeout`).
+ * The project's default limits, for what has no `timeout` of its own (an extension's definitions
+ * too), each written as a `timeout` is: milliseconds (`0`: none of its own, so inside a scenario it
+ * shares the scenario's time, Vitest's `testTimeout` or a tag's `timeout`), or the name of a Vitest
+ * tag, whose `timeout` it takes (one it hasn't, or no such tag: as if left out).
  */
 export interface DefaultTimeouts {
   /** Each step's. Default: `0`. A scenario whose tag has a `timeout` has that instead. */
-  step?: number;
+  step?: number | string;
   /**
    * Each `Before`, `After`, `BeforeStep` and `AfterStep` hook's, each World's maker's and each
    * transformer's. Default: Vitest's `hookTimeout`.
    */
-  hook?: number;
+  hook?: number | string;
   /** Each `BeforeAll` and `AfterAll` hook's and each context's maker's. Default: Vitest's `hookTimeout`. */
-  globalHook?: number;
+  globalHook?: number | string;
 }
 
 /** `defineSupport`'s builder's start, and after an `.extend()`: the project's own `.timeouts()` too. */

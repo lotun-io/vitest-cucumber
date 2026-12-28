@@ -8,7 +8,7 @@
 // Vitest's): code written for cucumber runs beside the plugin's unchanged. Cucumber's three methods
 // are recorded with `cucumberCompatibility()` alone (the plugin's API has none of them). The
 // settings the plugin's preset's: no World or context but `defineSupport()`'s, no limit
-// (each run's is its host's: `../vitest/limits.ts`), no coordinator (a BeforeAll or AfterAll hook `on` cucumber's coordinator refused, the
+// (each run's is its host's: `./limits.ts`), no coordinator (a BeforeAll or AfterAll hook `on` cucumber's coordinator refused, the
 // runtime's words). And a host's own change of the conventions (`Host["conventions"]`: node mode's,
 // cucumber's steps' data tables). Anywhere.
 import {

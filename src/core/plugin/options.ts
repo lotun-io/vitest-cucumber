@@ -1,7 +1,9 @@
 // The plugin's options, each with its value: cucumber's default where none is given (its
 // `DEFAULT_CONFIGURATION`, for the options the plugin has), but `import`, which must be given.
-// Anything else given is ignored; no options file is read. Throws as the plugin is made for an
-// `import` that isn't a list of globs and a `language` Gherkin doesn't have.
+// An empty `import` entry (`""`, an environment variable not set) is left out: globbed as a folder,
+// it would be the disk's root. Anything else given is ignored; no options file is read. Throws as
+// the plugin is made for an `import` that isn't a list of globs and a `language` Gherkin doesn't
+// have. Main only.
 import { dialects } from "@cucumber/gherkin";
 import type { Configuration, CucumberOptions } from "../../types/options.ts";
 import { pluginError } from "../../utils/errors.ts";
@@ -16,7 +18,9 @@ export const configurationOf = (
   options: Partial<CucumberOptions> = {},
   platform: NodeJS.Platform = process.platform,
 ): Configuration => {
-  const globs: unknown = options.import;
+  const globs: unknown = Array.isArray(options.import)
+    ? options.import.filter(Boolean)
+    : options.import;
   if (
     !Array.isArray(globs) ||
     !globs.every((glob): glob is string => typeof glob === "string")
@@ -39,7 +43,7 @@ export const configurationOf = (
     backtrace: options.backtrace ?? false,
     language,
     strict: options.strict ?? true,
-    // As the Worlds get them: through JSON, as cucumber takes them.
+    // As the `.context()` makers get them: through JSON, as cucumber takes them.
     worldParameters: JSON.parse(
       JSON.stringify(options.worldParameters ?? {}),
     ) as Configuration["worldParameters"],

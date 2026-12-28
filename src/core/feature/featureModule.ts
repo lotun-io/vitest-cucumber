@@ -5,10 +5,10 @@
 // `describe`, a scenario's `scenarioTest`, else empty (`./treeCalls.ts`), so each call is on its
 // Gherkin line, the runtime's too (the frame of the file's `beforeAll` and `afterAll`). Made of a
 // checked plan (`./checkedPlan.ts`: the caller's, which makes a feature that can't be planned the
-// module that fails with its error, `./failingModule.ts`).
+// module that fails with its error, `./failingModule.ts`). Main only.
 import type { Feature, RunOptions } from "../../types/feature.ts";
 import { importSupportCode } from "../support/importSupportCode.ts";
-import { stringify } from "../utils/stringify.ts";
+import { parsedJson, stringify } from "../utils/stringify.ts";
 import type { CheckedPlan } from "./checkedPlan.ts";
 import { treeCalls } from "./treeCalls.ts";
 
@@ -43,7 +43,7 @@ export const featureModule = ({
     tree: plan.tree,
     prelude: [
       `import { feature } from ${stringify(runtime)};`,
-      `const { describe, scenarioTest } = feature({ feature: ${stringify(feature)}, importSupport: ${importSupportCode(supportFiles)} });`,
+      `const { describe, scenarioTest } = feature({ feature: ${parsedJson(feature)}, importSupport: ${importSupportCode(supportFiles)} });`,
     ].join(" "),
     calls: {
       describe: ({ name }) => `describe(${stringify(name)}, () => {`,

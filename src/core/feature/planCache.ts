@@ -1,6 +1,5 @@
-// The cache of what a project's plans are made of (`./plans.ts`; later the plans built on them,
-// Storybook's): what's read from disk, each kind in a cache of
-// its own (`of`; `single` for a kind with one value), a key's value made at the first ask and
+// The cache of what a project's plans are made of (`./plans.ts`, and Storybook's plans built on them,
+// the addon's `core/stories/storybookPlans.ts`): what's read from disk, each kind in a cache of its own (`of`; `single` for a kind with one value), a key's value made at the first ask and
 // the same from then on; one that fails isn't kept, the next ask makes it again (a read may fail
 // once: a file an editor holds as it saves it).
 // - `clear()` has every cache make its values again at their next ask (a Vitest run's start: the
@@ -12,13 +11,12 @@
 //   of date too). After `clear()`, the first one made: a run's start makes its modules again
 //   from what it reads (the one made before it, if nothing is made since). One that failed is
 //   another than one that didn't; one never made hasn't changed (nothing was made from it).
-// - `keep(thing)` is for what must outlive `clear()` (what one file's text decides, what a watcher's
-//   events are looked up in): `dispose()` empties those too (the plugin's Vitest closed).
+// What must outlive `clear()` (what one file's text decides: `../utils/fileCache.ts`; what a watcher's
+// events are looked up in) isn't in it. Main only.
 
 /** A project's plan cache. */
 export const createPlanCache = () => {
-  const caches: { clear(): void; forget(): void }[] = [];
-  const kept: { clear(): void }[] = [];
+  const caches: { clear(): void }[] = [];
 
   const clear = () => {
     for (const cache of caches) {
@@ -45,9 +43,6 @@ export const createPlanCache = () => {
           entry.value = undefined;
           entry.cleared = true;
         }
-      },
-      forget: () => {
-        entries.clear();
       },
     });
     /** Makes `key`'s value, and keeps it until it fails. */
@@ -126,21 +121,7 @@ export const createPlanCache = () => {
         changed: () => cache.changed(key, make),
       });
     },
-    /** Keeps `thing` out of `clear()`: `dispose()` empties it. */
-    keep: <T extends { clear(): void }>(thing: T) => {
-      kept.push(thing);
-      return thing;
-    },
     /** Has every cache make its values again at their next ask. */
     clear,
-    /** Forgets everything: the caches, and what was kept. */
-    dispose: () => {
-      for (const cache of caches) {
-        cache.forget();
-      }
-      for (const thing of kept) {
-        thing.clear();
-      }
-    },
   };
 };

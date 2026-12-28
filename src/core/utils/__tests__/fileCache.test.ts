@@ -13,7 +13,7 @@ test("a file's value is made again only when its text changes, each file its own
   expect(make).toHaveBeenCalledTimes(4);
 });
 
-test("a file dropped, or every file cleared: made again", () => {
+test("a file dropped: made again", () => {
   const valueOf = fileCache<string>();
   const make = vi.fn(() => "made");
   valueOf("/a.ts", "one", make);
@@ -22,7 +22,4 @@ test("a file dropped, or every file cleared: made again", () => {
   valueOf("/a.ts", "one", make);
   valueOf("/b.ts", "one", make);
   expect(make).toHaveBeenCalledTimes(3);
-  valueOf.clear();
-  valueOf("/b.ts", "one", make);
-  expect(make).toHaveBeenCalledTimes(4);
 });

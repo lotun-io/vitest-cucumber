@@ -10,7 +10,10 @@ const addon: InstanceMark = {
 const pluginsOf = (...marks: InstanceMark[]) => [
   { name: "vite:other" },
   { name: "other-api", api: { query: () => undefined } },
-  ...marks.map((mark) => ({ name: "vitest-cucumber", api: markedApi(mark) })),
+  ...marks.map((mark) => ({
+    name: "@lotun/vitest-cucumber",
+    api: markedApi(mark),
+  })),
 ];
 
 test("one instance in its project runs it, either kind", () => {
@@ -26,7 +29,7 @@ test("a plain instance and an extension's: the extension's runs the project, the
 
 test("an instance of another copy of the plugin is marked the same (a registered symbol)", () => {
   const otherCopy = {
-    name: "vitest-cucumber",
+    name: "@lotun/vitest-cucumber",
     api: { [Symbol.for("@lotun/vitest-cucumber:instance")]: addon },
   };
   expect(runsProject(plain, [...pluginsOf(plain), otherCopy])).toBe(false);

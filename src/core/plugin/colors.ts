@@ -1,5 +1,6 @@
 // Whether Vitest's output has colors, decided as Vitest decides it (for example, off for an AI
 // agent, or with `NO_COLOR`). Cucumber's summaries use the same choice (`../../worker/summary/`).
+// Main only.
 import { stripVTControlCharacters } from "node:util";
 import type { Vitest } from "vitest/node";
 

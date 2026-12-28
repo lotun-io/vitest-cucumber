@@ -9,7 +9,7 @@ import { markedApi } from "../instances.ts";
 
 /** `cucumber()`'s plugin as a project's resolved plugins hold it. */
 const cucumberInstance = {
-  name: "vitest-cucumber",
+  name: "@lotun/vitest-cucumber",
   api: markedApi({ owner: "cucumber()", extended: false }),
 };
 
@@ -44,7 +44,7 @@ const call = (
 
 test("@cucumber/cucumber resolves to the plugin's module, its subpaths cucumber's own", () => {
   const plugin = cucumberCompatibility("@cucumber/cucumber");
-  expect(plugin.name).toBe("vitest-cucumber:compatibility");
+  expect(plugin.name).toBe("@lotun/vitest-cucumber:compatibility");
   const { resolve } = call(plugin, "config") as {
     resolve: { alias: { find: RegExp; replacement: string }[] };
   };

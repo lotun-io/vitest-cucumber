@@ -8,14 +8,9 @@
 // worker may have two copies of the plugin). Vitest's hosts only.
 import { TestRunner } from "vitest";
 import { pluginError } from "../../utils/errors.ts";
+import { runnerKey } from "../../utils/names.ts";
+import type { VitestTag } from "../platform/limits.ts";
 import type { CallDeadline } from "./callDeadline.ts";
-
-/** A Vitest tag as the worker's config has it, what a timeout needs of it. */
-export interface VitestTag {
-  name: string;
-  timeout?: number | undefined;
-  priority?: number | undefined;
-}
 
 /** What the plugin uses of Vitest's runner. */
 export interface VitestRunner {
@@ -24,19 +19,18 @@ export interface VitestRunner {
   _deadline?: CallDeadline | undefined;
 }
 
-const key = Symbol.for("@lotun/vitest-cucumber.runner");
 const kept = TestRunner as unknown as {
-  [key]?: { runner?: VitestRunner };
+  [runnerKey]?: { runner?: VitestRunner };
   prototype: { onBeforeRunSuite?: (...args: unknown[]) => unknown };
 };
 
 /** Keeps the runner as Vitest runs a file (for the setup file). */
 export const keepVitestRunner = () => {
-  if (kept[key]) {
+  if (kept[runnerKey]) {
     return;
   }
   const holder: { runner?: VitestRunner } = {};
-  kept[key] = holder;
+  kept[runnerKey] = holder;
   const own = kept.prototype.onBeforeRunSuite;
   kept.prototype.onBeforeRunSuite = function (this: unknown, ...args) {
     holder.runner = this as VitestRunner;
@@ -46,7 +40,7 @@ export const keepVitestRunner = () => {
 
 /** The worker's runner, once a file runs. */
 export const vitestRunner = (): VitestRunner => {
-  const runner = kept[key]?.runner;
+  const runner = kept[runnerKey]?.runner;
   if (!runner) {
     throw pluginError(
       "Vitest's runner isn't known, a custom runner (Vitest's runner option) should extend Vitest's TestRunner",

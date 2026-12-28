@@ -70,7 +70,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "THIRD-PARTY-LICENSES.md"
   ],
   "scripts": {
     "lint": "pnpm -r lint && pnpm lint:tsc && pnpm lint:prettier && pnpm lint:eslint",
@@ -82,8 +83,8 @@
     "prepack": "pnpm build",
     "test": "vitest run --coverage --coverage.reporter=text-summary",
     "e2e:generate": "node e2e/utils/generate.ts",
-    "docs:dev": "pnpm --filter docs dev",
-    "docs:build": "pnpm --filter docs build",
+    "docs:dev": "pnpm -F ./docs dev",
+    "docs:build": "pnpm -F ./docs build",
     "docs:storybook": "pnpm -C example/storybook build-storybook --output-dir ../../docs/public/storybook-static",
     "ci:publish": "pnpm -r publish --provenance --access public --no-git-checks"
   },

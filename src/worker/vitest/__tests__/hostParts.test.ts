@@ -1,5 +1,5 @@
 // A host's parts of a scenario's test (`../hostParts.ts`): their limits, what a timeout and a cancel
-// give, the half second a part has to end, and what they leave on Vitest's runner.
+// give, and what they leave on Vitest's runner.
 import { expect, test } from "vitest";
 import { hostParts } from "../hostParts.ts";
 import { keepVitestRunner, vitestRunner } from "../vitestRunner.ts";
@@ -59,22 +59,12 @@ test("without any limit, a part takes what it takes", async () => {
   expect(await run("Loaders", () => wait(50).then(() => "done"))).toBe("done");
 });
 
-test("a part that times out aborts the signal, fails as it ends, and nothing of the test starts after it", async () => {
+test("a part that times out fails at once, its signal aborted, and nothing of the test starts after it", async () => {
   const { run, signal } = start({ hook: 50 });
-  const cleaned: string[] = [];
-  const { message, took } = await failureOf(
-    run("Loaders", async () => {
-      await new Promise((r) => {
-        signal.addEventListener("abort", r);
-      });
-      await wait(50);
-      cleaned.push("cleaned");
-      throw new Error("aborted");
-    }),
-  );
+  const { message, took } = await failureOf(run("Loaders", never));
   expect(message).toBe(hookTimeout("Loaders", 50));
-  expect(cleaned).toEqual(["cleaned"]);
-  expect(took).toBeLessThan(400);
+  expect(took).toBeLessThan(300);
+  expect((signal.reason as Error).message).toBe(message);
   let started = false;
   const next = await failureOf(
     run("Render", () => {
@@ -85,30 +75,32 @@ test("a part that times out aborts the signal, fails as it ends, and nothing of 
   expect(started).toBe(false);
 });
 
-test("a part that doesn't end is left after half a second: timed out, or cancelled", async () => {
-  const slow = start({ hook: 50 });
-  const cancelled = start({ hook: 5_000 });
+test("a cancelled part that doesn't end is waited for until its limit", async () => {
+  const { run, cancel } = start({ hook: 200 });
   setTimeout(() => {
-    cancelled.cancel.abort(new Error("the run's cancel"));
-  }, 50);
-  const [timeout, cancel] = await Promise.all([
-    failureOf(slow.run("Loaders", never)),
-    failureOf(cancelled.run("Loaders", never)),
-  ]);
-  expect(timeout.message).toBe(hookTimeout("Loaders", 50));
-  expect(cancel.message).toBe("the run's cancel");
-  for (const { took } of [timeout, cancel]) {
-    expect(took).toBeGreaterThan(500);
-    expect(took).toBeLessThan(900);
-  }
+    cancel.abort(new Error("the run's cancel"));
+  }, 20);
+  const { message, took } = await failureOf(run("Loaders", never));
+  expect(message).toBe(hookTimeout("Loaders", 200));
+  expect(took).toBeGreaterThan(190);
 });
 
-test("a cancelled part that ends well in time gives its value, the next one the cancel's reason", async () => {
-  const { run, cancel } = start({ hook: 1_000 });
-  const loading = run("Loaders", () => wait(50).then(() => "loaded"));
-  cancel.abort(new Error("the run's cancel"));
-  expect(await loading).toBe("loaded");
-  await expect(run("Render", never)).rejects.toThrow("the run's cancel");
+test("a cancelled part fails with the cancel's reason if it ends well, else with its own error; the next one with the reason", async () => {
+  for (const [end, message] of [
+    [() => "loaded", "the run's cancel"],
+    [
+      () => {
+        throw new Error("its own");
+      },
+      "its own",
+    ],
+  ] as const) {
+    const { run, cancel } = start({ hook: 1_000 });
+    const loading = run("Loaders", () => wait(50).then(end));
+    cancel.abort(new Error("the run's cancel"));
+    await expect(loading).rejects.toThrow(message);
+    await expect(run("Render", never)).rejects.toThrow("the run's cancel");
+  }
 });
 
 test("code with limits of its own takes none of the part's time", async () => {
@@ -123,13 +115,13 @@ test("code with limits of its own takes none of the part's time", async () => {
   expect(message).toBe(hookTimeout("Storybook's step", 100));
 });
 
-test("a part's page actions: named in its timeout, one's own error kept, the runner's deadline put back", async () => {
+test("a part's page actions: named in its timeout, the error of one that was due shown instead, the runner's deadline put back", async () => {
   const runner = vitestRunner();
   const before = runner._deadline;
   const waiting = start({ hook: 50 });
   const { message } = await failureOf(
     waiting.run("beforeEach", () => {
-      runner._deadline?.track("click", never(), 1).catch(() => undefined);
+      runner._deadline?.track("click", never(), 5_000).catch(() => undefined);
       return never();
     }),
   );

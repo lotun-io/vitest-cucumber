@@ -2,9 +2,8 @@
 // gives the file, the text it read and how to make the value, and gets the kept value unless the
 // text is another. Texts are compared by their SHA-256 hash, so the cache keeps a hash and not
 // the text. For the work on a file that only its text decides (`../feature/plans.ts`: a feature
-// file's tags and its plan; a project's plans' own, `cache.keep`), so it's never wrong and never
-// dropped but with its file (and as its plans are disposed). One entry per file. Main only
-// (`node:crypto`).
+// file's tags and its plan), so it's never wrong and never dropped but with its file. One entry per
+// file. Main only (`node:crypto`).
 import { createHash } from "node:crypto";
 
 /** The hash of `text`. */
@@ -29,10 +28,6 @@ export const fileCache = <T>() => {
     /** Drops `file`'s entry (a deleted file). */
     drop: (file: string) => {
       entries.delete(file);
-    },
-    /** Drops every entry. */
-    clear: () => {
-      entries.clear();
     },
   });
 };

@@ -6,7 +6,8 @@
 // or pending steps, or a pending hook) fails with one error at the first one's place: its text,
 // then cucumber's summary (`../summary/summary.ts`: in its message, which every reporter keeps);
 // one that succeeded without passing (a skipped step or hook, a pending one without `strict`, a dry
-// run) is skipped, its note the first one's. Its failures as a Vitest host throws them:
+// run) is skipped, its note the first one's. One that failed by its cancel alone is cancelled: its host
+// ends its test with the cancel's reason. Its failures as a Vitest host throws them:
 // `../errors/serializedErrors.ts`. Anywhere.
 import {
   getWorstTestStepResult,
@@ -33,9 +34,15 @@ import { summaryOf } from "../summary/summary.ts";
 import { definitionFrame, type DefinitionPlaces, stepFrame } from "./frames.ts";
 import { placeOf, shownTimeout } from "./timeoutError.ts";
 
-/** What a run's outcome asks of its test: to fail, to be skipped (with a note), or nothing. */
+/**
+ * What a run's outcome asks of its test: to fail, to be skipped (with a note), to end as cancelled, or
+ * nothing.
+ */
 export type RunOutcome =
-  { failures: Failure[] } | { skip: string | undefined } | Record<never, never>;
+  | { failures: Failure[] }
+  | { skip: string | undefined }
+  | { cancelled: true }
+  | Record<never, never>;
 
 /**
  * A scenario's run's: where its definitions are found (`./frames.ts`), its feature file (with `/`),
@@ -44,8 +51,6 @@ export type RunOutcome =
 export interface ScenarioOf extends DefinitionPlaces {
   uri: string;
   colors: boolean;
-  /** What a hook's timeout says after its first sentence (`./timeoutError.ts`). */
-  hookAdvice?: string | undefined;
 }
 
 /**
@@ -88,9 +93,9 @@ const textOf = (definition: CurrentDefinition | undefined, text: string) => {
     case "ParameterType":
       return `{${definition.name ?? ""}}`;
     case "World":
-      return ".world()";
+      return "world";
     case "Context":
-      return ".context()";
+      return "context";
     default:
       return text;
   }
@@ -98,7 +103,7 @@ const textOf = (definition: CurrentDefinition | undefined, text: string) => {
 
 /** The runtime's timeout, if `value` is one. */
 const timeoutOf = (value: unknown) =>
-  value instanceof RuntimeError && value.kind === "timeout" ? value : undefined;
+  value instanceof RuntimeError && value.timeout ? value : undefined;
 
 /**
  * A step's or hook's thrown value as the plugin shows it: a timeout in its words, a runtime's error the plugin's (a run that
@@ -135,7 +140,7 @@ export const shownFailure = (
 const failureOf = (
   { value: failure, definition }: RunFailure,
   step: ReturnType<typeof stepAt>,
-  places: (DefinitionPlaces & Pick<ScenarioOf, "hookAdvice">) | undefined,
+  places: DefinitionPlaces | undefined,
 ): Failure => {
   const { hook, frame } = step;
   const timeout = timeoutOf(failure);
@@ -143,7 +148,7 @@ const failureOf = (
     return {
       value: shownTimeout(timeout, {
         ...(!hook && frame && "file" in frame && { step: frame }),
-        ...(places && { places, hookAdvice: places.hookAdvice }),
+        ...(places && { places }),
       }),
     };
   }
@@ -196,26 +201,31 @@ export const outcomeOf = (
   scenario?: ScenarioOf,
   places: DefinitionPlaces | undefined = scenario,
 ): RunOutcome => {
+  let cancelled = false;
   const failures = [
     ...query
       .results()
       .filter(({ result }) => result.status === TestStepResultStatus.FAILED)
       .flatMap(({ testStepId, failures: errors }) => {
         const step = stepAt(query, testStepId, scenario);
-        return errors.map((value) => failureOf(value, step, places));
+        return errors.map((failure) => ({ failure, step }));
       }),
-    ...query
-      .testRunFailures()
-      .map((value) =>
-        failureOf(
-          value,
-          { text: pluginMessage("the run failed"), hook: false },
-          places,
-        ),
-      ),
-  ];
+    ...query.testRunFailures().map((failure) => ({
+      failure,
+      step: { text: pluginMessage("the run failed"), hook: false },
+    })),
+  ].flatMap(({ failure, step }) => {
+    if (failure.cancelled) {
+      cancelled = true;
+      return [];
+    }
+    return [failureOf(failure, step, places)];
+  });
   if (failures.length > 0) {
     return { failures };
+  }
+  if (cancelled) {
+    return { cancelled };
   }
   const unexplained = query.firstUnexplained();
   // What a skipped test's note names: the first undefined, ambiguous or pending one, else the first

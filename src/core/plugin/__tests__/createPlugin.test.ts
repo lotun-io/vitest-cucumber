@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { mergeConfig, type Plugin } from "vitest/config";
+import { pluginError } from "../../../utils/errors.ts";
 import { browserMode } from "../../browserMode.ts";
 import { nodeMode } from "../../nodeMode.ts";
 import { stringify } from "../../utils/stringify.ts";
@@ -142,4 +143,32 @@ test("an extension is set up once per project, with the project's own root", () 
   projectOf(plugin, a);
   projectOf(plugin, b);
   expect(setUp.mock.calls.map(([core]) => core.root())).toEqual([a, b]);
+});
+
+test("an extension's edit of a feature file's transformed module that throws is the file's error, as its module's own is", () => {
+  const [a = ""] = twoRoots();
+  const [instance, transformed] = createPlugin(
+    { import: [] },
+    {
+      ...extension,
+      setUp: () => ({
+        featureModule: () => Promise.resolve({ code: "" }),
+        transformedModule: () => {
+          throw pluginError("not written as expected");
+        },
+      }),
+    },
+  );
+  if (!instance || !transformed) {
+    throw new Error("no plugin for the extension's edit");
+  }
+  const config = { root: a, plugins: [instance], test: {} };
+  (instance.configResolved as (config: object) => void)(config);
+  const made = Reflect.apply(
+    transformed.transform as unknown as (...args: string[]) => unknown,
+    { environment: { getTopLevelConfig: () => config } },
+    ["export {};", path.join(a, "f.feature")],
+  ) as { code: string };
+  expect(made.code).toContain("throw failedWith(");
+  expect(made.code).toContain("not written as expected");
 });

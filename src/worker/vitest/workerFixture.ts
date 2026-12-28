@@ -3,8 +3,8 @@
 // whose support files Node imports once); their error thrown by each file's `beforeAll`, so it's
 // the file's (BeforeAll failed: every file fails without running its scenarios, as cucumber skips
 // them). The AfterAll hooks: with `isolate` (a worker runs one file), in that file's own
-// `afterAll`, their error the file's; else at the fixture's cleanup (the worker's end), where
-// Vitest reports one error. Vitest times neither the file's `beforeAll` (the fixture's setup) nor its
+// `afterAll`, their error the file's; else at the fixture's cleanup (the worker's end),
+// whose error Vitest loses until vitest-dev/vitest#11763. Vitest times neither the file's `beforeAll` (the fixture's setup) nor its
 // `afterAll` (declared with `0`): the runtime times each hook and the context's maker
 // (`./limits.ts`), at the cleanup too, and the support code's loading is timed here, by Vitest's
 // `hookTimeout`, its error at the file that was loading. Collecting (`vitest list`) runs none of it. Every
@@ -13,7 +13,7 @@
 // feature runner (`../platform/featureRunner.ts`, every host's), made at the fixture's first setup:
 // its load kept, failed too, so a fixture set up again after it threw (Vitest does, for the next
 // file's `beforeAll`) fails with the same error, the support files not imported again (they'd
-// record nothing: a runtime of no steps).
+// record nothing: a runtime of no steps). Vitest's hosts only.
 import { inject, test } from "vitest";
 import type { DefaultTimeouts } from "../../types/api.ts";
 import type {} from "../../types/providedContext.ts";
@@ -99,8 +99,8 @@ export interface CucumberWorker {
   timeouts: DefaultTimeouts;
 }
 
-/** Throws a BeforeAll or AfterAll run's failures (`what` failed), if it has any. */
-const throwFailure = (outcome: RunOutcome | undefined, what: string) => {
+/** Throws a run's failures (`what`: what failed), if it has any. */
+export const throwFailure = (outcome: RunOutcome | undefined, what: string) => {
   if (outcome && "failures" in outcome) {
     throw thrownFor(outcome.failures, what);
   }

@@ -7,6 +7,7 @@
 // file's `beforeAll` and `afterAll` the prelude declares, is nowhere in the feature file). What
 // Vitest's static collection reads (`vitest list`: the calls named `describe` and `…Test`, their
 // names, their places through the module's map), and what declares the tests as the module runs.
+// Main only.
 import MagicString from "magic-string";
 import type { FeatureSuite, FeatureTest } from "../../types/feature.ts";
 
@@ -83,7 +84,11 @@ export const treeCalls = ({
     const end = childCalls(tree, calls, lines);
     lines.get(end)?.calls.push("});");
   }
-  const code = new MagicString(content);
+  // JavaScript's other line ends, none of Gherkin's: `magic-string` would count them, so the map's
+  // lines after one would be off.
+  const code = new MagicString(
+    content.replace(/[\u2028\u2029]|\r(?!\n)/g, " "),
+  );
   let start = 0;
   for (const [index, text] of content.split("\n").entries()) {
     const end = start + text.length;

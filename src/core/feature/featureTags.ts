@@ -1,5 +1,6 @@
 // A feature file's Gherkin tags, for Vitest's tag definitions (`../plugin/tags.ts`): read from its
 // document alone, every tag it adds (`./gherkinTags.ts`: a removal is no tag of its own).
+// Main only.
 import { generateMessages, makeSourceEnvelope } from "@cucumber/gherkin";
 import { IdGenerator, SourceMediaType } from "@cucumber/messages";
 import { addedTagsOf } from "./gherkinTags.ts";

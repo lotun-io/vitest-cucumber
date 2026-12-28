@@ -140,7 +140,7 @@ export const recordTimeouts = (
   below: Function,
 ) => {
   if (!current) {
-    throw outsideLoading(".timeouts", below);
+    throw outsideLoading("timeouts", below);
   }
   current.timeouts = timeouts;
 };

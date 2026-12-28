@@ -20,6 +20,7 @@ import {
   cucumberScopes,
 } from "../../utils/cucumberMethods.ts";
 import { pluginError } from "../../utils/errors.ts";
+import { compatibilityPlugin, cucumberModuleId } from "../../utils/names.ts";
 import { ownModule } from "../utils/ownModule.ts";
 import { stringify } from "../utils/stringify.ts";
 import { isInstance } from "./instances.ts";
@@ -30,9 +31,6 @@ export type CompatibleLibrary = "@cucumber/cucumber";
 const compatibleLibraries: readonly string[] = [
   "@cucumber/cucumber",
 ] satisfies CompatibleLibrary[];
-
-/** The module `@cucumber/cucumber` resolves to in the project's code. */
-const cucumberModule = "\0vitest-cucumber:cucumber";
 
 /**
  * The module's code: cucumber's CommonJS exports (its entry as the worker's `require` finds it, from
@@ -57,15 +55,17 @@ export const cucumberCompatibility = (library: CompatibleLibrary): Plugin => {
     );
   }
   return {
-    name: "vitest-cucumber:compatibility",
+    name: compatibilityPlugin,
     config: () => ({
       resolve: {
-        alias: [{ find: /^@cucumber\/cucumber$/, replacement: cucumberModule }],
+        alias: [
+          { find: /^@cucumber\/cucumber$/, replacement: cucumberModuleId },
+        ],
       },
     }),
     resolveId: (source) =>
-      source === cucumberModule ? cucumberModule : undefined,
-    load: (id) => (id === cucumberModule ? cucumberModuleCode() : undefined),
+      source === cucumberModuleId ? cucumberModuleId : undefined,
+    load: (id) => (id === cucumberModuleId ? cucumberModuleCode() : undefined),
     configureVitest: ({ project }) => {
       if (project.config.browser.enabled) {
         throw pluginError(

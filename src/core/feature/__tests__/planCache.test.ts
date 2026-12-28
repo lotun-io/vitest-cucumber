@@ -73,19 +73,6 @@ test("a value that fails: its error its askers', none unhandled, not kept (the n
   expect(await cache.changed("a", made("again"))).toBe(false);
 });
 
-test("keep(): out of clear(), emptied by dispose(), with every cache", async () => {
-  const caches = createPlanCache();
-  const texts = caches.of<string>();
-  const kept = caches.keep(new Map([["a", 1]]));
-  await texts("a", made("one"));
-  caches.clear();
-  expect(kept.size).toBe(1);
-  caches.dispose();
-  expect(kept.size).toBe(0);
-  // Forgotten: never made.
-  expect(await texts.changed("a", made("two"))).toBe(false);
-});
-
 test("single(): one value, no key, its maker given once; cleared and compared as any cache's", async () => {
   const caches = createPlanCache();
   let files = ["a"];

@@ -13,9 +13,3 @@ test("with colors: a color closes with the default foreground and background, wh
   expect(style("a step", "bold")).toBe("\u001b[1ma step\u001b[22m");
   expect(textStart({ colors: true })).toBe("\u001b[39;49m");
 });
-
-test("several styles: the first outermost", () => {
-  expect(stylerOf({ colors: true })("a step", ["cyan", "bold"])).toBe(
-    "\u001b[36m\u001b[1ma step\u001b[22m\u001b[39;49m",
-  );
-});

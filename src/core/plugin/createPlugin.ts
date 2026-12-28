@@ -14,13 +14,14 @@
 // A plugin built on this one (`./extension.ts`: Storybook's story tests) gives each feature file's
 // test module itself, and what it reads beyond the file's text: its file events, its tests' tags.
 // One instance runs a project (`./instances.ts`): a plain one steps aside for an extension's there,
-// and has no project of that config.
+// and has no project of that config. Main only.
 import {
   mergeConfig,
   type Plugin,
   type ViteUserConfig as UserConfig,
 } from "vitest/config";
 import type { Configuration, CucumberOptions } from "../../types/options.ts";
+import { packageName, transformedPlugin } from "../../utils/names.ts";
 import { browserMode } from "../browserMode.ts";
 import { nodeMode } from "../nodeMode.ts";
 import { isFeatureFile } from "../utils/featureFile.ts";
@@ -70,7 +71,7 @@ export const createPlugin = (
   const projects = new WeakMap<object, PluginProject>();
 
   const plugin: Plugin = {
-    name: "vitest-cucumber",
+    name: packageName,
     enforce: "pre",
     api: markedApi(mark),
     config: (userConfig) =>
@@ -125,7 +126,7 @@ export const createPlugin = (
   }
   /** The extension's part of a feature file's module, after every other plugin's. */
   const transformed: Plugin = {
-    name: "vitest-cucumber:transformed",
+    name: transformedPlugin,
     // After a normal plugin's transform, before Vite's import analysis.
     enforce: "post",
     transform(code, file) {

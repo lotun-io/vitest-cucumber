@@ -63,7 +63,10 @@ export interface ExtensionHooks {
     file: string,
     tags: readonly string[],
   ) => Promise<readonly string[]>;
-  /** A feature file's module once every other plugin transformed it: what it's served as, if not `code`. */
+  /**
+   * A feature file's module once every other plugin transformed it: what it's served as, if not
+   * `code`. One that can't be made throws, as `featureModule` does.
+   */
   transformedModule?: (
     code: string,
     file: string,

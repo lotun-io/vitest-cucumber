@@ -6,9 +6,10 @@
 // pre-bundled, itself never; its folder served) and of its dev server (a call located); a parameter
 // type registry as a host with its own types has it (the runtime's, to match steps as it will).
 // And what the two must agree on, written once: what a feature file is (`isFeatureFile`, its
-// pattern), a module id without its query (`withoutQuery`), JSON in a module's code (`stringify`),
-// a value kept by its file's text (`fileCache`, for the plans' cache), an `import` glob's path
-// changed (`withGlobPath`: a negated one stays one). Main only.
+// pattern), a module id without its query (`withoutQuery`), JSON in a module's code (`stringify`,
+// `parsedJson`), a value kept by its file's text (`fileCache`, for the plans' cache), an `import`
+// glob's path changed (`withGlobPath`: a negated one stays one), which project's definition a tag has
+// (`tagDefinitions`). Main only.
 export { createParameterTypeRegistry } from "@lotun/cucumber-runtime";
 export type {
   Feature,
@@ -37,9 +38,10 @@ export {
 export { treeCalls } from "./feature/treeCalls.ts";
 export { createPlugin } from "./plugin/createPlugin.ts";
 export type { PluginExtension } from "./plugin/extension.ts";
+export { tagDefinitions } from "./plugin/tags.ts";
 export { importSupportCode } from "./support/importSupportCode.ts";
 export { featureFilePattern, isFeatureFile } from "./utils/featureFile.ts";
 export { fileCache } from "./utils/fileCache.ts";
 export { withGlobPath } from "./utils/negatedGlob.ts";
-export { stringify } from "./utils/stringify.ts";
+export { parsedJson, stringify } from "./utils/stringify.ts";
 export { withoutQuery } from "./utils/withoutQuery.ts";

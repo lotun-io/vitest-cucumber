@@ -1,7 +1,11 @@
 // A function's timeout as its test has it (`../timeoutError.ts`, by `../outcome.ts`): the plugin's
 // words by the limit that ran out, in both conventions, its frames by what timed out, a pending
 // action's among them.
-import type { RunControl, SupportCall } from "@lotun/cucumber-runtime";
+import type {
+  RunControl,
+  RuntimeError,
+  SupportCall,
+} from "@lotun/cucumber-runtime";
 import { expect, test } from "vitest";
 import {
   call,
@@ -47,7 +51,7 @@ const stackOf = (outcome: RunOutcome) => {
   // Its frames are its own: none for the host to add.
   expect(failure?.frame).toBeUndefined();
   const error = failure?.value as Error;
-  expect(error.name).toBe("TimeoutError");
+  expect(error.name).toBe("Error");
   expect(error.cause).toBeUndefined();
   return error.stack?.split("\n");
 };
@@ -58,11 +62,7 @@ test("a hook's: at its definition; a World's maker's too", async () => {
   for (const method of ["Before", "After", "makeWorld"]) {
     expect(
       await run([step, call(method, 2, hangs)], { timeouts: { hook: 5 } }),
-    ).toEqual([
-      "TimeoutError: Hook timed out in 5ms.",
-      hookAdvice,
-      callFrame(2),
-    ]);
+    ).toEqual(["Error: Hook timed out in 5ms.", hookAdvice, callFrame(2)]);
   }
 });
 
@@ -78,14 +78,14 @@ test("what runs for a Gherkin step (a step hook, an argument): at its line, then
     [argument, call("Given", 1, "a {color} cart", passes)],
   ]) {
     expect(await run(calls, { timeouts: { hook: 5 } })).toEqual([
-      "TimeoutError: Hook timed out in 5ms.",
+      "Error: Hook timed out in 5ms.",
       hookAdvice,
       line,
       callFrame(2),
     ]);
     // Without a limit of its own: the scenario's time.
     expect(await run(calls, { timeouts: { scenario: 5 } })).toEqual([
-      "TimeoutError: Scenario timed out in 5ms.",
+      "Error: Scenario timed out in 5ms.",
       scenarioAdvice,
       line,
       callFrame(2),
@@ -97,10 +97,10 @@ test("a step's own limit, in both conventions; the scenario's time, a step's or 
   for (const made of [call, cucumberCall]) {
     expect(
       await run([made("Given", 1, /^a \w+ cart$/, { timeout: 5 }, hangs)], {}),
-    ).toEqual(["TimeoutError: Step timed out in 5ms.", line, callFrame(1)]);
+    ).toEqual(["Error: Step timed out in 5ms.", line, callFrame(1)]);
   }
   const control = { timeouts: { scenario: 5 } };
-  const shown = ["TimeoutError: Scenario timed out in 5ms.", scenarioAdvice];
+  const shown = ["Error: Scenario timed out in 5ms.", scenarioAdvice];
   expect(
     await run([call("Given", 1, "a {word} cart", hangs)], control),
   ).toEqual([...shown, line, callFrame(1)]);
@@ -116,21 +116,21 @@ test("a pending action: named, its place after a step's line, a hook's first", a
   source.stack = `Error: click\n${at}`;
   const control: RunControl = {
     timeouts: { hook: 5, step: 5 },
-    onTimeout: (error) => {
-      waitingFor(error, [{ name: "click", source }]);
-      return undefined;
+    beforeError: ({ error }) => {
+      waitingFor(error as RuntimeError, [{ name: "click", source }]);
+      return error;
     },
   };
   expect(
     await run([call("Given", 1, "a {word} cart", hangs)], control),
   ).toEqual([
-    "TimeoutError: Step timed out in 5ms while waiting for click.",
+    "Error: Step timed out in 5ms while waiting for click.",
     line,
     callFrame(1),
     at,
   ]);
   expect(await run([step, call("Before", 2, hangs)], control)).toEqual([
-    "TimeoutError: Hook timed out in 5ms while waiting for click.",
+    "Error: Hook timed out in 5ms while waiting for click.",
     hookAdvice,
     at,
     callFrame(2),
@@ -148,7 +148,7 @@ test("a BeforeAll or AfterAll hook's and the context's maker's: at its definitio
       scenario,
     );
     expect(stackOf(outcome)).toEqual([
-      "TimeoutError: Hook timed out in 5ms.",
+      "Error: Hook timed out in 5ms.",
       hookAdvice,
       callFrame(2),
     ]);

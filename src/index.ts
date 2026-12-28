@@ -5,7 +5,7 @@
 // are exported too, never written by hand: a project that emits declarations names them there
 // (TS2883 without them).
 // Cucumber's message types the same way, by `./types/@cucumber/messages.ts`'s entry (the types
-// import them from it, so it's in every program that imports this one).
+// import them from it, so it's in every program that imports this one). Browser-safe.
 
 export { DataTable } from "@lotun/cucumber-runtime";
 export type { DocString } from "@lotun/cucumber-runtime";

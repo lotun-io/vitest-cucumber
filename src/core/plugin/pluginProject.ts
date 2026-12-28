@@ -72,6 +72,22 @@ export const createPluginProject = ({
   };
 
   /**
+   * The test module of feature file `file` that fails with `error`: the plugin's own, else a bug of
+   * its (the error its cause).
+   */
+  const failingCode = (error: unknown, file: string) =>
+    failingSuiteCode(
+      isPluginError(error)
+        ? error
+        : pluginError(`${plans.uriOf(file)}'s test module can't be made`, {
+            cause: error,
+            stack: "",
+            internal: true,
+          }),
+      onStackTrace,
+    );
+
+  /**
    * A watching Vitest's file event: the plans told; the support files' list another, every
    * feature file rerun (their modules import the old one); the feature files the extension says
    * are out of date, rerun.
@@ -174,21 +190,21 @@ export const createPluginProject = ({
           supportFiles,
         });
       } catch (error) {
-        // The plugin's own error, else a bug of its (the error its cause).
-        const shown = isPluginError(error)
-          ? error
-          : pluginError(`${uri}'s test module can't be made`, {
-              cause: error,
-              stack: "",
-              internal: true,
-            });
-        const code = failingSuiteCode(shown, onStackTrace);
+        const code = failingCode(error, file);
         return { code: extended?.failingModule?.(code) ?? code };
       }
     },
-    /** A feature file's module once every other plugin transformed it (the extension's: `./extension.ts`). */
-    transformedModule: (code: string, file: string) =>
-      extended?.transformedModule?.(code, file),
+    /**
+     * A feature file's module once every other plugin transformed it (the extension's:
+     * `./extension.ts`); one that can't be made fails as the feature's own does.
+     */
+    transformedModule: (code: string, file: string) => {
+      try {
+        return extended?.transformedModule?.(code, file);
+      } catch (error) {
+        return { code: failingCode(error, file), map: { mappings: "" } };
+      }
+    },
   };
 };
 
