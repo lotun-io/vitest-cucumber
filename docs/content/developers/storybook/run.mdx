@@ -1,6 +1,6 @@
-import { Steps } from "nextra/components";
-
-# A run
+---
+title: A run
+---
 
 Everything that happens from Storybook's start to a played scenario, step by step, then a real
 feature file: the module it becomes, and the order things are called in.
@@ -97,7 +97,7 @@ the `play` too, right after the steps.
 
 This feature file, on a stories file titled `Shop/Cart`:
 
-```gherkin filename="features/cart.feature" showLineNumbers
+```gherkin title="features/cart.feature" lineNumbers
 Feature: Cart
 
   Background:
@@ -122,7 +122,7 @@ Feature: Cart
 becomes this module in Storybook's UI (the feature's JSON and the long names shortened, the third
 story left out):
 
-```js filename="what Storybook's page gets"
+```js title="what Storybook's page gets"
 import * as stories from "../src/Cart.stories.tsx";
 import { previewFeature } from "…/worker/preview/feature.ts";
 const feature = previewFeature(JSON.parse("…"));
@@ -155,7 +155,7 @@ one to run.
 There it's written into the text of the feature file: the stories on the first line, then each test on
 its own Gherkin line (shortened the same way, the empty lines left out):
 
-```js filename="what Vitest gets"
+```js title="what Vitest gets"
 /* 1 */ …the stories, as above… describe("Cart", () => {
 /* 8 */ storyTest("One item", { tags: ["@smoke"], skip: false }, { line: 8, story: _One_item, … });
 /* 12 */ describe("Several, <count>", () => {

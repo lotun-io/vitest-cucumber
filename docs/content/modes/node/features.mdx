@@ -1,36 +1,36 @@
-import { FileTree } from "nextra/components";
-
-# Writing features
+---
+title: Writing features
+---
 
 A feature file, and its support code: steps and hooks with the World they share, in an extension.
 The convention: [Support code](/#support-code).
 
 ## The files
 
-<FileTree>
-  <FileTree.Folder name="features" defaultOpen>
-    <FileTree.Folder name="cart" defaultOpen>
-      <FileTree.File name="pricing.feature" />
-    </FileTree.Folder>
-    <FileTree.Folder name="support" defaultOpen>
-      <FileTree.Folder name="extensions" defaultOpen>
-        <FileTree.File name="cart.ts" />
-      </FileTree.Folder>
-      <FileTree.File name="support.ts" />
-    </FileTree.Folder>
-  </FileTree.Folder>
-  <FileTree.Folder name="src" defaultOpen>
-    <FileTree.File name="cart.ts" />
-  </FileTree.Folder>
-  <FileTree.File name="vitest.config.ts" />
-</FileTree>
+<Files>
+  <Folder name="features" defaultOpen>
+    <Folder name="cart" defaultOpen>
+      <File name="pricing.feature" />
+    </Folder>
+    <Folder name="support" defaultOpen>
+      <Folder name="extensions" defaultOpen>
+        <File name="cart.ts" />
+      </Folder>
+      <File name="support.ts" />
+    </Folder>
+  </Folder>
+  <Folder name="src" defaultOpen>
+    <File name="cart.ts" />
+  </Folder>
+  <File name="vitest.config.ts" />
+</Files>
 
 ## The feature
 
 The feature tests a shopping cart, `src/cart.ts`'s `createCart`: the code under test, a cart with
 its lines, their subtotal, shipping and total ([`example/node`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node) has it all).
 
-```gherkin filename="features/cart/pricing.feature"
+```gherkin title="features/cart/pricing.feature"
 @cart
 Feature: Pricing
 
@@ -71,7 +71,7 @@ The cart's steps, their World and a hook, in an extension. Each scenario gets a 
 cart, and [Vitest's `annotate`](/guides/support-code/annotations#your-worlds-annotate) for the
 scenario's test.
 
-```ts filename="features/support/extensions/cart.ts"
+```ts title="features/support/extensions/cart.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 import { expect, type TestContext, TestRunner } from "vitest";
 import { type Cart, createCart, formatPrice } from "../../../src/cart.ts";
@@ -128,7 +128,7 @@ export const cart = createExtension((eb) =>
 
 The support adds it to the project:
 
-```ts filename="features/support/support.ts"
+```ts title="features/support/support.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { cart } from "./extensions/cart.ts";
 

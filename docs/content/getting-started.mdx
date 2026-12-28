@@ -1,6 +1,6 @@
-import { Callout, FileTree, Steps, Tabs } from "nextra/components";
-
-# Getting started
+---
+title: Getting started
+---
 
 ## Requirements
 
@@ -13,45 +13,45 @@ with Vite's warning about it.
 
 The steps below create these files, next to your `package.json`:
 
-<FileTree>
-  <FileTree.Folder name="features" defaultOpen>
-    <FileTree.Folder name="support" defaultOpen>
-      <FileTree.Folder name="extensions" defaultOpen>
-        <FileTree.File name="cart.ts" />
-      </FileTree.Folder>
-      <FileTree.File name="support.ts" />
-    </FileTree.Folder>
-    <FileTree.File name="cart.feature" />
-  </FileTree.Folder>
-  <FileTree.File name="tsconfig.json" />
-  <FileTree.File name="vitest.config.ts" />
-</FileTree>
+<Files>
+  <Folder name="features" defaultOpen>
+    <Folder name="support" defaultOpen>
+      <Folder name="extensions" defaultOpen>
+        <File name="cart.ts" />
+      </Folder>
+      <File name="support.ts" />
+    </Folder>
+    <File name="cart.feature" />
+  </Folder>
+  <File name="tsconfig.json" />
+  <File name="vitest.config.ts" />
+</Files>
 
 <Steps>
 
 ### Install
 
 <Tabs items={["pnpm", "npm", "yarn"]}>
-  <Tabs.Tab>
+  <Tab>
     ```bash
     pnpm add -D @lotun/vitest-cucumber@beta vitest
     ```
-  </Tabs.Tab>
-  <Tabs.Tab>
+  </Tab>
+  <Tab>
     ```bash
     npm install -D @lotun/vitest-cucumber@beta vitest
     ```
-  </Tabs.Tab>
-  <Tabs.Tab>
+  </Tab>
+  <Tab>
     ```bash
     yarn add -D @lotun/vitest-cucumber@beta vitest
     ```
-  </Tabs.Tab>
+  </Tab>
 </Tabs>
 
 ### Configure Vitest
 
-```ts filename="vitest.config.ts"
+```ts title="vitest.config.ts"
 import { cucumber } from "@lotun/vitest-cucumber/config";
 import { defineConfig } from "vitest/config";
 
@@ -80,7 +80,7 @@ To keep the options in a file of their own, import them from it:
 
 With TypeScript, let your support code import its own files by their `.ts` path, as below:
 
-```json filename="tsconfig.json"
+```json title="tsconfig.json"
 {
   "compilerOptions": {
     "allowImportingTsExtensions": true,
@@ -91,7 +91,7 @@ With TypeScript, let your support code import its own files by their `.ts` path,
 
 ### Write a feature
 
-```gherkin filename="features/cart.feature"
+```gherkin title="features/cart.feature"
 Feature: Cart
 
   Scenario: Removing a line
@@ -110,7 +110,7 @@ Feature: Cart
 
 Steps go in an extension, with the state they share:
 
-```ts filename="features/support/extensions/cart.ts"
+```ts title="features/support/extensions/cart.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
 
@@ -141,7 +141,7 @@ export const cart = createExtension((eb) =>
 
 `defineSupport()` adds it to your project:
 
-```ts filename="features/support/support.ts"
+```ts title="features/support/support.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { cart } from "./extensions/cart.ts";
 
@@ -177,6 +177,16 @@ npx vitest run    # once
 ```
 
 </Steps>
+
+## With a coding agent
+
+Claude Code, Cursor, Codex and others can learn the plugin and the Storybook addon from a skill:
+
+```bash
+npx skills add lotun-io/vitest-cucumber
+```
+
+It tells the agent which page of these docs to read for its task, so it doesn't write from memory.
 
 ## Next
 

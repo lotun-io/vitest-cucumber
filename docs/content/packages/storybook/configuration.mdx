@@ -1,4 +1,6 @@
-# Configuration
+---
+title: Configuration
+---
 
 Where the addon goes, its options, and the Vitest project its story tests run in. A first setup,
 step by step: [Storybook mode](/modes/storybook).
@@ -8,7 +10,7 @@ step by step: [Storybook mode](/modes/storybook).
 `cucumber(options)` from `@lotun/storybook-cucumber/config`, in `.storybook/main.ts`'s `addons`,
 next to Storybook's Vitest addon. Feature files are listed in `stories`, as stories files are:
 
-```ts filename=".storybook/main.ts"
+```ts title=".storybook/main.ts"
 import { cucumber } from "@lotun/storybook-cucumber/config";
 import type { StorybookConfig } from "@storybook/react-vite";
 
@@ -45,7 +47,7 @@ export default config;
 Story tests run in the Vitest project of Storybook's Vitest addon (`storybookTest()`), which the
 addon writes as it's installed:
 
-```ts filename="vite.config.ts"
+```ts title="vite.config.ts"
 /// <reference types="vitest/config" />
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import react from "@vitejs/plugin-react";
@@ -112,7 +114,7 @@ and tags as any story does. A stories file can be CSF 3 or CSF factories, whatev
   `addons`: list the addon there too, from `@lotun/storybook-cucumber/preview`
   ([`cucumber()` (preview)](/packages/storybook/api#cucumber-preview)).
 
-```ts filename=".storybook/preview.ts"
+```ts title=".storybook/preview.ts"
 import { cucumber } from "@lotun/storybook-cucumber/preview";
 import { definePreview } from "@storybook/react-vite";
 

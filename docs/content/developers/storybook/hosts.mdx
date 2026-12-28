@@ -1,4 +1,6 @@
-# Story tests and Storybook's UI
+---
+title: Story tests and Storybook's UI
+---
 
 What differs between playing a scenario in a story test and playing it by opening its story.
 
@@ -25,7 +27,7 @@ The stories module is almost the same, and so is `worker/feature.ts`. The rest:
 Storybook's Vitest addon loads the same `.storybook/main.ts` as Storybook does, so `core/preset.ts`
 is loaded by both. It tells them apart by one environment variable:
 
-```ts filename="core/preset.ts"
+```ts title="core/preset.ts"
 ...(process.env.VITEST
   ? storyTestsPlugins(options)
   : [previewPlugin(options)]),

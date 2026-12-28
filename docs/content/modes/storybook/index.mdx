@@ -1,8 +1,9 @@
-import { Callout, Steps, Tabs } from "nextra/components";
-import { Link } from "nextra-theme-docs";
-import { storybookUrl } from "../../../components/storybook-url";
+---
+title: Storybook
+menu: Setup
+---
 
-# Storybook
+import { storybookUrl } from "../../../components/storybook-url";
 
 List your feature files in Storybook's `stories`, and each one becomes a stories file of its own.
 Every scenario, and every row of a Scenario Outline, is a story: it renders one of your stories,
@@ -39,21 +40,21 @@ Start from a Storybook project with the Vitest addon
 then add the plugin and its Storybook addon:
 
 <Tabs items={["pnpm", "npm", "yarn"]}>
-  <Tabs.Tab>
+  <Tab>
     ```bash
     pnpm add -D @lotun/vitest-cucumber@beta @lotun/storybook-cucumber@beta
     ```
-  </Tabs.Tab>
-  <Tabs.Tab>
+  </Tab>
+  <Tab>
     ```bash
     npm install -D @lotun/vitest-cucumber@beta @lotun/storybook-cucumber@beta
     ```
-  </Tabs.Tab>
-  <Tabs.Tab>
+  </Tab>
+  <Tab>
     ```bash
     yarn add -D @lotun/vitest-cucumber@beta @lotun/storybook-cucumber@beta
     ```
-  </Tabs.Tab>
+  </Tab>
 </Tabs>
 
 ## Configure
@@ -62,7 +63,7 @@ then add the plugin and its Storybook addon:
 
 ### Add the addon
 
-```ts filename=".storybook/main.ts"
+```ts title=".storybook/main.ts"
 import { cucumber } from "@lotun/storybook-cucumber/config";
 import type { StorybookConfig } from "@storybook/react-vite";
 
@@ -93,7 +94,7 @@ too: [Configuration](/packages/storybook/configuration).
 If your `.storybook/preview.ts` uses `definePreview`, list the addon in its `addons` too (a classic
 `Preview` gets it by itself):
 
-```ts filename=".storybook/preview.ts"
+```ts title=".storybook/preview.ts"
 import { cucumber } from "@lotun/storybook-cucumber/preview";
 import { definePreview } from "@storybook/react-vite";
 
@@ -107,7 +108,7 @@ Without it, `BeforeAll` and `AfterAll` don't run as they should in Storybook's U
 
 ### The story tests' project
 
-```ts filename="vite.config.ts"
+```ts title="vite.config.ts"
 /// <reference types="vitest/config" />
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import react from "@vitejs/plugin-react";

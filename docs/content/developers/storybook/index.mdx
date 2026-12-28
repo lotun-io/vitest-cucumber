@@ -1,4 +1,7 @@
-# Addon internals
+---
+title: Addon internals
+menu: Overview
+---
 
 How `@lotun/storybook-cucumber` works inside: its parts, what each one does, and what happens from
 Storybook's start to a played scenario. This page is the map. Each topic then has its own page.
@@ -48,14 +51,14 @@ flowchart TB
 This is what the addon adds to the plugin. A scenario has to say **which story it runs on**, and it
 says it with two steps:
 
-```gherkin filename="features/cart.feature"
+```gherkin title="features/cart.feature"
 Given the stories of "src/Cart.stories.tsx"
 And the "Empty" story
 ```
 
 The words are the user's. The addon finds these steps by the placeholders in their definitions:
 
-```ts filename="features/support/support.ts"
+```ts title="features/support/support.ts"
 Given("the stories of {storybook:storiesFile}", () => {});
 Given("the {storybook:story} story", () => {});
 ```

@@ -1,6 +1,6 @@
-import { Callout, FileTree } from "nextra/components";
-
-# Writing features
+---
+title: Writing features
+---
 
 A feature file and its steps, as in the other modes, with the page at hand: `document`, and Vitest's
 `page` and `userEvent` from `vitest/browser`. The rest is as in every mode:
@@ -8,23 +8,23 @@ A feature file and its steps, as in the other modes, with the page at hand: `doc
 
 ## The files
 
-<FileTree>
-  <FileTree.Folder name="features" defaultOpen>
-    <FileTree.Folder name="cart" defaultOpen>
-      <FileTree.File name="pricing.feature" />
-    </FileTree.Folder>
-    <FileTree.Folder name="support" defaultOpen>
-      <FileTree.Folder name="extensions" defaultOpen>
-        <FileTree.File name="cart.ts" />
-      </FileTree.Folder>
-      <FileTree.File name="support.ts" />
-    </FileTree.Folder>
-  </FileTree.Folder>
-  <FileTree.Folder name="src" defaultOpen>
-    <FileTree.File name="cart.ts" />
-  </FileTree.Folder>
-  <FileTree.File name="vitest.config.ts" />
-</FileTree>
+<Files>
+  <Folder name="features" defaultOpen>
+    <Folder name="cart" defaultOpen>
+      <File name="pricing.feature" />
+    </Folder>
+    <Folder name="support" defaultOpen>
+      <Folder name="extensions" defaultOpen>
+        <File name="cart.ts" />
+      </Folder>
+      <File name="support.ts" />
+    </Folder>
+  </Folder>
+  <Folder name="src" defaultOpen>
+    <File name="cart.ts" />
+  </Folder>
+  <File name="vitest.config.ts" />
+</Files>
 
 ## Steps against the page
 
@@ -32,7 +32,7 @@ The same feature file as [node mode's](/modes/node/features), its steps renderin
 page and using it as a user does. The cart is `src/cart.ts`'s `renderCart`, the code under test: DOM
 code that renders its lines, their subtotal, shipping and total.
 
-```gherkin filename="features/cart/pricing.feature"
+```gherkin title="features/cart/pricing.feature"
 @cart
 Feature: Pricing
 
@@ -71,7 +71,7 @@ The cart is the page's, so these steps need no World: their first object, `_`, g
 step's data (`{ docString }`). They find the cart's elements by their `data-testid`
 (`cart-line-<product>`, `cart-line-quantity`, `cart-subtotal`, …), which `src/cart.ts` writes.
 
-```ts filename="features/support/extensions/cart.ts"
+```ts title="features/support/extensions/cart.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
 import { page } from "vitest/browser";
@@ -109,7 +109,7 @@ export const cart = createExtension((eb) =>
 );
 ```
 
-```ts filename="features/support/support.ts"
+```ts title="features/support/support.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { cart } from "./extensions/cart.ts";
 

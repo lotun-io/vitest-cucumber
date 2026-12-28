@@ -1,8 +1,8 @@
-import { Callout } from "nextra/components";
-import { Link } from "nextra-theme-docs";
-import { storybookUrl } from "../../../components/storybook-url";
+---
+title: Stories and steps
+---
 
-# Stories and steps
+import { storybookUrl } from "../../../components/storybook-url";
 
 How a feature file becomes stories. A first feature, step by step:
 [Writing features](/modes/storybook/features).
@@ -14,7 +14,7 @@ List your feature files in Storybook's
 `"../features/**/*.feature"` (`.feature.md` for Markdown ones). Each feature names the stories file
 it runs on, and each scenario its story:
 
-```gherkin filename="features/cart/pricing.feature"
+```gherkin title="features/cart/pricing.feature"
 Feature: Pricing
 
   Background:
@@ -39,7 +39,7 @@ Their code does nothing: the addon reads them before anything runs. The addon's 
 `storybook`, defines the placeholders, each a `string`, and has the running story. Extend it once, in
 an extension the ones that use the story share:
 
-```ts filename="features/support/extensions/story.ts"
+```ts title="features/support/extensions/story.ts"
 import { storybook } from "@lotun/storybook-cucumber";
 import { createExtension } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
@@ -81,7 +81,7 @@ placeholder is undefined, and its scenario fails with cucumber's undefined steps
 their own, with the same wording on `{string}`, and each project's `import` its own folder alone (two
 `defineSupport()` in one project are an error):
 
-```ts filename="features/support-vitest/extensions/story.ts"
+```ts title="features/support-vitest/extensions/story.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 
 export const story = createExtension((eb) =>
@@ -113,7 +113,7 @@ that story: its `canvas`, `userEvent`, `args`, `mount`, … The World's maker ab
 `extensions.storybook.story<StoryContext>()`, and an extension that extends `story` has it in its
 steps, `world.story`:
 
-```ts filename="features/support/extensions/payment.ts"
+```ts title="features/support/extensions/payment.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 import { story } from "./story.ts";
 

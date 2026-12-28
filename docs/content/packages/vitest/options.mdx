@@ -1,4 +1,6 @@
-# Options
+---
+title: Options
+---
 
 What `cucumber()` takes: a subset of Cucumber's
 [configuration](https://github.com/cucumber/cucumber-js/blob/main/docs/configuration.md), with the
@@ -32,7 +34,7 @@ cucumber(options: CucumberOptions)
 The plugin reads no options file. To keep the options in a file of their own, or share them between
 projects, export them from a module and import it:
 
-```ts filename="cucumber.options.ts"
+```ts title="cucumber.options.ts"
 import type { CucumberOptions } from "@lotun/vitest-cucumber/config";
 
 export const options = {
@@ -40,7 +42,7 @@ export const options = {
 } satisfies CucumberOptions;
 ```
 
-```ts filename="vitest.config.ts"
+```ts title="vitest.config.ts"
 import { options } from "./cucumber.options.ts";
 
 plugins: [cucumber(options)],

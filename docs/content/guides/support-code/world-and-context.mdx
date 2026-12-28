@@ -1,4 +1,6 @@
-# World and context
+---
+title: World and context
+---
 
 What your steps and hooks share: each scenario's World, and the run's context. The convention:
 [Support code](/#support-code).
@@ -9,7 +11,7 @@ An extension's `.world()` makes its World, new for each scenario. Its `.context(
 once per run (a Vitest worker, a page), which the World's maker and the `BeforeAll` and `AfterAll`
 hooks get:
 
-```ts filename="features/support/extensions/shop.ts"
+```ts title="features/support/extensions/shop.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 import { createCart } from "../../../src/cart.ts";
 
@@ -47,7 +49,7 @@ export const shop = createExtension((eb) =>
 
 The plugin's `worldParameters` option is what every `.context()` maker gets as `parameters`:
 
-```ts filename="vitest.config.ts"
+```ts title="vitest.config.ts"
 import { cucumber } from "@lotun/vitest-cucumber/config";
 import { defineConfig } from "vitest/config";
 
@@ -76,7 +78,7 @@ steps change: `structuredClone(context.parameters)`.
 
 Adds your extensions to the project, once, in a support file:
 
-```ts filename="features/support/support.ts"
+```ts title="features/support/support.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { cart } from "./extensions/cart.ts";
 import { payment } from "./extensions/payment.ts";
@@ -98,7 +100,7 @@ The package's own `Given`, `When`, `Then` and hooks define steps in any support 
 project's own World, as in Cucumber. It suits a small project, or steps moving from Cucumber. Give
 `defineSupport()` a World, and register its type:
 
-```ts filename="features/support/support.ts"
+```ts title="features/support/support.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { createCart } from "../../src/cart.ts";
 
@@ -114,7 +116,7 @@ declare module "@lotun/vitest-cucumber" {
 }
 ```
 
-```ts filename="features/support/steps/cart.ts"
+```ts title="features/support/steps/cart.ts"
 import { Then, When } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
 

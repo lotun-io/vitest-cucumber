@@ -1,6 +1,6 @@
-import { Steps } from "nextra/components";
-
-# A run
+---
+title: A run
+---
 
 Everything that happens from Vitest's start to the last `AfterAll` hook, step by step, then a real
 feature file: the test module it becomes, and the order things are called in.
@@ -96,7 +96,7 @@ In the file's `afterAll`. With `isolate: false` it waits for the end of the work
 
 This feature file:
 
-```gherkin filename="features/cart.feature" showLineNumbers
+```gherkin title="features/cart.feature" lineNumbers
 Feature: Cart
 
   Background:
@@ -119,7 +119,7 @@ Feature: Cart
 
 becomes this module (the long first line shortened, the rest as it is):
 
-```js filename="what Vitest gets" showLineNumbers
+```js title="what Vitest gets" lineNumbers
 import { feature } from "…/worker/node/feature.ts"; const { describe, scenarioTest } = feature({ feature: JSON.parse("…"), importSupport: async (loading) => { … } }); describe("Cart", () => {
 
 

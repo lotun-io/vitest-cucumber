@@ -1,18 +1,18 @@
 ---
+title: Docs site
 description: How to run and change the docs site, what goes on which page, and how it's published.
 ---
 
-# Docs site
-
-The docs and these pages are the folder `docs/`: Markdown, shown by [Nextra](https://nextra.site).
-They're published on GitHub Pages with each release.
+The docs and these pages are the folder `docs/`: Markdown, shown by
+[Fumadocs](https://fumadocs.dev) in a Next.js app. They're published on GitHub Pages with each
+release.
 
 ## Run it
 
 | Command | What it does |
 |---|---|
 | `pnpm docs:dev` | both sites at `localhost:3000/vitest-cucumber` |
-| `pnpm docs:build` | both as they are published, in `docs/out/`. About 20 s |
+| `pnpm docs:build` | both as they are published, in `docs/out/`. About 10 s |
 | `pnpm test` in `docs/` | runs the examples of the pages. About 7 s |
 | `pnpm docs:storybook` | builds the Storybook the pages link to. Run `pnpm -C example install` first |
 
@@ -37,6 +37,16 @@ If a thing would be said twice, say it once and link to it.
 
 ## Write a page
 
+A page starts with its title. `menu` is only for a page with another name in the menu:
+
+```mdx
+---
+title: Addon internals
+menu: Overview
+description: One sentence, for search engines.
+---
+```
+
 - **Start with one short paragraph, without code.** All the rest goes under a `##`, or it isn't in
   "On this page".
 - **Short sentences, plain words.** An example says more than a paragraph.
@@ -47,11 +57,12 @@ If a thing would be said twice, say it once and link to it.
 - **All support code is in `features/support/`**, and `defineSupport` in its `support.ts`, in every
   example.
 
-**To add a page**, make its `.mdx` file and name it in the `_meta.ts` of its folder: that's its
+**To add a page**, make its `.mdx` file and name it in the `meta.ts` of its folder: that's its
 place in the menu. A developers' page about a package also gets a line in the package's Overview.
 
-**To move a page**, keep a small page at the old address that says where it went, and hide it in
-`_meta.ts` with `{ display: "hidden" }`. Other sites link to the old one.
+**To move a page**, keep a small page at the old address that says where it went, and take it out of
+`meta.ts`: a page that isn't named there isn't in the menu. Other sites link to the old one.
+If [the skill](#the-skill-for-coding-agents) names the page, change it there too.
 
 **The README** is the plugin's page on npm. Its example is the one in Getting started, so change
 both.
@@ -113,19 +124,20 @@ site and look for the link's page and its heading's `id` in `docs/out/`.
 
 ### Two sites in one build
 
-The docs and the developers' pages are one Nextra project, with one build and one search index.
+The docs and the developers' pages are one Next.js app, with one build and one search index.
 
 - **Each site has its own layout**: `docs/app/(docs)/` and `docs/app/developers/`. Both use
   `docs/components/site.tsx`, so a change there is on both sites.
-- **Search stays in its site.** Every page is marked with its site's name, and each search box asks
-  only for its own.
-- **The links in the header** are entries of `type: "page"` in the two `_meta.ts` files. The one in
-  the docs is named `developers-site`: named `developers`, like the folder, it doesn't show.
+- **Each has its own menu**, made of its folders' `meta.ts` in `docs/lib/source.ts`.
+- **Search stays in its site.** [Pagefind](https://pagefind.app) makes the index from the built
+  pages. Every page is marked with its site's name, and each search box asks only for its own.
+- **The links in the header** are in `docs/components/site.tsx`.
 - **The 404 page** is `docs/app/global-not-found.tsx`. With two layouts Next.js needs its
   `globalNotFound` option for it, which is still experimental.
 - **Nothing private on the developers' pages.** They are published.
 
-Diagrams are Mermaid, in a `mermaid` code block.
+Diagrams are Mermaid, in a `mermaid` code block. The page draws them itself, so a mistake in one
+shows only in the browser: open the page.
 
 ### The Storybook
 
@@ -140,6 +152,17 @@ link is broken until you run `pnpm docs:storybook`.
 Each package's Changelog page shows its `CHANGELOG.md` as it is. Change the text there, by a
 changeset, never in the page.
 
+### The skill for coding agents
+
+`skills/vitest-cucumber/SKILL.md` is what `npx skills add lotun-io/vitest-cucumber` installs in a
+user's project. The command takes it from `main` on GitHub, so a change is out once it's pushed. The
+site is published later, with a release: until then, a new page that the skill names is a 404.
+
+- **It only says which page to read for which task.** What the page says isn't repeated there.
+- **It names the pages' Markdown**, which `docs/app/markdown/` publishes next to each page.
+- **Nothing checks its paths.** After you move a page, look for each in `docs/out/markdown/docs/`.
+- **An agent picks the skill by its `description`**: name there what a user would ask for.
+
 ### Ideas we turned down
 
 | Idea | Why not |
@@ -151,10 +174,12 @@ changeset, never in the page.
 
 | File | What it does |
 |---|---|
-| `docs/content/` | the pages, and `_meta.ts` for the menu; the developers' in `developers/` |
+| `docs/content/` | the pages, and `meta.ts` for the menu; the developers' in `developers/` |
 | `docs/snippets/` | the examples' projects |
 | `docs/vitest.config.ts` | which project runs in which mode |
+| `docs/lib/source.ts`, `docs/source.config.ts` | how the pages are read: the two sites, their menus, the diagrams |
 | `docs/app/`, `docs/next.config.mjs` | the two sites: their layouts, their address, a static export |
-| `docs/components/` | what both sites share (`site.tsx`), the logo, the drawn Storybook sidebar |
+| `docs/components/` | what both sites share (`site.tsx`), search, what a page can use (`mdx.tsx`), the drawn Storybook sidebar |
 | `docs/AGENTS.md` | written by Next.js itself: leave it |
+| `skills/vitest-cucumber/SKILL.md` | the skill for coding agents |
 | `.github/workflows/docs.yml` | builds and publishes the site |

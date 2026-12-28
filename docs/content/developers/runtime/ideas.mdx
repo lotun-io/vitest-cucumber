@@ -1,4 +1,6 @@
-# Ideas and decisions
+---
+title: Ideas and decisions
+---
 
 Six ideas that come back in every file, and the reasons behind the biggest decisions.
 
@@ -15,7 +17,7 @@ runtime gets the list. So it doesn't matter how the files were loaded, and nothi
 
 The code never asks "is this Cucumber's style?". It asks the call's rules:
 
-```ts filename="runner/scenario/attempt.ts"
+```ts title="runner/scenario/attempt.ts"
 definition.rules.call(
   definition.code,
   invocation,

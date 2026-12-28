@@ -1,11 +1,13 @@
-# Projects and monorepos
+---
+title: Projects and monorepos
+---
 
 ## Node and browser side by side
 
 One `cucumber()` at the root serves every [project](https://vitest.dev/guide/projects) that
 `extends` the root config, node and browser ones alike:
 
-```ts filename="vitest.config.ts"
+```ts title="vitest.config.ts"
 import { cucumber } from "@lotun/vitest-cucumber/config";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
@@ -64,7 +66,7 @@ Keep `import` and `include` from matching the same files.
 
 Give each package its own `vitest.config.ts` with its own `cucumber()`, and list them from the root:
 
-```ts filename="vitest.config.ts"
+```ts title="vitest.config.ts"
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({

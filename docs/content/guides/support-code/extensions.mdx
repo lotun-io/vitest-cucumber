@@ -1,4 +1,6 @@
-# Extensions
+---
+title: Extensions
+---
 
 A group of steps, hooks and parameter types with the state they share, in a file of its own or in a
 package. Your project is made of them. The convention: [Support code](/#support-code).
@@ -7,7 +9,7 @@ package. Your project is made of them. The convention: [Support code](/#support-
 
 An extension is `createExtension()`'s, given its builder, `eb`:
 
-```ts filename="features/support/extensions/payment.ts"
+```ts title="features/support/extensions/payment.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
 
@@ -38,7 +40,7 @@ export const payment = createExtension((eb) =>
 
 The support adds it to the project with `.extend()`:
 
-```ts filename="features/support/support.ts"
+```ts title="features/support/support.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { payment } from "./extensions/payment.ts";
 
@@ -62,7 +64,7 @@ defineSupport((sb) => sb.extend({ payment }));
 State and parameter types several groups use go in an extension of their own, which each group
 extends:
 
-```ts filename="features/support/extensions/shop.ts"
+```ts title="features/support/extensions/shop.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 import { createCart } from "../../../src/cart.ts";
 
@@ -82,7 +84,7 @@ export const shop = createExtension((eb) =>
 
 The cart's steps, and the payment's:
 
-```ts filename="features/support/extensions/cart.ts"
+```ts title="features/support/extensions/cart.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
 import { shop } from "./shop.ts";
@@ -104,7 +106,7 @@ export const cart = createExtension((eb) =>
 );
 ```
 
-```ts filename="features/support/extensions/payment.ts"
+```ts title="features/support/extensions/payment.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
 import { shop } from "./shop.ts";
@@ -134,7 +136,7 @@ export const payment = createExtension((eb) =>
 
 The support adds the groups. The shop comes with them:
 
-```ts filename="features/support/support.ts"
+```ts title="features/support/support.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { cart } from "./extensions/cart.ts";
 import { payment } from "./extensions/payment.ts";
@@ -168,7 +170,7 @@ defineSupport((sb) => sb.extend({ cart, payment }));
 
 An extension can be a package of its own, shared between projects:
 
-```ts filename="cart-steps/index.ts"
+```ts title="cart-steps/index.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 
 /** The package's own state: each scenario's cart. */
@@ -197,7 +199,7 @@ export const cartSteps = createExtension((eb) =>
 A project adds it to `defineSupport()` as it does its own. To use the package's World in your own
 steps, extend it:
 
-```ts filename="features/support/extensions/cart.ts"
+```ts title="features/support/extensions/cart.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 import { cartSteps } from "cart-steps";
 import { expect } from "vitest";

@@ -1,6 +1,6 @@
-import { Callout } from "nextra/components";
-
-# Storybook tags
+---
+title: Storybook tags
+---
 
 In a Storybook project a scenario's Gherkin tags (the feature's, the rule's, the scenario's own and
 its `Examples` block's, in that order) are its story's tags, after the ones its story already has.
@@ -26,7 +26,7 @@ Storybook's [built-in tags](https://storybook.js.org/docs/writing-stories/tags) 
 To take a tag off, use Storybook's `!` pattern: `@tag(!smoke)` takes `smoke` off the story and its
 test, wherever it came from (the feature, a rule, the stories file's meta or story, the preview):
 
-```gherkin filename="features/cart/checking-out.feature"
+```gherkin title="features/cart/checking-out.feature"
 @tag(smoke)
 Feature: Checking out
 
@@ -51,7 +51,7 @@ every mode, a later tag winning: [Plain tag names](/guides/feature-files#plain-t
 `@tag(!test)`: the scenario is listed in Storybook (`storybook dev`, a static build), and opening it
 there plays it. In Vitest it's a skipped test.
 
-```gherkin filename="features/cart/lines.feature"
+```gherkin title="features/cart/lines.feature"
 Feature: Lines
 
   Background:
@@ -67,7 +67,7 @@ Feature: Lines
 
 `@tag(!dev)`: Vitest runs the scenario as a story test, and Storybook's sidebar doesn't list it.
 
-```gherkin filename="features/cart/lines.feature"
+```gherkin title="features/cart/lines.feature"
 Feature: Lines
 
   Background:
@@ -87,7 +87,7 @@ The tags work wherever Gherkin tags do (a feature, a rule, a scenario, an `Examp
 the closest one wins. Tag a feature `@tag(!dev)` to keep all of it out of the sidebar, then one of
 its scenarios `@tag(dev)` to list that one:
 
-```gherkin filename="features/cart/checking-out.feature"
+```gherkin title="features/cart/checking-out.feature"
 @tag(!dev)
 Feature: Checking out
 

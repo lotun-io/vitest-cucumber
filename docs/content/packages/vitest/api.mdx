@@ -1,4 +1,6 @@
-# API
+---
+title: API
+---
 
 What `@lotun/vitest-cucumber` exports, by entry.
 
@@ -102,7 +104,7 @@ sb
 
 The project's own support, at most once per project, in a support file. `define` is called at once.
 
-```ts filename="features/support/support.ts"
+```ts title="features/support/support.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { cart } from "./extensions/cart.ts";
 import { payment } from "./extensions/payment.ts";
@@ -258,7 +260,7 @@ The interface a project extends to type the package's own `Given`, `When`, `Then
 support ([Global steps](/guides/support-code/world-and-context#global-steps)). Extensions don't need
 it.
 
-```ts filename="features/support/support.ts"
+```ts title="features/support/support.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { createCart } from "../../src/cart.ts";
 

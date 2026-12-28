@@ -1,4 +1,6 @@
-# Running and filtering
+---
+title: Running and filtering
+---
 
 Everything runs through Vitest's CLI and config. Cucumber's CLI options have Vitest equivalents:
 see [Options](/packages/vitest/options#cucumbers-options). How a feature file becomes Vitest's
@@ -42,7 +44,7 @@ npx vitest list features/cart/pricing.feature:15 --tagsFilter "@smoke"
 Declare a Gherkin tag in [`test.tags`](https://vitest.dev/config/tags) to give its scenarios Vitest
 options:
 
-```ts filename="vitest.config.ts"
+```ts title="vitest.config.ts"
 test: {
   include: ["features/**/*.feature"],
   tags: [

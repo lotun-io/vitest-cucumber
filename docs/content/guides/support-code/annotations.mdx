@@ -1,4 +1,6 @@
-# Annotations
+---
+title: Annotations
+---
 
 Cucumber's attachments (`this.attach`, `this.log`) are Vitest's
 [annotations](https://vitest.dev/guide/test-annotations) here: what you attach to a scenario is its
@@ -10,7 +12,7 @@ Each scenario is a Vitest test, and Vitest's `TestRunner.getCurrentTest()` is th
 [context](https://vitest.dev/guide/test-context) has `annotate`. Give your World its
 `annotate`, and any step or hook annotates its scenario's test:
 
-```ts filename="features/support/extensions/cart.ts"
+```ts title="features/support/extensions/cart.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 import { type TestContext, TestRunner } from "vitest";
 import { type Cart, createCart } from "../../../src/cart.ts";

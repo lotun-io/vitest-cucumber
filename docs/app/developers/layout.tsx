@@ -1,6 +1,5 @@
-import { getPageMap } from "nextra/page-map";
 import type { ReactNode } from "react";
-import { DEVELOPERS, SiteLayout } from "../../components/site";
+import { SiteLayout } from "../../components/site";
 
 export const metadata = {
   title: {
@@ -10,14 +9,10 @@ export const metadata = {
   description: "How vitest-cucumber works inside, and how to work on it",
 };
 
-export default async function DevelopersLayout({
+export default function DevelopersLayout({
   children,
 }: {
   children: ReactNode;
 }) {
-  return (
-    <SiteLayout site={DEVELOPERS} pageMap={await getPageMap(`/${DEVELOPERS}`)}>
-      {children}
-    </SiteLayout>
-  );
+  return <SiteLayout site="developers">{children}</SiteLayout>;
 }

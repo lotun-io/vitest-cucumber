@@ -1,5 +1,10 @@
 // The 404 page, with the docs' layout: it's outside both sites' (`next.config.mjs`' `globalNotFound`).
-import { NotFoundPage } from "nextra-theme-docs";
+import {
+  DocsBody,
+  DocsPage,
+  DocsTitle,
+} from "fumadocs-ui/layouts/notebook/page";
+import Link from "next/link";
 import DocsLayout from "./(docs)/layout";
 
 export const metadata = { title: "Not found – vitest-cucumber" };
@@ -7,9 +12,12 @@ export const metadata = { title: "Not found – vitest-cucumber" };
 export default function NotFound() {
   return (
     <DocsLayout>
-      <NotFoundPage content="Submit an issue" labels="broken-link">
-        <h1>The page is not found</h1>
-      </NotFoundPage>
+      <DocsPage>
+        <DocsTitle>The page is not found</DocsTitle>
+        <DocsBody>
+          <Link href="/">To the docs</Link>
+        </DocsBody>
+      </DocsPage>
     </DocsLayout>
   );
 }

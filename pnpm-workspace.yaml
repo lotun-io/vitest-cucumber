@@ -2,7 +2,7 @@ packages:
   # Storybook's dependencies for the e2e's Storybook projects, and the repo's features as stories
   # (the plugin and the addon from the workspace)
   - "storybook"
-  # The docs site (Nextra, a static export for GitHub Pages)
+  # The docs site (Fumadocs, a static export for GitHub Pages)
   - "docs"
   # What's published: the plugin (`@lotun/vitest-cucumber`), Cucumber's runtime, in any JavaScript
   # environment (`@lotun/cucumber-runtime`, the plugin's dependency), and Storybook's addon
@@ -45,12 +45,6 @@ allowBuilds:
 patchedDependencies:
   "@vitest/browser@5.1.2": patches/@vitest__browser@5.1.2.patch
   vitest@5.1.2: patches/vitest@5.1.2.patch
-
-# Nextra 4.6.1 (the docs) fails with zod 4.4 and later: its `Layout` checks its props without
-# `children` against a schema that requires them ("expected nonoptional").
-overrides:
-  "nextra>zod": 4.3.6
-  "nextra-theme-docs>zod": 4.3.6
 
 minimumReleaseAgeExclude:
   - storybook

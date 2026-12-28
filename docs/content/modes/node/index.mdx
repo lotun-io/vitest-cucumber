@@ -1,6 +1,7 @@
-import { Tabs } from "nextra/components";
-
-# Node mode
+---
+title: Node mode
+menu: Setup
+---
 
 Your steps run in Vitest's workers, in Node.js. This is the default: any project that doesn't enable
 Vitest's browser mode runs in node mode.
@@ -13,26 +14,26 @@ with Testing Library. For a real browser, with its layout and CSS, use
 ## Install
 
 <Tabs items={["pnpm", "npm", "yarn"]}>
-  <Tabs.Tab>
+  <Tab>
     ```bash
     pnpm add -D @lotun/vitest-cucumber@beta vitest
     ```
-  </Tabs.Tab>
-  <Tabs.Tab>
+  </Tab>
+  <Tab>
     ```bash
     npm install -D @lotun/vitest-cucumber@beta vitest
     ```
-  </Tabs.Tab>
-  <Tabs.Tab>
+  </Tab>
+  <Tab>
     ```bash
     yarn add -D @lotun/vitest-cucumber@beta vitest
     ```
-  </Tabs.Tab>
+  </Tab>
 </Tabs>
 
 ## Configure
 
-```ts filename="vitest.config.ts"
+```ts title="vitest.config.ts"
 import { cucumber } from "@lotun/vitest-cucumber/config";
 import { defineConfig } from "vitest/config";
 
@@ -53,7 +54,7 @@ Your support code imports its own TypeScript files by their `.ts` path, as the f
 do (`../../src/cart.ts`): Vitest loads them either way, but TypeScript refuses it without
 `allowImportingTsExtensions` (with `noEmit`):
 
-```json filename="tsconfig.json"
+```json title="tsconfig.json"
 {
   "compilerOptions": {
     "allowImportingTsExtensions": true,

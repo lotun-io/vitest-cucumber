@@ -1,4 +1,7 @@
-# @lotun/vitest-cucumber
+---
+title: "@lotun/vitest-cucumber"
+menu: Introduction
+---
 
 Run [Cucumber](https://cucumber.io/) feature files as [Vitest](https://vitest.dev/) tests.
 
@@ -8,7 +11,7 @@ every scenario, and every row of a Scenario Outline, is a Vitest test. Vitest fi
 retries, runs and reports them; your steps run with Cucumber's own semantics (step matching,
 hooks, statuses), on Cucumber's own packages.
 
-```gherkin filename="features/cart.feature"
+```gherkin title="features/cart.feature"
 Feature: Cart
 
   Scenario: Removing a line
@@ -128,7 +131,7 @@ tag of that name, `@` included: `@smoke`, filtered with `--tagsFilter "@smoke"`.
 the `@`, as Vitest names its own (`--tagsFilter slow`, a tag's options in your Vitest config), write
 `@tag(<name>)`: it's the tag `<name>`.
 
-```gherkin filename="features/cart.feature"
+```gherkin title="features/cart.feature"
 Feature: Cart
 
   @smoke @tag(slow)

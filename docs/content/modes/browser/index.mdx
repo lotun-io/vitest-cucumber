@@ -1,6 +1,7 @@
-import { Tabs } from "nextra/components";
-
-# Browser mode
+---
+title: Browser mode
+menu: Setup
+---
 
 With Vitest's [browser mode](https://vitest.dev/guide/browser/), your steps, hooks and World run in a
 real browser page, where they can render, click and read the DOM. It's the same plugin and the same
@@ -9,21 +10,21 @@ support code as in node mode.
 ## Install
 
 <Tabs items={["pnpm", "npm", "yarn"]}>
-  <Tabs.Tab>
+  <Tab>
     ```bash
     pnpm add -D @lotun/vitest-cucumber@beta vitest @vitest/browser-playwright playwright
     ```
-  </Tabs.Tab>
-  <Tabs.Tab>
+  </Tab>
+  <Tab>
     ```bash
     npm install -D @lotun/vitest-cucumber@beta vitest @vitest/browser-playwright playwright
     ```
-  </Tabs.Tab>
-  <Tabs.Tab>
+  </Tab>
+  <Tab>
     ```bash
     yarn add -D @lotun/vitest-cucumber@beta vitest @vitest/browser-playwright playwright
     ```
-  </Tabs.Tab>
+  </Tab>
 </Tabs>
 
 Install the browser once:
@@ -42,7 +43,7 @@ options (how the browser is launched, its context, timeouts).
 
 ## Configure
 
-```ts filename="vitest.config.ts"
+```ts title="vitest.config.ts"
 import { cucumber } from "@lotun/vitest-cucumber/config";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
@@ -70,7 +71,7 @@ Your support code imports its own TypeScript files by their `.ts` path, as the f
 do (`../../src/cart.ts`): Vitest loads them either way, but TypeScript refuses it without
 `allowImportingTsExtensions` (with `noEmit`):
 
-```json filename="tsconfig.json"
+```json title="tsconfig.json"
 {
   "compilerOptions": {
     "allowImportingTsExtensions": true,

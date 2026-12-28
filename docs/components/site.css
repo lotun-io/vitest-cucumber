@@ -1,0 +1,56 @@
+/* What Fumadocs' ready-made stylesheet lacks: it's used without Tailwind. */
+
+/* Numbered steps: each `###` in `<Steps>` is one (`mdx.tsx`). */
+.steps {
+  counter-reset: step;
+  margin-left: 1rem;
+  padding-left: 1.75rem;
+  border-left: 1px solid var(--color-fd-border);
+}
+
+.steps > h3 {
+  counter-increment: step;
+  position: relative;
+}
+
+.steps > h3::before {
+  content: counter(step);
+  position: absolute;
+  left: -2.6rem;
+  display: grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 99px;
+  font-size: 0.85rem;
+  background: var(--color-fd-secondary);
+  color: var(--color-fd-secondary-foreground);
+}
+
+/* A heading's link to itself: below the header, once it's opened. */
+.heading {
+  scroll-margin-top: 7rem;
+}
+
+.diagram {
+  margin: 1.5rem 0;
+  overflow-x: auto;
+}
+
+.diagram > svg {
+  margin: 0 auto;
+}
+
+/* Under a page: where to change it, and whose it is. */
+.page-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.875rem;
+  color: var(--color-fd-muted-foreground);
+}
+
+.page-links > :last-child {
+  margin-left: auto;
+}

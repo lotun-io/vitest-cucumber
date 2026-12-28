@@ -1,4 +1,6 @@
-# Timeouts
+---
+title: Timeouts
+---
 
 How long your steps and hooks may take, how to change it, and what happens when the time runs out or
 the run is cancelled.
@@ -22,7 +24,7 @@ in a browser. A hook takes nothing of the steps' time, so a scenario may run lon
 Tag it, and give the tag a `timeout` in Vitest's config ([Tag
 options](/guides/running#tag-options)): its steps have that time together, instead of `testTimeout`.
 
-```ts filename="vitest.config.ts"
+```ts title="vitest.config.ts"
 import { cucumber } from "@lotun/vitest-cucumber/config";
 import { defineConfig } from "vitest/config";
 
@@ -35,7 +37,7 @@ export default defineConfig({
 });
 ```
 
-```gherkin filename="features/reports.feature"
+```gherkin title="features/reports.feature"
 Feature: Reports
 
   @slow
@@ -56,7 +58,7 @@ Tag the `Feature:` line to give it to every scenario in the file.
 Every step, hook, maker and parameter type takes a `timeout` of its own. `makeReport` is the app's
 own code here: it makes a report, and stops when its `signal` aborts.
 
-```ts filename="features/support/extensions/reports.ts"
+```ts title="features/support/extensions/reports.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 import { makeReport } from "../../../src/reports.ts";
 
@@ -103,7 +105,7 @@ export const reports = createExtension((eb) =>
 `defineSupport()`'s `.timeouts()` sets the limits of whatever has no `timeout` of its own, your
 extensions' too:
 
-```ts filename="features/support/support.ts"
+```ts title="features/support/support.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { reports } from "./extensions/reports.ts";
 

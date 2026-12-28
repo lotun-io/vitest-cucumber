@@ -1,6 +1,6 @@
-import { FileTree } from "nextra/components";
-
-# Writing features
+---
+title: Writing features
+---
 
 A feature file names the stories it runs on with two steps of yours: its Background names its
 **stories file**, and each scenario names its **story**. Each scenario becomes a story that renders
@@ -11,32 +11,32 @@ that story, then plays the scenario's steps.
 Keep feature files in `features/`, as here, or next to their stories files (then named relative to
 the feature: `Given the stories of "./Cart.stories.tsx"`):
 
-<FileTree>
-  <FileTree.Folder name="features" defaultOpen>
-    <FileTree.Folder name="cart" defaultOpen>
-      <FileTree.File name="pricing.feature" />
-    </FileTree.Folder>
-    <FileTree.Folder name="support" defaultOpen>
-      <FileTree.Folder name="extensions" defaultOpen>
-        <FileTree.File name="cart.ts" />
-        <FileTree.File name="story.ts" />
-      </FileTree.Folder>
-      <FileTree.File name="support.ts" />
-    </FileTree.Folder>
-  </FileTree.Folder>
-  <FileTree.Folder name="src" defaultOpen>
-    <FileTree.Folder name="components" defaultOpen>
-      <FileTree.File name="Cart.stories.tsx" />
-      <FileTree.File name="Cart.tsx" />
-    </FileTree.Folder>
-  </FileTree.Folder>
-</FileTree>
+<Files>
+  <Folder name="features" defaultOpen>
+    <Folder name="cart" defaultOpen>
+      <File name="pricing.feature" />
+    </Folder>
+    <Folder name="support" defaultOpen>
+      <Folder name="extensions" defaultOpen>
+        <File name="cart.ts" />
+        <File name="story.ts" />
+      </Folder>
+      <File name="support.ts" />
+    </Folder>
+  </Folder>
+  <Folder name="src" defaultOpen>
+    <Folder name="components" defaultOpen>
+      <File name="Cart.stories.tsx" />
+      <File name="Cart.tsx" />
+    </Folder>
+  </Folder>
+</Files>
 
 ## The feature
 
 The same rules as [node mode's](/modes/node/features), on a cart component's stories:
 
-```gherkin filename="features/cart/pricing.feature"
+```gherkin title="features/cart/pricing.feature"
 @tag(cart)
 Feature: Pricing
 
@@ -73,7 +73,7 @@ Feature: Pricing
 Your stories file stays as it is: each scenario renders the story it names, with its `args`,
 `render` and `decorators`, and the meta's.
 
-```tsx filename="src/components/Cart.stories.tsx"
+```tsx title="src/components/Cart.stories.tsx"
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 import { Cart } from "./Cart";
@@ -105,7 +105,7 @@ Two step definitions of yours, worded as you like, with the addon's placeholders
 extension that extends the addon's, `storybook`, which defines the placeholders and has the running
 story. Its World holds that story, for your other steps:
 
-```ts filename="features/support/extensions/story.ts"
+```ts title="features/support/extensions/story.ts"
 import { storybook } from "@lotun/storybook-cucumber";
 import { createExtension } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
@@ -145,7 +145,7 @@ All the rules, unmounted stories and the errors:
 Storybook has rendered the story when its steps run, so the steps use it as a user does, through the
 running story's context, `world.story`. The cart's steps extend `story` to share its World:
 
-```ts filename="features/support/extensions/cart.ts"
+```ts title="features/support/extensions/cart.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 import type { StoryContext } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
@@ -190,7 +190,7 @@ export const cart = createExtension((eb) =>
 
 The support adds the cart's steps, and `story` comes with them:
 
-```ts filename="features/support/support.ts"
+```ts title="features/support/support.ts"
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { cart } from "./extensions/cart.ts";
 

@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next --turbopack",
     "build": "next build",
-    "postbuild": "pagefind --site .next/server/app --output-path out/_pagefind",
+    "postbuild": "pagefind --site out --output-path out/_pagefind --exclude-selectors button",
     "test": "vitest run",
     "lint": "pnpm lint:tsc && pnpm lint:prettier",
     "lint:tsc": "tsc --noEmit && tsc --noEmit -p snippets && tsc --noEmit -p snippets/guides/support-code/cucumber-compatibility && tsc --noEmit -p snippets/guides/support-code/extensions && tsc --noEmit -p snippets/guides/support-code/world-and-context/global-steps",
@@ -13,11 +13,14 @@
     "format": "prettier --write snippets vitest.config.ts --ignore-path ../.gitignore --ignore-path ../.prettierignore"
   },
   "dependencies": {
+    "fumadocs-core": "^17.0.7",
+    "fumadocs-mdx": "^16.1.7",
+    "fumadocs-ui": "^17.0.7",
+    "mermaid": "^13.0.0",
     "next": "^16.5.3",
-    "nextra": "^4.6.1",
-    "nextra-theme-docs": "^4.6.1",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cucumber/cucumber": "catalog:",
@@ -25,6 +28,7 @@
     "@lotun/vitest-cucumber": "workspace:*",
     "@storybook/addon-vitest": "catalog:",
     "@storybook/react-vite": "catalog:",
+    "@types/mdx": "^2.0.14",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

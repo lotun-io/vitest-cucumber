@@ -1,4 +1,6 @@
-# Cucumber compatibility
+---
+title: Cucumber compatibility
+---
 
 Support code written for `@cucumber/cucumber` (its `Given`, hooks and parameter types, your own or
 a package of steps) runs in node mode, next to the plugin's, with `cucumberCompatibility()`. New
@@ -9,7 +11,7 @@ code is better written with the plugin's own functions: [Support code](/#support
 Install `@cucumber/cucumber` 13.3 or later (an optional peer of the plugin), and add
 `cucumberCompatibility()` next to `cucumber()`:
 
-```ts filename="vitest.config.ts"
+```ts title="vitest.config.ts"
 import { cucumber, cucumberCompatibility } from "@lotun/vitest-cucumber/config";
 import { defineConfig } from "vitest/config";
 
@@ -31,7 +33,7 @@ Cucumber's steps are global, so their World is the project's own, `defineSupport
 ([Global steps](/guides/support-code/world-and-context#global-steps)): here Cucumber's `World` class,
 with a cart.
 
-```ts filename="features/support/support.ts"
+```ts title="features/support/support.ts"
 import { World } from "@cucumber/cucumber";
 import { defineSupport } from "@lotun/vitest-cucumber";
 import { createCart } from "../../src/cart.ts";
@@ -82,7 +84,7 @@ scenario's test: [Annotations](/guides/support-code/annotations).
 
 A step written for Cucumber and one of the plugin's, in one feature, on one World:
 
-```ts filename="features/support/steps/cart.ts"
+```ts title="features/support/steps/cart.ts"
 import { When } from "@cucumber/cucumber";
 import { Then } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
@@ -102,7 +104,7 @@ Then("the cart has {int} items", ({ world }, items) => {
 });
 ```
 
-```gherkin filename="features/cart.feature"
+```gherkin title="features/cart.feature"
 @cart
 Feature: Cart
 

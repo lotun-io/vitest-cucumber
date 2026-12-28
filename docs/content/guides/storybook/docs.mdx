@@ -1,4 +1,6 @@
-# Features in docs pages
+---
+title: Features in docs pages
+---
 
 A stories file's features on its docs page, with the addon's docs block,
 [`<Features />`](/packages/storybook/api#features-), in
@@ -17,7 +19,7 @@ Every stories file's docs page gets its features, with the block after Storybook
 preview's docs template. It shows on the pages of stories files tagged `autodocs` (here every one,
 with the preview's `tags`):
 
-```tsx filename=".storybook/preview.tsx"
+```tsx title=".storybook/preview.tsx"
 import { Features } from "@lotun/storybook-cucumber/blocks";
 import { DocsPage } from "@storybook/addon-docs/blocks";
 import type { Preview } from "@storybook/react-vite";
@@ -95,7 +97,7 @@ an MDX template file among them, which suits a project without JSX:
 [Write a custom template](https://storybook.js.org/docs/writing-docs/autodocs#write-a-custom-template).
 In MDX the block is imported the same way:
 
-```mdx filename=".storybook/DocsTemplate.mdx"
+```mdx title=".storybook/DocsTemplate.mdx"
 import { Features } from "@lotun/storybook-cucumber/blocks";
 import { Meta, Title, Primary, Controls, Stories } from "@storybook/addon-docs/blocks";
 

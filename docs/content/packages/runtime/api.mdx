@@ -1,4 +1,6 @@
-# API
+---
+title: API
+---
 
 What `@lotun/cucumber-runtime` exports. In development: any of it can change in a 0.x release.
 
@@ -6,7 +8,7 @@ What `@lotun/cucumber-runtime` exports. In development: any of it can change in 
 
 A host records its users' support code as calls, parses its feature files, then asks for each run:
 
-```ts filename="example.ts"
+```ts title="example.ts"
 import { generateMessages } from "@cucumber/gherkin";
 import { IdGenerator, SourceMediaType } from "@cucumber/messages";
 import { createPreset, createRuntime, type SupportCall } from "@lotun/cucumber-runtime";

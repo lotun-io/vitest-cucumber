@@ -1,6 +1,6 @@
-import { Callout } from "nextra/components";
-
-# Hooks
+---
+title: Hooks
+---
 
 Code that runs around each scenario or step, or once per Vitest worker. The convention:
 [Support code](/#support-code).
@@ -10,7 +10,7 @@ Code that runs around each scenario or step, or once per Vitest worker. The conv
 `Before` and `After` run around each scenario, `BeforeStep` and `AfterStep` around each step.
 They're defined in an [extension](/guides/support-code/extensions)'s `.define()`, as its steps are:
 
-```ts filename="features/support/extensions/cart.ts"
+```ts title="features/support/extensions/cart.ts"
 import { createExtension, Status } from "@lotun/vitest-cucumber";
 import { createCart } from "../../../src/cart.ts";
 
@@ -70,7 +70,7 @@ scenario, `AfterAll` when the worker is done, in reverse. No scenario is running
 extension's `context`, not a World, and `signal`. `startServer` is the app's own code here: it
 starts the shop's server, and gives an object with `close()`:
 
-```ts filename="features/support/extensions/server.ts"
+```ts title="features/support/extensions/server.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 import { type Server, startServer } from "../../../src/server.ts";
 

@@ -1,4 +1,6 @@
-# Troubleshooting
+---
+title: Troubleshooting
+---
 
 Most errors say what's wrong and what to do: the plugin's own start with
 `[@lotun/vitest-cucumber]`, and an error in your own code points at its line. This page covers the
@@ -20,7 +22,7 @@ Not here? Ask on [Discord](https://discord.gg/dfJUkmEtAP) or in
 
 Vitest's default `include` matches `*.test.ts` and `*.spec.ts` files, not feature files. Add yours:
 
-```ts filename="vitest.config.ts"
+```ts title="vitest.config.ts"
 test: { include: ["features/**/*.feature"] },
 ```
 
@@ -62,14 +64,14 @@ No support code was loaded: the [`import`](/packages/vitest/options#import) glob
 typo, or the step definitions are in another folder), so no step has a definition. Point `import`
 at your support code:
 
-```ts filename="vitest.config.ts"
+```ts title="vitest.config.ts"
 plugins: [cucumber({ import: ["features/support/**/*.ts"] })],
 ```
 
 If only some steps are undefined, their extension isn't added: its file loads, but its steps are
 defined once `defineSupport()` reaches it. Add it to `.extend()`, there or in another extension:
 
-```ts filename="features/support/support.ts"
+```ts title="features/support/support.ts"
 defineSupport((sb) => sb.extend({ cart, payment }));
 ```
 
@@ -77,7 +79,7 @@ In a Storybook project, `import` is the addon entry's, written from `.storybook`
 There a glob that matches no file shows first as the features' link errors
 (`the feature names no stories file`): the Storybook steps are in your support code too.
 
-```ts filename=".storybook/main.ts"
+```ts title=".storybook/main.ts"
 addons: [cucumber({ import: ["../features/support/**/*.ts"] })],
 ```
 
@@ -93,7 +95,7 @@ scenario, or leave the file out of `test.include` until it has one. To have such
 (features still being written), set Vitest's
 [`passWithNoTests`](https://vitest.dev/config/passwithnotests):
 
-```ts filename="vitest.config.ts"
+```ts title="vitest.config.ts"
 test: { passWithNoTests: true },
 ```
 
@@ -180,7 +182,7 @@ reload comes back, add the package to
 [`optimizeDeps.include`](https://vite.dev/config/dep-optimization-options#optimizedeps-include), so
 it's always optimized before the run:
 
-```ts filename="vitest.config.ts"
+```ts title="vitest.config.ts"
 optimizeDeps: { include: ["react"] },
 ```
 

@@ -1,4 +1,6 @@
-# Steps
+---
+title: Steps
+---
 
 Step definitions, a step's data table or doc string, and your own parameter types. The convention:
 [Support code](/#support-code).
@@ -7,7 +9,7 @@ Step definitions, a step's data table or doc string, and your own parameter type
 
 Steps are defined in an [extension](/guides/support-code/extensions)'s `.define()`, on its World:
 
-```ts filename="features/support/extensions/cart.ts"
+```ts title="features/support/extensions/cart.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
 import { createCart } from "../../../src/cart.ts";
@@ -41,7 +43,7 @@ export const cart = createExtension((eb) =>
 A step's data table and doc string are in its first object, with its World, each `undefined` when
 the step doesn't have it. This feature has both kinds:
 
-```gherkin filename="features/cart.feature"
+```gherkin title="features/cart.feature"
 Feature: Cart
 
   Scenario: Adding products
@@ -120,7 +122,7 @@ Given("a cart(:)", ({ world, dataTable, docString }) => {
 
 Your own parameter types are the extension's too, one `.parameterType()` each, after its World:
 
-```ts filename="features/support/extensions/cart.ts"
+```ts title="features/support/extensions/cart.ts"
 import { createExtension } from "@lotun/vitest-cucumber";
 import { expect } from "vitest";
 import { createCart } from "../../../src/cart.ts";

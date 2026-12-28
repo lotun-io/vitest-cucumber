@@ -1,6 +1,6 @@
-import { Callout } from "nextra/components";
-
-# Feature files
+---
+title: Feature files
+---
 
 How a feature file becomes Vitest's tests, the tags its scenarios get, and Gherkin in Markdown.
 
@@ -15,7 +15,7 @@ Each feature file is a Vitest test file:
 | `Scenario Outline`       | a suite, named as written (`<quantity>` kept) |
 | `Scenario`, Examples row | a test                                        |
 
-```gherkin filename="features/cart/pricing.feature"
+```gherkin title="features/cart/pricing.feature"
 Feature: Pricing
 
   Background:
@@ -88,7 +88,7 @@ Gherkin writes every tag with an `@`. To give a scenario a tag without one, as V
 and definitions name tags (`slow`, not `@slow`), write it `@tag(<name>)`: the scenario has the tag
 `<name>`, what's inside the parentheses, in every mode.
 
-```gherkin filename="features/cart/pricing.feature"
+```gherkin title="features/cart/pricing.feature"
 @tag(slow)
 Scenario: The subtotal
   Then the subtotal is $79.97
@@ -98,7 +98,7 @@ Scenario: The subtotal
 npx vitest run --tagsFilter "slow"
 ```
 
-```ts filename="vitest.config.ts"
+```ts title="vitest.config.ts"
 test: { tags: [{ name: "slow", timeout: 30_000 }] },
 ```
 
