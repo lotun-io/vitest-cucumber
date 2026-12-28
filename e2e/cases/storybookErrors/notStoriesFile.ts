@@ -2,10 +2,11 @@ import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { linksError, project } from "./_meta.ts";
 
-/** The error features/noMeta.feature fails with. */
+/** The error features/noMeta.feature fails with: Storybook's its cause, up to the file's path (in full). */
 const error = `${linksError}
-  - lib/NoMeta.stories.ts can't be read as a stories file (CSF: missing default export lib/NoMeta.stories.ts (line 1, col 0))
-    features/noMeta.feature:4:5`;
+  - the stories file "lib/NoMeta.stories.ts" can't be read
+    features/noMeta.feature:4:5
+    Caused by: NoMetaError: CSF: missing default export`;
 
 export default testCase({
   name: "a stories file Storybook can't read as one fails its feature at the stories file step (outside Storybook's stories globs: Storybook would refuse it itself)",
@@ -26,9 +27,10 @@ Feature: No meta
   expect: [
     expect.vitest(
       expect.fileError("features/noMeta.feature", linksError),
-      expect.output(`Error: lib/NoMeta.stories.ts can't be read as a stories file (CSF: missing default export lib/NoMeta.stories.ts (line 1, col 0))
+      expect.output(`Error: the stories file "lib/NoMeta.stories.ts" can't be read
  ❯ features/noMeta.feature:4:5
 `),
+      expect.output("Caused by: NoMetaError: CSF: missing default export"),
     ),
     expect.storybook.ui.build(expect.buildFailed(error)),
     expect.storybook.ui.dev(expect.indexFailed(error)),

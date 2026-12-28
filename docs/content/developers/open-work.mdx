@@ -15,7 +15,6 @@ Each has a number that never changes. The two pages have numbers of their own: 8
 | [17](#no-17) | `storybook dev` misses files saved outside its own folder | monorepos | first |
 | [23](#no-23) | an error whose own `toJSON` throws hides what failed | very few | small |
 | [20](#no-20) | a page loads 5 s slower without Vite's websocket | behind some proxies | small |
-| [16](#no-16), [21](#no-21) | wrong comments, unclear errors | | small |
 | [18](#no-18) | a build fails with Vite's `configLoader: "runner"` | very few | skip |
 
 ## You fix one
@@ -32,15 +31,6 @@ you've only read the code and not run it, say that too.
 First look at [what stays as it is](#stays-as-it-is). It may be known already.
 
 ## Details
-
-### 16. Wrong in the runtime's comments and docs [#no-16]
-
-- `vitestCucumber.ts` and `types/convention.ts` say `@cucumber/core` refuses a wrong transformer. It
-  doesn't: `transformer: "s"` fails in each step.
-- [API](/packages/runtime/api), `CurrentDefinition`: a timeout's error has it as `definition`, not
-  `timeout.definition`.
-- [Conventions](/packages/runtime/conventions): "Each refuses the others" isn't true of
-  `setDefinitionFunctionWrapper`, which our convention ignores without a word.
 
 ### 17. `storybook dev` outside its own folder [#no-17]
 
@@ -64,11 +54,6 @@ stories too.
 
 - **Fix:** about 1 s in `devServer.ts` (`answerTimeout`). Only the places of the step definitions
   are lost.
-
-### 21. Small things in the addon [#no-21]
-
-- A static build publishes the full path of each support file (`importSupportCode.ts`).
-- `the stories of ""`, or a folder's name, gives `EISDIR`, which says nothing.
 
 ### 23. An error whose `toJSON` throws [#no-23]
 

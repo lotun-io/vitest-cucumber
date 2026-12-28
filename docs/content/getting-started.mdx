@@ -188,6 +188,10 @@ npx skills add lotun-io/vitest-cucumber
 
 It tells the agent which page of these docs to read for its task, so it doesn't write from memory.
 
+The skill is in the plugin's package too. With pnpm 12.11 or later you don't need the command: the
+install says that `@lotun/vitest-cucumber` has a skill, and `pnpm approve` links it into the
+agents' folders your project has, such as `.claude/skills/`.
+
 ## Next
 
 - Pick your mode: [Node](/modes/node), [Browser](/modes/browser) or [Storybook](/modes/storybook).

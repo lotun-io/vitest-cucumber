@@ -154,10 +154,18 @@ changeset, never in the page.
 
 ### The skill for coding agents
 
-`skills/vitest-cucumber/SKILL.md` is what `npx skills add lotun-io/vitest-cucumber` installs in a
-user's project. The command takes it from `main` on GitHub, so a change is out once it's pushed. The
-site is published later, with a release: until then, a new page that the skill names is a 404.
+`packages/vitest-cucumber/skills/vitest-cucumber/SKILL.md` tells a user's agent how to use the
+plugin and the addon. It gets to a user in two ways:
 
+| Way | Which version |
+|---|---|
+| `npx skills add lotun-io/vitest-cucumber` | the one on `main` on GitHub, so a change is out once it's pushed |
+| in the plugin's package: [pnpm offers it](https://pnpm.io/agent-skills) after an install, `pnpm approve` links it | the installed one |
+
+The site is published with a release: until then, a new page that the skill names is a 404.
+
+- **Its folder stays as it is**: pnpm looks for `skills/<name>/SKILL.md` in the package, with the
+  `name` that's in the file.
 - **It only says which page to read for which task.** What the page says isn't repeated there.
 - **It names the pages' Markdown**, which `docs/app/markdown/` publishes next to each page.
 - **Nothing checks its paths.** After you move a page, look for each in `docs/out/markdown/docs/`.
@@ -181,5 +189,5 @@ site is published later, with a release: until then, a new page that the skill n
 | `docs/app/`, `docs/next.config.mjs` | the two sites: their layouts, their address, a static export |
 | `docs/components/` | what both sites share (`site.tsx`), search, what a page can use (`mdx.tsx`), the drawn Storybook sidebar |
 | `docs/AGENTS.md` | written by Next.js itself: leave it |
-| `skills/vitest-cucumber/SKILL.md` | the skill for coding agents |
+| `packages/vitest-cucumber/skills/` | the skill for coding agents |
 | `.github/workflows/docs.yml` | builds and publishes the site |

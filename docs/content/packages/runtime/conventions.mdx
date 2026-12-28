@@ -115,7 +115,8 @@ convention doesn't take; the error gets the call's frames. Anything else a reade
 of the reader's: an `"internal"` one naming the convention and the reader, its cause what was
 thrown. Cucumber's convention takes `setWorldConstructor`, `setDefaultTimeout` (one number for
 steps and hooks) and `setParallelCanAssign`; the plugin's takes `makeWorld` and `makeContext`.
-Each refuses the others: `<method> isn't supported`.
+Each refuses the others: `<method> isn't supported`. `setDefinitionFunctionWrapper` isn't one of
+them: it's taken in both, and does nothing in one whose `wrapped` is `false`, as the plugin's.
 
 ## What a run starts with
 

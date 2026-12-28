@@ -41,7 +41,16 @@
   margin: 0 auto;
 }
 
-/* Under a page: where to change it, and whose it is. */
+/* A page's title, its copy button at the right: under it where there's no room. */
+.page-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+/* The end of a page: where to change it, and whose it is. */
 .page-links {
   display: flex;
   flex-wrap: wrap;

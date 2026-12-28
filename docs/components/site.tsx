@@ -94,30 +94,37 @@ export const siteRoute = (site: Site) => {
       const { body: Content, toc } = await page.data.load();
       // Pagefind's index: the title and the text of each page, marked as this site's.
       return (
-        <DocsPage toc={toc}>
-          <DocsTitle data-pagefind-body="" data-pagefind-meta="title">
-            {title}
-          </DocsTitle>
-          <DocsDescription>{description}</DocsDescription>
-          <div>
+        <DocsPage
+          toc={toc}
+          // Under the previous and the next page.
+          footer={{
+            children: (
+              <div className="page-links">
+                <EditOnGitHub
+                  href={`${repository}/blob/main/${sites[site].content}/${page.path}`}
+                />
+                <a
+                  href={`${repository}/issues/new?title=${encodeURIComponent(`Feedback for “${title}”`)}&labels=feedback`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Question? Give us feedback
+                </a>
+                <span>MIT {new Date().getFullYear()} © Lotun</span>
+              </div>
+            ),
+          }}
+        >
+          <div className="page-title">
+            <DocsTitle data-pagefind-body="" data-pagefind-meta="title">
+              {title}
+            </DocsTitle>
             <MarkdownCopyButton markdownUrl={markdownPath(site, page)} />
           </div>
+          <DocsDescription>{description}</DocsDescription>
           <DocsBody data-pagefind-body="" data-pagefind-filter={`site:${site}`}>
             <Content components={mdxComponents} />
           </DocsBody>
-          <div className="page-links">
-            <EditOnGitHub
-              href={`${repository}/blob/main/${sites[site].content}/${page.path}`}
-            />
-            <a
-              href={`${repository}/issues/new?title=${encodeURIComponent(`Feedback for “${title}”`)}&labels=feedback`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Question? Give us feedback
-            </a>
-            <span>MIT {new Date().getFullYear()} © Lotun</span>
-          </div>
         </DocsPage>
       );
     },

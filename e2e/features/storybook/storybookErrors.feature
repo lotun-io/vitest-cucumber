@@ -226,8 +226,12 @@ Feature: Storybook errors
       """
     And the output has:
       """
-      Error: lib/NoMeta.stories.ts can't be read as a stories file (CSF: missing default export lib/NoMeta.stories.ts (line 1, col 0))
+      Error: the stories file "lib/NoMeta.stories.ts" can't be read
        ❯ features/noMeta.feature:4:5
+      """
+    And the output has:
+      """
+      Caused by: NoMetaError: CSF: missing default export
       """
 
   Scenario: a Storybook step cucumber refuses fails every feature at its definition, cucumber's error quoting it as written
