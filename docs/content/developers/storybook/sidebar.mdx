@@ -17,20 +17,24 @@ it works, because their tests aren't in suites.
 
 ## The trick
 
-We give Storybook the full name just before it makes the filter:
+We make the filter again, with the full names, just before the test runs:
 
 ```mermaid
 flowchart LR
-  click["a click"] --> runTests["1. runTests<br/>we read the names<br/>of all scenarios"]
-  runTests --> pattern["2. buildStoryTestNamePattern<br/>we swap the name"]
-  pattern --> vitest["3. Vitest runs<br/>Cart > One item"]
+  click["a click"] --> pattern["1. buildStoryTestNamePattern<br/>we note the story's id"]
+  pattern --> start["2. onTestRunStart<br/>we plan the run's features<br/>and set the full names"]
+  start --> vitest["3. Vitest runs<br/>Cart > One item"]
 ```
 
-The scenario is found by the **story's id**, so two scenarios with one name, in two rules, are no
-problem.
+1. Storybook makes the filter of each story you asked for. We let it, and note the story's **id**.
+   Two scenarios with one name, in two rules, are no problem.
+2. Vitest tells its reporters that a run starts, with the files it's about to run. They're only the
+   files of the stories you asked for. We plan those features, find each id's test, and give Vitest
+   the new filter. Vitest waits for us before it reads it.
 
-These two functions belong to Storybook's Vitest addon and aren't public. We wrap them: ours does
-its part, then calls Storybook's with the changed name. For a normal story nothing changes.
+The first function belongs to Storybook's Vitest addon and isn't public. We wrap it: it gives what
+Storybook's own gives. The second step uses only Vitest's public API. For a normal story nothing
+changes.
 
 ## Details
 
@@ -38,17 +42,20 @@ its part, then calls Storybook's with the changed name. For a normal story nothi
 
 - **The names are read again for each click.** Storybook switches off Vitest's own file watching, so
   nothing tells us what was saved. A feature with a new name would be looked for by its old one.
+  The plugin forgets what it has read as each run starts, and its reporter is there before ours.
+- **Only the features of the run are planned.** Planning them all would make every click slower, the
+  more features the project has.
 - **We always call the method of the class**, never what's on the object. When Storybook restarts
   Vitest, it keeps the object, and we would wrap our own wrapper.
-- **"Run all" needs nothing.** It has no filter.
+- **"Run all" and watch mode need nothing.** They have no filter.
 - **Started from the command line, there's nothing to wrap**, and we do nothing.
 
 ### If Storybook changes it
 
 | What changed | What happens |
 |---|---|
-| the functions are gone | a warning: run every test there instead |
-| they work in another way | nothing runs, and Storybook says "completed" |
+| the function is gone | a warning: run every test there instead |
+| it works in another way | nothing runs, and Storybook says "completed" |
 
 Only our e2e tests notice the second one. They are in the topic `storybookRun`.
 
@@ -58,7 +65,8 @@ Only our e2e tests notice the second one. They are in the topic `storybookRun`.
 |---|---|
 | tests without suites | reports and filters would lose the feature's name |
 | the full name as the story's name | it would be in the sidebar too |
-| adding names to the filter as the run starts | Storybook doesn't expect the extra tests |
+| finding the tests by the names in Storybook's filter | two scenarios with one name would both run |
+| wrapping its `runTests` too, or asking its manager for the stories' files | more that isn't public, and Vitest gives us the files |
 
 ### Files behind this page
 

@@ -96,8 +96,9 @@ e2e topics that check it.
 
 | What we use | What for | If it changes | File |
 |---|---|---|---|
-| the Vitest addon's `runTests` and `buildStoryTestNamePattern`, both private and wrapped | a click runs one scenario | gone: we print a warning. Changed: no test runs, and Storybook says "completed" | `uiRuns.ts` |
-| the addon's reporter has its manager (`testManager.vitestManager`) | finding the two | the warning | `uiRuns.ts` |
+| the Vitest addon's `buildStoryTestNamePattern`, private and wrapped | a click runs one scenario | gone: we print a warning. Changed: no test runs, and Storybook says "completed" | `uiRuns.ts` |
+| the addon's reporter has its manager (`testManager.vitestManager`) | finding it | the warning | `uiRuns.ts` |
+| Vitest waits for `onTestRunStart` before it reads its name filter | the filter has the tests' full names | no test runs, and Storybook says "completed" | `uiRuns.ts` |
 | `VITEST_CHILD_PROCESS` | did Storybook start this Vitest? | no warning | `uiRuns.ts` |
 
 ### Storybook's UI (`storybook`, `storybookDev`)
