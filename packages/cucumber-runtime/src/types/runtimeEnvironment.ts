@@ -66,19 +66,11 @@ export interface RuntimeEnvironment {
    */
   timers?: Timers;
   /**
-   * Whether the host holds what runs, for someone debugging it (a step debugger waiting for a click).
-   * With it, what runs gets its whole limit again after a pause. A `debugger` is no pause: time runs
-   * on. Default: none, a limit counts whatever happens.
-   */
-  isPaused?: () => boolean;
-  /**
    * The host's own parameter types, as built-in as cucumber's (`../runner/support/parameterTypes.ts`: an
    * alias of `{string}` under another name, say). Default: none.
    */
   parameterTypes?: readonly HostParameterType[];
 }
 
-/** What the runtime runs with: the host's settings, the defaults for the rest (`isPaused` has none). */
-export type ResolvedEnvironment = Required<
-  Omit<RuntimeEnvironment, "isPaused">
-> & { isPaused: (() => boolean) | undefined };
+/** What the runtime runs with: the host's settings, the defaults for the rest. */
+export type ResolvedEnvironment = Required<RuntimeEnvironment>;

@@ -11,12 +11,10 @@ export const resolveEnvironment = ({
   scope = variableScope(),
   uncaught = detectedUncaught,
   timers = currentTimers(),
-  isPaused,
   parameterTypes = [],
 }: RuntimeEnvironment = {}): ResolvedEnvironment => ({
   scope,
   uncaught,
   timers,
-  isPaused,
   parameterTypes,
 });

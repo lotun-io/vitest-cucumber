@@ -53,7 +53,8 @@ import {
 } from "./code/definition.ts";
 import { hookBounds, hookLimit, runHooks } from "./code/hooks.ts";
 import { createMakers, type Made, nothingMade } from "./code/makers.ts";
-import type { RunBounds } from "./code/userCode.ts";
+import { createSharedTime } from "./code/sharedTime.ts";
+import { functionLimit, type RunBounds, runUserCode } from "./code/userCode.ts";
 import { createClock } from "./results/clock.ts";
 import { type FailedOutcome, failureOf } from "./results/failure.ts";
 import { createRunQuery, type RunQuery } from "./results/runQuery.ts";
@@ -130,7 +131,6 @@ export const createRuntime = ({
   }: ScenarioControl): RunBounds => ({
     uncaught: environment.uncaught,
     timers: environment.timers,
-    isPaused: environment.isPaused,
     timeouts: { ...settings.timeouts, ...timeouts },
     signal,
     beforeDefinition,
@@ -392,6 +392,40 @@ export const createRuntime = ({
       support.library.getAllAfterAllHooks(),
       true,
     ),
+    /**
+     * Runs the host's own `code`, what it does before or after a scenario (a story's loading), as a
+     * hook's: its limit `hook`, else `scenario`'s time, all of it; its own signal; a cancel waited for
+     * within its limit. Gives what it returned, throws its failure. `name`: what its timeout calls it
+     * (`Story timed out in 700ms`).
+     */
+    runHostCode: async (
+      name: string,
+      code: (signal: AbortSignal) => unknown,
+      control: Omit<ScenarioControl, "around"> = {},
+    ): Promise<unknown> => {
+      const bounds = boundsOf(control);
+      const { hook, scenario = 0 } = bounds.timeouts;
+      const outcome = await runUserCode({
+        fn: (signal) => code(signal as AbortSignal),
+        call: (signal) => ({ args: [signal], thisArg: undefined }),
+        definition: { kind: "Host", name },
+        limitOf: functionLimit({
+          kind: "hook",
+          own: undefined,
+          fallback: hook,
+          shares: () =>
+            scenario > 0
+              ? createSharedTime(scenario, environment.timers)
+              : undefined,
+        }),
+        bounds,
+        callback: false,
+      });
+      if (outcome.failure) {
+        throw outcome.failure.value;
+      }
+      return outcome.result;
+    },
     /**
      * Runs one attempt of `pickle`, of `document`, as cucumber's test case runner runs an attempt:
      * a retry's test case its previous attempt's (`testCase`, sent with it), else its own,

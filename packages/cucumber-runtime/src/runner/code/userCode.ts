@@ -65,8 +65,6 @@ export const abortedOutcome = (signal: AbortSignal | undefined) =>
 export interface RunBounds {
   uncaught: Uncaught;
   timers: Timers;
-  /** Whether the host holds what runs (`RuntimeEnvironment["isPaused"]`), if it can. */
-  isPaused: (() => boolean) | undefined;
   /** The run's limits: the settings', each replaced by the host's for this run. */
   timeouts: Timeouts;
   /** The run's cancel (none: what runs can't be cancelled, as what cleans up). */
@@ -121,7 +119,7 @@ const timeoutErrorOf = (
   definition: CurrentDefinition,
 ) =>
   new RuntimeError(
-    `${subject[timeout.kind]} timed out in ${String(timeout.milliseconds)}ms`,
+    `${definition.kind === "Host" ? definition.name : subject[timeout.kind]} timed out in ${String(timeout.milliseconds)}ms`,
     { kind: "timeout", timeout, definition },
   );
 
@@ -172,8 +170,7 @@ const runWithin = async (
   limit: FunctionLimit,
   { fn, call, definition, bounds, callback }: UserCode,
 ): Promise<UserCodeOutcome> => {
-  const { uncaught, timers, isPaused, signal, beforeDefinition, beforeError } =
-    bounds;
+  const { uncaught, timers, signal, beforeDefinition, beforeError } = bounds;
   const { timeout } = limit;
   const { promise: outcome, resolve } =
     Promise.withResolvers<UserCodeOutcome>();
@@ -208,8 +205,6 @@ const runWithin = async (
     expired: () => {
       end(() => (expired = timeoutFailure()));
     },
-    isPaused,
-    restarted: limit.shared?.restart,
   });
   const { args, thisArg, invalid } = call(own.signal);
   if (invalid !== undefined) {

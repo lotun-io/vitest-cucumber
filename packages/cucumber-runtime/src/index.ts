@@ -38,6 +38,7 @@ export type {
   Around,
   CaseHookInfo,
   CurrentDefinition,
+  HostCodeInfo,
   ParameterTypeInfo,
   RunHookInfo,
   ScenarioInfo,

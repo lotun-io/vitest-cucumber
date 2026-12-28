@@ -2,7 +2,7 @@
 // hooks, `beforeAll`'s and `afterAll`'s for theirs), and what it gets of the code it wraps, told apart
 // by `kind`: a step of a host's own report, a span; the code a run starts,
 // what its around gets, or, for the code no around wraps, a parameter type's transformer making a
-// step's argument or a maker making the World or the run's context
+// step's argument, a maker making the World or the run's context, or the host's own code
 // (`CurrentDefinition`: `BeforeDefinition`'s, `./run.ts`). The rules (the code's outcome is the
 // result, whatever the around does): `../runner/code/around.ts`. Anywhere.
 import type {
@@ -112,9 +112,15 @@ export interface SettingInfo {
   sourceReference?: SourceReference;
 }
 
+/** The host's own code (`Runtime["runHostCode"]`): `name`, what its timeout calls it. */
+export interface HostCodeInfo {
+  kind: "Host";
+  name: string;
+}
+
 /**
  * The code the runtime starts (`BeforeDefinition`, `./run.ts`), told apart by `kind`: a step or
- * hook, what an around of its kind gets; a parameter type's transformer; a maker.
+ * hook, what an around of its kind gets; a parameter type's transformer; a maker; the host's own.
  */
 export type CurrentDefinition =
-  ScenarioInfo | RunHookInfo | ParameterTypeInfo | SettingInfo;
+  ScenarioInfo | RunHookInfo | ParameterTypeInfo | SettingInfo | HostCodeInfo;

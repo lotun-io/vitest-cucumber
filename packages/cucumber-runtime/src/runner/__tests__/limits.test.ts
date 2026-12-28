@@ -439,38 +439,34 @@ describe("limits", () => {
     expect(await run(30)).toEqual([["scenario", 130, "Step"]]);
   });
 
-  test("a host that can pause: what runs gets its limit again after a pause, of the shared time what was left as it started; none without it", async () => {
-    let paused = false;
-    /** Its second step held by the host for a minute, then 3.5 s, the third `last` ms. */
-    const run = async (last: number, isPaused?: () => boolean) => {
-      const waits = [
-        takes(1000),
-        async () => {
-          paused = true;
-          await takes(60_000)();
-          paused = false;
-          await takes(3500)();
+  test("an around may wait as long as it likes, before the code and after it: only the code is timed", async () => {
+    const waited: string[] = [];
+    const run = (around: number, code: number) =>
+      scenario(
+        [
+          lotun("Before", takes(20)),
+          ...steps(takes(code)),
+          lotun("AfterStep", takes(20)),
+          lotun("After", takes(20)),
+        ],
+        {
+          timeouts: { hook: 50, scenario: 100 },
+          around: async ({ kind }, runCode) => {
+            await takes(around)();
+            await runCode();
+            await takes(around)();
+            waited.push(kind);
+          },
         },
-        takes(last),
-      ];
-      const runtime = createRuntime({
-        calls: steps(() => waits.shift()?.()),
-        conventions: presetConventions(),
-        settings: pluginSettings(),
-        environment: { ...environment(), ...(isPaused && { isPaused }) },
-      });
-      const { query } = await settled(
-        runtime.runScenario(feature.document, pickle, {
-          timeouts: { scenario: 5000 },
-        }),
-      );
-      paused = false;
-      return failuresOf(query).map(timeoutOf);
-    };
-    const late = [["scenario", 5000, "Step"]];
-    expect(await run(300, () => paused)).toEqual([]);
-    expect(await run(700, () => paused)).toEqual(late);
-    expect(await run(300)).toEqual(late);
+      ).then(({ query }) => failuresOf(query).map(timeoutOf));
+    expect(await run(60_000, 30)).toEqual([]);
+    expect(waited).toEqual([
+      "Before",
+      ...["Step", "AfterStep", "Step", "AfterStep", "Step", "AfterStep"],
+      "After",
+    ]);
+    // The same code a little longer: its own time is counted.
+    expect(await run(60_000, 40)).toEqual([["scenario", 100, "Step"]]);
   });
 
   test("the After hooks with no limit share a fresh one, however much the scenario's was spent; the AfterStep hooks too once it ran out", async () => {
@@ -1446,6 +1442,101 @@ describe("a scenario's cancel", () => {
     );
     expect(failuresOf(paused.query)).toEqual([reason]);
     expect(called.mock.calls).toEqual([["After"]]);
+  });
+});
+
+describe("the host's own code (`runHostCode`)", () => {
+  const reason = new Error("cancelled");
+  const run = (
+    code: (signal: AbortSignal) => unknown,
+    control?: Omit<ScenarioControl, "around">,
+  ) =>
+    settled(
+      runtimeOf([])
+        .runHostCode("Story", code, control)
+        .then(
+          (value) => ({ value }),
+          (error: unknown) => ({ error }),
+        ),
+    );
+  /** Its timeout's message, and which limit it was. */
+  const lateOf = (outcome: Awaited<ReturnType<typeof run>>) => {
+    const error = "error" in outcome ? outcome.error : undefined;
+    return [(error as Error | undefined)?.message, ...timeoutOf(error)];
+  };
+
+  test("gives what it returns, throws what it throws", async () => {
+    expect(await run(() => Promise.resolve("loaded"))).toEqual({
+      value: "loaded",
+    });
+    const error = new Error("no server");
+    expect(await run(() => Promise.reject(error))).toEqual({ error });
+  });
+
+  test("its limit a hook's, else the scenario's, named by the host; code that blocks past it too", async () => {
+    const timeouts = { hook: 50, scenario: 100 };
+    expect(lateOf(await run(takes(200), { timeouts }))).toEqual([
+      "Story timed out in 50ms",
+      ...["hook", 50, "Host"],
+    ]);
+    expect(
+      lateOf(await run(takes(200), { timeouts: { scenario: 100 } })),
+    ).toEqual(["Story timed out in 100ms", "scenario", 100, "Host"]);
+    const blocking = await settled(
+      createRuntime({
+        calls: [],
+        conventions: presetConventions(),
+        settings: pluginSettings(),
+        environment: environment(),
+      })
+        .runHostCode("Story", blocks(60), { timeouts })
+        .catch((error: unknown) => error),
+    );
+    expect(timeoutOf(blocking)).toEqual(["hook", 50, "Host"]);
+  });
+
+  test("cancelled: told by its signal, waited for within its limit; its own error before the cancel's reason", async () => {
+    const cancelled = async (code: () => Promise<unknown>) => {
+      const controller = new AbortController();
+      setTimeout(() => {
+        controller.abort(reason);
+      }, 10);
+      let told: unknown;
+      let ended = false;
+      const outcome = await run(
+        async (signal) => {
+          signal.addEventListener("abort", () => {
+            told = signal.reason;
+          });
+          await code().finally(() => {
+            ended = true;
+          });
+        },
+        { signal: controller.signal, timeouts: { hook: 50 } },
+      );
+      return { outcome, told, ended };
+    };
+    expect(await cancelled(takes(30))).toEqual({
+      outcome: { error: reason },
+      told: reason,
+      ended: true,
+    });
+    const own = new Error("own");
+    expect(
+      await cancelled(() => takes(30)().then(() => Promise.reject(own))),
+    ).toMatchObject({ outcome: { error: own }, ended: true });
+    expect(lateOf((await cancelled(takes(200))).outcome)).toEqual([
+      "Story timed out in 50ms",
+      ...["hook", 50, "Host"],
+    ]);
+  });
+
+  test("cancelled before: never called", async () => {
+    const code = vi.fn();
+    expect(await run(code, { signal: AbortSignal.abort(reason) })).toEqual({
+      error: reason,
+    });
+    expect(code).not.toHaveBeenCalled();
   });
 });
 
