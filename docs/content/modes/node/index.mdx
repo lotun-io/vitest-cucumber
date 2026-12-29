@@ -63,12 +63,19 @@ do (`../../src/cart.ts`): Vitest loads them either way, but TypeScript refuses i
 }
 ```
 
+## Examples
+
+| Your steps run in | Use it for | Example |
+| ----------------- | ---------- | ------- |
+| a Vitest worker (Node.js) | logic, APIs, services | [`node`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node) |
+| a Vitest worker, in [jsdom](https://github.com/jsdom/jsdom)'s document | components, without a browser | [`node-jsdom`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-jsdom) |
+| a Vitest worker, driving a browser with [Playwright](https://playwright.dev) | end-to-end tests of a served app | [`node-playwright`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-playwright) |
+| a Vitest worker (Node.js) | [steps written for `@cucumber/cucumber`](/guides/support-code/cucumber-compatibility) | [`node-cucumber-js`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-cucumber-js) |
+
+The [Examples](/examples) page describes the shop they all test, how to run one, and the examples of
+the other modes.
+
 ## Next
 
-- [Writing features](/modes/node/features): a feature, its World, hooks and steps.
+- [Writing features](/modes/node/features): a feature, its World and steps.
 - [Running](/modes/node/running): the run, filters, and what's specific to node mode.
-
-Full examples: [`example/node`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node), components in jsdom
-([`example/node-jsdom`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-jsdom)), a browser driven with Playwright
-([`example/node-playwright`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-playwright)) and Cucumber's own code
-([`example/node-cucumber-js`](https://github.com/lotun-io/vitest-cucumber/tree/main/example/node-cucumber-js)): [Examples](/examples).

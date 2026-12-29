@@ -10,14 +10,14 @@ tests, and its tags: [Feature files](/guides/feature-files).
 
 ```bash
 npx vitest run features/cart/pricing.feature      # one feature file
-npx vitest run features/cart/pricing.feature:15   # the scenario, outline or example row at line 15
+npx vitest run features/cart/pricing.feature:15   # the rule, scenario, outline or example row at line 15
 npx vitest run --tagsFilter "@smoke"              # by Gherkin tag
 npx vitest run -t "Pricing > Shipping"            # by name: feature > rule > outline > scenario
 ```
 
 - **[By line](https://vitest.dev/guide/filtering#filtering-by-line-number)**: a scenario's line runs
-  it, an outline's line runs all its examples, an example row's line runs that row. A line with no
-  scenario fails with
+  it, a rule's or the feature's line runs all its scenarios, an outline's line runs all its
+  examples, an example row's line runs that row. Any other line, a step's for example, fails with
   `No test found in features/cart/pricing.feature in line 3`.
 - **[By tag](https://vitest.dev/guide/filtering#filtering-by-tags)**: Gherkin tags are Vitest
   [tags](https://vitest.dev/guide/test-tags), `@` included, and inherited as in Cucumber (a
@@ -106,7 +106,15 @@ In Storybook: [Running](/modes/storybook/running).
 
 ## Coverage
 
-Vitest's coverage works as usual and counts your support code and what it imports:
+[Vitest's coverage](https://vitest.dev/guide/coverage) works as usual. Install its package,
+`@vitest/coverage-v8`, in the same version as `vitest`, and run with `--coverage`:
+
+```bash
+npx vitest run --coverage
+```
+
+It counts your support code and what it imports. `include` names the files to count, those no
+scenario loads too:
 
 ```ts
 test: {

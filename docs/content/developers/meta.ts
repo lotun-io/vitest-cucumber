@@ -9,6 +9,7 @@ export default {
     "open-work",
     "issues",
     "words",
+    "---Packages---",
     "vitest",
     "storybook",
     "runtime",
