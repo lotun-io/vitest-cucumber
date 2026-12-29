@@ -12,7 +12,7 @@ With nothing set, Vitest's options are the limits:
 | What | Its limit |
 | --- | --- |
 | A scenario's steps, all together | [`testTimeout`](https://vitest.dev/config/testtimeout) |
-| Each `Before`, `After`, `BeforeStep` and `AfterStep` hook, each World's maker, each parameter type's transformer | [`hookTimeout`](https://vitest.dev/config/hooktimeout), each its own |
+| Each `Before`, `After`, `BeforeStep` and `AfterStep` hook, each world's maker, each parameter type's transformer | [`hookTimeout`](https://vitest.dev/config/hooktimeout), each its own |
 | Each `BeforeAll` and `AfterAll` hook, each context's maker, loading your support code | `hookTimeout`, each its own |
 
 Vitest's defaults are 5 seconds for `testTimeout` and 10 for `hookTimeout` in node mode, 15 and 30
