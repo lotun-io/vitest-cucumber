@@ -152,6 +152,28 @@ test("BeforeAll once, its outcome kept; AfterAll after it, then BeforeAll again"
   expect(ran).toEqual(["BeforeAll", "AfterAll", "BeforeAll"]);
 });
 
+test("BeforeAll again after AfterAll: with a context of its own, not the one AfterAll closed", async () => {
+  const seen: boolean[] = [];
+  const { runner } = runnerOf(() => {
+    defineSupport((sb) =>
+      sb
+        .context(() => ({ open: true }))
+        .define((support) => {
+          support.BeforeAll(({ context }) => {
+            seen.push(context.open);
+          });
+          support.AfterAll(({ context }) => {
+            context.open = false;
+          });
+        }),
+    );
+  });
+  await runner.beforeAll();
+  await runner.afterAll();
+  await runner.beforeAll();
+  expect(seen).toEqual([true, true]);
+});
+
 test("BeforeAll that fails: its failures given, the same each time", async () => {
   const error = new Error("no database");
   const { runner } = runnerOf(() => {

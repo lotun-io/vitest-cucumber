@@ -1,4 +1,4 @@
-import type { SupportCall } from "@lotun/cucumber-runtime";
+import type { InvocationScenario, SupportCall } from "@lotun/cucumber-runtime";
 import { expect, test } from "vitest";
 import {
   call,
@@ -8,6 +8,14 @@ import {
 import { summaryOf } from "../summary.ts";
 
 const passes = () => {};
+
+/** What a step's code gets of its scenario. */
+interface UserScenario {
+  scenario: Pick<InvocationScenario, "pending">;
+}
+
+/** Code that leaves its scenario pending. */
+const leavesPending = ({ scenario: { pending } }: UserScenario) => pending();
 
 /** The summary of the first scenario of the feature `source` run on `calls`. */
 const summary = async (source: string, calls: SupportCall[], colors = false) =>
@@ -37,7 +45,7 @@ test("nothing to summarize: a scenario that passed, one whose only trouble is a 
   ).toBeUndefined();
 });
 
-test("an undefined step: under its heading, then its snippet, an arrow function taking `{ world }`", async () => {
+test("an undefined step: under its heading, then its snippet, an arrow function taking `{ world, scenario }`", async () => {
   expect(await summary(feature, [call("Given", 1, "a cart", passes)])).toBe(
     [
       "Undefined steps:",
@@ -45,9 +53,9 @@ test("an undefined step: under its heading, then its snippet, an arrow function 
       "",
       "You can implement missing steps with the snippets below:",
       "",
-      'Given("a card", ({ world }) => {',
+      'Given("a card", ({ world, scenario }) => {',
       "  // Write code here that turns the phrase above into concrete actions",
-      '  return "pending";',
+      "  return scenario.pending();",
       "});",
     ].join("\n"),
   );
@@ -56,7 +64,7 @@ test("an undefined step: under its heading, then its snippet, an arrow function 
 test("a pending step: under its heading with its definition's place, the steps after it not listed", async () => {
   expect(
     await summary(feature, [
-      call("Given", 1, "a cart", () => "pending"),
+      call("Given", 1, "a cart", leavesPending),
       call("Given", 2, "a card", passes),
     ]),
   ).toBe("Pending steps:\n  Given a cart # features/steps.ts:1");
@@ -113,14 +121,14 @@ test("each status under its heading: pending, ambiguous, then undefined with its
       "",
       "You can implement missing steps with the snippets below:",
       "",
-      'Given("two apples", ({ world, dataTable }) => {',
+      'Given("two apples", ({ world, scenario, step }) => {',
       "  // Write code here that turns the phrase above into concrete actions",
-      '  return "pending";',
+      "  return scenario.pending();",
       "});",
       "",
-      'Given("the note", ({ world, docString }) => {',
+      'Given("the note", ({ world, scenario, step }) => {',
       "  // Write code here that turns the phrase above into concrete actions",
-      '  return "pending";',
+      "  return scenario.pending();",
       "});",
     ].join("\n"),
   );
@@ -135,7 +143,7 @@ test("with colors: the terminal's own color first, each status in its color, a p
     await summary(
       feature,
       [
-        call("Given", 1, "a cart", () => "pending"),
+        call("Given", 1, "a cart", leavesPending),
         call("Given", 2, "a card", passes),
       ],
       true,

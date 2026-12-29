@@ -3,8 +3,8 @@
 import { IdGenerator } from "@cucumber/messages";
 import {
   createRuntime,
-  type RunControl,
   type RunOptions,
+  type ScenarioControl,
   type SupportCall,
 } from "@lotun/cucumber-runtime";
 import { planOf } from "../../core/feature/plan.ts";
@@ -58,16 +58,16 @@ export const scenarioRun = (
   source: string,
   calls: SupportCall[],
   options: Partial<RunOptions> = {},
-  control: RunControl = {},
+  control: ScenarioControl = {},
 ) => {
   const { gherkin } = planOf(source, uri, "en");
   const pickle = gherkin?.pickles[0];
   if (!gherkin || !pickle) {
     throw new Error(`no scenario in:\n${source}`);
   }
-  return runtimeOf(calls, options).runScenario(
-    gherkin.document,
+  return runtimeOf(calls, options).runScenario({
+    gherkinDocument: gherkin.document,
     pickle,
-    control,
-  );
+    ...control,
+  });
 };

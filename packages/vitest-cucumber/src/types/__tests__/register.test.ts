@@ -37,6 +37,30 @@ declare module "@lotun/vitest-cucumber" {
 }
 `;
 
+describe("a step's and a hook's code", () => {
+  test("any value may be returned; `scenario.skip()` and `scenario.pending()` never return, their reason a string", () => {
+    expect(
+      typeErrors({
+        "package.json": `{ "type": "module" }`,
+        "steps.ts": `
+import { AfterStep, Before, BeforeAll, Given } from "@lotun/vitest-cucumber";
+
+const goto = (url: string) => Promise.resolve({ url });
+Given("I open the shop", () => goto("/"));
+Before(() => goto("/"));
+BeforeAll(() => goto("/"));
+Given("a price", ({ scenario }) => {
+  const price: number = Math.random() > 1 ? 1 : scenario.skip("no price");
+  return price;
+});
+AfterStep(({ scenario }) => scenario.pending());
+Given("an error", ({ scenario }) => scenario.skip(new Error("no")));
+`,
+      }),
+    ).toEqual([expect.stringContaining("TS2345")]);
+  });
+});
+
 describe("Register", () => {
   test("the root's functions have the registered support's World, parameter types and run's context", () => {
     expect(
@@ -309,13 +333,13 @@ Given("a {card}", ({ world, signal }, card) => {
   signal.throwIfAborted();
 });
 Before({ tags: "@slow", timeout: 5_000 }, ({ world, signal }) => void [world.page.length, signal.aborted]);
-AfterStep({ timeout: "slowHook" }, ({ pickleStep, signal }) => void [pickleStep.text, signal.aborted]);
+AfterStep({ timeout: "slowHook" }, ({ step, signal }) => void [step.pickle.text, signal.aborted]);
 BeforeAll({ timeout: 5_000 }, ({ context, signal }) => void [context.url.length, signal.aborted]);
 AfterAll({}, ({ context }) => void context.url.length);
 
-Given("{int} of {card}", { timeout: "@slow" }, ({ world, dataTable }, count, card) => {
+Given("{int} of {card}", { timeout: "@slow" }, ({ world, step }, count, card) => {
   world.page.toUpperCase();
-  dataTable?.raw();
+  step.dataTable?.raw();
   count.toFixed();
   card.last.toFixed();
 });
@@ -700,7 +724,7 @@ createExtension((eb) => eb.define(({ Given }) => Given("x", ({ world }) => void 
 });
 
 describe("hooks and steps", () => {
-  test("a step's data in its first object, the expression's arguments after it", () => {
+  test("a step's data in its first object's `step`, the expression's arguments after it", () => {
     expect(
       typeErrors({
         "package.json": `{ "type": "module" }`,
@@ -708,12 +732,12 @@ describe("hooks and steps", () => {
 import type { DataTable } from "@lotun/vitest-cucumber";
 import { Given } from "@lotun/vitest-cucumber";
 
-Given("{int} rows", ({ dataTable, docString }, count) => {
+Given("{int} rows", ({ step }, count) => {
   count.toFixed();
-  const table: DataTable | undefined = dataTable;
-  docString?.content.toUpperCase();
-  docString?.mediaType?.toUpperCase();
-  dataTable.raw();
+  const table: DataTable | undefined = step.dataTable;
+  step.docString?.content.toUpperCase();
+  step.docString?.mediaType?.toUpperCase();
+  step.dataTable.raw();
 });
 Given("{int} alone", (_, count, data) => void [count, data]);
 Given(/^(\\d+) regexp$/, (_, count) => void count.toFixed());
@@ -733,10 +757,10 @@ Given(/^(\\d+) regexp$/, (_, count) => void count.toFixed());
         "steps.ts": `
 import { AfterAll, After, AfterStep, Before, BeforeAll, BeforeStep, Given } from "@lotun/vitest-cucumber";
 
-Before(({ world, gherkinDocument, pickle }) => void [world, gherkinDocument, pickle]);
-After(({ pickle, result, error }) => void [pickle, result.status, error]);
-BeforeStep(({ pickle, pickleStep }) => void [pickle, pickleStep.text]);
-AfterStep(({ pickleStep, result, error }) => void [pickleStep, result?.status, error]);
+Before(({ world, scenario }) => void [world, scenario.gherkinDocument.feature, scenario.pickle.name]);
+After(({ scenario, result }) => void [scenario.pickle.name, result.status, result.errors[0].message]);
+BeforeStep(({ scenario, step }) => void [scenario.pickle.name, step.pickle.text, step.dataTable, step.docString]);
+AfterStep(({ scenario, step, result }) => void [scenario.pickle.name, step.pickle.text, result?.status, result?.errors]);
 Before({ tags: "@smoke" }, () => undefined);
 AfterStep({}, () => undefined);
 BeforeAll(({ context }) => void context);
@@ -744,8 +768,8 @@ AfterAll(() => undefined);
 Given("a step", () => undefined);
 Before(({ result }) => void result);
 BeforeStep(({ result }) => void result);
+After(({ step }) => void step);
 After(({ testCaseStartedId }) => void testCaseStartedId);
-AfterStep(({ testStepId }) => void testStepId);
 Before("@smoke", () => undefined);
 After({ name: "cleanup" }, () => undefined);
 BeforeStep({ timeout: 100 }, () => undefined);
@@ -788,8 +812,8 @@ describe("Status", () => {
 import { After, AfterStep, Status } from "@lotun/vitest-cucumber";
 
 After(({ result }) => {
-  const failed: boolean = result?.status === Status.FAILED;
-  const wrong = result?.status === Status.BROKEN;
+  const failed: boolean = result.status === Status.FAILED;
+  const wrong = result.status === Status.BROKEN;
 });
 AfterStep(({ result }) => {
   const passed: boolean = result?.status === Status.PASSED;

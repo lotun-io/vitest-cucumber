@@ -1,17 +1,21 @@
 // A feature file's tags as the plugin reads them. Gherkin splits a tag line at every `@`, so
 // `@tag(!@smoke)` reaches us as `@tag(!` and `@smoke)`: pieces written as one (each starting where the
 // one before it ends, no space between) are joined back, an unclosed `@tag(` to the piece that ends
-// with `)`. A tag is a plain one (`@smoke`), `@tag(<name>)` (the tag `<name>` exactly as written:
-// Storybook's `dev`, or `@smoke`), or `@tag(!<name>)`, which takes `<name>` away from the tags before
-// it. Every name checked by Vitest's rules (`./tagNames.ts`): a `!` only as `@tag(!…)`'s first
-// character. One rule of ours: an `@` only as the name's first character, as in a plain tag, which
-// Gherkin ends at the next `@`. A `@tag(` that isn't closed, or names nothing: Vitest's message for
-// the text as written (it has `(`). A pickle's tags combined in Gherkin's order (its
-// feature's, its rule's, its scenario's, its examples'): a removal takes the tag away, a later one
-// puts it back; a removal is never a tag of its own. The pickles get the combined tags, so every
-// hook, test and filter sees the same; the document keeps the text as written, and a pickle's tags
-// as written can be read from it (`readTagsOf`: a removal kept, for whoever combines them with tags
-// of its own, Storybook's stories). Main only.
+// with `)`. That's done once, in the document, as it's parsed (`joinTags`): everything else here, and
+// whoever gets the document, has each tag whole, as written.
+//
+// A tag is a plain one (`@smoke`), `@tag(<name>)` (the tag `<name>` exactly as written: Storybook's
+// `dev`, or `@smoke`), or `@tag(!<name>)`, which takes `<name>` away from the tags before it. Every
+// name checked by Vitest's rules (`./tagNames.ts`): a `!` only as `@tag(!…)`'s first character. One
+// rule of ours: an `@` only as the name's first character, as in a plain tag, which Gherkin ends at
+// the next `@`. A `@tag(` that isn't closed, or names nothing: Vitest's message for the text as
+// written (it has `(`).
+//
+// A pickle's tags combined in Gherkin's order (its feature's, its rule's, its scenario's, its
+// examples'): a removal takes the tag away, a later one puts it back; a removal is never a tag of its
+// own. The pickles get the combined tags, so every hook, test and filter sees the same; a pickle's
+// tags as written can be read from the document (`readTagsOf`: a removal kept, for whoever combines
+// them with tags of its own, Storybook's stories). Main only.
 import type {
   GherkinDocument,
   Pickle,
@@ -20,29 +24,21 @@ import type {
 } from "@cucumber/messages";
 import { invalidTagReason } from "./tagNames.ts";
 
-/** A tag as written (Gherkin's pieces joined back), with its place and its pieces' ids. */
-export interface WrittenTag {
-  text: string;
-  line: number;
-  column: number;
-  ids: string[];
-}
-
 /** A written tag read: the tag it adds or takes away, or why it can't be read. */
 export type ReadTag =
   { name: string; remove: boolean; error?: undefined } | { error: string };
 
-/** A node's tags (its tag lines) with Gherkin's pieces joined back. */
-const joined = (tags: readonly Tag[]): WrittenTag[] => {
-  const written: WrittenTag[] = [];
-  let open: { tag: WrittenTag; line: number; end: number } | undefined;
-  for (const { name, id, location } of tags) {
+/** A node's tags (its tag lines) with Gherkin's pieces joined back, each at its first piece's place, with its id. */
+const joined = (tags: readonly Tag[]): Tag[] => {
+  const written: Tag[] = [];
+  let open: { tag: Tag; line: number; end: number } | undefined;
+  for (const piece of tags) {
+    const { name, location } = piece;
     const { line, column = 1 } = location;
     // Gherkin's columns count characters: an emoji is one, two in a string's length.
     const end = column + [...name].length;
     if (open && line === open.line && column === open.end) {
-      open.tag.text += name;
-      open.tag.ids.push(id);
+      open.tag.name += name;
       open.end = end;
       if (name.endsWith(")")) {
         open = undefined;
@@ -50,7 +46,7 @@ const joined = (tags: readonly Tag[]): WrittenTag[] => {
       continue;
     }
     open = undefined;
-    const tag = { text: name, line, column, ids: [id] };
+    const tag = { ...piece };
     written.push(tag);
     if (name.startsWith("@tag(") && !name.endsWith(")")) {
       open = { tag, line, end };
@@ -59,21 +55,33 @@ const joined = (tags: readonly Tag[]): WrittenTag[] => {
   return written;
 };
 
-/** Every tag written in `document`, in order: its feature's, rules', scenarios', examples'. */
-const writtenTagsOf = (document: GherkinDocument | undefined): WrittenTag[] => {
+/** What `document` can have tags on, in order: its feature, rules, scenarios, examples. */
+const taggedNodesOf = (document: GherkinDocument | undefined) => {
   const feature = document?.feature;
-  const written = [...joined(feature?.tags ?? [])];
+  const nodes: { tags: readonly Tag[] }[] = feature ? [feature] : [];
   for (const child of feature?.children ?? []) {
-    written.push(...joined(child.rule?.tags ?? []));
+    if (child.rule) {
+      nodes.push(child.rule);
+    }
     for (const { scenario } of [child, ...(child.rule?.children ?? [])]) {
-      written.push(...joined(scenario?.tags ?? []));
-      for (const examples of scenario?.examples ?? []) {
-        written.push(...joined(examples.tags));
+      if (scenario) {
+        nodes.push(scenario, ...scenario.examples);
       }
     }
   }
-  return written;
+  return nodes;
 };
+
+/** Makes every tag of `document`, just parsed, whole: Gherkin's pieces of one joined back. */
+export const joinTags = (document: GherkinDocument) => {
+  for (const node of taggedNodesOf(document)) {
+    node.tags = joined(node.tags);
+  }
+};
+
+/** Every tag written in `document`, in order. */
+const writtenTagsOf = (document: GherkinDocument | undefined): Tag[] =>
+  taggedNodesOf(document).flatMap(({ tags }) => tags);
 
 /** Reads a written tag: what it adds or takes away. */
 export const readTag = (text: string): ReadTag => {
@@ -103,9 +111,10 @@ export const readTag = (text: string): ReadTag => {
 
 /** The first tag of `document` that can't be read, and where. */
 export const tagError = (document: GherkinDocument | undefined) => {
-  for (const { text, line, column } of writtenTagsOf(document)) {
-    const read = readTag(text);
+  for (const { name, location } of writtenTagsOf(document)) {
+    const read = readTag(name);
     if (read.error !== undefined) {
+      const { line, column = 1 } = location;
       return { message: read.error, line, column };
     }
   }
@@ -115,8 +124,8 @@ export const tagError = (document: GherkinDocument | undefined) => {
 /** The tag names `document`'s tests may have: every tag it adds (once). */
 export const addedTagsOf = (document: GherkinDocument | undefined) => {
   const names = new Set<string>();
-  for (const { text } of writtenTagsOf(document)) {
-    const read = readTag(text);
+  for (const tag of writtenTagsOf(document)) {
+    const read = readTag(tag.name);
     if (read.error === undefined && !read.remove) {
       names.add(read.name);
     }
@@ -129,34 +138,24 @@ export const withCombinedTags = (
   document: GherkinDocument | undefined,
   pickles: readonly Pickle[],
 ): Pickle[] => {
-  /** Each piece's written tag, by the piece's id. */
-  const byId = new Map<string, WrittenTag>();
-  for (const tag of writtenTagsOf(document)) {
-    for (const id of tag.ids) {
-      byId.set(id, tag);
-    }
-  }
+  const written = new Map(
+    writtenTagsOf(document).map(({ id, name }) => [id, name]),
+  );
   return pickles.map((pickle) => {
     const combined = new Map<string, PickleTag>();
-    const seen = new Set<WrittenTag>();
-    for (const { name, astNodeId } of pickle.tags) {
-      const written = byId.get(astNodeId);
-      if (written && seen.has(written)) {
+    for (const { astNodeId } of pickle.tags) {
+      const text = written.get(astNodeId);
+      // Not a tag's first piece: it's in that one's name.
+      if (text === undefined) {
         continue;
       }
-      if (written) {
-        seen.add(written);
-      }
-      const read = readTag(written?.text ?? name);
+      const read = readTag(text);
       if (read.error !== undefined) {
         continue;
       }
       combined.delete(read.name);
       if (!read.remove) {
-        combined.set(read.name, {
-          name: read.name,
-          astNodeId: written?.ids[0] ?? astNodeId,
-        });
+        combined.set(read.name, { name: read.name, astNodeId });
       }
     }
     return { ...pickle, tags: [...combined.values()] };
@@ -195,8 +194,8 @@ export const readTagsOf = (
     }
   }
   return nodes.flatMap((tags) =>
-    joined(tags).flatMap(({ text }) => {
-      const read = readTag(text);
+    tags.flatMap((tag) => {
+      const read = readTag(tag.name);
       if (read.error !== undefined) {
         return [];
       }

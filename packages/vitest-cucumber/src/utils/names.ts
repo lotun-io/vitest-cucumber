@@ -13,6 +13,8 @@ export const instanceKey = Symbol.for(named("instance"));
 export const extensionKey = Symbol.for(named("extension"));
 /** The worker's runner, on Vitest's `TestRunner` (`../worker/vitest/vitestRunner.ts`). */
 export const runnerKey = Symbol.for(named("runner"));
+/** The recording going on, on `globalThis` (`../worker/support/recording.ts`). */
+export const recordingKey = Symbol.for(named("recording"));
 
 /** `cucumberCompatibility()`'s Vite plugin. */
 export const compatibilityPlugin = named("compatibility");

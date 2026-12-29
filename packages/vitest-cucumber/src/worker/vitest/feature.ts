@@ -105,7 +105,9 @@ export const featureRuntime =
           signal.throwIfAborted();
           const { control, end } = callDeadlines();
           try {
-            await runner.runHostCode(name, code, {
+            await runner.runHostCode({
+              name,
+              code,
               timeouts: limits,
               signal: cancel,
               ...control,

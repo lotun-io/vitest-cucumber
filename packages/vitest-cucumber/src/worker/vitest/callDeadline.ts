@@ -11,9 +11,9 @@
 // no time). Vitest's hosts only.
 import {
   RuntimeError,
-  type BeforeDefinition,
   type BeforeError,
   type CurrentDefinition,
+  type OnDefinitionStart,
 } from "@lotun/cucumber-runtime";
 import { waitingFor, type PendingAction } from "../scenario/timeoutError.ts";
 import { realTimers } from "./realTimers.ts";
@@ -107,7 +107,7 @@ export const callDeadlines = () => {
   const before = runner._deadline;
   /** Each function's, those running together too (a step's transformers). */
   const deadlines = new WeakMap<CurrentDefinition, CallDeadline>();
-  const beforeDefinition: BeforeDefinition = ({ definition, timeout }) => {
+  const onDefinitionStart: OnDefinitionStart = ({ definition, timeout }) => {
     const deadline =
       timeout !== undefined && Number.isFinite(timeout)
         ? new CallDeadline(timeout)
@@ -130,7 +130,7 @@ export const callDeadlines = () => {
     }
   };
   return {
-    control: { beforeDefinition, beforeError },
+    control: { onDefinitionStart, beforeError },
     end: () => {
       runner._deadline = before;
     },

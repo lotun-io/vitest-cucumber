@@ -87,9 +87,9 @@ describe("a host's tests", () => {
       Given("a step that fails", () => {
         throw new Error("the step's own");
       });
-      Given("a step that is skipped", async () => {
+      Given("a step that is skipped", async ({ scenario }) => {
         await wait(30);
-        return "skipped" as const;
+        scenario.skip();
       });
       After(async () => {
         await wait(30);
@@ -181,28 +181,23 @@ describe("a host's tests", () => {
     expect(order).toEqual([]);
   });
 
-  test.fails(
-    "cancelled in a part before its scenario: waited for, its own error its test's",
-    async (context) => {
-      keepErrors(context);
-      order.length = 0;
-      const cancel = new AbortController();
-      run(cancel.signal, async ({ timed, runScenario: scenario }) => {
-        await timed("Loaders", async () => {
-          await wait(50);
-          order.push("loaded");
-          throw new Error("the loader's own");
-        });
-        await scenario(endingWell);
-      }).catch(() => undefined);
-      await wait(10);
-      cancel.abort(new Error("cancelled"));
-      expect.soft(order).toEqual([]);
-    },
-  );
+  test("cancelled in a part before its scenario: waited for", async () => {
+    order.length = 0;
+    const cancel = new AbortController();
+    run(cancel.signal, async ({ timed, runScenario: scenario }) => {
+      await timed("Loaders", async () => {
+        await wait(50);
+        order.push("loaded");
+        throw new Error("the loader's own");
+      });
+      await scenario(endingWell);
+    }).catch(() => undefined);
+    await wait(10);
+    cancel.abort(new Error("cancelled"));
+    expect(order).toEqual([]);
+  });
 
-  test("the part's error alone, no scenario run", () => {
-    expect(errors).toEqual(["the loader's own"]);
+  test("what it threw then isn't its test's error, no scenario run", () => {
     expect(order).toEqual(["loaded"]);
   });
 
@@ -268,16 +263,13 @@ describe("a host's tests", () => {
       }
     });
 
-    test("cancelled: waited for within its limit, then the cancel's reason, or its own error", async () => {
+    test("cancelled: waited for within its limit, then the cancel's reason, however it ended", async () => {
       const reason = new Error("cancelled");
-      for (const [part, message] of [
-        [() => wait(50), reason.message],
-        [
-          () => wait(50).then(() => Promise.reject(new Error("its own"))),
-          "its own",
-        ],
-        [never, timedOut("Loaders")],
-      ] as const) {
+      for (const part of [
+        () => wait(50),
+        () => wait(50).then(() => Promise.reject(new Error("its own"))),
+        never,
+      ]) {
         const cancel = new AbortController();
         const failing = failureOf(
           ({ timed }) => timed("Loaders", part),
@@ -285,7 +277,7 @@ describe("a host's tests", () => {
         );
         await wait(10);
         cancel.abort(reason);
-        expect((await failing)?.message).toBe(message);
+        expect(await failing).toBe(reason);
       }
     });
 

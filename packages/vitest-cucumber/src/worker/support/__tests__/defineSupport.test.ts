@@ -2,8 +2,10 @@
 // (`../defineSupport.ts`): what each call records, on its builder (`../recording.ts`: the list a
 // runtime is made of), each stage's methods, `.extend()`'s names (an `extend` call each, in order),
 // each extension added once per support, and the plugin's errors at the user's call.
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import type { Builder, Extension } from "../../../types/api.ts";
+import { recordingKey } from "../../../utils/names.ts";
+import { version } from "../../../utils/version.ts";
 import {
   After,
   AfterAll,
@@ -17,6 +19,7 @@ import {
   Then,
   When,
 } from "../defineSupport.ts";
+import * as recording from "../recording.ts";
 import { startRecording, stopRecording } from "../recording.ts";
 
 afterEach(() => {
@@ -50,6 +53,35 @@ const names = () =>
           ? `${method} ${args[0]}`
           : method,
     );
+
+test("a call of another copy of the plugin is in the same recording", async () => {
+  const copy = await vi.importActual<typeof recording>("../recording.ts?copy");
+  expect(copy.record).not.toBe(recording.record);
+  const theirs = () => {
+    copy.record("Given", ["the copy's", code], theirs);
+  };
+  startRecording();
+  Given("ours", code);
+  theirs();
+  expect(names()).toEqual(["Given ours", "Given the copy's"]);
+  expect(theirs).toThrow(
+    "Given can only be called while the support code loads",
+  );
+});
+
+test("a call of another version of the plugin is an error at the user's call", () => {
+  const shared = globalThis as { [recordingKey]?: { version: string } };
+  startRecording();
+  shared[recordingKey] = { ...shared[recordingKey], version: "0.0.1" };
+  const error = thrownBy(() => {
+    Given("a step", code);
+  });
+  expect(error.message).toBe(
+    `[@lotun/vitest-cucumber] two versions of the plugin: 0.0.1 loads the support code, this Given is ${version}'s. Install one version in both places`,
+  );
+  expect(firstFrame(error.stack)).toContain("defineSupport.test.ts");
+  expect(stopRecording().calls).toEqual([]);
+});
 
 test("each method's call is recorded in order, as the plugin's own, its stack the user's call's", () => {
   startRecording();

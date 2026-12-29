@@ -34,8 +34,9 @@ export interface FeatureSupport {
  * A scenario's run: what the runtime's `runScenario` takes (its abort, the host's around), and
  * how its outcome says things (its summary's colors: `ScenarioOf`).
  */
-export type ScenarioRunnerOptions = NonNullable<
-  Parameters<Runtime["runScenario"]>[2]
+export type ScenarioRunnerOptions = Omit<
+  Parameters<Runtime["runScenario"]>[0],
+  "gherkinDocument" | "pickle"
 > & {
   colors: boolean;
 };
@@ -113,17 +114,11 @@ export const createFeatureRunner = ({
      * Runs the host's own `code`, what it does around a scenario, timed as a hook (`name` in its
      * timeout): its failure thrown, as the plugin shows it.
      */
-    runHostCode: async (
-      name: string,
-      code: (signal: AbortSignal) => unknown,
-      control: Parameters<Runtime["runHostCode"]>[2],
-    ) => {
+    runHostCode: async (hostCode: Parameters<Runtime["runHostCode"]>[0]) => {
       const { runtime } = await load();
-      return runtime
-        .runHostCode(name, code, control)
-        .catch((error: unknown) => {
-          throw shownFailure(error, { text: name });
-        });
+      return runtime.runHostCode(hostCode).catch((error: unknown) => {
+        throw shownFailure(error, { text: hostCode.name });
+      });
     },
     /**
      * Runs `feature`'s scenario, or example, at Gherkin `line` (its abort and the host's arounds,
@@ -137,7 +132,11 @@ export const createFeatureRunner = ({
       const pickle = scenarioAt(feature, line);
       const { runtime, callFrames } = await load();
       const run = await runtime
-        .runScenario(feature.gherkin.document, pickle, options)
+        .runScenario({
+          gherkinDocument: feature.gherkin.document,
+          pickle,
+          ...options,
+        })
         .catch((error: unknown) => {
           // A bug of the runtime's (a run's own failures are its results).
           throw shownError(error);

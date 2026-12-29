@@ -1,5 +1,5 @@
 // `@lotun/vitest-cucumber/@cucumber/messages`: cucumber's message types, as the plugin's public
-// types show them (a hook's `pickle` and `result`), re-exported. Not imported by a user's code: the
+// types show them (a hook's `scenario.pickle`), re-exported. Not imported by a user's code: the
 // plugin's own types import them from here, so a project that emits declarations names them by
 // this entry (its own `@cucumber/messages` is another package, or none: TS2883). The addon's types
 // do too (`@lotun/storybook-cucumber`, which has no `@cucumber/messages` of its own: the plugin's

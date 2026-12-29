@@ -55,7 +55,7 @@ const failuresOf = async (
     calls,
     environment: nodeEnvironment,
     ...pluginRuntimeOptions(() => undefined),
-  }).runScenario(gherkin.document, pickle);
+  }).runScenario({ gherkinDocument: gherkin.document, pickle });
   return query
     .results()
     .flatMap(({ failures }) =>

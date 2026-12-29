@@ -140,10 +140,10 @@ test("a pending action: named, its place after a step's line, a hook's first", a
 test("a BeforeAll or AfterAll hook's and the context's maker's: at its definition, by the run's places", async () => {
   for (const method of ["BeforeAll", "AfterAll", "makeContext"]) {
     const runtime = runtimeOf([call(method, 2, hangs)]);
+    const control = { timeouts: { globalHook: 5 } };
+    const before = await runtime.beforeAll(control);
     const outcome = outcomeOf(
-      await runtime[method === "AfterAll" ? "afterAll" : "beforeAll"]({
-        timeouts: { globalHook: 5 },
-      }),
+      method === "AfterAll" ? await runtime.afterAll(control) : before,
       undefined,
       scenario,
     );

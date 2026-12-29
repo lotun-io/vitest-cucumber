@@ -73,6 +73,61 @@ Feature: F
     ]);
   });
 
+  test("the document has each tag as written, whole, at every level: a pickle's tag names one of them", () => {
+    const { gherkin } = planned(`@smoke @tag(!@old)
+Feature: F
+
+  @tag(@early)
+  Scenario: T
+    Given a step
+
+  @tag(!@smoke)
+  Rule: R
+    @a@b @tag(@smoke)
+    Scenario Outline: S <n>
+      Given a step
+
+      @tag(!@a) @tag(slow)
+      Examples:
+        | n |
+        | 1 |
+`);
+    const [first, rule] = gherkin?.document.feature?.children ?? [];
+    const outline = rule?.rule?.children[0]?.scenario;
+    const levels = [
+      gherkin?.document.feature?.tags,
+      first?.scenario?.tags,
+      rule?.rule?.tags,
+      outline?.tags,
+      outline?.examples[0]?.tags,
+    ];
+    expect(levels.map((tags) => tags?.map(({ name }) => name))).toEqual([
+      ["@smoke", "@tag(!@old)"],
+      ["@tag(@early)"],
+      ["@tag(!@smoke)"],
+      ["@a", "@b", "@tag(@smoke)"],
+      ["@tag(!@a)", "@tag(slow)"],
+    ]);
+    const written = new Map(
+      levels.flatMap((tags) => tags ?? []).map(({ id, name }) => [id, name]),
+    );
+    expect(
+      gherkin?.pickles.map(({ tags }) =>
+        tags.map(({ name, astNodeId }) => [name, written.get(astNodeId)]),
+      ),
+    ).toEqual([
+      [
+        ["@smoke", "@smoke"],
+        ["@early", "@tag(@early)"],
+      ],
+      [
+        ["@b", "@b"],
+        ["@smoke", "@tag(@smoke)"],
+        ["slow", "@tag(slow)"],
+      ],
+    ]);
+  });
+
   test("combined in Gherkin's order: a removal takes away, a later tag puts back, a removal is no tag", () => {
     expect(
       testTags(`@slow @tag(dev)

@@ -5,15 +5,18 @@
 // main, which has the maps). The plugin's own calls (`"@lotun/vitest-cucumber"`) and, with
 // `cucumberCompatibility("@cucumber/cucumber")`, cucumber's (`"@cucumber/cucumber"`: node mode's
 // methods for cucumber, `../node/cucumberMethods.ts`) in one order; each `defineSupport` call's
-// stack (once per project: `../platform/locate.ts` checks it), and its `.timeouts()`. One recording at a time (the support
-// files load one after the other); a call of the plugin's outside one is the plugin's error. Safari
-// drops the frame of a function whose last act is a call (a tail call: `(sb) => sb.world(…)`), so a
-// builder's call made so has no frame of the user's function: it's then at the call that was given
-// the function (`callUser`). Anywhere.
+// stack (once per project: `../platform/locate.ts` checks it), and its `.timeouts()`. One recording
+// at a time (the support files load one after the other), the same for every copy of the plugin; a
+// call outside one, or of another version of the plugin, is the plugin's error. Safari drops the
+// frame of a function whose last act is a call (a tail call: `(sb) => sb.world(…)`), so a builder's
+// call made so has no frame of the user's function: it's then at the call that was given the
+// function (`callUser`). Anywhere.
 import type { PresetName, SupportCall } from "@lotun/cucumber-runtime";
 import type { DefaultTimeouts } from "../../types/api.ts";
 import { pluginError } from "../../utils/errors.ts";
+import { recordingKey } from "../../utils/names.ts";
 import { framesOf } from "../../utils/stackFrames.ts";
+import { version } from "../../utils/version.ts";
 
 /** What a recording gives: the calls, in order, and each `defineSupport` call's stack. */
 export interface Recorded {
@@ -33,17 +36,24 @@ const nothing = (): Recorded => ({
   timeoutsStack: "",
 });
 
-let current: Recorded | undefined;
+/**
+ * Where the recording is kept: the same for every copy of the plugin (in a monorepo a shared folder
+ * may have its own), so a call of any copy is in it. With the version of the copy that started it:
+ * another version's may look different.
+ */
+const shared = globalThis as {
+  [recordingKey]?: { version: string; recorded: Recorded } | undefined;
+};
 
 /** Starts recording the support code's calls. */
 export const startRecording = () => {
-  current = nothing();
+  shared[recordingKey] = { version, recorded: nothing() };
 };
 
 /** Stops recording: the calls, in order, and `defineSupport`'s. */
 export const stopRecording = (): Recorded => {
-  const recorded = current ?? nothing();
-  current = undefined;
+  const recorded = shared[recordingKey]?.recorded ?? nothing();
+  shared[recordingKey] = undefined;
   return recorded;
 };
 
@@ -109,6 +119,25 @@ const outsideLoading = (name: string, below: Function) =>
     below,
   );
 
+/**
+ * The recording a call of `name` made below `below` is for: an error at the user's call if none is
+ * going on, or if another version of the plugin started it.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+const recordingFor = (name: string, below: Function) => {
+  const current = shared[recordingKey];
+  if (!current) {
+    throw outsideLoading(name, below);
+  }
+  if (current.version !== version) {
+    throw callError(
+      `two versions of the plugin: ${current.version} loads the support code, this ${name} is ${version}'s. Install one version in both places`,
+      below,
+    );
+  }
+  return current.recorded;
+};
+
 /** How a call is recorded: whose API it is. */
 interface RecordedAs {
   /** Default: `"@lotun/vitest-cucumber"`. */
@@ -130,11 +159,9 @@ export const record = (
   below: Function,
   { convention = "@lotun/vitest-cucumber", label, builder }: RecordedAs = {},
 ) => {
-  if (!current) {
-    throw outsideLoading(label ?? method, below);
-  }
+  const { calls } = recordingFor(label ?? method, below);
   const stack = callStackBelow(below);
-  current.calls.push({
+  calls.push({
     method,
     args,
     convention,
@@ -149,18 +176,15 @@ export const recordTimeouts = (
   // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
   below: Function,
 ) => {
-  if (!current) {
-    throw outsideLoading("timeouts", below);
-  }
-  current.timeouts = timeouts;
-  current.timeoutsStack = callStackBelow(below);
+  const recorded = recordingFor("timeouts", below);
+  recorded.timeouts = timeouts;
+  recorded.timeoutsStack = callStackBelow(below);
 };
 
 /** Records a `defineSupport` call, made below `below` (where the user called it). */
 // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
 export const supportDefined = (below: Function) => {
-  if (!current) {
-    throw outsideLoading("defineSupport", below);
-  }
-  current.supportStacks.push(callStackBelow(below));
+  recordingFor("defineSupport", below).supportStacks.push(
+    callStackBelow(below),
+  );
 };

@@ -6,8 +6,10 @@
 // or pending steps, or a pending hook) fails with one error at the first one's place: its text,
 // then cucumber's summary (`../summary/summary.ts`: in its message, which every reporter keeps);
 // one that succeeded without passing (a skipped step or hook, a pending one without `strict`, a dry
-// run) is skipped, its note the first one's. One that failed by its cancel alone is cancelled: its host
-// ends its test with the cancel's reason. Its failures as a Vitest host throws them:
+// run) is skipped, its note the first one's, with its reason if its code gave one. One its cancel
+// stopped, where nothing failed, is cancelled: its host ends its test with the cancel's reason. What
+// stopped a step or hook (skipped, pending, cancelled), and what its code threw then, isn't shown: a
+// hook's `result.errors` has it. Its failures as a Vitest host throws them:
 // `../errors/serializedErrors.ts`. Anywhere.
 import {
   getWorstTestStepResult,
@@ -201,31 +203,24 @@ export const outcomeOf = (
   scenario?: ScenarioOf,
   places: DefinitionPlaces | undefined = scenario,
 ): RunOutcome => {
-  let cancelled = false;
-  const failures = [
-    ...query
-      .results()
-      .filter(({ result }) => result.status === TestStepResultStatus.FAILED)
-      .flatMap(({ testStepId, failures: errors }) => {
-        const step = stepAt(query, testStepId, scenario);
-        return errors.map((failure) => ({ failure, step }));
-      }),
+  const thrown = [
+    ...query.results().flatMap(({ testStepId, failures: errors }) => {
+      const step = stepAt(query, testStepId, scenario);
+      return errors.map((failure) => ({ failure, step }));
+    }),
     ...query.testRunFailures().map((failure) => ({
       failure,
       step: { text: pluginMessage("the run failed"), hook: false },
     })),
-  ].flatMap(({ failure, step }) => {
-    if (failure.cancelled) {
-      cancelled = true;
-      return [];
-    }
-    return [failureOf(failure, step, places)];
-  });
+  ];
+  const failures = thrown
+    .filter(({ failure }) => !failure.stopped)
+    .map(({ failure, step }) => failureOf(failure, step, places));
   if (failures.length > 0) {
     return { failures };
   }
-  if (cancelled) {
-    return { cancelled };
+  if (thrown.some(({ failure }) => failure.stopped === "cancelled")) {
+    return { cancelled: true };
   }
   const unexplained = query.firstUnexplained();
   // What a skipped test's note names: the first undefined, ambiguous or pending one, else the first
@@ -239,7 +234,7 @@ export const outcomeOf = (
   const describe = () =>
     noted &&
     step &&
-    `${noted.result.status.toLowerCase()} ${step.hook ? "hook" : "step"}: ${step.text}`;
+    `${noted.result.status.toLowerCase()} ${step.hook ? "hook" : "step"}: ${step.text}${noted.result.message ? ` (${noted.result.message})` : ""}`;
   if (!success) {
     return {
       failures: [

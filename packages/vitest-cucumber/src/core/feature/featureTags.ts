@@ -3,7 +3,7 @@
 // Main only.
 import { generateMessages, makeSourceEnvelope } from "@cucumber/gherkin";
 import { IdGenerator, SourceMediaType } from "@cucumber/messages";
-import { addedTagsOf } from "./gherkinTags.ts";
+import { addedTagsOf, joinTags } from "./gherkinTags.ts";
 
 /** The tags of the feature file `uri`, `content`, in `language`: its document alone. */
 export const tagsOf = (content: string, uri: string, language: string) => {
@@ -17,6 +17,7 @@ export const tagsOf = (content: string, uri: string, language: string) => {
     newId: IdGenerator.incrementing(),
   })) {
     if (gherkinDocument) {
+      joinTags(gherkinDocument);
       return addedTagsOf(gherkinDocument);
     }
   }

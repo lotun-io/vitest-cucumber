@@ -84,7 +84,7 @@ test("cucumber's step given the plugin's parameter type, its transformer given `
   const run = await createRuntime({
     calls: kept,
     ...pluginRuntimeOptions(() => undefined),
-  }).runScenario(gherkin.document, pickle);
+  }).runScenario({ gherkinDocument: gherkin.document, pickle });
   expect(run.success).toBe(true);
   expect(seen).toEqual(["world's red"]);
 });

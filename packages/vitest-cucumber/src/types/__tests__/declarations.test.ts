@@ -164,13 +164,13 @@ test("the cases of `e2e/declarations/`: declarations written, each type named by
   for (const name of [
     "Pickle",
     "GherkinDocument",
-    "TestStepResult",
     "PickleStep",
     "PickleTag",
     "PickleStepArgument",
   ]) {
     expect(declarations["messages.ts"]).toContain(`${messages}.${name}`);
   }
+  expect(declarations["messages.ts"]).toContain(`${entry}.Result;`);
   expect(declarations["data.ts"]).toContain(`${entry}.DocString`);
   expect(declarations["data.ts"]).toContain(`${messages}.PickleTable`);
   // `Status` by its own name (a copy of cucumber's enum would be named by cucumber's).

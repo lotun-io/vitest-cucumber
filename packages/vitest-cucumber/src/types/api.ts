@@ -7,10 +7,11 @@
 // `extensions.<name>` that extension's context, `.world()`'s its World. Each builder's code gets
 // its own objects alone (`world`, a run hook's `context`: an extension's its own, the support's the
 // user's; `unknown` before or without its `.world()`, `.context()`, as the run time gives
-// `undefined`); a step's `{ world, dataTable, docString }` then its expression's arguments, typed
+// `undefined`); a step's `{ world, scenario, step }` then its expression's arguments, typed
 // by its builder's parameter types and those of what it extends, at any depth (an extension's type
-// carries them); a hook's `{ world, …its parameter }`; a transformer's `{ world }` its own
-// builder's. An extension's and a stage's types under keys the editor doesn't offer, read back by
+// carries them); a hook's `{ world, scenario }`, with `step` where it's a step's, and what ended's
+// `result`; a transformer's
+// `{ world }` its own builder's. An extension's and a stage's types under keys the editor doesn't offer, read back by
 // `typeof`; whatever can't be known is `unknown`. Every hook, maker and transformer may have a limit
 // of its own (`timeout`, `Timed`; a step's, `StepOptions`, outside what its
 // scenario's steps share), and every piece of code gets
@@ -20,7 +21,7 @@ import type {
   GherkinDocument,
   Pickle,
   PickleStep,
-  TestStepResult,
+  TestStepResultStatus,
 } from "./@cucumber/messages.ts";
 
 /** Cucumber expressions' built-in parameter types (`@cucumber/cucumber-expressions` 20.2.0). */
@@ -63,11 +64,6 @@ export type StepArguments<
     ? unknown[]
     : ExpressionArguments<Pattern, PT & BuiltinParameterTypes>
   : unknown[];
-
-/** A step's or hook's outcome: nothing, or cucumber's `"pending"` or `"skipped"`. */
-// `void`: a function without a `return` fits (cucumber's own types have it so).
-// eslint-disable-next-line @typescript-eslint/no-invalid-void-type
-export type Outcome = void | "pending" | "skipped";
 
 /** No parameter types. */
 export type NoParameterTypes = Record<never, never>;
@@ -144,22 +140,65 @@ export interface Timed {
   timeout?: number | string;
 }
 
-/** A step's data table and doc string, each `undefined` when the step has none (it may have both). */
-export interface StepData {
+/**
+ * The scenario a step or hook runs for: cucumber's own data of it, a copy of the user's (writing to it
+ * changes nothing of the run), and what ends it early.
+ */
+export interface Scenario {
+  /** The scenario as it runs: its name, the tags that apply to it, its steps. */
+  pickle: Pickle;
+  /** Its feature file, as written. */
+  gherkinDocument: GherkinDocument;
+  /**
+   * Skips the rest of the scenario, from here: it throws, so nothing after it runs. `AfterStep` and
+   * `After` hooks still do. `reason` is shown with the skipped test.
+   */
+  skip: (reason?: string) => never;
+  /**
+   * The same for what isn't written yet: the scenario is pending, which fails it unless `strict` is
+   * `false`. `reason` is shown with the step.
+   */
+  pending: (reason?: string) => never;
+}
+
+/** The step a step's code, or a `BeforeStep` or `AfterStep` hook, runs for. */
+export interface Step {
+  /** Cucumber's own data of it: one of the scenario's `pickle.steps`. */
+  pickle: PickleStep;
+  /** Its data table, if it has one. */
   dataTable: DataTable | undefined;
+  /** Its doc string, if it has one (it may have both). */
   docString: DocString | undefined;
 }
 
-/** A step's first argument: its builder's World, the step's data. */
-export interface StepParameter<W> extends StepData, Signaled {
-  world: W;
+/** How a scenario (an `After` hook's) or a step (an `AfterStep` hook's) ended. */
+export interface Result {
+  /** One of `Status`'s: the step's, or the worst of the scenario's steps and hooks so far. */
+  status: TestStepResultStatus;
+  /**
+   * What was thrown, in order; none if it passed. The scenario's: its steps', hooks', parameter types'
+   * and World makers'. An error as it was thrown; a thrown value that isn't one is an `Error`
+   * `Thrown value: …` with its text, the value its `cause`.
+   *
+   * It has errors without having failed too (ask `status`): what stopped a step or hook is the `Error`
+   * `scenario skipped`, `scenario pending` or `scenario cancelled`, its `cause` the reason, before
+   * anything its code threw after that.
+   */
+  errors: Error[];
 }
 
-/** A step's code: its one object, then the expression's arguments. */
+/** A step's first argument: its builder's World, the scenario, the step. */
+export interface StepParameter<W> extends Signaled {
+  world: W;
+  scenario: Scenario;
+  step: Step;
+}
+
+/** A step's code: its one object, then the expression's arguments. A promise it returns is awaited. */
 export type StepCode<W, Pattern extends StepPattern, PT> = (
   parameter: StepParameter<W>,
   ...args: StepArguments<Pattern, PT>
-) => Outcome | Promise<Outcome>;
+) => unknown;
 
 /** A step's options. */
 export interface StepOptions {
@@ -186,29 +225,28 @@ export interface DefineStep<W, PT> {
 
 /** What a `Before` hook gets with its `world`. */
 export interface BeforeParameter {
-  gherkinDocument: GherkinDocument;
-  pickle: Pickle;
+  scenario: Scenario;
 }
 
 /** What an `After` hook gets with its `world`. */
-export interface AfterParameter extends BeforeParameter {
-  /** The scenario's worst result so far. */
-  result: TestStepResult;
-  /** The error behind it: the scenario's first (a step's, a hook's, a World maker's). */
-  error?: unknown;
+export interface AfterParameter {
+  scenario: Scenario;
+  /** The scenario's, so far. */
+  result: Result;
 }
 
 /** What a `BeforeStep` hook gets with its `world`. */
-export interface BeforeStepParameter extends BeforeParameter {
-  pickleStep: PickleStep;
+export interface BeforeStepParameter {
+  scenario: Scenario;
+  step: Step;
 }
 
 /** What an `AfterStep` hook gets with its `world`. */
-export interface AfterStepParameter extends BeforeStepParameter {
-  /** The step's result. None after a BeforeStep hook that failed or skipped it (it never ran). */
-  result?: TestStepResult;
-  /** What the step threw, as cucumber gives it. */
-  error?: unknown;
+export interface AfterStepParameter {
+  scenario: Scenario;
+  step: Step;
+  /** The step's. None after a BeforeStep hook that failed or skipped it (it never ran). */
+  result?: Result;
 }
 
 /** A hook's one argument: its builder's World, its kind's parameter `P`. */
@@ -220,10 +258,8 @@ export interface HookOptions extends Timed {
   tags?: string;
 }
 
-/** A `Before`, `After`, `BeforeStep` or `AfterStep` hook's code: its one object. */
-export type HookCode<W, P> = (
-  parameter: HookParameter<W, P>,
-) => Outcome | Promise<Outcome>;
+/** A `Before`, `After`, `BeforeStep` or `AfterStep` hook's code: its one object. A promise it returns is awaited. */
+export type HookCode<W, P> = (parameter: HookParameter<W, P>) => unknown;
 
 export interface DefineHook<W, P> {
   (code: HookCode<W, P>): void;
@@ -236,9 +272,7 @@ export interface RunHookParameter<C> extends Signaled {
 }
 
 /** A `BeforeAll` or `AfterAll` hook's code: no World (they're no scenario's). */
-export type RunHookCode<C> = (
-  parameter: RunHookParameter<C>,
-) => void | Promise<void>;
+export type RunHookCode<C> = (parameter: RunHookParameter<C>) => unknown;
 
 export interface DefineRunHook<C> {
   (code: RunHookCode<C>): void;

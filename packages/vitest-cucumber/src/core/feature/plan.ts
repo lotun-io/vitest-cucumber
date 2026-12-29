@@ -13,7 +13,7 @@ import {
 } from "@cucumber/messages";
 import type { FeatureGherkin, FeatureSuite } from "../../types/feature.ts";
 import { featureTree } from "./featureTree.ts";
-import { withCombinedTags } from "./gherkinTags.ts";
+import { joinTags, withCombinedTags } from "./gherkinTags.ts";
 
 export interface Plan {
   tree: FeatureSuite;
@@ -45,7 +45,10 @@ export const planOf = (
       newId: IdGenerator.incrementing(),
     },
   )) {
-    document ??= gherkinDocument;
+    if (gherkinDocument) {
+      joinTags(gherkinDocument);
+      document = gherkinDocument;
+    }
     if (pickle) {
       pickles.push(pickle);
     }

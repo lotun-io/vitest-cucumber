@@ -117,7 +117,10 @@ test("an ignored call sets nothing: the World `defineSupport`'s `.world()`'s, no
       },
     ]),
   ]);
-  const run = await runtime.runScenario(gherkin.document, pickle);
+  const run = await runtime.runScenario({
+    gherkinDocument: gherkin.document,
+    pickle,
+  });
   expect(seen).toEqual(["defineSupport's"]);
   expect(run.success).toBe(true);
   expect(warnings).toHaveLength(2);

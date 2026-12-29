@@ -83,8 +83,8 @@ export const cart = createExtension((eb) =>
   eb
     .world((): World => ({ lines: [] }))
     .define(({ Given, When, Then }) => {
-      Given("a cart with:", ({ world, docString }) => {
-        world.lines = JSON.parse(docString?.content ?? "[]");
+      Given("a cart with:", ({ world, step }) => {
+        world.lines = JSON.parse(step.docString?.content ?? "[]");
       });
 
       When("I remove {string}", ({ world }, product) => {
