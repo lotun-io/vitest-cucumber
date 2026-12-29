@@ -17,8 +17,11 @@ export const project = createExtension((eb) =>
     }))
     .define(({ Given, Before }) => {
       // In a Storybook mode, whether the case gets the default links: from its definition, not a step.
-      Before(async ({ world, gherkinDocument, pickle }) => {
-        world.defaultLinks = await defaultLinksOf(gherkinDocument, pickle);
+      Before(async ({ world, scenario }) => {
+        world.defaultLinks = await defaultLinksOf(
+          scenario.gherkinDocument,
+          scenario.pickle,
+        );
       });
 
       Given("the config {string}", ({ world }, name) => {
@@ -29,14 +32,14 @@ export const project = createExtension((eb) =>
         world.config = config;
       });
 
-      Given("the file {string}:", ({ world, docString }, file) => {
-        world.files[file] = fileTextOf(docString?.content);
+      Given("the file {string}:", ({ world, step }, file) => {
+        world.files[file] = fileTextOf(step.docString?.content);
       });
 
       Given(
         "the file {string}, added once Vitest is running:",
-        ({ world, docString }, file) => {
-          world.added[file] = fileTextOf(docString?.content);
+        ({ world, step }, file) => {
+          world.added[file] = fileTextOf(step.docString?.content);
         },
       );
     }),

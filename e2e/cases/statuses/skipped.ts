@@ -3,7 +3,7 @@ import { expect } from "../../utils/expect/index.ts";
 import { expectModule, steps, support } from "./_meta.ts";
 
 export default testCase({
-  name: "a skipped step skips its scenario, its note the step's",
+  name: "a skipped step skips its scenario, its note the step's and its reason",
   files: {
     "features/support/api.ts": support,
     "features/support/expect.ts": expectModule,
@@ -20,7 +20,7 @@ Feature: Cart
       expect.tests({
         "Cart > Skipped": {
           state: "skipped",
-          note: "skipped step: Then it's skipped",
+          note: "skipped step: Then it's skipped (not sold here)",
         },
       }),
     ),
@@ -30,7 +30,7 @@ Feature: Cart
           status: "passed",
           steps: [
             "✓ Then it's skipped",
-            "✓ Skipped: skipped step: Then it's skipped",
+            "✓ Skipped: skipped step: Then it's skipped (not sold here)",
           ],
         },
       }),

@@ -13,8 +13,8 @@ Before(() => {
   throw new Error("the cart is gone");
 });
 Before(() => log("second Before"));
-After(({ result, error }) =>
-  log(\`After \${String(result?.status)} \${error instanceof Error ? error.message : "-"}\`),
+After(({ result }) =>
+  log(\`After \${result.status} \${result.errors.join()}\`),
 );
 `,
     {
@@ -46,7 +46,7 @@ Feature: Before
         "log.txt",
         `
 Before
-After FAILED the cart is gone
+After FAILED Error: the cart is gone
 `,
       ),
     ),

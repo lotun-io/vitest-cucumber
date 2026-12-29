@@ -61,8 +61,11 @@ const outDir = "storybook-static";
 /** How long a story may take to play to its end (a hang, then: the case fails naming it). */
 export const storyTimeout = 15_000;
 
-/** How long a build may take. */
-const buildTimeout = 120_000;
+/**
+ * How long a build may take before it's killed: less than its scenario (`testTimeout`), which couldn't
+ * stop it.
+ */
+const buildTimeout = 60_000;
 
 /** Storybook's index (`index.json`), what the harness reads of it. */
 export interface StoryIndex {
@@ -139,7 +142,10 @@ export const buildEnv = () => ({
   }),
 });
 
-/** Runs `storybook build` in `dir`: what it printed; throws `BuildFailed` if it failed. */
+/**
+ * Runs `storybook build` in `dir`: what it printed; throws `BuildFailed` if it failed, another error if
+ * it hung.
+ */
 const build = (dir: string) =>
   new Promise<string>((resolve, reject) => {
     execFile(
@@ -148,12 +154,21 @@ const build = (dir: string) =>
       {
         cwd: dir,
         timeout: buildTimeout,
+        // Hung, it may not hear `SIGTERM`: Storybook handles that itself.
+        killSignal: "SIGKILL",
         maxBuffer: 64 * 1024 * 1024,
         env: buildEnv(),
       },
       (error, stdout, stderr) => {
         const output = stripVTControlCharacters(`${stdout}${stderr}`);
-        if (error) {
+        if (error?.killed) {
+          reject(
+            new Error(
+              `storybook build didn't end in ${String(buildTimeout)} ms and was killed, what it printed:\n${output}`,
+              { cause: error },
+            ),
+          );
+        } else if (error) {
           reject(new BuildFailed(output || error.message, { cause: error }));
         } else {
           resolve(output);

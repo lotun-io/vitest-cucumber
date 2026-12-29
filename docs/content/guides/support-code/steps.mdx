@@ -28,8 +28,9 @@ export const cart = createExtension((eb) =>
 );
 ```
 
-- **Its code** gets one object first, `{ world, dataTable, docString, signal }`, then the
-  expression's arguments.
+- **Its code** gets one object first, `{ world, scenario, step, signal }`, then the expression's
+  arguments. `step` has [its data](#a-steps-data), `scenario` is
+  [what a hook gets too](/guides/support-code/hooks#what-a-hook-gets).
 - **Expressions**: a [Cucumber expression](https://github.com/cucumber/cucumber-expressions#readme)
   or a regular expression. A Cucumber expression written in the call types each argument: `{int}`
   a `number`, `{string}` a `string`, your parameter type its transformer's result. TypeScript can't
@@ -41,8 +42,8 @@ export const cart = createExtension((eb) =>
 
 ## A step's data
 
-A step's data table and doc string are in its first object, with its World, each `undefined` when
-the step doesn't have it. This feature has both kinds:
+A step's data table and doc string are its first object's `step.dataTable` and `step.docString`, each
+`undefined` when the step doesn't have it. This feature has both kinds:
 
 ```gherkin title="features/cart.feature"
 Feature: Cart
@@ -77,13 +78,13 @@ Feature: Cart
 
 ### Data tables
 
-`dataTable` is a [`DataTable`](/packages/vitest/api#datatable): `hashes()` an object per row, keyed
+`step.dataTable` is a [`DataTable`](/packages/vitest/api#datatable): `hashes()` an object per row, keyed
 by the first row; `rows()`, `rowsHash()` and `raw()` the other ways to read it. Every cell is a
 string:
 
 ```ts
-Then("the lines are:", ({ world, dataTable }) => {
-  const lines = dataTable?.hashes().map(({ product, quantity }) => ({
+Then("the lines are:", ({ world, step }) => {
+  const lines = step.dataTable?.hashes().map(({ product, quantity }) => ({
     product,
     quantity: Number(quantity),
   }));
@@ -93,13 +94,13 @@ Then("the lines are:", ({ world, dataTable }) => {
 
 ### Doc strings
 
-`docString` is `{ content, mediaType }`: the text between the delimiters, and the word after the
+`step.docString` is `{ content, mediaType }`: the text between the delimiters, and the word after the
 opening one (`json` in `"""json`), `undefined` without one
 ([`DocString`](/packages/vitest/api#docstring)):
 
 ```ts
-Then("the receipt is:", ({ world, docString }) => {
-  expect(world.cart.receipt()).toBe(docString?.content);
+Then("the receipt is:", ({ world, step }) => {
+  expect(world.cart.receipt()).toBe(step.docString?.content);
 });
 ```
 
@@ -110,14 +111,44 @@ data, and `Given a cart:`, with a data table or a doc string. It reads whichever
 
 ```ts
 // `Given a cart`, or `Given a cart:` with a data table or a JSON doc string.
-Given("a cart(:)", ({ world, dataTable, docString }) => {
+Given("a cart(:)", ({ world, step }) => {
   const lines =
-    dataTable?.hashes() ?? JSON.parse(docString?.content ?? "[]");
+    step.dataTable?.hashes() ?? JSON.parse(step.docString?.content ?? "[]");
   for (const { product, quantity } of lines) {
     world.cart.add(product, Number(quantity));
   }
 });
 ```
+
+## Skip, or leave pending
+
+A step or a hook can end its scenario early with its `scenario`:
+
+```ts
+Given("the shop sells gift cards", async ({ world, scenario }) => {
+  if (!(await world.shop.sells("gift card"))) {
+    scenario.skip("no gift cards in this shop");
+  }
+});
+
+When("I apply the coupon {string}", ({ scenario }) => {
+  scenario.pending("coupons come next");
+});
+```
+
+| | The scenario's test |
+| --- | --- |
+| `scenario.skip(reason?)` | is skipped, the reason in its note: `skipped step: Given the shop sells gift cards (no gift cards in this shop)` |
+| `scenario.pending(reason?)` | fails, the reason under the step; skipped with [`strict: false`](/packages/vitest/options#strict) |
+
+- **The code ends there**, no `return` needed: they throw. The later steps don't run, `AfterStep` and
+  `After` hooks do.
+- **The call decides**, whatever the step does then: a `catch` around it doesn't undo it, and an error
+  the step throws after it doesn't fail the scenario. Hooks still get that error, in
+  [`result.errors`](/guides/support-code/hooks#what-was-thrown). Clean up in an `After` hook: its
+  errors count.
+- **Await what calls them.** Once the step ended, they throw an error that says so.
+- **What a step returns** is ignored, a promise is awaited: `() => page.goto("/")` is fine.
 
 ## Parameter types
 

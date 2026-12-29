@@ -19,14 +19,14 @@ export const written = (file: string, text: string): Check<"any"> => ({
 });
 
 export const defineWritten = ({ Then }: StorybookSupport) => {
-  Then("the file {string} is:", async ({ world, docString }, file) => {
+  Then("the file {string} is:", async ({ world, step }, file) => {
     // A Vitest run's (or its start's error), else the built Storybook's.
     const run =
       world.vitest.run !== undefined || world.vitest.startError !== undefined
         ? runOf(world.vitest)
         : undefined;
     const dir = run?.dir ?? previewOf(world).dir;
-    const expected = fileTextOf(docString?.content);
+    const expected = fileTextOf(step.docString?.content);
     const actual = await readFile(path.join(dir, file), "utf8").catch(
       () => undefined,
     );

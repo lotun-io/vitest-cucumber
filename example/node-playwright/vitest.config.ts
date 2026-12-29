@@ -9,5 +9,8 @@ export default defineConfig({
     // The shop, served for the run (`app/`).
     globalSetup: ["app/serve.ts"],
     isolate: false,
+    // More than the 5 seconds Playwright's `expect` waits: a failed check then shows its own error,
+    // not the test's timeout.
+    testTimeout: 15_000,
   },
 });

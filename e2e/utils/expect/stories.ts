@@ -135,7 +135,7 @@ const asRows = (id: string, { status, tags, steps, errors }: StoryResult) =>
   ].join("\n");
 
 export const defineStories = ({ Then }: StorybookSupport) => {
-  Then("its stories show:", ({ world, dataTable }) => {
+  Then("its stories show:", ({ world, step: { dataTable } }) => {
     const preview = previewOf(world);
     if (!dataTable) {
       throw new Error("`its stories show:` takes a table");

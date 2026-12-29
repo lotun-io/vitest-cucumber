@@ -179,7 +179,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/sets.feature":
       """gherkin
@@ -243,7 +243,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/hooked.feature":
       """gherkin
@@ -327,9 +327,9 @@ Feature: Errors
       
       You can implement missing steps with the snippets below:
       
-      Given("a red apple", ({ world }) => {
+      Given("a red apple", ({ world, scenario }) => {
         // Write code here that turns the phrase above into concrete actions
-        return "pending";
+        return scenario.pending();
       });
       """
 
@@ -415,7 +415,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/broken.feature":
       """gherkin
@@ -462,7 +462,7 @@ Feature: Errors
       
       const { Given, Before } = defineSupport();
       
-      Before(() => "pending");
+      Before(({ scenario }) => scenario.pending());
       Given("a basket", () => {});
       """
     And the file "features/hooks.feature":
@@ -520,7 +520,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/pending.feature":
       """gherkin
@@ -578,7 +578,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/totals.feature":
       """gherkin
@@ -636,7 +636,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/after.feature":
       """gherkin
@@ -659,7 +659,7 @@ Feature: Errors
       
       const { Given, Before } = defineSupport();
       
-      Before(() => "skipped");
+      Before(({ scenario }) => scenario.skip());
       Given("a basket", () => {});
       """
     And the file "features/hooks.feature":
@@ -750,7 +750,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/errors.feature":
       """gherkin
@@ -772,7 +772,7 @@ Feature: Errors
       
       const { Given } = defineSupport();
       
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       Given("an apple", () => {});
       Given(/^an? apple$/, () => {});
       Given("a {colour} pear", () => {});
@@ -810,14 +810,14 @@ Feature: Errors
       
       You can implement missing steps with the snippets below:
       
-      Given("a red pear", ({ world }) => {
+      Given("a red pear", ({ world, scenario }) => {
         // Write code here that turns the phrase above into concrete actions
-        return "pending";
+        return scenario.pending();
       });
       
-      Given("a plum", ({ world }) => {
+      Given("a plum", ({ world, scenario }) => {
         // Write code here that turns the phrase above into concrete actions
-        return "pending";
+        return scenario.pending();
       });
       """
 
@@ -856,7 +856,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/steps/broken.ts":
       """ts
@@ -918,7 +918,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/thrown.feature":
       """gherkin
@@ -1104,7 +1104,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/undefined.feature":
       """gherkin
@@ -1155,7 +1155,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/undefined.feature":
       """gherkin
@@ -1179,19 +1179,19 @@ Feature: Errors
       
       You can implement missing steps with the snippets below:
       
-      Given("a step nobody defined", ({ world }) => {
+      Given("a step nobody defined", ({ world, scenario }) => {
         // Write code here that turns the phrase above into concrete actions
-        return "pending";
+        return scenario.pending();
       });
       
-      When("I add {int} items:", ({ world, dataTable }, int) => {
+      When("I add {int} items:", ({ world, scenario, step }, int) => {
         // Write code here that turns the phrase above into concrete actions
-        return "pending";
+        return scenario.pending();
       });
       
-      When("I add {float} items:", ({ world, dataTable }, float) => {
+      When("I add {float} items:", ({ world, scenario, step }, float) => {
         // Write code here that turns the phrase above into concrete actions
-        return "pending";
+        return scenario.pending();
       });
       """
 
@@ -1230,7 +1230,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/aggregate.feature":
       """gherkin
@@ -1302,7 +1302,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/errors.feature":
       """gherkin

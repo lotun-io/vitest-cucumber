@@ -90,17 +90,17 @@ export const vitest = createExtension((eb) =>
       // An edit during a run: the first save's run running a test, the second save; the run after it.
       When(
         "I save the file {string}, its run not waited for:",
-        async ({ docString }, file) => {
-          await startChangeWatched(file, fileTextOf(docString?.content));
+        async ({ step }, file) => {
+          await startChangeWatched(file, fileTextOf(step.docString?.content));
         },
       );
 
       When(
         "I save the file {string} while that run runs:",
-        async ({ world, docString }, file) => {
+        async ({ world, step }, file) => {
           world.run = await changeWhileRunning(
             file,
-            fileTextOf(docString?.content),
+            fileTextOf(step.docString?.content),
           );
         },
       );

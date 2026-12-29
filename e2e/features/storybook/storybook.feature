@@ -625,13 +625,13 @@ Feature: Storybook
       
       You can implement missing steps with the snippets below:
       
-      Given("the stories of {string}", ({ world }, string) => {
+      Given("the stories of {string}", ({ world, scenario }, string) => {
         // Write code here that turns the phrase above into concrete actions
-        return "pending";
+        return scenario.pending();
       });
       
-      Given("the {string} story", ({ world }, string) => {
+      Given("the {string} story", ({ world, scenario }, string) => {
         // Write code here that turns the phrase above into concrete actions
-        return "pending";
+        return scenario.pending();
       });
       """

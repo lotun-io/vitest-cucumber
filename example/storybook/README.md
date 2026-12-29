@@ -38,7 +38,7 @@ pnpm storybook                # Storybook's UI on http://localhost:6006
 - [`.storybook/preview.tsx`](.storybook/preview.tsx): Chakra's provider around every story, and
   autodocs for every stories file.
 - [`vite.config.ts`](vite.config.ts): the Vitest project of Storybook's addon, without `cucumber()`
-  (the addon gives it the plugin). `api.allowWrite` keeps the data of attachments.
+  (the addon gives it the plugin).
 
 ## The support code
 

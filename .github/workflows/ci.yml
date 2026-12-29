@@ -130,9 +130,9 @@ jobs:
           pnpm config set --location project 'catalog["@lotun/cucumber-runtime"]' "file:../tmp/packs/lotun-cucumber-runtime-$(version packages/cucumber-runtime).tgz"
           pnpm config set --location project 'catalog["@lotun/storybook-cucumber"]' "file:../tmp/packs/lotun-storybook-cucumber-$(version packages/storybook-cucumber).tgz"
           pnpm install --no-frozen-lockfile
-      # The examples typecheck against the packed package: their steps' and hooks' World is the type
-      # their `defineSupport` registers (`Register`), which only the shipped declarations' own
-      # reference to it gives (resolved at build time, every World was `unknown`: 2026-12-05).
+      # The examples typecheck against the packed package. An example that writes `Register` itself
+      # (`node-cucumber-js`) gets its World's type only if the shipped declarations still refer to
+      # `Register`: resolved at build time, every World would be `unknown`.
       - working-directory: example
         run: pnpm lint
       # One browser build for every example: they share one Playwright version (the examples'

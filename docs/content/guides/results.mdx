@@ -15,7 +15,7 @@ summary of what went wrong and its snippets are in the test's result, in any Vit
 | undefined          | failed, with Cucumber's summary and snippets                           |
 | ambiguous          | failed, with the matching definitions                                  |
 | pending            | failed; with [`strict: false`](/packages/vitest/options#strict): skipped     |
-| skipped            | skipped (a step or hook returned `"skipped"`)                          |
+| skipped            | skipped: a step or hook called [`scenario.skip()`](/guides/support-code/steps#skip-or-leave-pending) |
 
 The run fails as Vitest's does: a failed test, a feature file that can't load, or a failing
 `BeforeAll` / `AfterAll`.
@@ -71,13 +71,14 @@ formatter prints it.
 
 You can implement missing steps with the snippets below:
 
-When("I pay with {string}", ({ world }, string) => {
+When("I pay with {string}", ({ world, scenario }, string) => {
   // Write code here that turns the phrase above into concrete actions
-  return "pending";
+  return scenario.pending();
 });[0m
 ```
 
-**A pending step**: its definition returned `"pending"`.
+**A pending step**: its definition called `scenario.pending()`. A reason given to it is shown under
+the step.
 
 ```ansi
 [41m[1m FAIL [22m[49m features/checkout.feature[2m:6[22m[2m > [22mCheckout[2m > [22mUsing a coupon
@@ -114,9 +115,9 @@ When("I pay with {string}", ({ world }, string) => {
 
 You can implement missing steps with the snippets below:
 
-When("I pay in euro", ({ world }) => {
+When("I pay in euro", ({ world, scenario }) => {
   // Write code here that turns the phrase above into concrete actions
-  return "pending";
+  return scenario.pending();
 });[0m
 ```
 

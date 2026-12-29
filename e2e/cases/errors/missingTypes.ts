@@ -35,9 +35,9 @@ These parameters are missing a parameter type definition:
 
 You can implement missing steps with the snippets below:
 
-Given("a red apple", ({ world }) => {
+Given("a red apple", ({ world, scenario }) => {
   // Write code here that turns the phrase above into concrete actions
-  return "pending";
+  return scenario.pending();
 });`,
       ),
     ),

@@ -14,8 +14,8 @@ Before({ tags: "@failing" }, () => {
   log("Before");
   throw new Error("the cart is gone");
 });
-After(({ pickle, result }) =>
-  log(\`After \${pickle.name} \${result.status}\`),
+After(({ scenario, result }) =>
+  log(\`After \${scenario.pickle.name} \${result.status}\`),
 );
 `,
     {

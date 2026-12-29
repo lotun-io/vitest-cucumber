@@ -86,8 +86,9 @@ run a file, it only reads the text, and it understands calls named `describe` an
 - **Tags are checked with Vitest's rules**, copied from Vitest, because it checks only its own
   config. A bad tag fails that one file, at the tag:
   `Tag name "@tag(b" is invalid. Tag names cannot contain …`
-- **Gherkin cuts a tag line at every `@`.** So `@tag(!@smoke)` arrives as two tags, and we join them
-  again. An `@` inside a name is refused.
+- **Gherkin cuts a tag line at every `@`.** So `@tag(!@smoke)` arrives as two tags. We join them again
+  in the document, right after parsing, so a hook's `gherkinDocument` has the tag as it was written.
+  An `@` inside a name is refused.
 - **Tags are combined in the order feature, rule, scenario, examples.** One taken away can be added
   again by a later one.
 - **Hooks see the combined tags too**, because the pickles are changed, not only the tests.

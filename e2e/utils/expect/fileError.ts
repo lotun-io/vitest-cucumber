@@ -44,8 +44,8 @@ export const defineFileError = ({ Then }: VitestSupport) => {
       );
     }
   };
-  Then("the file {string} fails with:", ({ world, docString }, file) => {
-    const expected = `${docString?.content ?? ""}`;
+  Then("the file {string} fails with:", ({ world, step }, file) => {
+    const expected = `${step.docString?.content ?? ""}`;
     check(
       world,
       file,
@@ -55,8 +55,8 @@ export const defineFileError = ({ Then }: VitestSupport) => {
   });
   Then(
     "the file {string} fails with an error matching:",
-    ({ world, docString }, file) => {
-      const regex = regexOf(docString?.content ?? "");
+    ({ world, step }, file) => {
+      const regex = regexOf(step.docString?.content ?? "");
       check(world, file, `matching ${String(regex)}`, (message) =>
         regex.test(message),
       );

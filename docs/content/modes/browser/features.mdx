@@ -68,7 +68,7 @@ Feature: Pricing
 ```
 
 The cart is the page's, so these steps need no World: their first object, `_`, goes unused, but for a
-step's data (`{ docString }`). They find the cart's elements by their `data-testid`
+step's data (`{ step }`). They find the cart's elements by their `data-testid`
 (`cart-line-<product>`, `cart-line-quantity`, `cart-subtotal`, …), which `src/cart.ts` writes.
 
 ```ts title="features/support/extensions/cart.ts"
@@ -82,8 +82,8 @@ const text = (testId: string) => page.getByTestId(testId).element().textContent;
 
 export const cart = createExtension((eb) =>
   eb.define(({ Given, When, Then }) => {
-    Given("a cart with:", ({ docString }) => {
-      renderCart(document.body, JSON.parse(docString?.content ?? "[]"));
+    Given("a cart with:", ({ step }) => {
+      renderCart(document.body, JSON.parse(step.docString?.content ?? "[]"));
     });
 
     When(

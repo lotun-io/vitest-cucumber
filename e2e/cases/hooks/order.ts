@@ -9,31 +9,25 @@ export default testCase({
 import { Status } from "@lotun/vitest-cucumber";
 import { After, AfterAll, AfterStep, Before, BeforeAll, BeforeStep, log } from "./api.ts";
 
-// The scenario's run, as its first hook has it: one id for every hook of that run.
-let started = "";
-
 BeforeAll(({ context }) => {
   log(\`BeforeAll 1 \${JSON.stringify(context)}\`);
   context.opened.push("db");
 });
 BeforeAll(() => log("BeforeAll 2"));
-Before(({ world, gherkinDocument, pickle, testCaseStartedId }) => {
+Before(({ world, scenario: { pickle, gherkinDocument } }) => {
   world.name = pickle.name;
-  started = testCaseStartedId;
   log(\`Before 1 \${pickle.name} of \${String(gherkinDocument.feature?.name)}\`);
 });
 Before(({ world }) => log(\`Before 2 \${world.name}\`));
-BeforeStep(({ pickleStep }) => log(\`BeforeStep 1 \${pickleStep.text}\`));
+BeforeStep(({ step }) => log(\`BeforeStep 1 \${step.pickle.text}\`));
 BeforeStep(() => log("BeforeStep 2"));
-AfterStep(({ pickleStep, result, testCaseStartedId }) =>
-  log(
-    \`AfterStep 1 \${pickleStep.text} \${result?.status}\${testCaseStartedId === started ? "" : " in another run"}\`,
-  ),
+AfterStep(({ step, result }) =>
+  log(\`AfterStep 1 \${step.pickle.text} \${result?.status}\`),
 );
 AfterStep(() => log("AfterStep 2"));
-After(({ world, result, testCaseStartedId }) =>
+After(({ world, result }) =>
   log(
-    \`After 1 \${world.name} \${String(result?.status)}, Status.PASSED: \${String(result?.status === Status.PASSED)}\${testCaseStartedId === started ? "" : " in another run"}\`,
+    \`After 1 \${world.name} \${result.status}, Status.PASSED: \${String(result.status === Status.PASSED)}\`,
   ),
 );
 After(() => log("After 2"));

@@ -38,17 +38,17 @@ const failedBuildOf = ({ buildError: output, preview }: StorybookWorld) => {
 };
 
 export const defineBuildFailed = ({ Then }: StorybookSupport) => {
-  Then("storybook build fails with:", ({ world, docString }) => {
+  Then("storybook build fails with:", ({ world, step }) => {
     const { output, flatOutput } = failedBuildOf(world);
-    if (!flatOutput.includes(flat(docString?.content ?? ""))) {
+    if (!flatOutput.includes(flat(step.docString?.content ?? ""))) {
       throw new Error(
-        `storybook build's output doesn't have:\n${docString?.content ?? ""}\n\nits output:\n${output}`,
+        `storybook build's output doesn't have:\n${step.docString?.content ?? ""}\n\nits output:\n${output}`,
       );
     }
   });
-  Then("storybook build fails matching:", ({ world, docString }) => {
+  Then("storybook build fails matching:", ({ world, step }) => {
     const { output, flatOutput } = failedBuildOf(world);
-    const regex = regexOf(docString?.content ?? "");
+    const regex = regexOf(step.docString?.content ?? "");
     if (!regex.test(flatOutput)) {
       throw new Error(
         `storybook build's output doesn't match ${String(regex)}\n\nits output:\n${output}`,

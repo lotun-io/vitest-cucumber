@@ -54,8 +54,8 @@ export const cart = createExtension((eb) =>
         await expect(world.story.canvas.getByTestId("cart-empty")).toBeInTheDocument();
       });
 
-      Then("the cart was checked out with:", async ({ world, docString }) => {
-        const lines: object[] = JSON.parse(docString?.content ?? "[]");
+      Then("the cart was checked out with:", async ({ world, step }) => {
+        const lines: object[] = JSON.parse(step.docString?.content ?? "[]");
         await expect(world.story.args.onCheckout as Mock).toHaveBeenCalledWith(
           lines.map((line) => expect.objectContaining(line)),
         );

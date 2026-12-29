@@ -5,13 +5,16 @@ import { After, Before, Given } from "@lotun/vitest-cucumber";
 Given(/^an ambiguous summary step$/, () => {});
 Given(/^an ambiguous (summary) step$/, () => {});
 
-Given("a pending summary step", () => "pending");
+Given("a pending summary step", ({ scenario }) => scenario.pending());
 
-Given("a pending summary step with an attachment", async ({ world }) => {
-  await world.attach("some text", "text/plain");
-  world.log("a log line");
-  return "pending" as const;
-});
+Given(
+  "a pending summary step with an attachment",
+  async ({ world, scenario }) => {
+    await world.attach("some text", "text/plain");
+    world.log("a log line");
+    scenario.pending();
+  },
+);
 
 // No `flavor`, `topping`, `size` or `container` parameter type: cucumber leaves these out (their
 // steps are undefined) and names each one's first missing type.

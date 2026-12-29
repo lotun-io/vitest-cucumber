@@ -8,8 +8,8 @@ const text = (testId: string) => page.getByTestId(testId).element().textContent;
 
 export const cart = createExtension((eb) =>
   eb.define(({ Given, When, Then }) => {
-    Given("a cart with:", ({ docString }) => {
-      renderCart(document.body, JSON.parse(docString?.content ?? "[]"));
+    Given("a cart with:", ({ step }) => {
+      renderCart(document.body, JSON.parse(step.docString?.content ?? "[]"));
     });
 
     When(

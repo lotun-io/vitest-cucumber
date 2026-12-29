@@ -39,24 +39,24 @@ test: { include: ["features/**/*.feature"] },
 
 You can implement missing steps with the snippets below:
 
-Given("an empty cart", ({ world }) => {
+Given("an empty cart", ({ world, scenario }) => {
   // Write code here that turns the phrase above into concrete actions
-  return "pending";
+  return scenario.pending();
 });
 
-When("I add {string}", ({ world }, string) => {
+When("I add {string}", ({ world, scenario }, string) => {
   // Write code here that turns the phrase above into concrete actions
-  return "pending";
+  return scenario.pending();
 });
 
-Then("the cart has {int} item", ({ world }, int) => {
+Then("the cart has {int} item", ({ world, scenario }, int) => {
   // Write code here that turns the phrase above into concrete actions
-  return "pending";
+  return scenario.pending();
 });
 
-Then("the cart has {float} item", ({ world }, float) => {
+Then("the cart has {float} item", ({ world, scenario }, float) => {
   // Write code here that turns the phrase above into concrete actions
-  return "pending";
+  return scenario.pending();
 });[0m
 ```
 

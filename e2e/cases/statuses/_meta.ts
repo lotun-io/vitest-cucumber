@@ -35,6 +35,6 @@ When("I add {int} items", ({ world }, count) => {
 Then("the cart holds {int} items", ({ world }, total) => {
   expect(world.total).toBe(total);
 });
-Then("it isn't done yet", () => "pending");
-Then("it's skipped", () => "skipped");
+Then("it isn't done yet", ({ scenario }) => scenario.pending("next week"));
+Then("it's skipped", ({ scenario }) => scenario.skip("not sold here"));
 `;

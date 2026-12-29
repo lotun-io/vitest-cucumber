@@ -71,14 +71,14 @@ export const defineDocs = ({ Then }: StorybookSupport) => {
   };
   Then(
     "its docs page {string} shows, under {string}:",
-    ({ world, docString }, id, heading) => {
-      check(world, id, (docString?.content ?? "").split(between), heading);
+    ({ world, step }, id, heading) => {
+      check(world, id, (step.docString?.content ?? "").split(between), heading);
     },
   );
   Then(
     "its docs page {string} shows, without a heading:",
-    ({ world, docString }, id) => {
-      check(world, id, (docString?.content ?? "").split(between));
+    ({ world, step }, id) => {
+      check(world, id, (step.docString?.content ?? "").split(between));
     },
   );
   Then("its docs page {string} shows no features", ({ world }, id) => {

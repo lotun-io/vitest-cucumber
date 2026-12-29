@@ -73,12 +73,12 @@ export const storybook = createExtension((eb) =>
     }))
     .define(({ When, Before, After, AfterAll }) => {
       // The story a dev server keeps open for the case: the one its own checks name.
-      Before(({ world, pickle }) => {
-        world.keptOpen = openStoryIn(pickle.steps);
+      Before(({ world, scenario }) => {
+        world.keptOpen = openStoryIn(scenario.pickle.steps);
       });
 
-      When("I save the file {string}:", ({ world, docString }, file) =>
-        change(world, file, fileTextOf(docString?.content)),
+      When("I save the file {string}:", ({ world, step }, file) =>
+        change(world, file, fileTextOf(step.docString?.content)),
       );
 
       When("I delete the file {string}", ({ world }, file) =>
@@ -124,14 +124,14 @@ export const storybook = createExtension((eb) =>
         runFromUI(world),
       );
 
-      When("I run these stories from Storybook's UI:", ({ world, dataTable }) =>
-        runFromUI(world, dataTable?.raw().flat() ?? []),
+      When("I run these stories from Storybook's UI:", ({ world, step }) =>
+        runFromUI(world, step.dataTable?.raw().flat() ?? []),
       );
 
       // A case that didn't pass (a skipped one did nothing): the kept dev server, if it served the case,
       // is started again for the next.
       After(({ result }) => {
-        caseEnded(result?.status === "PASSED" || result?.status === "SKIPPED");
+        caseEnded(result.status === "PASSED" || result.status === "SKIPPED");
       });
 
       // The kept dev server, and the pages' browser, closed as the worker's run ends.

@@ -67,13 +67,13 @@ const envelopes = generateMessages(
   SourceMediaType.TEXT_X_CUCUMBER_GHERKIN_PLAIN,
   { includeSource: false, includeGherkinDocument: true, includePickles: true, newId: IdGenerator.incrementing() },
 );
-const document = envelopes.find((envelope) => envelope.gherkinDocument)?.gherkinDocument;
+const gherkinDocument = envelopes.find((envelope) => envelope.gherkinDocument)?.gherkinDocument;
 const pickles = envelopes.flatMap((envelope) => (envelope.pickle ? [envelope.pickle] : []));
-if (!document) throw new Error("no document");
+if (!gherkinDocument) throw new Error("no document");
 
 await runtime.beforeAll();
 for (const pickle of pickles) {
-  const run = await runtime.runScenario(document, pickle);
+  const run = await runtime.runScenario({ gherkinDocument, pickle });
   console.log(pickle.name, run.success ? "passed" : "failed");
   for (const { failures } of run.query.testStepResults()) {
     for (const { value } of failures) console.log(" ", String(value));
@@ -119,6 +119,12 @@ whose frames are the call's recorded `stack`.
 
 A runtime has no state but its own: a host can make several.
 
+`beforeAll()`, the scenarios and `afterAll()` are one **run** together. Its contexts are made as it
+starts, on a copy of the `worldParameters`, and `afterAll()` ends it. What you call next starts
+another run, with contexts of its own. Call `beforeAll()` and `afterAll()` once per run each: a
+second call rejects with an `"internal"` [`RuntimeError`](#errors), and so does `afterAll()` without
+a run.
+
 ## `createPreset()`
 
 ```ts
@@ -139,68 +145,76 @@ on each call, for the host to give `createRuntime` as they are or changed
 | Method | Returns | |
 | --- | --- | --- |
 | `supportMessages()` | `Envelope[]` | The support code's messages: its step definitions, hooks, parameter types |
-| `beforeAll(predicate?, options?)`, `beforeAll(options)` | `Promise<Run>` | Runs the `BeforeAll` hooks `predicate` takes, every one without |
-| `runScenario(document, pickle, options?)` | `Promise<ScenarioRun>` | Runs one attempt of a scenario |
-| `afterAll(predicate?, options?)`, `afterAll(options)` | `Promise<Run>` | Runs the `AfterAll` hooks `predicate` takes, in reverse, every one without |
-| `runHostCode(name, code, options?)` | `Promise<unknown>` | Runs [the host's own code](#runhostcode) as a hook is run |
+| `beforeAll({ filter, … })` | `Promise<Run>` | Runs the `BeforeAll` hooks `filter` takes, every one without |
+| `runScenario({ gherkinDocument, pickle, … })` | `Promise<ScenarioRun>` | Runs one attempt of a scenario |
+| `afterAll({ filter, … })` | `Promise<Run>` | Runs the `AfterAll` hooks `filter` takes, in reverse, every one without |
+| `runHostCode({ name, code, … })` | `Promise<unknown>` | Runs [the host's own code](#runhostcode) as a hook is run |
 | `attach(attachment)` | | Adds an attachment to the running step or hook; throws when none is running |
 | `parallelCanAssign(pickle, inProgress)` | `boolean` | Whether a scenario may start while others run: the support code's `setParallelCanAssign` function's answer (truthy: `true`; `undefined`: `false`, as Cucumber's coordinator reads it), else `true`. For a host's scheduler: the runtime never asks it |
 
-A predicate is given each hook as `RunHookInfo`, `{ kind, name, on, hook }`: `"BeforeAll"` or
-`"AfterAll"`, its `name` option, its `on`, `"WORKER"` (Cucumber's default) or `"COORDINATOR"`, and
-its `Hook` message (its id and where it was defined). A host with a coordinator runs the
-coordinator's hooks there and the worker's in each worker, as Cucumber's parallel runs do. The
-options' [`around`](#around), told the same `RunHookInfo`, runs each hook's code inside the host's
-own; its `signal` cancels the `BeforeAll` hooks (and the context's makers) as
-[`runScenario()`](#runscenario)'s cancels a scenario: what's running is stopped, the rest is
-skipped. The `AfterAll` hooks clean up, so they run whatever it says. The others are
-[every run's](#every-runs-options).
+`beforeAll()` and `afterAll()` take the same options (`RunHooksOptions`), all of them optional:
+
+- **`filter`**: which hooks run. It's given each one as `RunHookInfo`, `{ kind, name, on, hook }`:
+  `"BeforeAll"` or `"AfterAll"`, its `name` option, its `on`, `"WORKER"` (Cucumber's default) or
+  `"COORDINATOR"`, and its `Hook` message (its id and where it was defined). A host with a
+  coordinator runs the coordinator's hooks there and the worker's in each worker, as Cucumber's
+  parallel runs do.
+- **`around`**: runs each hook's code [inside the host's own](#around), told the same `RunHookInfo`.
+- **`signal`**: cancels the `BeforeAll` hooks (and the context's makers) as
+  [`runScenario()`](#runscenario)'s cancels a scenario: what's running is stopped, the rest is
+  skipped. The `AfterAll` hooks clean up, so they run whatever it says.
+- **`timeouts`**, **`onDefinitionStart`**, **`beforeError`**: [every run's](#every-runs-options).
 
 ### `runScenario()`
 
 ```ts
-runScenario(
-  document: GherkinDocument,
-  pickle: Pickle,
-  options?: {
-    attempt?: number;
-    moreAttemptsRemaining?: boolean;
-    testCase?: AssembledTestCase;
-    signal?: AbortSignal;
-    around?: Around<ScenarioInfo>;
-    timeouts?: Timeouts;
-    beforeDefinition?: BeforeDefinition;
-    beforeError?: BeforeError;
-  },
-): Promise<ScenarioRun>
+runScenario(scenario: {
+  gherkinDocument: GherkinDocument;
+  pickle: Pickle;
+  attempt?: number;
+  moreAttemptsRemaining?: boolean;
+  testCase?: AssembledTestCase;
+  signal?: AbortSignal;
+  around?: Around<ScenarioInfo>;
+  timeouts?: Timeouts;
+  onDefinitionStart?: OnDefinitionStart;
+  beforeError?: BeforeError;
+}): Promise<ScenarioRun>
 ```
 
+- **`gherkinDocument`, `pickle`**: the feature file as Cucumber parses it, and its scenario to run.
 - **`attempt`, `moreAttemptsRemaining`**: for a host that retries. A failed run with attempts
   remaining has `willBeRetried`; the next attempt is given the run's `testCase`.
 - **`signal`**: cancels the scenario. The code running has its own signal aborted, for the same reason,
-  and is waited for within its limit. It fails with that reason if it ends well, its failure
-  [`cancelled`](#failures), else with what it threw or its timeout. The rest is skipped. The
-  `AfterStep` hooks of a step that began and the `After` hooks still run, never told of the cancel.
+  and is waited for within its limit. However it ends, its result is `SKIPPED`: its
+  [failures](#failures) are that reason, then what it threw or its timeout, each `stopped` as
+  `"cancelled"`. The rest is skipped, and `success` is `false`. The `AfterStep` hooks of a step that
+  began and the `After` hooks still run, their `signal` never aborted for the cancel.
 - **`around`**: runs each step's and hook's code [inside the host's own](#around).
-- **`timeouts`**, **`beforeDefinition`**, **`beforeError`**: [every run's](#every-runs-options).
+- **`timeouts`**, **`onDefinitionStart`**, **`beforeError`**: [every run's](#every-runs-options).
 
 ### `runHostCode()`
 
 ```ts
-runHostCode(
-  name: string,
-  code: (signal: AbortSignal) => unknown,
-  options?: Omit<ScenarioControl, "around">,
-): Promise<unknown>
+runHostCode(hostCode: {
+  name: string;
+  code: (signal: AbortSignal) => unknown;
+  signal?: AbortSignal;
+  timeouts?: Timeouts;
+  onDefinitionStart?: OnDefinitionStart;
+  beforeError?: BeforeError;
+}): Promise<unknown>
 ```
 
 Runs what the host itself does before or after a scenario, such as opening a page, as a hook is run.
-Its limit is `hook`, else `scenario`. Its `signal` aborts as that passes, or as the options' `signal`
-does: a cancel waits for it within its limit. It gives what `code` returned and throws what failed,
-a timeout with your `name`: `Page timed out in 5000ms`.
+Its limit is `hook`, else `scenario`. Its `signal` aborts as that passes, or as the `signal` you gave
+does: a cancel waits for it within its limit, then its reason is thrown. It gives what `code` returned
+and throws what failed, a timeout with your `name`: `Page timed out in 5000ms`.
 
 ```ts
-await runtime.runHostCode("Page", (signal) => openPage({ signal }), {
+await runtime.runHostCode({
+  name: "Page",
+  code: (signal) => openPage({ signal }),
   timeouts: { hook: 5000 },
 });
 ```
@@ -212,7 +226,7 @@ await runtime.runHostCode("Page", (signal) => openPage({ signal }), {
 ```ts
 interface RunControl {
   timeouts?: Timeouts;
-  beforeDefinition?: (start: {
+  onDefinitionStart?: (start: {
     definition: CurrentDefinition;
     timeout: number | undefined;
     signal: AbortSignal;
@@ -225,16 +239,20 @@ interface RunControl {
 ```
 
 - **`timeouts`**: this run's [limits](#timeouts), each over the settings'.
-- **`beforeDefinition`**: called as each function of the support code starts: what runs
+- **`onDefinitionStart`**: called as each function of the support code starts: what runs
   ([`CurrentDefinition`](#currentdefinition)), its limit in milliseconds (`undefined`: none; what's
   left of the scenario's time, where it shares that) and its signal. The signal aborts as the limit
   passes, its `reason` the [`RuntimeError`](#errors) of kind `"timeout"`, or as the run is cancelled,
   its `reason` the cancel's.
 - **`beforeError`**: called as one of them fails, before its failure is reported: the function, by the
   same `definition` object, and its `error`: what it threw, its timeout, or the cancel's reason (compare it
-  with your `signal.reason`). Return the error to report, the same or another, or a promise of it. A
-  timeout's signal aborts, and the run goes on, once that settles. A cancel stays one, whatever you
-  return.
+  with your `signal.reason`), then what a cancelled one threw. Return the error to report, the same or
+  another, or a promise of it. A timeout's signal aborts, and the run goes on, once that settles. What
+  was stopped stays so, whatever you return.
+
+`onDefinitionStart` isn't awaited: to wait for something before a step or hook, use `around`.
+`onDefinitionStart` and `beforeError` have no limit, and their time isn't the scenario's: make sure
+that your `beforeError` settles.
 
 ### `Timeouts`
 
@@ -263,7 +281,9 @@ type Around<Info> = (info: Info, run: () => Promise<void>) => Promise<void>;
 ```
 
 ```ts
-await runtime.runScenario(document, pickle, {
+await runtime.runScenario({
+  gherkinDocument,
+  pickle,
   around: (info, run) =>
     info.kind === "Step" ? report.step(info.text, run) : run(),
 });
@@ -283,8 +303,8 @@ click in a step debugger, say.
 
 `run` runs the code once (a second call gives the same promise), with everything the runtime puts
 around it: the World's or context's scope, the timeout, the abort, uncaught errors. It resolves if
-the code passed, or returned `"pending"` or `"skipped"`, and rejects with its failure as it is: what
-it threw or rejected with, the timeout's error, the abort's reason.
+the code passed, or is pending or skipped, and rejects with its failure as it is: what it threw or
+rejected with, the timeout's error, the abort's reason.
 
 The code's outcome is the result, whatever the around does:
 
@@ -302,7 +322,7 @@ skipped after a failure, an undefined or ambiguous step, a dry run's code) reach
 
 ### `CurrentDefinition`
 
-What `beforeDefinition` is told, and a timeout's error holds as its `definition`: every function of
+What `onDefinitionStart` is told, and a timeout's error holds as its `definition`: every function of
 the support code or the settings that the runtime starts, told apart by `kind`.
 
 | Starting | `CurrentDefinition` |
@@ -329,7 +349,8 @@ interface ScenarioRun extends Run {
 }
 ```
 
-`success` is Cucumber's: a dry run never fails, a pending step fails only with `strict`. A scenario
+`success` is Cucumber's: a dry run never fails, a pending step fails only with `strict`. A cancelled
+run is no success, though nothing in it failed. A scenario
 that can't be planned (two parameter types take the same text) is a failed run without a `testCase`.
 
 ## `SupportCall`
@@ -454,21 +475,23 @@ run's messages into it.
 ### Failures
 
 Cucumber's messages carry only an error's text. The query keeps the real errors beside each result, in
-`failures` (empty for a result that didn't fail), and a crashed run's in `testRunFailures()`, each a
+`failures` (empty for a result that passed), and a crashed run's in `testRunFailures()`, each a
 `RunFailure`:
 
 ```ts
 interface RunFailure {
   value: unknown;
-  cancelled?: true;
+  stopped?: "skipped" | "pending" | "cancelled";
   definition?: CurrentDefinition;
 }
 ```
 
 - **`value`**: what the user's code threw, rejected with or passed its callback, or the runtime's own
   error (a timeout, a wrong arity); or what `beforeError` returned for it.
-- **`cancelled`**: whether the run's cancel is what failed it. A scenario whose failures are all
-  cancelled was stopped, nothing in it failed.
+- **`stopped`**: what stopped the function before it could fail: its code called `scenario.skip()` or
+  `scenario.pending()`, or the run was cancelled. The function's first one has the call's error or the
+  cancel's reason, one after it what its code threw then. None of them failed anything: a test fails
+  by those without `stopped`.
 - **`definition`**: the function that failed, its `kind` and where it was defined: a step, a hook, a
   transformer, or the World's or context's maker. A thrown string has no stack, so this says where it
   came from. None when no function failed: a crash of the run, or a step cancelled before it began.
@@ -520,14 +543,14 @@ plugin exports as its own: [`DataTable`](/packages/vitest/api#datatable).
 `Runtime`, `RuntimeOptions`, `RuntimeEnvironment`, `Run`, `RunOptions`, `ScenarioRun`, `Query`,
 `Finished`, `RunFailure`, `SupportCall`, `ConventionName`, `DefinitionLocation`, `DocString`, `Scope`, `Timers`,
 `Uncaught`, `HostParameterType`, `AttachmentBody`, `RecordAttachment`, `TimeoutDetails`; a
-run's options: `RunControl`, `ScenarioControl`, `Timeouts`, `BeforeDefinition`, `BeforeError`;
+run's options: `RunControl`, `ScenarioControl`, `Timeouts`, `BeforeError`, `OnDefinitionStart`;
 an around's: `Around`, `ScenarioInfo` (`StepInfo`, `CaseHookInfo`,
 `StepHookInfo`), `RunHookInfo` (a run hook as
-`beforeAll`'s and `afterAll`'s predicate sees it too), `CurrentDefinition` (with
-`ParameterTypeInfo`, `SettingInfo`, `HostCodeInfo`), `RunHooks`,
-`RunHooksOptions`; a preset's: `Preset`, `PresetName`; a convention's: `Conventions`,
+`beforeAll`'s and `afterAll`'s `filter` sees it too), `CurrentDefinition` (with
+`ParameterTypeInfo`, `SettingInfo`, `HostCodeInfo`), `RunHooksOptions`; a preset's: `Preset`, `PresetName`; a convention's: `Conventions`,
 `ConventionRules`, `TagCompiler`, `StepArguments`, `ScenarioHookArguments`, `StepHookArguments`,
-`RunHookArguments`, `RunHookTarget`, `ParameterTypeArguments`, `WrittenTimeout`, `Invocation`, `CodeCall`, `Code`;
+`RunHookArguments`, `RunHookTarget`, `ParameterTypeArguments`, `WrittenTimeout`, `Invocation` (with
+`InvocationScenario`, `InvocationStep`, `InvocationResult`), `CodeCall`, `Code`;
 what a run starts with: `Settings`, `WorldFactory`, `WorldRun`, `ContextFactory`,
 `SkipRemainingHooks`, `ParallelCanAssign`, `MakeSnippet`; and what a maker gets of its
 extensions: `ExtensionObjects`.

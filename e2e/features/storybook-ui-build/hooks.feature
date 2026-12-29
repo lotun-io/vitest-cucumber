@@ -27,7 +27,7 @@ Feature: Hooks
       });
       """
 
-  Scenario Outline: a Before hook returning <outcome> makes its scenario <state>, its steps not run, its After hooks given <status>
+  Scenario Outline: a Before hook calling scenario.<method>() makes its scenario <state>, its steps not run, its After hooks given <status>
     Given the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
@@ -45,28 +45,28 @@ Feature: Hooks
       """ts
       import { After, Before, log } from "./api.ts";
       
-      Before(() => "<outcome>");
-      After(({ result }) => log(`After ${String(result?.status)}`));
+      Before(({ scenario }) => scenario.<method>());
+      After(({ result }) => log(`After ${result.status}`));
       """
     And the file "features/outcome.feature":
       """gherkin
       Feature: Outcome
       
-        Scenario: Returning
+        Scenario: Ending
           Given step a
       """
     When I build its Storybook
     Then its stories show:
-      | STORY                            | STATUS  | STEPS        |
-      | empty-feature-outcome--returning | <story> | <storySteps> |
+      | STORY                         | STATUS  | STEPS        |
+      | empty-feature-outcome--ending | <story> | <storySteps> |
     And the file "log.txt" is:
       """
       After <status>
       """
 
     Examples:
-      | outcome | state   | status  | story  | storySteps                      |
-      | skipped | skipped | SKIPPED | passed | ✓ Skipped: skipped hook: Before |
+      | method  | state   | status  | story  | storySteps                      |
+      | skip    | skipped | SKIPPED | passed | ✓ Skipped: skipped hook: Before |
       | pending | failed  | PENDING | failed |                                 |
 
   Scenario: a failing After hook fails its scenario, the After hooks after it (defined before it) don't run
@@ -139,8 +139,8 @@ Feature: Hooks
         throw new Error("the cart is gone");
       });
       Before(() => log("second Before"));
-      After(({ result, error }) =>
-        log(`After ${String(result?.status)} ${error instanceof Error ? error.message : "-"}`),
+      After(({ result }) =>
+        log(`After ${result.status} ${result.errors.join()}`),
       );
       """
     And the file "features/before.feature":
@@ -157,7 +157,7 @@ Feature: Hooks
     And the file "log.txt" is:
       """
       Before
-      After FAILED the cart is gone
+      After FAILED Error: the cart is gone
       """
 
   Scenario: a failing BeforeAll hook is its feature file's error, its scenarios skipped, the BeforeAll hooks after it not run, AfterAll still run
@@ -223,11 +223,11 @@ Feature: Hooks
       """ts
       import { After, AfterStep, log } from "./api.ts";
       
-      AfterStep(({ pickleStep, result, error }) =>
-        log(`AfterStep ${pickleStep.text} ${result?.status} ${error instanceof Error ? error.message : "-"}`),
+      AfterStep(({ step, result }) =>
+        log(`AfterStep ${step.pickle.text} ${result?.status} ${result?.errors.join() || "-"}`),
       );
-      After(({ result, error }) =>
-        log(`After ${String(result?.status)} ${error instanceof Error ? error.message : "-"}`),
+      After(({ result }) =>
+        log(`After ${result.status} ${result.errors.join()}`),
       );
       """
     And the file "features/step.feature":
@@ -252,10 +252,10 @@ Feature: Hooks
       """
       step a
       AfterStep step a PASSED -
-      AfterStep a step fails FAILED the step failed
-      After FAILED the step failed
-      AfterStep a step fails FAILED the step failed
-      After FAILED the step failed
+      AfterStep a step fails FAILED Error: the step failed
+      After FAILED Error: the step failed
+      AfterStep a step fails FAILED Error: the step failed
+      After FAILED Error: the step failed
       """
 
   Scenario: hooks run in cucumber's order, each given what it's for
@@ -277,31 +277,25 @@ Feature: Hooks
       import { Status } from "@lotun/vitest-cucumber";
       import { After, AfterAll, AfterStep, Before, BeforeAll, BeforeStep, log } from "./api.ts";
       
-      // The scenario's run, as its first hook has it: one id for every hook of that run.
-      let started = "";
-      
       BeforeAll(({ context }) => {
         log(`BeforeAll 1 ${JSON.stringify(context)}`);
         context.opened.push("db");
       });
       BeforeAll(() => log("BeforeAll 2"));
-      Before(({ world, gherkinDocument, pickle, testCaseStartedId }) => {
+      Before(({ world, scenario: { pickle, gherkinDocument } }) => {
         world.name = pickle.name;
-        started = testCaseStartedId;
         log(`Before 1 ${pickle.name} of ${String(gherkinDocument.feature?.name)}`);
       });
       Before(({ world }) => log(`Before 2 ${world.name}`));
-      BeforeStep(({ pickleStep }) => log(`BeforeStep 1 ${pickleStep.text}`));
+      BeforeStep(({ step }) => log(`BeforeStep 1 ${step.pickle.text}`));
       BeforeStep(() => log("BeforeStep 2"));
-      AfterStep(({ pickleStep, result, testCaseStartedId }) =>
-        log(
-          `AfterStep 1 ${pickleStep.text} ${result?.status}${testCaseStartedId === started ? "" : " in another run"}`,
-        ),
+      AfterStep(({ step, result }) =>
+        log(`AfterStep 1 ${step.pickle.text} ${result?.status}`),
       );
       AfterStep(() => log("AfterStep 2"));
-      After(({ world, result, testCaseStartedId }) =>
+      After(({ world, result }) =>
         log(
-          `After 1 ${world.name} ${String(result?.status)}, Status.PASSED: ${String(result?.status === Status.PASSED)}${testCaseStartedId === started ? "" : " in another run"}`,
+          `After 1 ${world.name} ${result.status}, Status.PASSED: ${String(result.status === Status.PASSED)}`,
         ),
       );
       After(() => log("After 2"));
@@ -384,6 +378,54 @@ Feature: Hooks
       | STORY                  | STATUS | STEPS       | ERROR                    |
       | empty-feature-run--one | failed | ✗ BeforeAll | Hook timed out in 500ms. |
 
+  Scenario: a step that throws after `scenario.skip()`: its scenario is skipped, its After hook gets both errors
+    Given the file "features/support/api.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      export const { Given, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll } =
+        defineSupport((sb) =>
+          sb
+            .context(({ parameters }) => ({ parameters, opened: [] as string[] }))
+            .world(() => ({ name: "" })),
+        );
+      
+      export { log } from "./log.ts";
+      """
+    And the file "features/support/hooks.ts":
+      """ts
+      import { After, Given, log } from "./api.ts";
+      
+      Given("the stock is checked", ({ scenario }) => {
+        try {
+          scenario.skip("no stock");
+        } catch {
+          throw new Error("can't read the stock");
+        }
+      });
+      After(({ result: { status, errors } }) =>
+        log(
+          `After ${status} ${errors.map(({ message }) => message).join(", ")}, ${String(errors[0]?.cause)}`,
+        ),
+      );
+      """
+    And the file "features/skipped.feature":
+      """gherkin
+      Feature: Skipped
+      
+        Scenario: Then failing
+          Given the stock is checked
+      """
+    When I build its Storybook
+    Then its stories show:
+      | STORY                               | STATUS | STEPS                                                          |
+      | empty-feature-skipped--then-failing | passed | ✓ Given the stock is checked                                   |
+      |                                     |        | ✓ Skipped: skipped step: Given the stock is checked (no stock) |
+    And the file "log.txt" is:
+      """
+      After SKIPPED scenario skipped, can't read the stock, no stock
+      """
+
   Scenario: a scenario without steps: its After hooks run after a failing Before hook, given the result
     Given the file "features/support/api.ts":
       """ts
@@ -406,8 +448,8 @@ Feature: Hooks
         log("Before");
         throw new Error("the cart is gone");
       });
-      After(({ pickle, result }) =>
-        log(`After ${pickle.name} ${result.status}`),
+      After(({ scenario, result }) =>
+        log(`After ${scenario.pickle.name} ${result.status}`),
       );
       """
     And the file "features/empty.feature":

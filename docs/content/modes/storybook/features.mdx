@@ -133,8 +133,9 @@ export const story = createExtension((eb) =>
 The two steps' code does nothing: the addon reads them to link each scenario to its story.
 
 - Write the values **in quotes**: `Given the "WithItems" story`.
-- The **stories file step** goes once in the Background, from the project's root
-  (`src/components/Cart.stories.tsx`), or relative to the feature with `./` or `../`.
+- The **stories file step** goes once in the Background, from the project's root, the folder
+  `.storybook` is in (`src/components/Cart.stories.tsx`), or relative to the feature with `./` or
+  `../`.
 - **Every scenario names its story**, an export of the stories file.
 
 All the rules, unmounted stories and the errors:

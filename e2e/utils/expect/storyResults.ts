@@ -70,7 +70,7 @@ export const defineStoryResults = ({ Then }: StorybookSupport) => {
       throw new Error(`Storybook shows results:\n${listed(results)}`);
     }
   });
-  Then("Storybook shows the results:", ({ world, dataTable }) => {
+  Then("Storybook shows the results:", ({ world, step: { dataTable } }) => {
     const results = storyResultsOf(world);
     if (!dataTable) {
       throw new Error("the step needs a data table");

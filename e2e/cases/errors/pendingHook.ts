@@ -9,7 +9,7 @@ import { defineSupport } from "@lotun/vitest-cucumber";
 
 const { Given, Before } = defineSupport();
 
-Before(() => "pending");
+Before(({ scenario }) => scenario.pending());
 Given("a basket", () => {});
 `,
     "features/hooks.feature": `

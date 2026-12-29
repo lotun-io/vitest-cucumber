@@ -19,8 +19,8 @@ export const cart = createExtension((eb) =>
     .extend({ shop })
     .world(({ extensions }) => extensions.shop)
     .define(({ Given, When, Then }) => {
-      Given("a cart with:", async ({ world, docString }) => {
-        await world.render(<Cart lines={JSON.parse(docString?.content ?? "[]")} />);
+      Given("a cart with:", async ({ world, step }) => {
+        await world.render(<Cart lines={JSON.parse(step.docString?.content ?? "[]")} />);
       });
 
       When("I change the quantity of {string} to {int}", async (_, product, quantity) => {

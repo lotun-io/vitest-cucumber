@@ -29,13 +29,13 @@ export const story = createExtension((eb) =>
       // story's args and the scenario's own over them, as JSON (React's `mount` renders the element
       // it's given instead of the story). A function arg, a spy among them, comes from the story's
       // args.
-      When("I mount the story with the args:", async ({ world, docString }) => {
+      When("I mount the story with the args:", async ({ world, step }) => {
         const { mount, component, args } = world.story;
         if (!component) {
           throw new Error("The story has no component to mount");
         }
         await mount(
-          createElement(component, { ...args, ...JSON.parse(docString?.content ?? "{}") }),
+          createElement(component, { ...args, ...JSON.parse(step.docString?.content ?? "{}") }),
         );
       });
     }),

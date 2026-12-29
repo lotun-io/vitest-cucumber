@@ -13,8 +13,8 @@ export const cart = createExtension((eb) =>
     .world((): World => ({ cart: createCart() }))
     .define(({ Given, When, Then }) => {
       // One object first, the scenario's World and the step's data, then the step's arguments.
-      Given("a cart with:", ({ world, docString }) => {
-        world.cart = createCart(JSON.parse(docString?.content ?? "[]"));
+      Given("a cart with:", ({ world, step }) => {
+        world.cart = createCart(JSON.parse(step.docString?.content ?? "[]"));
       });
 
       When("I change the quantity of {string} to {int}", ({ world }, product, quantity) => {

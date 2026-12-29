@@ -33,17 +33,17 @@ const failedIndexOf = ({ indexError: answer, preview }: StorybookWorld) => {
 };
 
 export const defineIndexFailed = ({ Then }: StorybookSupport) => {
-  Then("storybook dev's index fails with:", ({ world, docString }) => {
+  Then("storybook dev's index fails with:", ({ world, step }) => {
     const { answer, flatAnswer } = failedIndexOf(world);
-    if (!flatAnswer.includes(flat(docString?.content ?? ""))) {
+    if (!flatAnswer.includes(flat(step.docString?.content ?? ""))) {
       throw new Error(
-        `storybook dev's index doesn't have:\n${docString?.content ?? ""}\n\nits answer:\n${answer}`,
+        `storybook dev's index doesn't have:\n${step.docString?.content ?? ""}\n\nits answer:\n${answer}`,
       );
     }
   });
-  Then("storybook dev's index fails matching:", ({ world, docString }) => {
+  Then("storybook dev's index fails matching:", ({ world, step }) => {
     const { answer, flatAnswer } = failedIndexOf(world);
-    const regex = regexOf(docString?.content ?? "");
+    const regex = regexOf(step.docString?.content ?? "");
     if (!regex.test(flatAnswer)) {
       throw new Error(
         `storybook dev's index doesn't match ${String(regex)}\n\nits answer:\n${answer}`,

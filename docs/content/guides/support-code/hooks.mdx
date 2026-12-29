@@ -23,16 +23,18 @@ export const cart = createExtension((eb) =>
         world.cart.add("Gift card", 1);
       });
 
-      AfterStep(({ world, pickleStep, result }) => {
+      AfterStep(({ world, step, result }) => {
         if (result?.status === Status.FAILED) {
-          console.log(`${pickleStep.text}: ${world.cart.items} items`);
+          console.log(`${step.pickle.text}: ${world.cart.items} items`);
         }
       });
 
-      After(({ pickle, error }) => {
-        // The scenario's first error, if it failed
-        if (error) {
-          console.log(`${pickle.name} failed`, error);
+      After(({ scenario, result }) => {
+        if (result.status === Status.FAILED) {
+          // Every error of the scenario, in order
+          for (const error of result.errors) {
+            console.log(`${scenario.pickle.name}: ${error.message}`);
+          }
         }
       });
     }),
@@ -41,12 +43,6 @@ export const cart = createExtension((eb) =>
 
 - **They run for every scenario** of the project, not only for those using the extension's steps:
   `tags` chooses.
-- **What a hook gets**: one object, its `world` and
-  [`signal`](/guides/support-code/timeouts#stop-when-the-time-is-up), the scenario's `pickle` and
-  `gherkinDocument`; an `After` hook also the scenario's worst `result` so far and the `error`
-  behind it (its first); a `BeforeStep` or `AfterStep` hook also the step's `pickleStep`, an
-  `AfterStep` hook its `result` (none if a `BeforeStep` hook failed or skipped it: the step never
-  ran) and `error`. Each kind has its type: [`Before`, `After`](/packages/vitest/api#before-after).
 - **Options**: `tags` and `timeout` ([Timeouts](/guides/support-code/timeouts)). A hook has no
   `name`: its errors name its kind and its place.
 - **`tags`** is a Vitest [tag expression](https://vitest.dev/guide/test-tags#syntax), a Gherkin
@@ -56,12 +52,69 @@ export const cart = createExtension((eb) =>
 - **Order**: `Before` and `BeforeStep` hooks run in the order they're defined, `After` and
   `AfterStep` hooks in reverse. An extension's are defined where it's added, after those of the
   extensions it extends.
-- **A hook returning `"skipped"`** skips the rest of the scenario, as a step returning it does; one
-  returning `"pending"` leaves it [pending](/guides/results#undefined-pending-and-ambiguous-steps).
-  No later step runs, nor the step of a `BeforeStep` hook: only `AfterStep` and `After` hooks, which
-  clean up.
-- **A hook's `result` is a copy**, for reading (a screenshot when it failed): writing to it changes
-  nothing. To pass something to a later hook, keep it on the World.
+- **`scenario.skip()` and `scenario.pending()`** work in a hook as [in a
+  step](/guides/support-code/steps#skip-or-leave-pending): no later step runs, nor the step of a
+  `BeforeStep` hook, only `AfterStep` and `After` hooks, which clean up.
+- **What a hook returns** is ignored, a promise is awaited.
+
+### What a hook gets
+
+One object, with what runs and, once it's over, how it ended:
+
+| Hook | Gets |
+| --- | --- |
+| `Before` | `world`, `scenario`, `signal` |
+| `BeforeStep` | `world`, `scenario`, `step`, `signal` |
+| `AfterStep` | `world`, `scenario`, `step`, `result`, `signal` |
+| `After` | `world`, `scenario`, `result`, `signal` |
+
+- **`scenario`** is Cucumber's own data of the scenario: `scenario.pickle` as it runs (its `name`,
+  its `tags`, its `steps`), `scenario.gherkinDocument` the feature file as it's written. It also has
+  `skip()` and `pending()`.
+- **`step`** is the step: `step.pickle` Cucumber's own data of it (its `text`), and its
+  [`dataTable` and `docString`](/guides/support-code/steps#a-steps-data).
+- **`result`** is `{ status, errors }`: how the step ended in an `AfterStep` hook, the scenario so
+  far in an `After` hook. `status` is one of [`Status`](/packages/vitest/api#status), `errors`
+  [everything that was thrown](#what-was-thrown). An `AfterStep` hook gets no `result` if a
+  `BeforeStep` hook failed or skipped the step: it never ran.
+- **`signal`** aborts when the hook runs out of time:
+  [Stop when the time is up](/guides/support-code/timeouts#stop-when-the-time-is-up).
+- **`scenario`, `step` and `result` are copies**, for reading: writing to them doesn't change what
+  runs, nor its result. To pass something to a later hook, keep it on the World.
+
+### What was thrown
+
+`result.errors` has every error, in order, an empty list if nothing was thrown. **Ask `status` whether
+it failed**: a step or hook that was stopped has errors too, the first one saying what stopped it.
+
+| What stopped it | `status` | The first error | Its `cause` |
+| --- | --- | --- | --- |
+| `scenario.skip("no stock")` | `SKIPPED` | `scenario skipped` | `"no stock"` |
+| `scenario.pending("next week")` | `PENDING` | `scenario pending` | `"next week"` |
+| [The run was cancelled](/guides/support-code/timeouts#when-the-run-is-cancelled) | `SKIPPED` | `scenario cancelled` | Vitest's error |
+
+What its code threw after that comes next, a timeout too. It doesn't fail the scenario and isn't in
+Vitest's report.
+
+A thrown value that isn't an `Error` (a string, an object) is put in one: `throw "closed"` gives an
+`Error` with the message `Thrown value: closed` and the value as its `cause`.
+
+### How long it ran
+
+How long the scenario has run is Vitest's to say. Its test has the time it started, so in an `After`
+hook:
+
+```ts
+import { TestRunner } from "vitest";
+
+After(() => {
+  const { startTime = 0 } = TestRunner.getCurrentTest()?.result ?? {};
+  console.log(`${Date.now() - startTime} ms`);
+});
+```
+
+A step gets the same `scenario` and `step`. Each hook's type is in the API:
+[`Before`, `After`](/packages/vitest/api#before-after).
 
 ## BeforeAll and AfterAll
 
@@ -89,8 +142,8 @@ export const server = createExtension((eb) =>
 );
 ```
 
-- **What they return is ignored**, `"skipped"` too: they belong to no scenario. To skip scenarios,
-  return it from a `Before` hook.
+- **They can't skip scenarios**: they belong to none, so they get no `scenario`. Skip them in a
+  `Before` hook.
 - With Vitest's default [`isolate: true`](https://vitest.dev/config/isolate), every feature file
   has a fresh worker: they run once **per feature file**.
 - With `isolate: false`, a worker loads your support code once and runs them once for all the files

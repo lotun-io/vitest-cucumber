@@ -1,6 +1,4 @@
-// After's error is the failing step's, a step skipped after it keeping it: cucumber-js#3032's fix of
-// cucumber-js#3029 (cucumber 13.3.0 gives the last step's, a skipped one's none), ported before its
-// release (`packages/cucumber-runtime/src/runner/scenario/testCaseRunner.ts`).
+// After's `result` has the failing step's error, whatever step was skipped after it.
 import { testCase } from "../../utils/cases.ts";
 import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
@@ -11,11 +9,11 @@ export default testCase({
     `
 import { After, AfterStep, log } from "./api.ts";
 
-AfterStep(({ pickleStep, result, error }) =>
-  log(\`AfterStep \${pickleStep.text} \${result?.status} \${error instanceof Error ? error.message : "-"}\`),
+AfterStep(({ step, result }) =>
+  log(\`AfterStep \${step.pickle.text} \${result?.status} \${result?.errors.join() || "-"}\`),
 );
-After(({ result, error }) =>
-  log(\`After \${String(result?.status)} \${error instanceof Error ? error.message : "-"}\`),
+After(({ result }) =>
+  log(\`After \${result.status} \${result.errors.join()}\`),
 );
 `,
     {
@@ -62,10 +60,10 @@ Feature: Step
         `
 step a
 AfterStep step a PASSED -
-AfterStep a step fails FAILED the step failed
-After FAILED the step failed
-AfterStep a step fails FAILED the step failed
-After FAILED the step failed
+AfterStep a step fails FAILED Error: the step failed
+After FAILED Error: the step failed
+AfterStep a step fails FAILED Error: the step failed
+After FAILED Error: the step failed
 `,
       ),
     ),

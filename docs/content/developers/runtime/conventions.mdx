@@ -11,8 +11,8 @@ docs](/packages/runtime/conventions). This page is about how it works.
 The same step, written in each style:
 
 ```ts
-// Ours: one object first, then the step's own arguments.
-Given("I add {int} apples", ({ world, dataTable }, count) => {});
+// Ours: one object first, the table in its `step`, then the step's own arguments.
+Given("I add {int} apples", ({ world, step }, count) => {});
 
 // Cucumber's: the World is `this`, the table comes last.
 Given("I add {int} apples", function (count, dataTable) {});

@@ -15,18 +15,18 @@ import { After, AfterStep, Before, Given, log } from "./api.ts";
 
 Before(() => log("Before"));
 Given("a step that never ends", ({ signal }) => {
-  signal.addEventListener("abort", () => log(\`aborted: \${shown(signal.reason)}\`));
+  signal.addEventListener("abort", () => log(\`aborted: \${shown([signal.reason])}\`));
   return new Promise(() => {});
 });
 
-const shown = (error: unknown) =>
-  error instanceof Error ? error.message : "-";
+const shown = (errors: unknown[] = []) =>
+  errors.map((error) => (error instanceof Error ? error.message : "-")).join();
 
-AfterStep(({ pickleStep, result, error }) =>
-  log(\`AfterStep \${pickleStep.text} \${result?.status} \${shown(error)}\`),
+AfterStep(({ step, result }) =>
+  log(\`AfterStep \${step.pickle.text} \${result?.status} \${shown(result?.errors)}\`),
 );
-After(({ result, error }) =>
-  log(\`After \${String(result?.status)} \${shown(error)}\`),
+After(({ result }) =>
+  log(\`After \${result.status} \${shown(result.errors)}\`),
 );
 `,
     {

@@ -24,14 +24,28 @@ A **cancel** isn't in the picture, because it doesn't end a function. It only as
 |---|---|---|
 | its `signal` | aborts | aborts |
 | do we wait for it? | **no**, the next one starts | **yes**, for as long as its limit allows |
-| it ends well after that | too late, ignored | fails with the reason of the cancel |
-| it throws after that | too late, ignored | fails with its own error |
+| its result | `FAILED`, with the timeout | `SKIPPED`, with the reason of the cancel |
+| it throws after that | too late, ignored | kept as a second error, it changes nothing |
 
 Why the difference? After a timeout there's nothing left to wait for. After a cancel there's still
 time, and if we don't wait, the `After` hooks would close a database the step still uses.
 
 **Nothing can stop a JavaScript function from outside.** A step whose time is up goes on in the
 background. If it matters, the user's code has to listen to its `signal`.
+
+## What decides a result early
+
+A cancel isn't the only thing that decides a result before the function ends. `scenario.skip()` and
+`scenario.pending()` do too, and all three have the same rule: **the first one decides, and what comes
+later is only kept.**
+
+Why? What a function throws after that is mostly our own doing. An aborted `setTimeout` throws an
+`AbortError`, a helper wraps the error of our `skip()` in one of its own. A test that fails for that
+says something is broken, when nothing is.
+
+The errors aren't lost: the user's hooks get them all in `result.errors`, what stopped the function
+first. That one is there once, also if the function throws it on, as `fetch` does with the reason of
+a cancel. The function's limit still ends the wait, its timeout then a later error too.
 
 ## Which limit counts?
 
@@ -64,7 +78,7 @@ All of these are optional:
 | The host gives | It's for |
 |---|---|
 | `around` | running each step and hook inside something of its own, like a step in a report |
-| `beforeDefinition` | knowing what starts now, with its limit and its signal |
+| `onDefinitionStart` | knowing what starts now, with its limit and its signal |
 | `beforeError` | showing another error than the one thrown |
 | `timers` | the real timers, when a test may replace the global ones |
 | `uncaught` | hearing uncaught errors in its own way |
@@ -88,6 +102,12 @@ The arguments and results of each are in [the docs](/packages/runtime/api#every-
   Functions with a limit of their own don't spend it.
 - **An `AfterStep` hook uses the `After` hooks' time** if the scenario's is used up.
 - **The arguments are made before the step's limit starts.** Each transformer has its own.
+- **The host's functions aren't timed.** The time starts after `onDefinitionStart` and stops before
+  `beforeError`, and `around` is outside of it. Only a step's reported duration still has
+  `onDefinitionStart` in it, as it has the making of the arguments.
+- **`onDefinitionStart` isn't awaited**, so nothing runs between it and the code. The plugin keeps
+  the current deadline on Vitest's runner: with a wait in between, transformers that run together
+  would read each other's.
 
 ### After a timeout
 
@@ -106,10 +126,13 @@ ended isn't ours: the host reports it.
 
 ### Cancels
 
-- **`cancelled` is marked on the failure**, so the host can tell "stopped" from "broken". A failure
-  is cancelled only if it's the cancel's own reason.
-- **If nothing was running**, the next function to start fails with the reason, and its code isn't
+- **`stopped` is marked on each failure**, so the host can tell "stopped" from "broken". The one of
+  the cancel has its reason as it is: a host may have to throw exactly that one. A hook gets it as the
+  `cause` of `scenario cancelled`.
+- **If nothing was running**, the next function to start is stopped by the reason, and its code isn't
   called.
+- **The host's own code** (`runHostCode()`) has no result to keep a second error in: it throws the
+  reason alone.
 - **If only clean-up was left**, the scenario keeps its result.
 
 ### `around` can't change the result
@@ -129,7 +152,7 @@ need a timer that keeps asking the host, and a host that knows exactly when it h
 ### The host's own code
 
 What a host does around a scenario can hang too: Storybook loads a story first.
-`runHostCode(name, code)` runs it as a hook is run, with a hook's limit, a signal and a cancel that is
+`runHostCode({ name, code })` runs it as a hook is run, with a hook's limit, a signal and a cancel that is
 waited for. The timeout has the host's name for it: `Story timed out in 700ms`. So a host needs no
 timer of its own.
 

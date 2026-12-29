@@ -36,8 +36,8 @@ export const payment = createExtension((eb) =>
     .extend({ story })
     .world(({ extensions }) => extensions.story)
     .define(({ Given, When, Then }) => {
-      Given("a card:", async ({ world, dataTable }) => {
-        for (const [label, value] of Object.entries(dataTable?.rowsHash() ?? {})) {
+      Given("a card:", async ({ world, step }) => {
+        for (const [label, value] of Object.entries(step.dataTable?.rowsHash() ?? {})) {
           await fill(world.story, label, value);
         }
       });

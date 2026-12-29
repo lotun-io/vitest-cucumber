@@ -4,7 +4,7 @@ Feature: The notStrict config
   Background:
     Given the config "notStrict"
 
-  Scenario: statuses: without strict, a pending step skips its scenario, its note the step's
+  Scenario: statuses: without strict, a pending step skips its scenario, its note the step's and its reason
     Given the file "features/support/api.ts":
       """ts
       import { defineSupport } from "@lotun/vitest-cucumber";
@@ -31,8 +31,8 @@ Feature: The notStrict config
       Then("the cart holds {int} items", ({ world }, total) => {
         expect(world.total).toBe(total);
       });
-      Then("it isn't done yet", () => "pending");
-      Then("it's skipped", () => "skipped");
+      Then("it isn't done yet", ({ scenario }) => scenario.pending("next week"));
+      Then("it's skipped", ({ scenario }) => scenario.skip("not sold here"));
       """
     And the file "features/cart.feature":
       """gherkin
@@ -43,5 +43,5 @@ Feature: The notStrict config
       """
     When I run Vitest in browser mode
     Then the tests are:
-      | TEST           | STATE   | NOTE                                 |
-      | Cart > Pending | skipped | pending step: Then it isn't done yet |
+      | TEST           | STATE   | NOTE                                             |
+      | Cart > Pending | skipped | pending step: Then it isn't done yet (next week) |

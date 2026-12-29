@@ -272,7 +272,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/broken.feature":
       """gherkin
@@ -303,7 +303,7 @@ Feature: Errors
       
       const { Given, Before } = defineSupport();
       
-      Before(() => "pending");
+      Before(({ scenario }) => scenario.pending());
       Given("a basket", () => {});
       """
     And the file "features/hooks.feature":
@@ -353,7 +353,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/pending.feature":
       """gherkin
@@ -404,7 +404,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/after.feature":
       """gherkin
@@ -434,7 +434,7 @@ Feature: Errors
       
       const { Given, Before } = defineSupport();
       
-      Before(() => "skipped");
+      Before(({ scenario }) => scenario.skip());
       Given("a basket", () => {});
       """
     And the file "features/hooks.feature":
@@ -456,7 +456,7 @@ Feature: Errors
       
       const { Given } = defineSupport();
       
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       Given("an apple", () => {});
       Given(/^an? apple$/, () => {});
       Given("a {colour} pear", () => {});
@@ -511,7 +511,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/steps/broken.ts":
       """ts
@@ -617,7 +617,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/thrown.feature":
       """gherkin
@@ -714,7 +714,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/undefined.feature":
       """gherkin
@@ -766,7 +766,7 @@ Feature: Errors
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/aggregate.feature":
       """gherkin

@@ -72,7 +72,7 @@ One call looks like this. It's data only, nothing has run yet:
 | Function | Runs |
 |---|---|
 | `beforeAll()` | the `BeforeAll` hooks |
-| `runScenario(document, pickle)` | **one attempt** of one scenario |
+| `runScenario({ gherkinDocument, pickle })` | **one attempt** of one scenario |
 | `afterAll()` | the `AfterAll` hooks, last one first |
 
 Each gives back a `Run`:

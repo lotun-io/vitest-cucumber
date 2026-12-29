@@ -23,19 +23,16 @@ const indented = (lines: readonly string[]) =>
   lines.map((line) => `    ${line}`).join("\n") || "    (nothing)";
 
 export const defineStoryConsole = ({ Then }: StorybookSupport) => {
-  Then(
-    "the console of the story {string} shows:",
-    ({ world, docString }, id) => {
-      const result = previewOf(world).stories.get(id);
-      if (!result) {
-        throw new Error(`"${id}": no such story`);
-      }
-      const expected = (docString?.content ?? "").split("\n");
-      if (result.console.join("\n") !== expected.join("\n")) {
-        throw new Error(
-          `the console of "${id}" is\n${indented(result.console)}\nexpected\n${indented(expected)}`,
-        );
-      }
-    },
-  );
+  Then("the console of the story {string} shows:", ({ world, step }, id) => {
+    const result = previewOf(world).stories.get(id);
+    if (!result) {
+      throw new Error(`"${id}": no such story`);
+    }
+    const expected = (step.docString?.content ?? "").split("\n");
+    if (result.console.join("\n") !== expected.join("\n")) {
+      throw new Error(
+        `the console of "${id}" is\n${indented(result.console)}\nexpected\n${indented(expected)}`,
+      );
+    }
+  });
 };

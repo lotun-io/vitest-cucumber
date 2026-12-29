@@ -37,9 +37,9 @@ Undefined steps:
 
 You can implement missing steps with the snippets below:
 
-Then("something nobody wrote", ({ world }) => {
+Then("something nobody wrote", ({ world, scenario }) => {
   // Write code here that turns the phrase above into concrete actions
-  return "pending";
+  return scenario.pending();
 });`,
         },
       }),

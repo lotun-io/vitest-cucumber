@@ -34,16 +34,16 @@ Given("an arrow value of {int}", ({ world }, n) => {
   world.value = n;
 });
 
-// A real DataTable instance, in the step's first argument.
-Given("the following values:", ({ world, dataTable }) => {
-  expect(dataTable).toBeInstanceOf(DataTable);
-  const [row] = dataTable?.hashes() ?? [];
+// A real DataTable instance, in the step's `step`.
+Given("the following values:", ({ world, step }) => {
+  expect(step.dataTable).toBeInstanceOf(DataTable);
+  const [row] = step.dataTable?.hashes() ?? [];
   world.value = Number(row?.value);
 });
 
 // Every DataTable accessor (raw, rows, hashes, rowsHash, transpose).
-Given("a table with every accessor:", ({ dataTable }) => {
-  const table = dataTable ?? new DataTable([]);
+Given("a table with every accessor:", ({ step }) => {
+  const table = step.dataTable ?? new DataTable([]);
   expect(table.raw()).toEqual([
     ["key", "value"],
     ["a", "1"],

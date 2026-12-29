@@ -13,8 +13,8 @@ export const startError = (error: string): Check<"vitest"> => ({
 export const defineStarted = ({ Then }: VitestSupport) => {
   Then(
     "Vitest fails to start with:",
-    ({ world: { startError: actual }, docString }) => {
-      const expected = docString?.content ?? "";
+    ({ world: { startError: actual }, step }) => {
+      const expected = step.docString?.content ?? "";
       if (actual === undefined) {
         throw new Error(
           `Vitest started; expected it to fail with:\n${expected}`,

@@ -14,9 +14,10 @@ own.
 | | `"@lotun/vitest-cucumber"` | `"@cucumber/cucumber"` |
 | --- | --- | --- |
 | The World, in a step or hook | The first argument's `world`; no `this` | `this` |
-| A hook's parameter (`pickle`, …) | In the first argument, with `world` | The argument after `this` |
+| The scenario and its step | In the first argument, with `world`: `scenario` (`{ pickle, gherkinDocument }`), and `step` in a step, `BeforeStep` or `AfterStep` | In a hook, the argument after `this`: `pickle`, `gherkinDocument`, `pickleStep`, … |
+| How it ended | In the first argument of `AfterStep` and `After`: `result`, `{ status, errors }`, everything thrown, each an `Error`, a skip, a pending and a cancel too | In the same argument: Cucumber's `result`, and `error`, the first that failed it |
 | The run's context, in `BeforeAll` and `AfterAll` | The first argument's `context`; no `this` | `this` |
-| A step's data table or doc string | Always in the first argument, `dataTable` and `docString`: a `DataTable`, and the doc string as `{ content, mediaType }`; the expression's arguments after it | The last argument, when the step has one |
+| A step's data table or doc string | In the first argument's `step`, `dataTable` and `docString`: a `DataTable`, and the doc string as `{ content, mediaType }`; the expression's arguments after it | The last argument, when the step has one |
 | A parameter type's transformer | The first argument `{ world, signal }` (its own builder's World), then the match's groups; no `this` | `this` is the World |
 | The World's maker (`makeWorld`) | Given `{ context, extensions, signal }` | — |
 | The code's own `signal`, aborted as its limit or its run's cancel stops it | In the first argument | None |
@@ -102,11 +103,12 @@ createRuntime({
 | `parseArguments.parameterType` | `(method, args)`: a parameter type as Cucumber takes one, its transformer called with `this` the World, and its `timeout` as written |
 | `parseArguments.makeWorld`, `.makeContext`, `.timeouts`, `.parallelCanAssign` | `(method, args)`: a maker's or a settings call's value, `{ makeWorld, timeout }`, `{ makeContext, timeout }`, `{ timeouts }` ([`Timeouts`](/packages/runtime/api#timeouts)) or `{ parallelCanAssign }`; `{}` sets nothing (the call ignored). `makeWorld` reads `makeWorld` and `setWorldConstructor` |
 | `timeoutOf` | `(timeout, method)`: a definition's own `timeout` as written (a number, or a name the convention knows: the plugin's a Vitest tag's), in milliseconds: `0` for none of its own, `undefined` for the run's limit. Asked each time the definition runs. `readTimeout(timeout, refuse)` is the plugin's preset's check of one as written: `null` is none, anything but a number or a string throws `refuse(expected)`'s error |
-| `call` | `(code, { parameters, data, lengths }, world, signal)`: the `args` and `thisArg` a step's or hook's code is called with, or `invalid`, why it can't be. `parameters` are a step's expression's arguments (a hook has none), `data` what Cucumber passes after them (a step's `stepData`, a hook's parameter `{ pickle, … }`), `lengths` how many arguments its code may take. `world` is its builder's World (the support's: the scenario's; [Extensions](/packages/runtime/api#extensions)). Cucumber's preset puts `data` after the expression's arguments, the plugin's in the first argument, with `world` |
+| `call` | `(code, { parameters, data, lengths, scenario, step, result }, world, signal)`: the `args` and `thisArg` a step's or hook's code is called with, or `invalid`, why it can't be. `parameters` are a step's expression's arguments (a hook has none), `data` what Cucumber passes after them (a step's `stepData`, a hook's parameter `{ pickle, … }`), `lengths` how many arguments its code may take. `scenario` (`{ pickle, gherkinDocument, skip, pending }`, the last two this one call's: `(reason)`, they end the code by throwing, its result `SKIPPED` or `PENDING` whatever it does then, its `message` the reason), `step` (`{ pickle, arguments }`; none for a `Before` or `After` hook) and `result` (`{ status, errors }`; an `After` or `AfterStep` hook's alone) are the same for a convention that gives them its own way. The data is a copy for the user's code: the runtime reads its own. `world` is its builder's World (the support's: the scenario's; [Extensions](/packages/runtime/api#extensions)). Cucumber's preset puts `data` after the expression's arguments; the plugin's leaves it out, and puts `scenario`, `step` and `result` in the first argument, with `world` |
 | `runHookCall` | `(context, signal)`: the same for a `BeforeAll` or `AfterAll` hook, with its builder's context (the support's: the run's), without `world` |
 | `transformerThis` | Optional, `(world, signal)`: what a parameter type's transformer gets as `this`, given the World of the builder that defined the parameter type, whichever step uses it. The plugin's preset gives `{ world, signal }`, which its transformers get as their first argument. None (Cucumber's): the scenario's World |
-| `stepData` | `(stepArguments)`: what a step's code gets of its data table and doc string, placed by `call`. The presets make a table the runtime's `DataTable`; a host's own gives its own (the plugin gives Cucumber's steps the installed `@cucumber/cucumber`'s, so their `instanceof` holds) |
+| `stepData` | `(stepArguments)`: what a step's code gets of its data table and doc string, placed by `call`. Cucumber's preset makes a table the runtime's `DataTable`; the plugin's gives none, its `call` reads the `step`; a host's own gives its own (the plugin gives Cucumber's steps the installed `@cucumber/cucumber`'s, so their `instanceof` holds) |
 | `callback` | Whether the code may take Cucumber's callback |
+| `returnsStatus` | Whether a step's or hook's code that returns `"skipped"` or `"pending"` is that. Cucumber's preset: `true`. The plugin's: `false`, what its code returns is ignored |
 | `wrapped` | Whether `setDefinitionFunctionWrapper`'s wrapper applies |
 | `compileTags` | `(expression)`: a hook's `tags`, compiled |
 
@@ -140,9 +142,9 @@ one is yes, `undefined` no, and it always returns a boolean.
 
 `timeouts` are a run's limits ([`Timeouts`](/packages/runtime/api#timeouts)), unless the host gives a
 run its own. `skipRemainingHooks` says, for each group of hooks, whether a failed one skips the ones
-left in it (a `Before` or `BeforeStep` hook also by returning `"skipped"` or `"pending"`); the groups
-after it never depend on it: a failed `Before` hook still skips the steps, and the `After` hooks run.
-A host that wants another starting value spreads the preset's settings:
+left in it (a `Before` or `BeforeStep` hook also when it's skipped or pending); the groups after it
+never depend on it: a failed `Before` hook still skips the steps, and the `After` hooks run. A host
+that wants another starting value spreads the preset's settings:
 
 ```ts
 createRuntime({

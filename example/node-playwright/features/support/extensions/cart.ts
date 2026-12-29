@@ -13,9 +13,9 @@ export const cart = createExtension((eb) =>
     .extend({ shop })
     .world(({ extensions }) => extensions.shop)
     .define(({ Given, When, Then }) => {
-      Given("a cart with:", async ({ world: { page }, docString }) => {
+      Given("a cart with:", async ({ world: { page }, step }) => {
         await page.goto(
-          `/cart?${new URLSearchParams({ lines: docString?.content ?? "[]" }).toString()}`,
+          `/cart?${new URLSearchParams({ lines: step.docString?.content ?? "[]" }).toString()}`,
         );
       });
 

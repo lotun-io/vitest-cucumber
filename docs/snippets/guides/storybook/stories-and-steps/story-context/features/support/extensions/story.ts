@@ -25,12 +25,12 @@ export const story = createExtension((eb) =>
         await world.story.mount();
       });
 
-      When("I mount the story with the args:", async ({ world, docString }) => {
+      When("I mount the story with the args:", async ({ world, step }) => {
         const { mount, component, args } = world.story;
         if (!component) {
           throw new Error("The story has no component to mount");
         }
-        const own = JSON.parse(docString?.content ?? "{}");
+        const own = JSON.parse(step.docString?.content ?? "{}");
         await mount(createElement(component, { ...args, ...own }));
       });
     }),

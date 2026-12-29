@@ -18,8 +18,8 @@ export const cart = createExtension((eb) =>
     .extend({ shop })
     .world(({ extensions }) => extensions.shop)
     .define(({ Given, When, Then }) => {
-      Given("a cart with:", ({ world, docString }) => {
-        world.render(<Cart lines={JSON.parse(docString?.content ?? "[]")} />);
+      Given("a cart with:", ({ world, step }) => {
+        world.render(<Cart lines={JSON.parse(step.docString?.content ?? "[]")} />);
       });
 
       When(

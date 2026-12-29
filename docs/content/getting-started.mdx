@@ -123,8 +123,8 @@ export const cart = createExtension((eb) =>
   eb
     .world((): World => ({ lines: [] }))
     .define(({ Given, When, Then }) => {
-      Given("a cart with:", ({ world, docString }) => {
-        world.lines = JSON.parse(docString?.content ?? "[]");
+      Given("a cart with:", ({ world, step }) => {
+        world.lines = JSON.parse(step.docString?.content ?? "[]");
       });
 
       When("I remove {string}", ({ world }, product) => {
@@ -158,7 +158,7 @@ arguments, all typed by the extension. What differs from `@cucumber/cucumber`:
   `sb.extend({ cart, payment })`. One left out isn't part of the project: its steps are undefined.
   Extensions can share their state too:
   [Extensions](/guides/support-code/extensions#shared-state-and-parameter-types).
-- A step's doc string is its first argument's `docString`. Its `content` is the text between its
+- A step's doc string is its first argument's `step.docString`. Its `content` is the text between its
   `"""`: here the cart's lines as JSON, which `JSON.parse` reads with their numbers as numbers.
 - `item(s)` is Cucumber's optional text: the step matches "1 item" and "2 items".
 - Any assertion library works. Vitest's `expect` gives you its diffs.

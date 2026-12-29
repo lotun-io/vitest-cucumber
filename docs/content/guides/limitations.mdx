@@ -18,6 +18,8 @@ error or warning saying what to use instead; an unsupported option is ignored.
 | A hook's `name` | The plugin's hooks take no `name` option | A hook's errors name its kind and its place |
 | Cucumber's formatters, plugins and publishing | The options are ignored | Vitest's [reporters](https://vitest.dev/guide/reporters) |
 | Cucumber's configuration files and profiles | They aren't read | Your Vitest config: [Options](/packages/vitest/options#cucumbers-options) |
+| Tags with `!`, `*`, `&`, `\|`, `(` or `)`, like `@JIRA(123)` | The feature file fails at the tag: Vitest's tags can't have them | Another character: `@JIRA-123` |
+| Vitest's [`experimental.viteModuleRunner: false`](https://vitest.dev/config/experimental#experimental-vitemodulerunner) | Every feature file fails: `Unknown file extension ".feature"` | Leave it on, the default: Vite makes the tests out of a feature file |
 | Concurrent scenarios | A worker runs its scenarios one at a time, whatever `concurrent` says | Feature files run in parallel across workers |
 
 ### Different from Cucumber's CLI
@@ -31,8 +33,11 @@ error or warning saying what to use instead; an unsupported option is ignored.
   [Timeouts](/guides/support-code/timeouts).
 - **A failed hook skips the hooks of its kind left**, `After` and `AfterAll` hooks too, where
   Cucumber runs them all: [When a hook fails](/guides/support-code/hooks#when-a-hook-fails).
-- **A `BeforeStep` hook returning `"skipped"` or `"pending"`** stops its step, where Cucumber still
-  runs the step's code.
+- **`"skipped"` and `"pending"` returned** mean nothing in the package's own steps and hooks, which
+  call [`scenario.skip()` or `scenario.pending()`](/guides/support-code/steps#skip-or-leave-pending)
+  instead. Code that imports `@cucumber/cucumber` still returns them.
+- **A `BeforeStep` hook that skips, or is pending,** stops its step, where Cucumber still runs the
+  step's code.
 - **A parameter type's transformer has a time limit**, a hook's. Cucumber never stops one.
 - **A World that can't be made fails its scenario**, where Cucumber ends the whole run.
 - **`BeforeAll` and `AfterAll` hooks share one context.** In Cucumber each gets its own `this`, so
@@ -43,8 +48,8 @@ error or warning saying what to use instead; an unsupported option is ignored.
   its test: [Retries](/guides/running#retries).
 - **A feature file with no scenarios** fails (`No test found in suite`), as a test file without
   tests does.
-- **A hook's `result` is a copy**: writing to it doesn't change a scenario's outcome, which
-  Cucumber doesn't support either
+- **What a hook gets is a copy**: writing to its `result`, or to the scenario's `pickle`, doesn't
+  change what runs or its outcome. Cucumber doesn't support that either
   ([cucumber-js#1724](https://github.com/cucumber/cucumber-js/issues/1724)).
 
 ## Node mode

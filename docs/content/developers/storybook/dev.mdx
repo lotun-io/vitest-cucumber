@@ -79,7 +79,9 @@ ms.
 The page's update and the index's update can arrive at the same moment. Storybook then sometimes
 empties the canvas of the story that just started
 ([number 47](/developers/issues#no-47)), or stops a longer play
-([number 54](/developers/issues#no-54)). Both are Storybook's. The comparing above makes them rare.
+([number 54](/developers/issues#no-54)). Both are Storybook's. The comparing above spares the saves
+that change nothing in the index. One that changes a step's text still stops a play that isn't done
+yet.
 
 ### What we turned down
 

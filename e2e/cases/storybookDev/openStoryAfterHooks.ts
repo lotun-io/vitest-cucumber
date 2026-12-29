@@ -25,7 +25,7 @@ Before(({ world }) => {
   console.error(\`Before \${String(world.story.args.label)}\`);
 });
 After(({ world, result }) => {
-  console.error(\`After \${String(world.story.args.label)} \${String(result?.status)}\`);
+  console.error(\`After \${String(world.story.args.label)} \${result.status}\`);
 });
 `,
     "features/button.feature": buttonFeature(),

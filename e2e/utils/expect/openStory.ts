@@ -127,13 +127,13 @@ export const defineOpenStory = ({ Then }: StorybookSupport) => {
       );
     }
   };
-  Then("the open story {string} shows:", ({ world, docString }, id) => {
-    check(world, id, false, docString?.content);
+  Then("the open story {string} shows:", ({ world, step }, id) => {
+    check(world, id, false, step.docString?.content);
   });
   Then(
     "the open story {string}, loaded again, shows:",
-    ({ world, docString }, id) => {
-      check(world, id, true, docString?.content);
+    ({ world, step }, id) => {
+      check(world, id, true, step.docString?.content);
     },
   );
 };

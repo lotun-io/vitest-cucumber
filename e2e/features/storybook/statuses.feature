@@ -30,8 +30,8 @@ Feature: Statuses
       Then("the cart holds {int} items", ({ world }, total) => {
         expect(world.total).toBe(total);
       });
-      Then("it isn't done yet", () => "pending");
-      Then("it's skipped", () => "skipped");
+      Then("it isn't done yet", ({ scenario }) => scenario.pending("next week"));
+      Then("it's skipped", ({ scenario }) => scenario.skip("not sold here"));
       """
 
   Scenario: a failing, an undefined and a pending step fail their scenarios
@@ -73,7 +73,7 @@ Feature: Statuses
       | TEST          | STATE  |
       | Cart > Adding | passed |
 
-  Scenario: a skipped step skips its scenario, its note the step's
+  Scenario: a skipped step skips its scenario, its note the step's and its reason
     Given the file "features/cart.feature":
       """gherkin
       Feature: Cart
@@ -83,5 +83,5 @@ Feature: Statuses
       """
     When I run Vitest in storybook mode
     Then the tests are:
-      | TEST           | STATE   | NOTE                            |
-      | Cart > Skipped | skipped | skipped step: Then it's skipped |
+      | TEST           | STATE   | NOTE                                            |
+      | Cart > Skipped | skipped | skipped step: Then it's skipped (not sold here) |

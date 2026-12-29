@@ -88,7 +88,8 @@ the story's `abortSignal` is replaced by a joined one. It aborts when:
   `afterEach` that Vitest refuses for such tests.
 - **Storybook's tag filter is applied by us**, as the module is made: a scenario it leaves out is a
   skipped test.
-- **A cancel is waited for**, whichever part runs, and what failed is shown.
+- **A cancel is waited for**, whichever part runs. What that part throws then isn't shown, what an
+  `After` hook does is.
 - **A story's own `play` never runs.** It's a test of its own.
 
 ### What isn't solved

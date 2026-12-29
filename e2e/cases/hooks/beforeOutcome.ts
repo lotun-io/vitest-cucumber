@@ -3,17 +3,17 @@ import { expect } from "../../utils/expect/index.ts";
 import { project } from "./_meta.ts";
 
 export default testCase({
-  name: "a Before hook returning <outcome> makes its scenario <state>, its steps not run, its After hooks given <status>",
+  name: "a Before hook calling scenario.<method>() makes its scenario <state>, its steps not run, its After hooks given <status>",
   examples: [
     {
-      outcome: "skipped",
+      method: "skip",
       state: "skipped",
       status: "SKIPPED",
       story: "passed",
       storySteps: "✓ Skipped: skipped hook: Before",
     },
     {
-      outcome: "pending",
+      method: "pending",
       state: "failed",
       status: "PENDING",
       story: "failed",
@@ -24,23 +24,23 @@ export default testCase({
     `
 import { After, Before, log } from "./api.ts";
 
-Before(() => "<outcome>");
-After(({ result }) => log(\`After \${String(result?.status)}\`));
+Before(({ scenario }) => scenario.<method>());
+After(({ result }) => log(\`After \${result.status}\`));
 `,
     {
       "features/outcome.feature": `
 Feature: Outcome
 
-  Scenario: Returning
+  Scenario: Ending
     Given step a
 `,
     },
   ),
   expect: [
-    expect.vitest(expect.tests({ "Outcome > Returning": "<state>" })),
+    expect.vitest(expect.tests({ "Outcome > Ending": "<state>" })),
     expect.storybook.ui(
       expect.stories({
-        "empty-feature-outcome--returning": {
+        "empty-feature-outcome--ending": {
           status: "<story>",
           steps: ["<storySteps>"],
         },

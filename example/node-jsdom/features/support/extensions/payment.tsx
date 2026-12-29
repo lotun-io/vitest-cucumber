@@ -51,9 +51,9 @@ export const payment = createExtension((eb) =>
       onPay: vi.fn<(paid: Paid) => void>(),
     }))
     .define(({ Given, When, Then }) => {
-      Given("a card:", async ({ world: { user, render, onPay }, dataTable }) => {
+      Given("a card:", async ({ world: { user, render, onPay }, step }) => {
         render(<Payment amount={84.97} onPay={onPay} />);
-        for (const [label, value] of Object.entries(dataTable?.rowsHash() ?? {})) {
+        for (const [label, value] of Object.entries(step.dataTable?.rowsHash() ?? {})) {
           await fill(user, label, value);
         }
       });

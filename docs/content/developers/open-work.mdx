@@ -13,6 +13,13 @@ Each has a number that never changes. The two pages have numbers of their own: 8
 | No. | The problem | Who meets it | When |
 |---|---|---|---|
 | [17](#no-17) | `storybook dev` misses files saved outside its own folder | monorepos | first |
+| [25](#no-25) | Storybook doesn't start with `VITEST` in its environment | who starts it from Vitest | first |
+| [26](#no-26) | features in a symlinked folder fail in Storybook | few monorepos | later |
+| [28](#no-28) | watch mode misses a new support file outside the root, or in a symlinked folder | few monorepos | later |
+| [32](#no-32) | in browser mode, a second copy of the plugin doesn't load | few monorepos | later |
+| [27](#no-27) | `vitest list` leaves out a feature file that can't be parsed | few | small |
+| [31](#no-31) | the error for a missing stories file doesn't say where it looked | a config folder like `config/storybook` | small |
+| [29](#no-29) | `vite dev` starts slower with the plugin in `vite.config.ts` | browser mode in one config | small |
 | [23](#no-23) | an error whose own `toJSON` throws hides what failed | very few | small |
 | [20](#no-20) | a page loads 5 s slower without Vite's websocket | behind some proxies | small |
 | [18](#no-18) | a build fails with Vite's `configLoader: "runner"` | very few | skip |
@@ -25,7 +32,7 @@ Each has a number that never changes. The two pages have numbers of their own: 8
 
 ## You found a new one
 
-Add it here with the next number: **25**. Say what happens, where in the code, and how to see it. If
+Add it here with the next number: **33**. Say what happens, where in the code, and how to see it. If
 you've only read the code and not run it, say that too.
 
 First look at [what stays as it is](#stays-as-it-is). It may be known already.
@@ -60,6 +67,80 @@ stories too.
 The test fails with what `toJSON` threw. The step's real error isn't shown, nor an `After` hook's.
 Vitest shows "Failed to fully serialize error" instead. `errorTree.ts` in the plugin.
 
+### 25. Storybook with `VITEST` set [#no-25]
+
+`VITEST=true storybook build` stops with "`@storybook/addon-vitest`'s plugin … isn't as expected".
+`storybook dev` never answers.
+
+- **Who sets it:** Storybook's own `storybookTest({ storybookScript: "…" })`. In watch mode it
+  starts that script with Vitest's environment, and hides what it prints. A `globalSetup` that
+  starts Storybook passes it on too.
+- **Why:** `viteFinal` (`preset.ts`) and the indexer (`preset/indexer.ts`) take `VITEST` to mean
+  "these are the story tests".
+- **Fix, not tried:** ask whether the Vite config has the plugin `vite-plugin-storybook-test`. The
+  indexer doesn't get that config, so it needs a sign of its own.
+
+### 26. Symlinked features in Storybook [#no-26]
+
+With `features/linked -> ../shared`, `storybook build` and the story tests stop: a stories file
+"already has a feature named …", the same file twice. In `storybook dev` the feature is listed, but
+its story doesn't load. The plugin's node mode runs it.
+
+- **Why:** Storybook's index has the link's path, Vite the real one. `storybookPlans.ts` takes them
+  for two files.
+- **Fix, not tried:** know a file by its real path, and keep the one Storybook listed to tell its
+  index.
+
+### 27. `vitest list` and a broken feature file [#no-27]
+
+It prints nothing for that file and exits with 0. `vitest run` shows the error. Plain Vitest prints
+a syntax error in a test file and exits with 1.
+
+- **Where:** `failingSuiteCode` in `failingModule.ts` makes a suite without a test.
+- **Fix, tried in plain Vitest only:** a test in that suite, after the `throw`. The file is then
+  listed, but the exit code stays 0.
+
+### 28. A new support file in watch mode [#no-28]
+
+| Where the file is added | What happens |
+|---|---|
+| a folder of `import` outside the root (`../shared`) | no run starts. The next one has it |
+| next to features in a symlinked folder | the feature runs again, and its step is still undefined |
+
+- **Outside the root:** `vitestWatcher.ts` listens to the watcher of the root alone.
+- **Symlinked:** probably `invalidateFile` in `runStart.ts`: it's given the link's path, and Vite
+  has the real one. Only read, not traced.
+- A saved support file that's loaded already does start a run outside the root. In a symlinked
+  folder it doesn't, in plain Vitest either.
+
+### 29. `vite dev` with a browser project [#no-29]
+
+Only if `cucumber()` and `test.browser` are at the top of the app's own `vite.config.ts`, not in
+`test.projects`. The app's dependencies are then found when a page first asks for them, and eight of
+ours are bundled too.
+
+- **Why:** `browserMode.ts` sets `optimizeDeps.entries`, and that replaces Vite's scan of the app.
+- **Fix, not tried:** set it only when Vitest runs.
+
+### 31. A stories file that isn't found [#no-31]
+
+With `-c config/storybook`, `src/Button.stories.ts` is looked for in `config/`, the config folder's
+parent. The error says "doesn't exist (looked for src/Button.stories.ts)", though the user has that
+file.
+
+- **Fix:** show the whole path (`featureLinks.ts`).
+
+### 32. A second copy of the plugin in a page [#no-32]
+
+A shared folder with a copy of the plugin of its own [works in node
+mode](/developers/vitest/support-code). In browser mode its steps fail every feature: "The requested
+module … `regexp-match-indices` … does not provide an export named 'default'".
+
+- **Why:** Vite never bundles the plugin (`browserPackages.ts`), only what the project's own copy
+  imports. The other copy's CommonJS packages reach the page as they are.
+- **Fix, not tried:** let a page load the project's copy whoever imports the plugin (Vite's
+  `resolve.dedupe`).
+
 ## Smaller still
 
 **The runtime**
@@ -67,8 +148,24 @@ Vitest shows "Failed to fully serialize error" instead. `errorTree.ts` in the pl
 - A step with a callback that calls `callback(error)` and then throws: it fails, but the first error
   is also an unhandled rejection. Cucumber does the same.
 - A function in `worldParameters` gives a bare `DataCloneError`, which doesn't name the option.
-- `attachmentManager.ts` asks `data instanceof Uint8Array`. Bytes from another frame or `vm` are
-  probably refused. Nobody has tried.
+- When a parameter type's transformer fails, the time of the host's `beforeError` counts in the
+  step's duration. It counts in no limit.
+
+**The addon**
+
+- The Gherkin of a docs page: a tag after an emoji tag is colored one character off, and a cell with
+  `\|` loses its last character's color.
+- Never used: the token type `"parameter"` in `gherkinTokens.ts`, and `importPath` of `IndexInput`
+  in `indexEntries.ts`.
+
+**Could be shorter**, each only read:
+
+- `Query` in the runtime's `types/query.ts` repeats four members of `SupportQuery`.
+- The plugin's `browser/locate.ts` and `browser/devServerLocate.ts` both make a path from the root,
+  `featureTags.ts` and `plan.ts` both set up the parser.
+- The addon's `devServerRequests.ts`, `pageAnswers.ts` and `devServer.ts` allow for several kinds of
+  request. There's one.
+- `onFeaturesChange` and `featuresIn` in the addon's `preview/features.ts` do little of their own.
 
 **Speed**
 
@@ -78,25 +175,20 @@ Vitest shows "Failed to fully serialize error" instead. `errorTree.ts` in the pl
 - 200 files of 25 scenarios take 12.3 s, plain Vitest tests 5.5 s, and 2.1 s with `isolate: false`.
   Most of it is loading our packages in each worker.
 - A scenario in a file of 100 costs 0.1 ms in the runtime, in a file of 4,000 it's 2.35 ms:
-  `runQuery.ts` reads the whole document again for each one.
+  `runQuery.ts` reads the whole document again for each one, and so does `makeTestPlan` of
+  `@cucumber/core`, about half of it each.
 
 **The examples** (`example/`)
 
 - Raise our packages' versions right after a release. The code already needs the next one.
-- `node-playwright`: Playwright's `expect` waits 5 s, as long as the test may take, so a failed
-  check shows only the timeout. Give the tests 15 s.
-- `storybook`: `allowWrite` in `vite.config.ts` and the README is for attachments it no longer has.
-- The comment on `pnpm lint` in `ci.yml` explains `Register` as it was before users wrote it
-  themselves.
 
 ## Never tried
 
 - **Windows and macOS:** the checks behind this list ran on Linux alone.
 - **Cancels and timeouts:** Storybook in Firefox and WebKit, a render that hangs, runs from the
-  sidebar, `AfterAll` in Storybook's UI, and a cancel during a rerun in watch mode.
-- **The plugin:** `vitest --changed` and `related`, `viteModuleRunner: false`, `preserveSymlinks`,
-  and Vitest without our patches.
-- **The runtime:** any engine but Node.js, very long runs, and its built package on its own.
+  sidebar, and in browser mode and Storybook a cancel during a rerun in watch mode.
+- **The plugin:** `vitest related`.
+- **The runtime:** any engine but Node.js.
 - **The addon:** a support file added outside the root.
 - **The packed addon in Storybook's UI:** CI runs the Storybook example as story tests only. Nobody
   opens its stories in a built Storybook, so a bug that's only in the packed files isn't seen.
@@ -115,7 +207,7 @@ These were looked at and decided. They aren't bugs to report or to fix again.
 | **12.** A step's regular expression with the flag `g` or `y` matches only every second time | it's how JavaScript works, and Cucumber has it too. `d` and `v` are refused, `i`, `m`, `s` and `u` work |
 | A failed `After` hook skips the other `After` hooks | [our rule](/guides/support-code/hooks#when-a-hook-fails) |
 | A stop at a `debugger` counts as time, in every mode | nothing tells us it's one: [turn the limits off](/developers/debugging#stop-the-code-with-a-debugger) |
-| An `After` hook of a cancelled scenario gets the status `FAILED` | Cucumber has no status for a cancel |
+| An `After` hook of a cancelled scenario gets the status `SKIPPED` | Cucumber has no status for a cancel. The first of its `errors` says `scenario cancelled` |
 | Ctrl+C in `vitest run` ends everything at once | no `After` or `AfterAll` hook runs. Vitest's own hooks don't either |
 | In watch mode, a second Ctrl+C kills node mode's worker | the first one is a cancel, and the hooks run |
 | With `retry`, the error of a cancelled attempt isn't printed | it's in the attempt's data |

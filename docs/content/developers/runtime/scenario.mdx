@@ -33,8 +33,8 @@ times. The second step has no definition, the third one has:
 | The first step | The second | The third | `After` hooks |
 |---|---|---|---|
 | fails | `UNDEFINED` | `SKIPPED` | run |
-| returns `"pending"` | `UNDEFINED` | `SKIPPED` | run |
-| returns `"skipped"` | `SKIPPED` | `SKIPPED` | run |
+| is pending | `UNDEFINED` | `SKIPPED` | run |
+| skips | `SKIPPED` | `SKIPPED` | run |
 
 So an undefined step is told **even after a failure**: you see all missing steps in one run. Only a
 skipped scenario isn't looked at any more, because skipping was somebody's decision.
@@ -48,7 +48,28 @@ skipped scenario isn't looked at any more, because skipping was somebody's decis
 
 The step's result is the worst of all these, and its duration is the sum of them.
 
-A `BeforeStep` hook that returns `"skipped"` or `"pending"` stops the step: its code doesn't run.
+A `BeforeStep` hook that skips or is pending stops the step: its code doesn't run.
+
+## Skipped and pending
+
+The user's code says it, in its own style:
+
+| In our style | In Cucumber's |
+|---|---|
+| calls `scenario.skip()` or `scenario.pending()` | returns `"skipped"` or `"pending"` |
+
+Ours **throws**, so nothing after the call runs, also from a helper function. A returned word was
+easy to lose: a helper's, or one behind a forgotten `return`. And a step that ends in
+`page.goto("/")` can return it, because what it returns means nothing.
+
+- **The call is what counts**, not the error. We keep the first call, then throw. If the user's code
+  catches the error, wraps it, or throws another one, the scenario is skipped all the same
+  ([What decides a result early](/developers/runtime/user-code#what-decides-a-result-early)).
+- **The error is an ordinary one**, `scenario skipped`, the reason its `cause`: a hook reads the
+  reason without taking a message apart.
+- **We wait for the code to end**, its `finally` blocks too, as for any error.
+- **Each call of a step or hook has its own pair** (`scenarioControls.ts`). After its code ended, the
+  pair throws a user's error: somebody forgot an `await`, or kept a `scenario` for a later step.
 
 ## The arguments
 
@@ -67,23 +88,42 @@ string ([Conventions and presets](/developers/runtime/conventions)).
 
 ### What hooks get
 
-| Hook | Besides the World and the signal |
-|---|---|
-| `Before` | `gherkinDocument`, `pickle`, `testCaseStartedId` |
-| `After` | the same, and `result`, `error`, `willBeRetried` |
-| `BeforeStep` | `Before`'s, and `pickleStep`, `testStepId` |
-| `AfterStep` | the same, and `result`, `error` of its step |
+| Hook | In our style, besides `world` and `signal` | In Cucumber's |
+|---|---|---|
+| `Before` | `scenario` | `gherkinDocument`, `pickle`, `testCaseStartedId` |
+| `After` | `scenario`, `result` | the same, and `result`, `error`, `willBeRetried` |
+| `BeforeStep` | `scenario`, `step` | `Before`'s, and `pickleStep`, `testStepId` |
+| `AfterStep` | `scenario`, `step`, `result` | the same, and `result`, `error` of its step |
 
-- **`result` is a copy.** A hook can't change the scenario's result by writing to it. In Cucumber it
-  can, but its reports don't show it.
-- **`error` in an `After` hook is the first error of the scenario**, also a `Before` hook's.
+Our `scenario` is `{ pickle, gherkinDocument, skip, pending }`, our `step` is
+`{ pickle, dataTable, docString }`, and our `result` is `{ status, errors }`. What our style leaves
+out of Cucumber's:
+
+| Left out | Why |
+|---|---|
+| the two ids | they're for Cucumber's messages, which our users don't get |
+| the result's `message` and `exception` | the text of one error, for Cucumber's reports. `errors` has everything thrown, as `Error`s |
+| the result's `duration` | in `After` it's only the worst step's. Vitest knows when the scenario started |
+
+- **All the data but the errors is a copy, the user's own.** The runtime reads the originals, so a
+  hook that writes to the pickle changes no hook, step or retry. In Cucumber it does: a tag removed
+  in a `Before` hook changes which `BeforeStep` and `AfterStep` hooks run.
+- **There are as few copies as possible:** the document's is made once for its file, the pickle's
+  once for an attempt, `result`'s for each hook. `step.pickle` is one of `scenario.pickle.steps`.
+- **A copy is made by JSON**, not by `structuredClone`: with Vitest's `vm` pools, that one makes
+  arrays that aren't `instanceof Array` in the test.
+- **The errors in an `After` hook are the scenario's**, a `Before` hook's too. Cucumber's style gets
+  the first that failed alone, in `error`: none if it was only stopped.
+- **What isn't an error is made one for our hooks**, once, as it fails: `Thrown value: ` and its
+  text the message, the value its `cause`. Cucumber's hooks get the text, as in Cucumber, and the
+  host the value itself (`RunFailure`).
 - **`result` in an `AfterStep` hook is `undefined`** if the step's code didn't run.
 
 ### Rules to keep
 
 - **`After` hooks run in a scenario without steps too.** Cucumber takes them for `Before` hooks
   there.
-- **After a `BeforeStep` hook that returned `"skipped"`, Cucumber runs the step's code.** We don't,
+- **After a `BeforeStep` hook that skipped, Cucumber runs the step's code.** We don't,
   in both styles: there's no reason to run what somebody skipped.
 - **`BeforeStep` and `AfterStep` hooks have no test step of their own.** Their failures belong to
   their step.

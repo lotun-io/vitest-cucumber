@@ -23,9 +23,6 @@ export default defineConfig({
         ],
         test: {
           name: "storybook",
-          // Storybook's addon turns file writing off unless set: without it, Vitest drops the data
-          // of a step's attachments (`world.attach`), keeping their names.
-          api: { allowWrite: true },
           browser: {
             enabled: true,
             headless: true,

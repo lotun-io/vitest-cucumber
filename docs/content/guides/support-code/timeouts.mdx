@@ -187,9 +187,10 @@ failed; so does stopping a run in watch mode. The running step's or hook's `sign
 waited for until it ends, or its time runs out. The steps left don't run, the `AfterStep` and
 `After` hooks do: they aren't cancelled.
 
-The scenario is reported as skipped, unless something failed: the running step or hook threw an
-error of its own (a timer it started too) or ran out of time, or an `AfterStep` or `After` hook
-failed. Throwing `signal.reason`, as `fetch` does, isn't a failure.
+The scenario is reported as skipped, unless something failed before the cancel, or an `AfterStep` or
+`After` hook fails after it. What the stopped step or hook throws then isn't a failure: an aborted
+`fetch`, an error of its own, a timeout. Your hooks find it in
+[`result.errors`](/guides/support-code/hooks#what-was-thrown).
 
 ## In Storybook
 

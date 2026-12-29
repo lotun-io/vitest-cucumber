@@ -4,7 +4,7 @@ import { notStrict } from "../configs.ts";
 import { expectModule, steps, support } from "./_meta.ts";
 
 export default testCase({
-  name: "without strict, a pending step skips its scenario, its note the step's",
+  name: "without strict, a pending step skips its scenario, its note the step's and its reason",
   config: notStrict,
   files: {
     "features/support/api.ts": support,
@@ -22,7 +22,7 @@ Feature: Cart
       expect.tests({
         "Cart > Pending": {
           state: "skipped",
-          note: "pending step: Then it isn't done yet",
+          note: "pending step: Then it isn't done yet (next week)",
         },
       }),
     ),
@@ -32,7 +32,7 @@ Feature: Cart
           status: "passed",
           steps: [
             "✓ Then it isn't done yet",
-            "✓ Skipped: pending step: Then it isn't done yet",
+            "✓ Skipped: pending step: Then it isn't done yet (next week)",
           ],
         },
       }),

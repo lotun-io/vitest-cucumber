@@ -32,8 +32,8 @@ export const payment = createExtension((eb) =>
   eb
     .world((): World => ({ card: { name: "", number: "", expiry: "", cvc: "" } }))
     .define(({ Given, When, Then }) => {
-      Given("a card:", ({ world, dataTable }) => {
-        for (const [label, value] of Object.entries(dataTable?.rowsHash() ?? {})) {
+      Given("a card:", ({ world, step }) => {
+        for (const [label, value] of Object.entries(step.dataTable?.rowsHash() ?? {})) {
           world.card[fieldOf(label)] = value;
         }
       });

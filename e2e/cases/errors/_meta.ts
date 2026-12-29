@@ -47,7 +47,7 @@ Given("a step that throws an AggregateError", () => {
 After({ tags: "@failingAfter" }, () => {
   throw new Error("the After hook failed");
 });
-Given("a step that isn't done", () => "pending");
+Given("a step that isn't done", ({ scenario }) => scenario.pending());
 `;
 
 export const feature = `

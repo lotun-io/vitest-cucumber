@@ -9,7 +9,7 @@ import { defineSupport } from "@lotun/vitest-cucumber";
 
 const { Given } = defineSupport();
 
-Given("a step that isn't done", () => "pending");
+Given("a step that isn't done", ({ scenario }) => scenario.pending());
 Given("an apple", () => {});
 Given(/^an? apple$/, () => {});
 Given("a {colour} pear", () => {});
@@ -48,14 +48,14 @@ These parameters are missing a parameter type definition:
 
 You can implement missing steps with the snippets below:
 
-Given("a red pear", ({ world }) => {
+Given("a red pear", ({ world, scenario }) => {
   // Write code here that turns the phrase above into concrete actions
-  return "pending";
+  return scenario.pending();
 });
 
-Given("a plum", ({ world }) => {
+Given("a plum", ({ world, scenario }) => {
   // Write code here that turns the phrase above into concrete actions
-  return "pending";
+  return scenario.pending();
 });`,
       ),
     ),

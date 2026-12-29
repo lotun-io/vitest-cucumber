@@ -30,9 +30,9 @@ export const payment = createExtension((eb) =>
     .extend({ shop })
     .world(({ extensions }) => extensions.shop)
     .define(({ Given, When, Then }) => {
-      Given("a card:", async ({ world: { page }, dataTable }) => {
+      Given("a card:", async ({ world: { page }, step }) => {
         await page.goto("/payment");
-        for (const [label, value] of Object.entries(dataTable?.rowsHash() ?? {})) {
+        for (const [label, value] of Object.entries(step.dataTable?.rowsHash() ?? {})) {
           await field(page, label).fill(value);
         }
       });

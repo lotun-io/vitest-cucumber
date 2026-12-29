@@ -18,8 +18,8 @@ const { Given, When, Then, Before, After, BeforeAll, AfterAll } = defineSupport(
 BeforeAll(() => {
   log("BeforeAll");
 });
-Before(({ world, pickle }) => {
-  log(\`Before \${pickle.name}\`);
+Before(({ world, scenario }) => {
+  log(\`Before \${scenario.pickle.name}\`);
   world.items.push("bag");
 });
 After(({ world }) => {
@@ -29,14 +29,14 @@ AfterAll(() => {
   log("AfterAll");
 });
 
-Given("a cart with:", ({ world, dataTable }) => {
-  world.items.push(...(dataTable?.raw().flat() ?? []));
+Given("a cart with:", ({ world, step }) => {
+  world.items.push(...(step.dataTable?.raw().flat() ?? []));
 });
 When("I add {int} {string}", ({ world }, count, name) => {
   world.items.push(...Array.from({ length: count }, () => name));
 });
-Then("its note reads:", ({ world, docString }) => {
-  expect(docString?.content).toBe(world.items.join("\\n"));
+Then("its note reads:", ({ world, step }) => {
+  expect(step.docString?.content).toBe(world.items.join("\\n"));
 });
 `,
     "features/cart.feature": `

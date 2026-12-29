@@ -28,40 +28,43 @@ interface FileCoverage {
 }
 
 export const defineCoverage = ({ Then }: VitestSupport) => {
-  Then("the coverage of {string} is:", async ({ world, dataTable }, file) => {
-    const run = runOf(world);
-    const report = JSON.parse(
-      await readFile(
-        path.join(run.dir, "coverage/coverage-final.json"),
-        "utf8",
-      ).catch(() => "{}"),
-    ) as Record<string, FileCoverage>;
-    const covered = report[path.join(run.dir, file)];
-    if (!covered) {
-      throw checkFailed(
-        `no coverage of "${file}" (${Object.keys(report).join(", ") || "no report"})`,
-        run,
-      );
-    }
-    const lines = new Map<number, number>();
-    for (const [id, { start }] of Object.entries(covered.statementMap)) {
-      lines.set(
-        start.line,
-        Math.max(lines.get(start.line) ?? 0, covered.s[id] ?? 0),
-      );
-    }
-    const actual = [...lines]
-      .sort(([a], [b]) => a - b)
-      .map(([line, count]) => `${String(line)}: ${String(count)}`)
-      .join("\n");
-    const expected = (dataTable?.hashes() ?? [])
-      .map(({ LINE = "", HITS = "" }) => `${LINE}: ${HITS}`)
-      .join("\n");
-    if (actual !== expected) {
-      throw checkFailed(
-        `the coverage of "${file}" (line: hits) is:\n${actual}\nexpected:\n${expected}`,
-        run,
-      );
-    }
-  });
+  Then(
+    "the coverage of {string} is:",
+    async ({ world, step: { dataTable } }, file) => {
+      const run = runOf(world);
+      const report = JSON.parse(
+        await readFile(
+          path.join(run.dir, "coverage/coverage-final.json"),
+          "utf8",
+        ).catch(() => "{}"),
+      ) as Record<string, FileCoverage>;
+      const covered = report[path.join(run.dir, file)];
+      if (!covered) {
+        throw checkFailed(
+          `no coverage of "${file}" (${Object.keys(report).join(", ") || "no report"})`,
+          run,
+        );
+      }
+      const lines = new Map<number, number>();
+      for (const [id, { start }] of Object.entries(covered.statementMap)) {
+        lines.set(
+          start.line,
+          Math.max(lines.get(start.line) ?? 0, covered.s[id] ?? 0),
+        );
+      }
+      const actual = [...lines]
+        .sort(([a], [b]) => a - b)
+        .map(([line, count]) => `${String(line)}: ${String(count)}`)
+        .join("\n");
+      const expected = (dataTable?.hashes() ?? [])
+        .map(({ LINE = "", HITS = "" }) => `${LINE}: ${HITS}`)
+        .join("\n");
+      if (actual !== expected) {
+        throw checkFailed(
+          `the coverage of "${file}" (line: hits) is:\n${actual}\nexpected:\n${expected}`,
+          run,
+        );
+      }
+    },
+  );
 };

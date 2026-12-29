@@ -23,7 +23,7 @@ sequenceDiagram
   R-->>H: Run
 
   loop each scenario, each attempt
-    H->>R: runScenario(document, pickle)
+    H->>R: runScenario({ gherkinDocument, pickle })
     Note over R: plans it: matches<br/>each step to a definition
     R->>U: Worlds (new for each attempt)
     R->>U: Before hooks
@@ -52,9 +52,10 @@ expression compiled, every hook with its tags.
 
 ### The contexts are made
 
-The first run makes them, whether anything reads them or not (a context may just open a database).
-Every later run gets the same ones: the promise is kept in `runContexts` (`runner/runner.ts`). An
-extension's context is made before the context of what extends it.
+`beforeAll()`, or the first scenario, makes them, whether anything reads them or not (a context may
+just open a database). Everything up to `afterAll()` gets the same ones: they are kept in `current`,
+the run going on (`runner/runner.ts`). An extension's context is made before the context of what
+extends it.
 
 ### The `BeforeAll` hooks run
 
@@ -80,6 +81,14 @@ so far, and `invoke`, the one function that every hook and step of the scenario 
 
 The worst status of all test steps decides. One failed step makes a failed scenario, even if every
 `After` hook passed.
+
+### The run ends
+
+`afterAll()` takes the contexts away **before** its hooks run, not after. So nothing new can start
+on a context that is being closed. What the host calls next starts another run, with new contexts.
+
+Storybook's preview does that. When you save a file that `preview.ts` imports, the page stays open,
+and Storybook runs the `AfterAll` hooks, then the `BeforeAll` hooks again.
 
 </Steps>
 

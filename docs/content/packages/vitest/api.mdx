@@ -152,12 +152,12 @@ Given(pattern: string | RegExp, options: { timeout?: number | string }, code: St
 type StepCode = (
   parameter: {
     world: World;
-    dataTable: DataTable | undefined;
-    docString: DocString | undefined;
+    scenario: Scenario;
+    step: Step;
     signal: AbortSignal;
   },
   ...args: expressionArguments
-) => void | "pending" | "skipped" | Promise<void | "pending" | "skipped">;
+) => unknown;
 ```
 
 Defines a step ([Steps](/guides/support-code/steps)). The three are one function under three names.
@@ -166,13 +166,13 @@ Defines a step ([Steps](/guides/support-code/steps)). The three are one function
   or a regular expression.
 - **`options`**: `timeout`, the step's own limit ([`timeout`](#timeout)).
 - **`code`** gets one object first: the scenario's World (its builder's: an extension's own, or the
-  support's), the step's data table and doc string ([`DataTable`](#datatable),
-  [`DocString`](#docstring)), each `undefined` when the step has none, and its
-  [`signal`](#signal); then the pattern's arguments.
+  support's), its [`scenario`](#scenario), its [`step`](#step), with the step's data table and doc
+  string, and its [`signal`](#signal); then the pattern's arguments.
 - **Types**: a Cucumber expression written as a literal types its arguments, the built-in
   parameter types (`{int}`: `number`, `{string}`: `string`, …) and your own; a regular
   expression's are `unknown`.
-- **Returning `"pending"` or `"skipped"`** gives the step that result.
+- **What it returns** is ignored, a promise is awaited. To skip the scenario or leave it pending, call
+  [`scenario.skip()` or `scenario.pending()`](#scenario).
 
 ```ts
 When("I add {int} {string}", ({ world }, count, product) => {
@@ -201,9 +201,9 @@ Runs before, or after, each scenario ([Hooks](/guides/support-code/hooks)).
   `{ tags: "@smoke && !@slow" }`.
 - **`timeout`**: the hook's own limit ([`timeout`](#timeout)). A hook has no `name` option: its
   errors name it by its kind (`Before`) and its place.
-- **`parameter`**: `world` and [`signal`](#signal), as a step's, with `gherkinDocument` and `pickle`
-  (`BeforeParameter`); an `After` hook's (`AfterParameter`) also `result`, the scenario's worst
-  result so far, and `error`, the scenario's first error: a step's, a hook's or a World maker's.
+- **`parameter`**: `world`, [`scenario`](#scenario) and [`signal`](#signal), as a step's
+  (`BeforeParameter`); an `After` hook's (`AfterParameter`) also [`result`](#result), the
+  scenario's so far.
 - **A failed hook** skips the hooks of its kind left:
   [When a hook fails](/guides/support-code/hooks#when-a-hook-fails).
 
@@ -216,17 +216,17 @@ AfterStep(code: (parameter: HookParameter<World, AfterStepParameter>) => …): v
 AfterStep(options: HookOptions, code: (parameter: HookParameter<World, AfterStepParameter>) => …): void
 ```
 
-Runs before, or after, each step of a scenario, its options a `Before` hook's. `parameter`: `world`
-and `signal`, with `gherkinDocument`, `pickle` and `pickleStep` (`BeforeStepParameter`); an
-`AfterStep` hook's (`AfterStepParameter`) also `result` (the step's; none if a `BeforeStep` hook
-failed or skipped it: the step never ran) and `error` (what the step threw).
+Runs before, or after, each step of a scenario, its options a `Before` hook's. `parameter`: `world`,
+`scenario`, [`step`](#step) and `signal`, as the step's own (`BeforeStepParameter`); an
+`AfterStep` hook's (`AfterStepParameter`) also [`result`](#result), the step's (none if a
+`BeforeStep` hook failed or skipped it: the step never ran).
 
 ### `BeforeAll`, `AfterAll`
 
 ```ts
-BeforeAll(code: (parameter: { context: Context; signal: AbortSignal }) => void | Promise<void>): void
+BeforeAll(code: (parameter: { context: Context; signal: AbortSignal }) => unknown): void
 BeforeAll(options: { timeout?: number | string }, code: …): void
-AfterAll(code: (parameter: { context: Context; signal: AbortSignal }) => void | Promise<void>): void
+AfterAll(code: (parameter: { context: Context; signal: AbortSignal }) => unknown): void
 AfterAll(options: { timeout?: number | string }, code: …): void
 ```
 
@@ -254,6 +254,42 @@ time, never once it's done. A cancelled run aborts it too, for a scenario's step
 `BeforeStep` hooks, World's maker and transformers only:
 [Stop when the time is up](/guides/support-code/timeouts#stop-when-the-time-is-up).
 
+### `Scenario`
+
+What runs, the `scenario` of a step's or hook's first object: Cucumber's own data, a copy for you.
+Writing to it changes nothing of the run.
+
+| Property | Type | |
+| --- | --- | --- |
+| `pickle` | Cucumber's `Pickle` | The scenario as it runs: its `name`, the `tags` that apply to it, its `steps` with the background's, an example's values filled in |
+| `gherkinDocument` | Cucumber's `GherkinDocument` | Its feature file as it's written: its `feature`, with every rule, scenario and comment |
+| `skip` | `(reason?: string) => never` | Skips the rest of the scenario: its test is skipped, `reason` in its note |
+| `pending` | `(reason?: string) => never` | Leaves the scenario pending: its test fails, or is skipped with [`strict: false`](/packages/vitest/options#strict). `reason` is shown under the step |
+
+`skip` and `pending` end the step or hook where they're called, by throwing
+([Skip, or leave pending](/guides/support-code/steps#skip-or-leave-pending)). Each step and hook has
+its own: called once it ended, they throw an error that says so.
+
+### `Step`
+
+The step that runs, the `step` of its code's first object, and of a `BeforeStep` or `AfterStep`
+hook's.
+
+| Property | | |
+| --- | --- | --- |
+| `pickle` | Cucumber's `PickleStep` | The step as it runs, its `text`: one of `scenario.pickle.steps` |
+| `dataTable` | [`DataTable`](#datatable)` \| undefined` | Its data table, if it has one |
+| `docString` | [`DocString`](#docstring)` \| undefined` | Its doc string, if it has one |
+
+### `Result`
+
+How a scenario or a step ended, the `result` of an `After` or `AfterStep` hook's first object.
+
+| Property | | |
+| --- | --- | --- |
+| `status` | [`Status`](#status) | The step's, or the worst of the scenario's steps and hooks so far |
+| `errors` | `Error[]` | What was thrown, in order: a step's errors, a hook's, a parameter type's or a World maker's. An error is the one thrown, any other value an `Error` with the message `Thrown value: …` and the value as its `cause`. Empty if nothing threw, as in an undefined step. A skipped, pending or cancelled one has errors too, the first saying [what stopped it](/guides/support-code/hooks#what-was-thrown): `status` says whether it failed |
+
 ### `Register`
 
 The interface a project extends to type the package's own `Given`, `When`, `Then` and hooks by its
@@ -277,7 +313,7 @@ declare module "@lotun/vitest-cucumber" {
 
 ### `DataTable`
 
-A step's data table, the `dataTable` of its first argument.
+A step's data table, its [`step`](#step)'s `dataTable`.
 
 | Method | Returns | |
 | --- | --- | --- |
@@ -289,8 +325,7 @@ A step's data table, the `dataTable` of its first argument.
 
 ### `DocString`
 
-A step's doc string, the `docString` of its first argument: a plain object. `DocString` is its
-type.
+A step's doc string, its [`step`](#step)'s `docString`: a plain object. `DocString` is its type.
 
 ```gherkin
 Given a cart with:
@@ -304,7 +339,7 @@ Given a cart with:
 | `content` | `string` | The text between the delimiters |
 | `mediaType` | `string \| undefined` | The word after the opening delimiter (`json` above), if there is one |
 
-The text is the step's to read: `JSON.parse(docString.content)` for the lines above.
+The text is the step's to read: `JSON.parse(step.docString.content)` for the lines above.
 
 ### `Status`
 
@@ -327,15 +362,14 @@ A step result's statuses, as an `After` hook's `result.status` has them: `Status
 | `StepOptions`, `HookOptions` | A step's options, a `Before`, `After`, `BeforeStep` or `AfterStep` hook's |
 | `StepParameter`, `HookParameter`, `RunHookParameter`, `TransformerParameter` | The first argument of a step, a hook, a `BeforeAll` or `AfterAll`, a transformer |
 | `BeforeParameter`, `AfterParameter`, `BeforeStepParameter`, `AfterStepParameter` | What each hook kind gets with `world` and `signal` |
-| `StepData` | A step's `{ dataTable, docString }` |
+| `Scenario`, `Step`, `Result` | A step's or hook's `scenario`, `step` and `result` |
 | `DocString` | A step's doc string: `{ content, mediaType }` |
-| `Outcome` | What a step or hook returns: nothing, `"pending"` or `"skipped"` |
 
 The types the builders and the functions are inferred as are exported too, so that a project that
 emits declarations (`declaration`, `composite`) can export its `support`, an extension, or `Given`
 and the others taken from the support: TypeScript names them in the declarations it writes. Nobody
 writes them by hand: `DefineSupport`, `CreateExtension`, `Builder`, `SupportBuilder`, `ExtendStage`,
 `SupportStage`, `MakersStage`, `ContextStage`, `TypesStage`, `DefineStage`, `Staged`, `DefineStep`,
-`DefineHook`, `DefineRunHook`, and their parts. Cucumber's message types the hooks' parameters hold (a `pickle`, a `result`, and every type
+`DefineHook`, `DefineRunHook`, and their parts. Cucumber's message types the hooks' parameters hold (a `pickle`, a `gherkinDocument`, and every type
 under them) are named the same way, by the entry `@lotun/vitest-cucumber/@cucumber/messages`: the
 project needs no `@cucumber/messages` of its own.

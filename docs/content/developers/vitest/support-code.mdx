@@ -34,6 +34,11 @@ flowchart TB
 A list is open **only while support files load**. A `Given` inside a step finds no list, so it's an
 error: `Given can only be called while the support code loads`.
 
+It's kept on `globalThis`, not in the module. In a monorepo a shared folder can have a copy of the
+plugin of its own, for example for another version of Vitest, and its `Given` has to find the same
+list. The list says which version of the plugin started it. A call of another version is an error,
+because its list may look different.
+
 ## The builder
 
 `defineSupport` and `createExtension` have the same builder. Each method records a call, and gives
@@ -139,6 +144,7 @@ All in the plugin's `src/`:
 |---|---|
 | `defineSupport.ts` in `worker/support/` | `Given` and the rest, the builder, extensions |
 | `recording.ts` | the list, and the stack of each call |
+| `version.ts` in `utils/` | the plugin's version |
 | `locate.ts` in `worker/platform/` | the calls with their places |
 | `loadRuntime.ts` | imports the files, then makes the runtime |
 | `api.ts` in `types/` | all the types |

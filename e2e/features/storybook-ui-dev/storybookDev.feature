@@ -255,6 +255,112 @@ Feature: Storybook dev
         BeforeAll ran
       """
 
+  Scenario: an open story's page makes a new context as Storybook sets its annotations up again: AfterAll closed the one there was
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybook } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
+      
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before, BeforeAll, AfterAll } = defineSupport((sb) =>
+        sb.extend({ storybook }).context(() => ({ open: true })).world(({ context, extensions }) => ({
+          context,
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
+      """
+    And the file "features/steps/storybook.ts":
+      """ts
+      import { Given } from "../support/api.ts";
+      
+      Given("the stories of {storybook:storiesFile}", () => {});
+      Given("the {storybook:story} story", () => {});
+      Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file ".storybook/preview.ts":
+      """ts
+      import { layout } from "../src/layout.ts";
+      
+      export default { parameters: { layout } };
+      """
+    And the file "src/layout.ts":
+      """ts
+      export const layout = "padded";
+      """
+    And the file "features/steps/hooks.ts":
+      """ts
+      import { AfterAll, Before, BeforeAll } from "../support/api.ts";
+      
+      BeforeAll(({ context }) => {
+        console.error(context.open ? "BeforeAll, open" : "BeforeAll, closed");
+      });
+      
+      Before(({ world }) => {
+        if (!world.context.open) {
+          throw new Error("the context is closed");
+        }
+      });
+      
+      AfterAll(({ context }) => {
+        context.open = false;
+        console.error("AfterAll closed it");
+      });
+      """
+    And the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Pressed
+          Given the "Primary" story
+          Then the button says "Primary"
+      """
+    When I start its Storybook dev server
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      plays: 1
+      story: passed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Primary" story
+        ✓ Then the button says "Primary"
+      console:
+        BeforeAll, open
+      """
+    When I save the file "src/layout.ts":
+      """ts
+      export const layout = "centered";
+      """
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      console:
+        AfterAll closed it
+        BeforeAll, open
+      """
+    When I save the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Pressed
+          Given the "Secondary" story
+          Then the button says "Secondary"
+      """
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      plays: 1
+      story: passed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Secondary" story
+        ✓ Then the button says "Secondary"
+      console:
+        (nothing)
+      """
+
   Scenario: an AfterAll hook that fails in an open story's page: its error in a console group, then Storybook's own log of it, the AfterAll hook after it not run
     Given the file "features/support/api.ts":
       """ts
@@ -359,7 +465,7 @@ Feature: Storybook dev
         console.error(`Before ${String(world.story.args.label)}`);
       });
       After(({ world, result }) => {
-        console.error(`After ${String(world.story.args.label)} ${String(result?.status)}`);
+        console.error(`After ${String(world.story.args.label)} ${result.status}`);
       });
       """
     And the file "features/button.feature":

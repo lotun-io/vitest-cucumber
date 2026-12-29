@@ -30,19 +30,19 @@ Undefined steps:
 
 You can implement missing steps with the snippets below:
 
-Given("a step nobody defined", ({ world }) => {
+Given("a step nobody defined", ({ world, scenario }) => {
   // Write code here that turns the phrase above into concrete actions
-  return "pending";
+  return scenario.pending();
 });
 
-When("I add {int} items:", ({ world, dataTable }, int) => {
+When("I add {int} items:", ({ world, scenario, step }, int) => {
   // Write code here that turns the phrase above into concrete actions
-  return "pending";
+  return scenario.pending();
 });
 
-When("I add {float} items:", ({ world, dataTable }, float) => {
+When("I add {float} items:", ({ world, scenario, step }, float) => {
   // Write code here that turns the phrase above into concrete actions
-  return "pending";
+  return scenario.pending();
 });
 `,
       ),

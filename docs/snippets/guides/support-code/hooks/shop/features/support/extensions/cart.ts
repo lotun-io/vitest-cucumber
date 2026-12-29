@@ -10,16 +10,18 @@ export const cart = createExtension((eb) =>
         world.cart.add("Gift card", 1);
       });
 
-      AfterStep(({ world, pickleStep, result }) => {
+      AfterStep(({ world, step, result }) => {
         if (result?.status === Status.FAILED) {
-          console.log(`${pickleStep.text}: ${world.cart.items} items`);
+          console.log(`${step.pickle.text}: ${world.cart.items} items`);
         }
       });
 
-      After(({ pickle, error }) => {
-        // The scenario's first error, if it failed
-        if (error) {
-          console.log(`${pickle.name} failed`, error);
+      After(({ scenario, result }) => {
+        if (result.status === Status.FAILED) {
+          // Every error of the scenario, in order
+          for (const error of result.errors) {
+            console.log(`${scenario.pickle.name}: ${error.message}`);
+          }
         }
       });
     }),

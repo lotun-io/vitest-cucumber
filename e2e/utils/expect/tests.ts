@@ -134,7 +134,7 @@ export const defineTests = ({ Then }: VitestSupport) => {
       throw checkFailed(`tests ran: ${[...run.tests.keys()].join(", ")}`, run);
     }
   });
-  Then("the tests are:", ({ world, dataTable }) => {
+  Then("the tests are:", ({ world, step: { dataTable } }) => {
     const run = runOf(world);
     if (!dataTable) {
       throw new Error("the step needs a data table");

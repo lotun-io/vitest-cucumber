@@ -39,7 +39,7 @@ Feature: The backtrace config
       After({ tags: "@failingAfter" }, () => {
         throw new Error("the After hook failed");
       });
-      Given("a step that isn't done", () => "pending");
+      Given("a step that isn't done", ({ scenario }) => scenario.pending());
       """
     And the file "features/errors.feature":
       """gherkin

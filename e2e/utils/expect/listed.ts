@@ -77,7 +77,7 @@ const differencesOf = (table: DataTable, run: ReturnType<typeof runOf>) => {
 };
 
 export const defineListed = ({ Then }: VitestSupport) => {
-  Then("the listed tests are:", ({ world, dataTable }) => {
+  Then("the listed tests are:", ({ world, step: { dataTable } }) => {
     const run = runOf(world);
     if (!dataTable) {
       throw new Error("the step needs a data table");

@@ -43,8 +43,8 @@ The runtime never throws. It says what happened, and we read it:
 | something failed | throws the errors, all of them |
 | a step is undefined or ambiguous | throws, with Cucumber's summary |
 | a step is pending | throws; with `strict: false` it's skipped |
-| a step or hook returned `"skipped"` | is skipped, with a note: `skipped step: Given …` |
-| the run was cancelled | is skipped |
+| a step or hook skipped it | is skipped, with a note: `skipped step: Given … (the reason)` |
+| the run was cancelled | is skipped, unless something else failed |
 
 ## Time
 
@@ -122,8 +122,9 @@ It's cancelled by `bail`, or by someone stopping the run.
 
 1. Vitest marks the test as skipped **at once**, and ignores what it does later.
 2. The scenario still goes on: its step ends, its `After` hooks run.
-3. The file's `afterEach` waits for it. If something really failed, the error is thrown there, so it
-   isn't lost.
+3. The file's `afterEach` waits for it. If something really failed, like an `After` hook, the error is
+   thrown there, so it isn't lost. What the stopped step threw isn't: [we stopped
+   it](/developers/runtime/user-code#what-decides-a-result-early).
 
 ### A test someone else declares
 

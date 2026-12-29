@@ -56,7 +56,7 @@ export const defineTestError = ({ Then }: VitestSupport) => {
   };
   Then(
     "the test {string} fails with the errors:",
-    ({ world, dataTable }, name) => {
+    ({ world, step: { dataTable } }, name) => {
       const run = runOf(world);
       const result = run.tests.get(name);
       const expected = (dataTable?.raw() ?? [])
@@ -76,8 +76,8 @@ export const defineTestError = ({ Then }: VitestSupport) => {
       }
     },
   );
-  Then("the test {string} fails with:", ({ world, docString }, name) => {
-    const expected = `${docString?.content ?? ""}`;
+  Then("the test {string} fails with:", ({ world, step }, name) => {
+    const expected = `${step.docString?.content ?? ""}`;
     check(
       world,
       name,
@@ -87,8 +87,8 @@ export const defineTestError = ({ Then }: VitestSupport) => {
   });
   Then(
     "the test {string} fails with an error matching:",
-    ({ world, docString }, name) => {
-      const regex = regexOf(docString?.content ?? "");
+    ({ world, step }, name) => {
+      const regex = regexOf(step.docString?.content ?? "");
       check(world, name, `matching ${String(regex)}`, (message) =>
         regex.test(message),
       );

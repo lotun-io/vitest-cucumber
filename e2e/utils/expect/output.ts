@@ -22,24 +22,27 @@ export const outputWithout = (text: string): Check<"vitest"> => ({
 });
 
 export const defineOutput = ({ Then }: VitestSupport) => {
-  Then("the output has:", ({ world, docString }) => {
+  Then("the output has:", ({ world, step }) => {
     const run = runOf(world);
-    if (!run.output.includes(docString?.content ?? "")) {
+    if (!run.output.includes(step.docString?.content ?? "")) {
       throw checkFailed(
-        `the output doesn't have:\n${docString?.content ?? ""}`,
+        `the output doesn't have:\n${step.docString?.content ?? ""}`,
         run,
       );
     }
   });
-  Then("the output doesn't have:", ({ world, docString }) => {
+  Then("the output doesn't have:", ({ world, step }) => {
     const run = runOf(world);
-    if (run.output.includes(docString?.content ?? "")) {
-      throw checkFailed(`the output has:\n${docString?.content ?? ""}`, run);
+    if (run.output.includes(step.docString?.content ?? "")) {
+      throw checkFailed(
+        `the output has:\n${step.docString?.content ?? ""}`,
+        run,
+      );
     }
   });
-  Then("the output matches:", ({ world, docString }) => {
+  Then("the output matches:", ({ world, step }) => {
     const run = runOf(world);
-    const regex = regexOf(docString?.content ?? "");
+    const regex = regexOf(step.docString?.content ?? "");
     if (!regex.test(run.output)) {
       throw checkFailed(`the output doesn't match ${String(regex)}`, run);
     }
