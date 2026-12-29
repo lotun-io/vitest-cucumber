@@ -1,5 +1,13 @@
 # @lotun/cucumber-runtime
 
+## 0.1.0-beta.5
+
+### Patch Changes
+
+- ae1f530: Steps and hooks of the plugin's convention get `scenario` and `step`, and a `result` with every error. What stops one first decides: a skip, pending or a cancel.
+  A run ends with `afterAll()`, the next one has new contexts. `runScenario()` and `runHostCode()` take one object, `filter` picks the run's hooks, `onDefinitionStart` replaces `beforeDefinition` (https://lotun-io.github.io/vitest-cucumber/packages/runtime/api).
+  Limits count the user's code alone, and `attach()` takes bytes of another realm.
+
 ## 0.1.0-beta.4
 
 ### Patch Changes

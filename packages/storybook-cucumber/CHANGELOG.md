@@ -1,5 +1,14 @@
 # @lotun/storybook-cucumber
 
+## 1.0.0-beta.18
+
+### Patch Changes
+
+- ae1f530: In `storybook dev`, scenarios go on working after you save a file the preview imports: the context `AfterAll` closed is made again.
+  In story tests, a cancelled scenario no longer shows the error of a loader the cancel stopped.
+- Updated dependencies [ae1f530]
+  - @lotun/vitest-cucumber@1.0.0-beta.18
+
 ## 1.0.0-beta.17
 
 ### Patch Changes
