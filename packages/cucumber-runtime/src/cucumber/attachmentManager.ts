@@ -55,6 +55,10 @@ export interface IAttachment {
 
 type IAttachFunction = (attachment: IAttachment) => void;
 
+/** Whether `data` is bytes: a `Uint8Array` or a `Buffer`, another realm's (an iframe, a `vm`) too. */
+const isBytes = (data: unknown): data is Uint8Array =>
+  Object.prototype.toString.call(data) === "[object Uint8Array]";
+
 /** Whether `data` is a stream: a web `ReadableStream`, or any async iterable (a Node `Readable`). */
 const isStream = (data: unknown): data is AttachmentStream =>
   typeof data === "object" &&
@@ -133,7 +137,7 @@ export class AttachmentManager {
     callback?: () => void,
   ): void | Promise<void> {
     const options = normaliseOptions(mediaTypeOrOptions);
-    if (data instanceof Uint8Array) {
+    if (isBytes(data)) {
       if (options.mediaType == null) {
         throw Error("Buffer attachments must specify a media type");
       }

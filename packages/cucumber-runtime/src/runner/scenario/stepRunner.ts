@@ -2,8 +2,8 @@
 // `runStep`, `lib/runtime/test_case_runner.ts`): undefined (with cucumber's suggestion,
 // `./suggestion.ts`), ambiguous, skipped after a result that isn't `PASSED`, or run: its BeforeStep
 // hooks, its code if they all passed, its AfterStep hooks (`./scenarioHooks.ts`). Its result is the
-// worst of theirs, its duration all of theirs. A BeforeStep hook that returned "skipped" or "pending"
-// stops its step, as a Before hook its scenario; cucumber still runs the step's code. Anywhere.
+// worst of theirs, its duration all of theirs. A skipped or pending BeforeStep
+// hook stops its step, as a Before hook its scenario; cucumber still runs the step's code. Anywhere.
 import type { AssembledTestStep } from "@cucumber/core";
 import {
   getWorstTestStepResult,
@@ -80,7 +80,7 @@ const runStepCode = async (
   { fn, args, stepArguments: written }: PreparedStep,
   info: StepInfo,
 ) => {
-  const { support, bounds, scenarioTime } = attempt;
+  const { support, bounds, scenarioTime, forUser } = attempt;
   const definition = support.definitionOf(fn);
   return attempt.invoke(definition, {
     invocationOf: async () => {
@@ -93,6 +93,7 @@ const runStepCode = async (
         parameters: values,
         data,
         lengths: [values.length + data.length],
+        step: { pickle: forUser.stepOf(info.pickleStep), arguments: written },
       };
     },
     info,
@@ -113,7 +114,11 @@ const runWithHooks = async (
   pickleStep: PickleStep,
   prepared: PreparedStep,
 ): Promise<TestStepResult> => {
-  const step = { testStep, pickleStep };
+  const step = {
+    testStep,
+    pickleStep,
+    stepArguments: prepared.stepArguments,
+  };
   const before = await runStepHooks(attempt, "BeforeStep", step);
   const stopped = before.some(
     ({ status }) => status !== TestStepResultStatus.PASSED,
@@ -143,7 +148,7 @@ const runGherkinStep = async (
 ): Promise<TestStepResult> => {
   const { results, bounds, dryRun, query, support } = attempt;
   const { status } = results.worst();
-  // Skipped by its scenario (a hook or step returned "skipped"): not even looked at.
+  // Skipped by its scenario (a hook or step skipped it): not even looked at.
   if (!dryRun && status === TestStepResultStatus.SKIPPED) {
     return skippedResult();
   }

@@ -64,7 +64,10 @@ test("a host's real timers, saved before a test faked them: a step's timeout sti
   if (!pickle) {
     throw new Error("no pickle");
   }
-  const { query } = await runtime.runScenario(document, pickle);
+  const { query } = await runtime.runScenario({
+    gherkinDocument: document,
+    pickle,
+  });
   const result = query.results()[0]?.result;
   expect(result?.status).toBe("FAILED");
   expect(result?.message).toContain("timed out in 20ms");

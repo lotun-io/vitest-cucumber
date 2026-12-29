@@ -1,19 +1,23 @@
 // A step's or a hook's code run, with its result as cucumber has it (its step runner's, 13.3.0's
 // `lib/runtime/step_runner.ts`): its arguments made, its code called inside its limit
-// (`./userCode.ts`), in its scope, all inside the host's `around` (`./around.ts`). Anywhere.
+// (`./userCode.ts`), in its scope, all inside the host's `around` (`./around.ts`). Skipped or pending, by
+// what its code said (`./scenarioControls.ts`) or, in a convention that has it so, returned. Anywhere.
 import { type TestStepResult, TestStepResultStatus } from "@cucumber/messages";
 import type { Around, CurrentDefinition } from "../../types/around.ts";
 import type { CodeCall } from "../../types/convention.ts";
 import type { Definition } from "../../types/supportCode.ts";
 import { type Clock, noDuration } from "../results/clock.ts";
 import {
-  cancelledBy,
+  cancelledOutcome,
   failedBy,
   type FailedOutcome,
   failureOf,
+  failuresOf,
+  firstFailed,
   rejectionOf,
 } from "../results/failure.ts";
 import { runAround } from "./around.ts";
+import type { ScenarioControls } from "./scenarioControls.ts";
 import {
   abortedOutcome,
   type FunctionLimit,
@@ -42,11 +46,14 @@ export interface DefinitionCall<Info extends CurrentDefinition> {
   /** Runs it in the scope its code reads (`../../environment/scope.ts`): its World's, its context's. */
   inScope: <T>(run: () => Promise<T>) => Promise<T>;
   around: Around<Info> | undefined;
+  /** What its code may end its scenario with, for this call (none: a BeforeAll or AfterAll hook's). */
+  controls?: ScenarioControls;
 }
 
 /**
- * A definition run: its result, and its failures, in order (none: it didn't fail; several: a step's
- * transformers). The result's text is the first one's.
+ * A definition run: its result, and what failed or stopped it, in order (none: it did neither; several:
+ * a step's transformers, or what stopped its code and what that threw then). The result's text is the
+ * first failure's, else the first one's.
  */
 export interface DefinitionOutcome {
   result: TestStepResult;
@@ -59,30 +66,57 @@ export const skippedResult = (): TestStepResult => ({
   status: TestStepResultStatus.SKIPPED,
 });
 
-/** A definition's outcome, failed by `failures`, after its code ran for `duration` (none: it didn't). */
+/** The result of a definition that was stopped: it didn't fail. */
+const stoppedStatuses = {
+  skipped: TestStepResultStatus.SKIPPED,
+  pending: TestStepResultStatus.PENDING,
+  cancelled: TestStepResultStatus.SKIPPED,
+};
+
+/**
+ * A definition's outcome, failed or stopped by `failures`, after its code ran for `duration` (none: it
+ * didn't).
+ */
 export const failedDefinition = (
   failures: readonly FailedOutcome[],
   duration = noDuration(),
-): DefinitionOutcome => ({
-  result: {
-    duration,
-    status: TestStepResultStatus.FAILED,
-    ...failures[0]?.text,
-  },
-  failures,
-});
+): DefinitionOutcome => {
+  const first = firstFailed(failures) ?? failures[0];
+  const stopped = first?.failure.stopped;
+  return {
+    result: {
+      duration,
+      status: stopped ? stoppedStatuses[stopped] : TestStepResultStatus.FAILED,
+      ...first?.text,
+    },
+    failures,
+  };
+};
 
-/** What a definition's code returned, or its failures. */
-type CodeOutcome = { returned: unknown } | { failures: FailedOutcome[] };
+/** How a definition's code ended, or what failed or stopped it. */
+type CodeOutcome =
+  { status: TestStepResultStatus } | { failures: FailedOutcome[] };
 
-/** Makes a definition's call, then calls its code: what it did. */
-const callCode = async <Info extends CurrentDefinition>({
-  definition: { code, rules },
-  info,
-  prepare,
-  limitOf,
-  bounds,
-}: DefinitionCall<Info>): Promise<CodeOutcome> => {
+/** What a definition's code returned, as its result's status (cucumber's). */
+const statusOf = (returned: unknown) =>
+  returned === "skipped"
+    ? TestStepResultStatus.SKIPPED
+    : returned === "pending"
+      ? TestStepResultStatus.PENDING
+      : TestStepResultStatus.PASSED;
+
+/** Makes a definition's call, then calls its code (`onEnd` as that's over): what it did. */
+const callCode = async <Info extends CurrentDefinition>(
+  {
+    definition: { code, rules },
+    info,
+    prepare,
+    limitOf,
+    bounds,
+    controls,
+  }: DefinitionCall<Info>,
+  onEnd: () => void,
+): Promise<CodeOutcome> => {
   // Cancelled: not even its arguments made (a parameter type's transformer is user code too).
   const aborted = abortedOutcome(bounds.signal);
   if (aborted) {
@@ -103,22 +137,22 @@ const callCode = async <Info extends CurrentDefinition>({
     definition: info,
     limitOf,
     bounds,
+    onEnd,
     callback: rules.callback,
+    said: controls?.said,
   });
-  return outcome.failure
-    ? { failures: [outcome] }
-    : { returned: outcome.result };
+  controls?.end();
+  if (outcome.failure) {
+    return { failures: failuresOf(outcome) };
+  }
+  return {
+    status: rules.returnsStatus
+      ? statusOf(outcome.result)
+      : TestStepResultStatus.PASSED,
+  };
 };
 
-/** What a definition's code returned, as its result's status. */
-const statusOf = (returned: unknown) =>
-  returned === "skipped"
-    ? TestStepResultStatus.SKIPPED
-    : returned === "pending"
-      ? TestStepResultStatus.PENDING
-      : TestStepResultStatus.PASSED;
-
-/** Runs a definition: its result, and its failures if it failed. */
+/** Runs a definition: its result, and what failed or stopped it. */
 export const runDefinition = async <Info extends CurrentDefinition>(
   definitionCall: DefinitionCall<Info>,
 ): Promise<DefinitionOutcome> => {
@@ -135,30 +169,31 @@ export const runDefinition = async <Info extends CurrentDefinition>(
     );
   const run = async (): Promise<DefinitionOutcome> => {
     const stop = clock.startStopwatch();
-    const outcome = await callCode(definitionCall);
-    const duration = stop();
-    return "failures" in outcome
-      ? failedWith(outcome.failures, duration)
-      : {
-          result: { duration, status: statusOf(outcome.returned) },
-          failures: [],
-        };
+    /** Its duration as its code ended: the host's `beforeError` isn't in it. */
+    let took: TestStepResult["duration"] | undefined;
+    const outcome = await callCode(definitionCall, () => {
+      took = stop();
+    });
+    const duration = took ?? stop();
+    if ("failures" in outcome) {
+      return failedWith(outcome.failures, duration);
+    }
+    return { result: { duration, status: outcome.status }, failures: [] };
   };
   return runAround(
     { around, info },
     () => inScope(run),
-    // The host's failure: the code's duration, if it ran.
-    (value, ran) => {
-      const failed = rejectionOf(value);
-      return failedWith(
+    // The host's failure: after what stopped the code, and with its duration, if it ran.
+    (value, ran) =>
+      failedWith(
         [
+          ...(ran?.failures ?? []),
           signal?.aborted && value === signal.reason
-            ? cancelledBy(failed)
-            : failed,
+            ? cancelledOutcome(value)
+            : rejectionOf(value),
         ],
         ran?.result.duration,
-      );
-    },
+      ),
     signal,
   );
 };

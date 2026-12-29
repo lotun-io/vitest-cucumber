@@ -111,14 +111,18 @@ export const runSample = async (
         throw new Error(`no document for ${pickle.uri}`);
       }
       let attempt = 0;
-      let run = await runtime.runScenario(document, pickle, {
+      let run = await runtime.runScenario({
+        gherkinDocument: document,
+        pickle,
         attempt,
         moreAttemptsRemaining: retry > 0,
       });
       messages.push(...run.query.envelopes());
       while (run.willBeRetried) {
         attempt++;
-        run = await runtime.runScenario(document, pickle, {
+        run = await runtime.runScenario({
+          gherkinDocument: document,
+          pickle,
           attempt,
           moreAttemptsRemaining: attempt < retry,
           testCase: run.testCase,

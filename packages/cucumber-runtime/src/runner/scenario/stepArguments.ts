@@ -12,7 +12,7 @@ import {
   runUserCode,
   type UserCodeOutcome,
 } from "../code/userCode.ts";
-import type { FailedOutcome } from "../results/failure.ts";
+import { type FailedOutcome, failuresOf } from "../results/failure.ts";
 import type { Attempt } from "./attempt.ts";
 
 /** `arg`'s transformer to run (its parameter type's call, none a host's own), if it has one. */
@@ -35,7 +35,8 @@ const transformerOf = (
 
 /**
  * The values of `args`, `step`'s, and the failures of those that failed (the values are of no use then):
- * in the arguments' order, one only cancelled after the others (the first is what the step says).
+ * in the arguments' order, what the cancel stopped after the others (the first is what the step says), the
+ * cancel's reason once.
  */
 export const stepArguments = async (
   args: readonly Argument[],
@@ -83,7 +84,12 @@ export const stepArguments = async (
     if (!outcome.failure) {
       values.push(outcome.result);
     } else {
-      (outcome.failure.cancelled ? cancelled : failed).push(outcome);
+      (outcome.failure.stopped ? cancelled : failed).push(
+        ...failuresOf(outcome).filter(
+          ({ failure: { value } }) =>
+            !cancelled.some(({ failure }) => failure.value === value),
+        ),
+      );
     }
   }
   return { values, failed: [...failed, ...cancelled] };

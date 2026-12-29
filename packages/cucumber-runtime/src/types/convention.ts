@@ -8,9 +8,12 @@
 // each a convention and the settings a run in its style starts with. Anywhere.
 import type { GeneratedExpression } from "@cucumber/cucumber-expressions";
 import type {
+  GherkinDocument,
+  Pickle,
   PickleDocString,
   PickleStep,
   PickleTable,
+  TestStepResultStatus,
 } from "@cucumber/messages";
 import type { Timeouts } from "./run.ts";
 import type {
@@ -75,17 +78,62 @@ export interface ParameterTypeArguments {
 }
 
 /**
+ * What a definition gets of its scenario: the user's code's own copies, one for the whole attempt, and
+ * what ends the scenario there.
+ */
+export interface InvocationScenario {
+  pickle: Pickle;
+  /** One copy for every scenario of its file. */
+  gherkinDocument: GherkinDocument;
+  /**
+   * Ends the step or hook there, its result `SKIPPED` (its `message` the reason), whatever its code does
+   * then: the steps after it are skipped. It throws an Error `scenario skipped`, its cause the reason, for
+   * this one call of its code: after that ended, a `RuntimeError` of kind `"user"`.
+   */
+  skip: (reason?: string) => never;
+  /** The same, its result `PENDING`. */
+  pending: (reason?: string) => never;
+}
+
+/** What a step, or a BeforeStep or AfterStep hook, gets of the step. */
+export interface InvocationStep {
+  /** One of `InvocationScenario["pickle"]`'s steps. */
+  pickle: PickleStep;
+  /** Its data table and doc string, as Gherkin has them. */
+  arguments: readonly (PickleTable | PickleDocString)[];
+}
+
+/** How its scenario, or its step, ended: an After or AfterStep hook's. */
+export interface InvocationResult {
+  /** The scenario's worst status so far, or the step's. */
+  status: TestStepResultStatus;
+  /**
+   * What failed or stopped it, in order: the scenario's so far, or the step's. An Error as it was
+   * thrown, any other value an Error `Thrown value: …` with its text, the value its cause; what stopped it
+   * an Error `scenario skipped`, `scenario pending` or `scenario cancelled`, its cause the reason, before
+   * what its code threw then. Whether it failed is `status`'s.
+   */
+  errors: Error[];
+}
+
+/**
  * What a definition gets: a step's expression's arguments (`parameters`; a hook has none); what
  * cucumber's call passes after them, kept apart for the convention's `call` to place (`data`: a
- * step's data, its convention's `stepData`, or a hook's parameter, `{ pickle, … }`); and how many
+ * step's data, its convention's `stepData`, or a hook's parameter, `{ pickle, … }`); how many
  * arguments its code may take if it's synchronous or returns a promise (`lengths`, `data`
  * counted; one more than the last: with cucumber's callback), as cucumber's
- * `getInvocationParameters` has them.
+ * `getInvocationParameters` has them; and the scenario and step it runs for, and how they ended, for a
+ * convention that gives them otherwise than cucumber.
  */
 export interface Invocation {
   parameters: unknown[];
   data: unknown[];
   lengths: number[];
+  scenario: InvocationScenario;
+  /** None for a Before or After hook. */
+  step?: InvocationStep;
+  /** An After or AfterStep hook's alone; none if the AfterStep hook's step didn't run. */
+  result?: InvocationResult;
 }
 
 /** A call of a definition's code: its arguments and its `this`. */
@@ -169,7 +217,8 @@ export interface ConventionRules {
   transformerThis?(world: unknown, signal: AbortSignal): unknown;
   /**
    * What a step's code gets of the step's data table and doc string, where its `call` puts it
-   * (`Invocation`'s `data`; the runtime's conventions: a table as the runtime's `DataTable`; a host
+   * (`Invocation`'s `data`; none: a convention whose `call` takes them from its `step`, as the
+   * plugin's. Cucumber's: a table as the runtime's `DataTable`; a host
    * overriding this gives its own, as the plugin gives cucumber's steps the installed cucumber's).
    */
   stepData(
@@ -177,6 +226,11 @@ export interface ConventionRules {
   ): unknown[];
   /** Whether its code may take cucumber's callback (one more argument than it's given). */
   callback: boolean;
+  /**
+   * Whether a step's or hook's code that returns `"skipped"` or `"pending"` is that (cucumber's); if
+   * not, what it returns says nothing (`InvocationScenario`'s `skip` and `pending` do).
+   */
+  returnsStatus: boolean;
 }
 
 /** An undefined step's snippet: a call of `functionName` for `expression`. */
@@ -190,7 +244,7 @@ export type MakeSnippet = (
  * Whether a failed hook skips the rest of its group, by the group's kind: a run's BeforeAll hooks,
  * its AfterAll hooks; a scenario's Before hooks, its After hooks; a step's BeforeStep hooks, its
  * AfterStep hooks. Failed: it threw or timed out; for `before` and `beforeStep`, anything but passed
- * (it returned `"skipped"` or `"pending"`). The next group never depends on it: a failed Before still
+ * (it's skipped or pending). The next group never depends on it: a failed Before still
  * skips the steps, and the After hooks run.
  */
 export interface SkipRemainingHooks {
@@ -220,7 +274,7 @@ export interface Settings {
   makeSnippet: MakeSnippet;
   /**
    * Whether a run has a coordinator: `true`, a BeforeAll or AfterAll hook `on: "COORDINATOR"` is
-   * taken (`Runtime["beforeAll"]`'s predicate picks which hooks a run runs); `false`, it's refused
+   * taken (`Runtime["beforeAll"]`'s `filter` picks which hooks a run runs); `false`, it's refused
    * at its call, whatever its convention.
    */
   coordinator: boolean;
@@ -231,11 +285,12 @@ export interface Settings {
  * called. `"@cucumber/cucumber"`: cucumber's call, what cucumber gives (the World, a BeforeAll or
  * AfterAll hook's context: the run's) as `this`, its arguments, its arity check, its callback form.
  * `"@lotun/vitest-cucumber"`: no `this`; the first argument one object, its builder's World: a
- * step's `({ world, dataTable, docString, signal }, count) => …` (each of the data `undefined` when the
- * step has none; its doc string a `DocString`, `./docString.ts`, where cucumber's is the text), a
- * hook's `{ world, …its parameter, signal }`, a BeforeAll or AfterAll hook's `{ context, signal }` (its builder's
- * context), a parameter type's transformer `({ world, signal }, ...match) => …`; no arity check, no
- * callback (a promise awaited). What a builder extends its makers alone get. Each one's rules, all
+ * step's `({ world, scenario, step, signal }, count) => …` (`step`'s `dataTable` and `docString` each
+ * `undefined` when the step has none; its doc string a `DocString`, `./docString.ts`, where
+ * cucumber's is the text), a hook's the same without `step`, but for a BeforeStep or AfterStep hook's,
+ * and with `result` (`{ status, errors }`) for an After or AfterStep hook's,
+ * a BeforeAll or AfterAll hook's `{ context, signal }` (its builder's context), a parameter type's
+ * transformer `({ world, signal }, ...match) => …`; no arity check, no callback (a promise awaited). What a builder extends its makers alone get. Each one's rules, all
  * of them: `../presets/`.
  */
 export type PresetName = "@cucumber/cucumber" | "@lotun/vitest-cucumber";

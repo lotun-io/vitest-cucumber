@@ -10,19 +10,24 @@
 //   World's maker's and a transformer's; `step`); what has neither shares the scenario's time
 //   (`scenario`, `../code/sharedTime.ts`), the After hooks a fresh one of the same length.
 // - A definition's arguments: cucumber's (a step: its arguments' values, then its data table and doc
-//   string; a hook: its hook parameter), the last kept apart (`Invocation`'s `data`), given to its
-//   code as its call's convention has it (`ConventionRules`' `call`), with its builder's World.
+//   string; a hook: its hook parameter), the last kept apart (`Invocation`'s `data`), and the scenario
+//   and step it runs for, given to its code as its call's convention has it (`ConventionRules`'
+//   `call`), with its builder's World.
+// - What the user's code gets of the pickle and the document is a copy (`forUser`), the pickle's made
+//   once as the attempt starts, the document's once for its file (`TestCaseRun["documentCopy"]`): the
+//   runtime reads its own, so writing to them changes no hook, step or attempt that runs. Cucumber
+//   hands over its own objects.
 // - Its Worlds' makers get its own attachment recorder: what a step it stopped waiting for attaches
 //   late is cucumber's error, never the next test case's. It's the runtime's `attach` too while it
 //   runs (`TestCaseRun["attaching"]`).
 // - The host's cancel (`signal`): what's running is told to stop and waited for, within its limit
-//   (`../code/userCode.ts`), its around no longer awaited. It fails with the reason if it ends well, else
-//   with its own error or its timeout (nothing running: the next to run fails with the reason, its code
-//   not called); the rest is skipped. What cleans up is never cancelled, nor told of it. Cancelled with nothing left to run but
-//   that, the test case keeps its result.
+//   (`../code/userCode.ts`), its around no longer awaited. It's `SKIPPED`, however it ends (nothing
+//   running: the next to run is, its code not called), and so is the rest. What cleans up is never
+//   cancelled, nor told of it. Cancelled with nothing left to run but that, the test case keeps its
+//   result.
 // Anywhere.
 import type { AssembledTestCase } from "@cucumber/core";
-import type { GherkinDocument, Pickle } from "@cucumber/messages";
+import type { GherkinDocument, Pickle, PickleStep } from "@cucumber/messages";
 import type { Around, ScenarioInfo } from "../../types/around.ts";
 import type { RecordAttachment } from "../../types/attachments.ts";
 import type {
@@ -32,9 +37,12 @@ import type {
 } from "../../types/convention.ts";
 import type { ResolvedEnvironment } from "../../types/runtimeEnvironment.ts";
 import type { Definition, SupportCode } from "../../types/supportCode.ts";
+import { RuntimeError } from "../../utils/errors.ts";
+import { jsonCopy } from "../../utils/jsonCopy.ts";
 import { type DefinitionCall, runDefinition } from "../code/definition.ts";
 import type { HookRun } from "../code/hooks.ts";
 import { type Made, nothingMade } from "../code/makers.ts";
+import { createScenarioControls } from "../code/scenarioControls.ts";
 import { createSharedTime, type SharedTime } from "../code/sharedTime.ts";
 import type { RunBounds } from "../code/userCode.ts";
 import { createClock } from "../results/clock.ts";
@@ -43,7 +51,8 @@ import type { RunQuery } from "../results/runQuery.ts";
 import { createTestStepResults } from "./testStepResults.ts";
 
 export interface TestCaseRun {
-  gherkinDocument: GherkinDocument;
+  /** The user's code's copy of its document: the runtime's own is the query's. */
+  documentCopy: GherkinDocument;
   pickle: Pickle;
   testCase: AssembledTestCase;
   support: SupportCode;
@@ -85,10 +94,34 @@ interface InvokeOptions extends Pick<
   DefinitionCall<ScenarioInfo>,
   "info" | "limitOf" | "bounds"
 > {
-  /** Its arguments, or why they couldn't be made: the failure of each transformer that failed. */
-  invocationOf: () =>
-    Invocation | FailedOutcome[] | Promise<Invocation | FailedOutcome[]>;
+  /**
+   * What it gets besides its scenario, or why its arguments couldn't be made: the failure of each
+   * transformer that failed.
+   */
+  invocationOf: () => Prepared | Promise<Prepared>;
 }
+
+type Prepared = Omit<Invocation, "scenario"> | FailedOutcome[];
+
+/** The user's code's copies of `run`'s document and pickle, and the copied step of one of its own. */
+const copiesOf = ({ documentCopy, pickle }: TestCaseRun) => {
+  const own = jsonCopy(pickle);
+  // Read once, before the user's code has them: by the ids the runtime's own steps have.
+  const steps = new Map(own.steps.map((step) => [step.id, step]));
+  return {
+    gherkinDocument: documentCopy,
+    pickle: own,
+    stepOf: ({ id }: PickleStep) => {
+      const step = steps.get(id);
+      if (!step) {
+        throw new RuntimeError("a step its pickle's copy hasn't", {
+          kind: "internal",
+        });
+      }
+      return step;
+    },
+  };
+};
 
 /** Starts an attempt at `run`'s test case: its Worlds made, nothing of it run yet. */
 export const startAttempt = async (run: TestCaseRun) => {
@@ -122,8 +155,8 @@ export const startAttempt = async (run: TestCaseRun) => {
   const world = worlds.of(undefined);
 
   /**
-   * Whether something failed cancelled: what's left is skipped, but for what cleans up (until then
-   * the next to run fails with the reason).
+   * Whether the cancel stopped something: what's left is skipped, but for what cleans up (until then
+   * the next to run is stopped by it).
    */
   let cancelled = false;
   /** What decides whether its hooks run (`../code/hooks.ts`). */
@@ -139,17 +172,22 @@ export const startAttempt = async (run: TestCaseRun) => {
     cancelled ||= Boolean(signal?.aborted);
   };
 
+  /** What the user's code gets of the scenario: its own copies. */
+  const forUser = copiesOf(run);
+
   /**
-   * Runs one of its definitions (`../code/definition.ts`), given its own builder's World, inside
-   * the host's around, keeping its failures.
+   * Runs one of its definitions (`../code/definition.ts`), given its own builder's World and a `skip`
+   * and `pending` of its own, inside the host's around, keeping its failures.
    */
   const invoke = async (
     definition: Definition,
     { invocationOf, ...call }: InvokeOptions,
   ) => {
+    const controls = createScenarioControls();
     const outcome = await runDefinition({
       ...call,
       definition,
+      controls,
       prepare: async () => {
         const invocation = await invocationOf();
         return Array.isArray(invocation)
@@ -158,7 +196,15 @@ export const startAttempt = async (run: TestCaseRun) => {
               call: (signal) =>
                 definition.rules.call(
                   definition.code,
-                  invocation,
+                  {
+                    ...invocation,
+                    scenario: {
+                      pickle: forUser.pickle,
+                      gherkinDocument: forUser.gherkinDocument,
+                      skip: controls.skip,
+                      pending: controls.pending,
+                    },
+                  },
                   worlds.of(definition.builder),
                   signal,
                 ),
@@ -176,8 +222,8 @@ export const startAttempt = async (run: TestCaseRun) => {
   };
 
   return {
-    gherkinDocument: run.gherkinDocument,
     pickle: run.pickle,
+    forUser,
     testCaseStartedId,
     support,
     environment,

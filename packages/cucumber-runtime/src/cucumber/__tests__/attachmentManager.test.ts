@@ -1,5 +1,6 @@
 import { Buffer } from "node:buffer";
 import { Readable } from "node:stream";
+import { runInNewContext } from "node:vm";
 import { describe, expect, test } from "vitest";
 import { AttachmentManager, type IAttachment } from "../attachmentManager.ts";
 
@@ -82,6 +83,19 @@ describe("binary data", () => {
     expect(attachments.map(({ data }) => data)).toEqual([
       base64("bytes"),
       base64("buffer"),
+    ]);
+  });
+
+  test("another realm's `Uint8Array`: as one of ours", () => {
+    const { manager, attachments } = managed();
+    const bytes: unknown = runInNewContext("new Uint8Array([104, 105])");
+    expect(bytes).not.toBeInstanceOf(Uint8Array);
+    manager.create(bytes, "application/octet-stream");
+    expect(attachments).toEqual([
+      {
+        data: base64("hi"),
+        media: { encoding: "BASE64", contentType: "application/octet-stream" },
+      },
     ]);
   });
 

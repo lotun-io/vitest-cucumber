@@ -39,6 +39,8 @@ export const runTestCase = async (
 ): Promise<{
   status: TestStepResultStatus;
   willBeRetried: boolean;
+  /** Whether the run's cancel stopped it: it didn't succeed, whatever its status. */
+  cancelled: boolean;
   failed?: FailedOutcome;
 }> => {
   const { testCase, query } = run;
@@ -68,6 +70,7 @@ export const runTestCase = async (
       // The error behind that result, whatever failed first. Cucumber gives its last step's alone, a
       // skipped one's none (13.3.0: cucumber-js#3029, its fix cucumber-js#3032, the failing step's).
       error: results.firstError(),
+      errors: results.errors(),
       willBeRetried: willBeRetried(),
     }));
   } finally {
@@ -85,5 +88,6 @@ export const runTestCase = async (
     status: results.worst().status,
     ...(worlds.failure && { failed: worlds.failure }),
     willBeRetried: retried,
+    cancelled: results.isCancelled(),
   };
 };

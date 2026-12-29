@@ -6,7 +6,10 @@
 // - The conventions and settings are the caller's, taken as given: the runtime has none of its own
 //   and merges nothing. A call of the support code replaces a setting (`setDefaultTimeout`, the
 //   project's `makeWorld`, …).
-// - The contexts are made once per runtime, before anything else of its first run, whether anything
+// - The host's `beforeAll`, its scenarios and its `afterAll` are one run together (`startRun`): `afterAll`
+//   ends it, and whatever comes next starts another. Each of the two is called once a run: again, it's
+//   the host's error.
+// - The contexts are made once per run, before anything else of it, whether anything
 //   reads them or not (`./code/makers.ts`), none in a dry run. One that fails is the error of
 //   the BeforeAll hooks' run and of each scenario, none of which runs; never of the AfterAll hooks',
 //   which clean up: they run for each builder whose own was made, or that has no maker
@@ -35,7 +38,6 @@ import type { AttachmentBody, RecordAttachment } from "../types/attachments.ts";
 import type { Conventions, Settings } from "../types/convention.ts";
 import type {
   Run,
-  RunHooks,
   RunHooksOptions,
   RunOptions,
   ScenarioControl,
@@ -45,6 +47,7 @@ import type { RuntimeEnvironment } from "../types/runtimeEnvironment.ts";
 import type { Definition, SupportCall } from "../types/supportCode.ts";
 import { RuntimeError } from "../utils/errors.ts";
 import { IdGenerator } from "../utils/idGenerator.ts";
+import { jsonCopy } from "../utils/jsonCopy.ts";
 import { defaultRunOptions } from "../utils/runOptions.ts";
 import { withDefaults } from "../utils/withDefaults.ts";
 import {
@@ -57,7 +60,11 @@ import { createMakers, type Made, nothingMade } from "./code/makers.ts";
 import { createSharedTime } from "./code/sharedTime.ts";
 import { functionLimit, type RunBounds, runUserCode } from "./code/userCode.ts";
 import { createClock } from "./results/clock.ts";
-import { type FailedOutcome, failureOf } from "./results/failure.ts";
+import {
+  type FailedOutcome,
+  failureOf,
+  failuresOf,
+} from "./results/failure.ts";
 import { createRunQuery, type RunQuery } from "./results/runQuery.ts";
 import { shouldCauseFailure } from "./results/statuses.ts";
 import { runTestCase } from "./scenario/testCaseRunner.ts";
@@ -96,7 +103,7 @@ export interface RuntimeOptions {
 
 /** A BeforeAll or AfterAll hook to run. */
 interface RunHook {
-  /** As the host sees it: its predicate, its around. */
+  /** As the host sees it: its filter, its around. */
   runHook: RunHookInfo;
   definition: Definition;
   builder: object | undefined;
@@ -127,14 +134,14 @@ export const createRuntime = ({
   const boundsOf = ({
     timeouts,
     signal,
-    beforeDefinition,
+    onDefinitionStart,
     beforeError,
   }: ScenarioControl): RunBounds => ({
     uncaught: environment.uncaught,
     timers: environment.timers,
     timeouts: withDefaults(settings.timeouts, timeouts),
     signal,
-    beforeDefinition,
+    onDefinitionStart,
     beforeError,
   });
   const { strict, dryRun, ...run } = withDefaults(defaultRunOptions, options);
@@ -153,17 +160,47 @@ export const createRuntime = ({
     }
     attaching(attachment);
   };
-  const { makeContexts, makeWorlds } = createMakers({
-    support,
-    settings,
-    worldParameters,
-  });
-  /** The run's contexts, made once, as the first run starts (a dry run's: none). */
-  let runContexts: Promise<Made> | undefined;
-  const contextsOfRun = (bounds: RunBounds) =>
-    (runContexts ??= dryRun
-      ? Promise.resolve(nothingMade)
-      : makeContexts(bounds));
+  /** Starts a run: its contexts (a dry run's: none), what makes its Worlds, on parameters of its own. */
+  const startRun = (bounds: RunBounds) => {
+    const { makeContexts, makeWorlds } = createMakers({
+      support,
+      settings,
+      worldParameters: structuredClone(worldParameters),
+    });
+    return {
+      contexts: dryRun ? Promise.resolve(nothingMade) : makeContexts(bounds),
+      makeWorlds,
+      /** Whether its BeforeAll hooks were run. */
+      begun: false,
+    };
+  };
+  /** The run going on: from the first `beforeAll` or scenario to `afterAll`. */
+  let current: ReturnType<typeof startRun> | undefined;
+  const currentRun = (bounds: RunBounds) => (current ??= startRun(bounds));
+  /** The run going on, its BeforeAll hooks to be run now. */
+  const beginRun = (bounds: RunBounds) => {
+    const run = currentRun(bounds);
+    if (run.begun) {
+      throw new RuntimeError(
+        "beforeAll() was already called: call afterAll() before you call it again",
+        { kind: "internal" },
+      );
+    }
+    run.begun = true;
+    return run;
+  };
+  /** The run going on, its AfterAll hooks to be run now: whatever comes next is another's. */
+  const endRun = () => {
+    const run = current;
+    if (!run) {
+      throw new RuntimeError(
+        "afterAll() has no run to end: it was already called, or nothing ran before it",
+        { kind: "internal" },
+      );
+    }
+    current = undefined;
+    return run;
+  };
 
   /**
    * Runs a BeforeAll or AfterAll hook's code (cucumber's `runTestRunHook`), given its own builder's
@@ -200,21 +237,30 @@ export const createRuntime = ({
   };
 
   /**
-   * A crash's `testRunFinished` (a run that couldn't go on): `text` its `exception`, as cucumber's
-   * message has it, `failure` the real error behind it.
+   * A crash's `testRunFinished` (a run that couldn't go on): the text of what failed it (`failed`) its
+   * `exception`, as cucumber's message has it, with the real errors behind it.
    */
-  const crashed = (query: RunQuery, { text, failure }: FailedOutcome) => {
+  const crashed = (query: RunQuery, failed: FailedOutcome) => {
+    const { exception } = failed.text;
     query.update(
       {
         testRunFinished: {
           testRunStartedId: "",
           success: false,
           timestamp: clock.timestamp(),
-          exception: text.exception,
+          ...(exception && { exception }),
         },
       },
-      [failure],
+      failuresOf(failed).map(({ failure }) => failure),
     );
+  };
+
+  /** Each document's copy for the user's code, made as its first scenario starts. */
+  const documentCopies = new WeakMap<GherkinDocument, GherkinDocument>();
+  const documentCopyOf = (document: GherkinDocument) => {
+    const copy = documentCopies.get(document) ?? jsonCopy(document);
+    documentCopies.set(document, copy);
+    return copy;
   };
 
   /** The test case of `pickle`, of `document`, planned (its steps matched), its messages `query`'s. */
@@ -273,12 +319,13 @@ export const createRuntime = ({
   const runTestRunHooks = async (
     kind: RunHookInfo["kind"],
     hooks: readonly RunHook[],
-    { around, ...control }: RunHooksOptions,
+    { around, ...control }: Omit<RunHooksOptions, "filter">,
   ): Promise<Run> => {
     const query = createRunQuery({ support: support.query });
     const bounds = hookBounds(kind, boundsOf(control));
     // A context that failed: no BeforeAll hook, and the AfterAll hooks of what was made.
-    const contexts = await contextsOfRun(bounds);
+    const run = kind === "BeforeAll" ? beginRun(bounds) : endRun();
+    const contexts = await run.contexts;
     let success = true;
     let cancelled = false;
     await runHooks(
@@ -330,32 +377,20 @@ export const createRuntime = ({
   };
 
   /**
-   * `beforeAll` or `afterAll` (`RunHooks`: a predicate and options, or the options alone): runs the
-   * `kind` hooks the predicate takes (default: every one), in reverse if `reversed`, each inside the
-   * options' `around`, if any.
+   * `beforeAll` or `afterAll`: runs the `kind` hooks the options' `filter` takes (default: every one),
+   * in reverse if `reversed`, each inside their `around`, if any.
    */
   const runHooksFrom =
     (
       kind: RunHookInfo["kind"],
       hooks: readonly DefinedTestRunHook[],
       reversed: boolean,
-    ): RunHooks =>
-    (
-      first?: ((hook: RunHookInfo) => boolean) | RunHooksOptions,
-      second?: RunHooksOptions,
-    ) => {
-      const { predicate, options } =
-        typeof first === "function"
-          ? { predicate: first, options: second }
-          : { predicate: () => true, options: first ?? second };
+    ) =>
+    ({ filter = () => true, ...options }: RunHooksOptions = {}) => {
       const taken = runHooksOf(kind, hooks).filter(({ runHook }) =>
-        predicate(runHook),
+        filter(runHook),
       );
-      return runTestRunHooks(
-        kind,
-        reversed ? taken.reverse() : taken,
-        options ?? {},
-      );
+      return runTestRunHooks(kind, reversed ? taken.reverse() : taken, options);
     };
 
   return {
@@ -376,7 +411,7 @@ export const createRuntime = ({
     parallelCanAssign: (pickle: Pickle, inProgress: readonly Pickle[]) =>
       Boolean(settings.parallelCanAssign(pickle, inProgress)),
     /**
-     * Runs the BeforeAll hooks the predicate takes (cucumber's `runBeforeAllHooks`: a host's
+     * Runs the BeforeAll hooks the `filter` takes (cucumber's `runBeforeAllHooks`: a host's
      * coordinator its `"COORDINATOR"` ones, a worker its `"WORKER"` ones; default: every one).
      */
     beforeAll: runHooksFrom(
@@ -384,7 +419,7 @@ export const createRuntime = ({
       support.library.getAllBeforeAllHooks(),
       false,
     ),
-    /** Runs the AfterAll hooks the predicate takes, in reverse (cucumber's `runAfterAllHooks`). */
+    /** Runs the AfterAll hooks the `filter` takes, in reverse (cucumber's `runAfterAllHooks`). */
     afterAll: runHooksFrom(
       "AfterAll",
       support.library.getAllAfterAllHooks(),
@@ -396,11 +431,14 @@ export const createRuntime = ({
      * within its limit. Gives what it returned, throws its failure. `name`: what its timeout calls it
      * (`Story timed out in 700ms`).
      */
-    runHostCode: async (
-      name: string,
-      code: (signal: AbortSignal) => unknown,
-      control: Omit<ScenarioControl, "around"> = {},
-    ): Promise<unknown> => {
+    runHostCode: async ({
+      name,
+      code,
+      ...control
+    }: Omit<ScenarioControl, "around"> & {
+      name: string;
+      code: (signal: AbortSignal) => unknown;
+    }): Promise<unknown> => {
       const bounds = boundsOf(control);
       const { hook, scenario = 0 } = bounds.timeouts;
       const outcome = await runUserCode({
@@ -425,32 +463,32 @@ export const createRuntime = ({
       return outcome.result;
     },
     /**
-     * Runs one attempt of `pickle`, of `document`, as cucumber's test case runner runs an attempt:
+     * Runs one attempt of `pickle`, of `gherkinDocument`, as cucumber's test case runner runs an attempt:
      * a retry's test case its previous attempt's (`testCase`, sent with it), else its own,
      * assembled. The options are `RunControl`'s and `ScenarioControl`'s. A World's maker that fails
      * is the attempt's failure (`Query["testRunFailures"]`), of no test step, as is a test case that
      * can't be planned (a step's text two parameter types take).
      */
-    runScenario: async (
-      document: GherkinDocument,
-      pickle: Pickle,
-      {
-        attempt = 0,
-        moreAttemptsRemaining = false,
-        testCase: retried,
-        around,
-        ...control
-      }: ScenarioControl & {
-        attempt?: number;
-        moreAttemptsRemaining?: boolean;
-        testCase?: TestCase | undefined;
-      } = {},
-    ): Promise<ScenarioRun> => {
+    runScenario: async ({
+      gherkinDocument,
+      pickle,
+      attempt = 0,
+      moreAttemptsRemaining = false,
+      testCase: retried,
+      around,
+      ...control
+    }: ScenarioControl & {
+      gherkinDocument: GherkinDocument;
+      pickle: Pickle;
+      attempt?: number;
+      moreAttemptsRemaining?: boolean;
+      testCase?: TestCase | undefined;
+    }): Promise<ScenarioRun> => {
       // The scenario's Gherkin and a retry's test case: read for the run's lookups, not its own.
       const query = createRunQuery({
         support: support.query,
         context: [
-          { gherkinDocument: document },
+          { gherkinDocument },
           { pickle },
           ...(retried ? [{ testCase: retried.toMessage() }] : []),
         ],
@@ -465,14 +503,18 @@ export const createRuntime = ({
       };
       let ran: Awaited<ReturnType<typeof runTestCase>>;
       try {
-        testCase ??= planned(document, pickle, query);
+        testCase ??= planned(gherkinDocument, pickle, query);
         // One that fails: no scenario runs. Every scenario's, so this one's cancel doesn't fail them.
-        const contexts = await contextsOfRun({ ...bounds, signal: undefined });
+        const { makeWorlds, ...run } = currentRun({
+          ...bounds,
+          signal: undefined,
+        });
+        const contexts = await run.contexts;
         if (contexts.failure) {
           return crash(contexts.failure);
         }
         ran = await runTestCase({
-          gherkinDocument: document,
+          documentCopy: documentCopyOf(gherkinDocument),
           pickle,
           testCase,
           support,
@@ -500,7 +542,7 @@ export const createRuntime = ({
         crashed(query, ran.failed);
       }
       return {
-        success: succeeded(ran.status),
+        success: succeeded(ran.status) && !ran.cancelled,
         query,
         willBeRetried: ran.willBeRetried,
         testCase,

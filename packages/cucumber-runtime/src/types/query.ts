@@ -21,15 +21,19 @@ import type {
 } from "@cucumber/messages";
 import type { CurrentDefinition } from "./around.ts";
 
-/** A failure in a run: the real error, with the function that failed. */
+/** What a function threw, in a run: the real error, with the function. */
 export interface RunFailure {
   /**
    * What the function threw, rejected with or passed its callback, or cucumber's own error (a
    * timeout, a wrong arity), or what the host gave for it (`BeforeError`).
    */
   value: unknown;
-  /** Whether the run's cancel is what failed it: it failed with its reason. */
-  cancelled?: true;
+  /**
+   * What stopped the function before it failed: its code skipped its scenario or left it pending, or
+   * the run was cancelled. The first one says so (that call's error, the cancel's reason); one after it
+   * is what the code threw then. None of them failed anything. None: it failed.
+   */
+  stopped?: "skipped" | "pending" | "cancelled";
   /** The function; none for a crash of the run's, or a step cancelled before it began. */
   definition?: CurrentDefinition;
 }
@@ -39,7 +43,7 @@ export interface Finished {
   result: TestStepResult;
   testStepId?: string;
   /**
-   * The failures behind a failed result, in order; none for a result that didn't fail. Cucumber's
+   * What failed it or stopped it, in order (`RunFailure["stopped"]`); none for one that passed. Cucumber's
    * message has their text alone.
    */
   failures: readonly RunFailure[];

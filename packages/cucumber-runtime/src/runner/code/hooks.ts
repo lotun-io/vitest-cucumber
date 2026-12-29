@@ -94,7 +94,7 @@ export interface HookRun {
 
 /**
  * Whether a hook that ended with `status` stops the rest of its group. One that prepares: any that
- * didn't pass (it returned "skipped" or "pending": nothing is left to prepare for). One that cleans
+ * didn't pass (it's skipped or pending: nothing is left to prepare for). One that cleans
  * up: a failed one alone.
  */
 const stopsGroup = (

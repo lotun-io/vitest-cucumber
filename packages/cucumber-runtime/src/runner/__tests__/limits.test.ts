@@ -1,12 +1,16 @@
 // What bounds a run's functions (`RunControl`): each one's own limit, else its kind's, else the
-// scenario's time shared, code that ends past its limit, `beforeDefinition`, each
+// scenario's time shared, code that ends past its limit, `onDefinitionStart`, each
 // function's own signal, the time it has to end once it's stopped, a scenario's cancel, the global hooks'; a scenario without steps; and what a failed hook skips (`SkipRemainingHooks`).
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { gherkinOf } from "../../__tests__/gherkinOf.ts";
 import { pluginSettings, presetConventions } from "../../__tests__/presets.ts";
 import { createPreset } from "../../presets/presets.ts";
 import type { CurrentDefinition } from "../../types/around.ts";
-import type { Settings } from "../../types/convention.ts";
+import type {
+  InvocationResult,
+  InvocationScenario,
+  Settings,
+} from "../../types/convention.ts";
 import type { Query } from "../../types/query.ts";
 import type {
   BeforeError,
@@ -87,7 +91,13 @@ const environment = () => {
 };
 
 const scenario = (calls: SupportCall[], control?: ScenarioControl) =>
-  settled(runtimeOf(calls).runScenario(feature.document, pickle, control));
+  settled(
+    runtimeOf(calls).runScenario({
+      gherkinDocument: feature.document,
+      pickle,
+      ...control,
+    }),
+  );
 
 /** The steps, each doing `code`'s. */
 const steps = (code: () => unknown = () => undefined) => [
@@ -132,7 +142,13 @@ describe("limits", () => {
       };
       const runs = [
         await settled(runtime.beforeAll(control)),
-        await settled(runtime.runScenario(feature.document, pickle, control)),
+        await settled(
+          runtime.runScenario({
+            gherkinDocument: feature.document,
+            pickle,
+            ...control,
+          }),
+        ),
         await settled(runtime.afterAll(control)),
       ];
       return runs.flatMap(({ query }) => failuresOf(query));
@@ -171,7 +187,11 @@ describe("limits", () => {
         settings: { ...pluginSettings(), timeouts: { hook: 10 } },
       });
       const { query } = await settled(
-        runtime.runScenario(feature.document, pickle, control),
+        runtime.runScenario({
+          gherkinDocument: feature.document,
+          pickle,
+          ...control,
+        }),
       );
       return failuresOf(query).map(timeoutOf);
     };
@@ -182,7 +202,11 @@ describe("limits", () => {
       settled(
         runtimeOf([lotun("Before", takes(50)), ...steps()], {
           timeouts: { hook: 10 },
-        }).runScenario(feature.document, pickle, control),
+        }).runScenario({
+          gherkinDocument: feature.document,
+          pickle,
+          ...control,
+        }),
       );
     expect((await slowHook()).success).toBe(false);
     expect((await slowHook({ timeouts: { hook: 100 } })).success).toBe(true);
@@ -207,17 +231,21 @@ describe("limits", () => {
       ["hook", 11, "BeforeAll"],
     ]);
     const hook = await settled(
-      runtime.runScenario(feature.document, pickle, control),
+      runtime.runScenario({
+        gherkinDocument: feature.document,
+        pickle,
+        ...control,
+      }),
     );
     expect(failuresOf(hook.query).map(timeoutOf)).toEqual([
       ["hook", 10, "Before"],
     ]);
     const step = await settled(
-      runtimeOf(steps(takes(50)), { timeouts: limits }).runScenario(
-        feature.document,
+      runtimeOf(steps(takes(50)), { timeouts: limits }).runScenario({
+        gherkinDocument: feature.document,
         pickle,
-        control,
-      ),
+        ...control,
+      }),
     );
     expect(failuresOf(step.query).map(timeoutOf)).toEqual([
       ["step", 12, "Step"],
@@ -265,7 +293,11 @@ describe("limits", () => {
         const control = { timeouts: { hook: 30, globalHook: 30 } };
         const { query } = await settled(runtime.beforeAll(control));
         const scenarioRun = await settled(
-          runtime.runScenario(feature.document, pickle, control),
+          runtime.runScenario({
+            gherkinDocument: feature.document,
+            pickle,
+            ...control,
+          }),
         );
         const afterAll = await settled(runtime.afterAll(control));
         return [query, scenarioRun.query, afterAll.query]
@@ -297,7 +329,11 @@ describe("limits", () => {
       });
     const run = async (made: ReturnType<typeof runtime>) =>
       failuresOf(
-        (await settled(made.runScenario(feature.document, pickle))).query,
+        (
+          await settled(
+            made.runScenario({ gherkinDocument: feature.document, pickle }),
+          )
+        ).query,
       );
     const named = runtime({
       ...plugin,
@@ -349,7 +385,7 @@ describe("limits", () => {
           },
         },
         settings: pluginSettings(),
-      }).runScenario(feature.document, pickle),
+      }).runScenario({ gherkinDocument: feature.document, pickle }),
     );
     expect(failuresOf(query).map(timeoutOf)).toEqual([["hook", 20, "World"]]);
   });
@@ -462,7 +498,13 @@ describe("limits", () => {
       const control = { timeouts: { scenario: 130 } };
       const runs = [
         await settled(runtime.beforeAll(control)),
-        await settled(runtime.runScenario(feature.document, pickle, control)),
+        await settled(
+          runtime.runScenario({
+            gherkinDocument: feature.document,
+            pickle,
+            ...control,
+          }),
+        ),
         await settled(runtime.afterAll(control)),
       ];
       return runs.flatMap(({ query }) => failuresOf(query)).map(timeoutOf);
@@ -500,6 +542,62 @@ describe("limits", () => {
     ]);
     // The same code a little longer: its own time is counted.
     expect(await run(60_000, 40)).toEqual([["scenario", 100, "Step"]]);
+  });
+
+  test("the host's `onDefinitionStart` and `beforeError` may take as long as they like: only the code is timed", async () => {
+    const run = async (code: number) => {
+      const runtime = createRuntime({
+        calls: [
+          lotun("Before", takes(20)),
+          lotun("Given", "a {word} step", async () => {
+            await takes(code)();
+            throw new Error("no stock");
+          }),
+          lotun("AfterStep", takes(50)),
+        ],
+        conventions: presetConventions(),
+        settings: { ...pluginSettings(), timeouts: {} },
+        environment: environment(),
+      });
+      const { query } = await settled(
+        runtime.runScenario({
+          gherkinDocument: feature.document,
+          pickle,
+          timeouts: { scenario: 100 },
+          onDefinitionStart: blocks(60_000),
+          beforeError: async ({ error }) => {
+            await takes(60_000)();
+            return error;
+          },
+        }),
+      );
+      return query;
+    };
+    const failed = await run(20);
+    expect(failuresOf(failed)).toEqual([new Error("no stock")]);
+    // The same code a little longer: its own time is counted.
+    const [, timeout] = failuresOf(await run(40));
+    expect(timeoutOf(timeout)).toEqual(["scenario", 100, "AfterStep"]);
+  });
+
+  test("a failed step's duration: its code's, without the host's `beforeError`", async () => {
+    const { query } = await scenario(
+      steps(async () => {
+        await takes(20)();
+        throw new Error("no stock");
+      }),
+      {
+        beforeError: async ({ error }) => {
+          await takes(60_000)();
+          return error;
+        },
+      },
+    );
+    const [first] = query.testStepResults();
+    expect(first?.result).toMatchObject({
+      status: "FAILED",
+      duration: { seconds: 0, nanos: 20_000_000 },
+    });
   });
 
   test("the After hooks with no limit share a fresh one, however much the scenario's was spent; the AfterStep hooks too once it ran out", async () => {
@@ -570,7 +668,11 @@ describe("limits", () => {
           conventions: presetConventions(),
           settings: pluginSettings(),
           environment: environment(),
-        }).runScenario(feature.document, pickle, control),
+        }).runScenario({
+          gherkinDocument: feature.document,
+          pickle,
+          ...control,
+        }),
       );
       return failuresOf(query);
     };
@@ -619,7 +721,9 @@ describe("limits", () => {
             },
           },
           environment: environment(),
-        }).runScenario(feature.document, pickle, {
+        }).runScenario({
+          gherkinDocument: feature.document,
+          pickle,
           timeouts: { scenario: 100 },
         }),
       );
@@ -645,7 +749,7 @@ describe("limits", () => {
   });
 });
 
-describe("`beforeDefinition`", () => {
+describe("`onDefinitionStart`", () => {
   test("each function as it starts: what it is, its limit; without one, what's left of the scenario's time", async () => {
     const started: unknown[] = [];
     const record = ({
@@ -681,10 +785,16 @@ describe("`beforeDefinition`", () => {
     ]);
     const control = {
       timeouts: { hook: 50, globalHook: 60, scenario: 100 },
-      beforeDefinition: record,
+      onDefinitionStart: record,
     };
     await settled(runtime.beforeAll(control));
-    await settled(runtime.runScenario(feature.document, pickle, control));
+    await settled(
+      runtime.runScenario({
+        gherkinDocument: feature.document,
+        pickle,
+        ...control,
+      }),
+    );
     await settled(runtime.afterAll(control));
     const step = (text: string, left: number, ...before: unknown[]) => [
       ["BeforeStep", 50],
@@ -717,7 +827,7 @@ describe("`beforeDefinition`", () => {
       ],
       {
         timeouts: { hook: 100 },
-        beforeDefinition: ({ definition, signal }) => {
+        onDefinitionStart: ({ definition, signal }) => {
           signal.addEventListener("abort", () => {
             const error = signal.reason as RuntimeError;
             expect(error.definition).toBe(definition);
@@ -748,7 +858,7 @@ describe("`beforeDefinition`", () => {
       ],
       {
         timeouts: { hook: 100 },
-        beforeDefinition: ({ definition, signal }) => {
+        onDefinitionStart: ({ definition, signal }) => {
           const index = started.push(definition) - 1;
           signal.addEventListener("abort", () => heard.push(index));
         },
@@ -782,7 +892,7 @@ describe("signals", () => {
       {
         timeouts: { hook: 100 },
         signal: controller.signal,
-        beforeDefinition: ({ definition, signal }) => {
+        onDefinitionStart: ({ definition, signal }) => {
           signals.push([definition.kind, signal]);
         },
       },
@@ -831,12 +941,18 @@ describe("signals", () => {
       lotun("Given", "a {color} step", code("Step")),
     ]);
     const control: RunControl = {
-      beforeDefinition: ({ definition, signal }) => {
+      onDefinitionStart: ({ definition, signal }) => {
         heard.set(definition.kind, signal);
       },
     };
     await settled(runtime.beforeAll(control));
-    await settled(runtime.runScenario(feature.document, pickle, control));
+    await settled(
+      runtime.runScenario({
+        gherkinDocument: feature.document,
+        pickle,
+        ...control,
+      }),
+    );
     await settled(runtime.afterAll(control));
     expect([...given.keys()].sort()).toEqual([...heard.keys()].sort());
     expect(given.size).toBe(10);
@@ -850,7 +966,13 @@ describe("signals", () => {
       { ...lotun("makeWorld", code("World")), builder },
       ...steps(),
     ]);
-    await settled(extended.runScenario(feature.document, pickle, control));
+    await settled(
+      extended.runScenario({
+        gherkinDocument: feature.document,
+        pickle,
+        ...control,
+      }),
+    );
     expect(given.get("Context")).toBe(heard.get("Context"));
     expect(given.get("World")).toBe(heard.get("World"));
   });
@@ -885,12 +1007,16 @@ describe("signals", () => {
           type("size", /a/, size),
           type("color", /red|blue|last/, color),
           lotun("Given", "{size} {color} step", called),
-          lotun("After", ({ error }: { error: unknown }) => void after(error)),
+          lotun(
+            "After",
+            ({ result }: { result: InvocationResult }) =>
+              void after(...result.errors),
+          ),
         ],
         {
           timeouts: { hook: 100 },
           signal: controller.signal,
-          beforeDefinition: ({ definition, signal }) => {
+          onDefinitionStart: ({ definition, signal }) => {
             if (definition.kind === "ParameterType") {
               signals.push(signal);
             }
@@ -902,7 +1028,7 @@ describe("signals", () => {
         failures: query
           .results()
           .flatMap(({ failures }) => failures)
-          .map(({ value, cancelled }) => (cancelled ? "cancelled" : value)),
+          .map(({ value, stopped }) => (stopped ? [stopped, value] : value)),
         aborted: signals.map(({ aborted }) => aborted),
         after: after.mock.calls,
       };
@@ -926,31 +1052,35 @@ describe("signals", () => {
       expect(await run(failsIn(50, late), failsIn(10, own))).toEqual({
         failures: [late, own],
         aborted: [false, false],
-        after: [[late]],
+        after: [[late, own]],
       });
     });
 
-    test("cancelled: the error of one that fails is the step's, whatever the other did", async () => {
+    test("cancelled: the reason once, then what one threw after it; one that failed before it first", async () => {
       const reason = new Error("cancelled");
+      const cancel = ["cancelled", reason];
+      const toHook = new Error("scenario cancelled", { cause: reason });
       for (const [size, color] of [
         [takes(10), failsIn(50, own)],
         [failsIn(50, own), takes(10)],
       ] as const) {
         expect(await run(size, color, reason)).toEqual({
-          failures: [own, "cancelled"],
+          failures: [cancel, ["cancelled", own]],
           aborted: [true, true],
-          after: [[own]],
+          after: [[toHook, own]],
         });
       }
       expect((await run(takes(10), takes(50), reason)).failures).toEqual([
-        "cancelled",
-        "cancelled",
+        cancel,
       ]);
-      const { failures } = await run(takes(10), takes(1000), reason);
-      expect(failures).toEqual([
-        expect.objectContaining({ kind: "timeout" }),
-        "cancelled",
+      expect((await run(takes(10), takes(1000), reason)).failures).toEqual([
+        cancel,
+        ["cancelled", expect.objectContaining({ kind: "timeout" })],
       ]);
+      expect(await run(takes(50), failsIn(1, own), reason)).toMatchObject({
+        failures: [own, cancel],
+        after: [[own, toHook]],
+      });
     });
   });
 
@@ -1032,7 +1162,9 @@ describe("signals", () => {
       }
       const started = performance.now();
       const { query } = await settled(
-        runtime.runScenario(feature.document, pickle, {
+        runtime.runScenario({
+          gherkinDocument: feature.document,
+          pickle,
           timeouts: { hook: 100 },
           signal: controller.signal,
         }),
@@ -1052,17 +1184,17 @@ describe("signals", () => {
       ]);
     });
 
-    test("cancelled: it fails with it at once; with the cancel's reason, cancelled", async () => {
+    test("cancelled: it ends it at once, after the cancel's reason, unless it's that", async () => {
       const own = new Error("a timer's");
-      for (const [uncaught, cancelled] of [
-        [own, undefined],
-        [reason, true],
+      for (const [uncaught, thrown] of [
+        [own, [reason, own]],
+        [reason, [reason]],
       ] as const) {
         const { failures, took } = await run(uncaught, 50);
-        expect(failures).toEqual([
-          expect.objectContaining({ value: uncaught }),
-        ]);
-        expect(failures[0]?.cancelled).toBe(cancelled);
+        expect(failures.map(({ value }) => value)).toEqual(thrown);
+        expect(failures.every(({ stopped }) => stopped === "cancelled")).toBe(
+          true,
+        );
         expect(took).toBeLessThan(100);
       }
     });
@@ -1080,7 +1212,7 @@ describe("the host's `beforeError`", () => {
     const started = new Set<unknown>();
     const { query } = await scenario(calls, {
       ...control,
-      beforeDefinition: ({ definition }) => {
+      onDefinitionStart: ({ definition }) => {
         started.add(definition);
       },
       beforeError: (failed) => {
@@ -1188,7 +1320,7 @@ describe("the host's `beforeError`", () => {
       { control: { signal: controller.signal }, give: () => other },
     );
     expect(heard.map(({ error }) => error)).toEqual([reason]);
-    expect(failures).toMatchObject([{ value: other, cancelled: true }]);
+    expect(failures).toMatchObject([{ value: other, stopped: "cancelled" }]);
   });
 
   test("that throws: its error is the failure", async () => {
@@ -1219,7 +1351,8 @@ describe("what stopped code fails with", () => {
   /** What code does once it's told to stop: ends well, throws its own, the reason, nothing; or goes on. */
   const ends = [
     stopping(() => "done"),
-    stopping(() => "skipped"),
+    (parameter: { signal: AbortSignal; scenario: InvocationScenario }) =>
+      stopping(() => parameter.scenario.skip())(parameter),
     failing,
     stopping((reason) => Promise.reject(reason as Error)),
     stopping((cause) => Promise.reject(new Error("aborted", { cause }))),
@@ -1270,16 +1403,16 @@ describe("what stopped code fails with", () => {
     }
     for (const kind of ["BeforeAll", "AfterAll"] as const) {
       const runtime = runtimeOf([lotun(kind, failing)]);
-      const { query } = await settled(
-        runtime[kind === "BeforeAll" ? "beforeAll" : "afterAll"](limits),
-      );
+      const before = await settled(runtime.beforeAll(limits));
+      const { query } =
+        kind === "BeforeAll" ? before : await settled(runtime.afterAll(limits));
       expect(allOf(query).map(({ value }) => timeoutOf(value)[2])).toEqual([
         kind,
       ]);
     }
   });
 
-  test("a cancel: its reason if the code ends well, else what it threw, or its timeout at its limit", async () => {
+  test("a cancel: its reason, then what the code threw, or its timeout at its limit; it's skipped", async () => {
     const reason = new Error("cancelled");
     const cancelled = async (code: (typeof ends)[0]) => {
       const controller = new AbortController();
@@ -1290,26 +1423,24 @@ describe("what stopped code fails with", () => {
         [lotun("Given", "a {word} step", code)],
         { signal: controller.signal, timeouts: { step: 1000 } },
       );
-      expect(allOf(query)).toHaveLength(1);
-      expect(statusesOf(query)).toEqual(["FAILED", "SKIPPED", "SKIPPED"]);
-      const [failure] = allOf(query);
-      expect(failure?.cancelled).toBe(
-        failure?.value === reason ? true : undefined,
-      );
-      return failure?.value;
+      expect(statusesOf(query)).toEqual(["SKIPPED", "SKIPPED", "SKIPPED"]);
+      const [first, ...later] = allOf(query);
+      expect(first).toMatchObject({ value: reason, stopped: "cancelled" });
+      expect(later.every(({ stopped }) => stopped === "cancelled")).toBe(true);
+      return later.map(({ value }) => value);
     };
     const [done, skipped, failed, itsReason, wrapped, nothing, late] =
-      await ends.reduce<Promise<unknown[]>>(
+      await ends.reduce<Promise<unknown[][]>>(
         async (before, code) => [...(await before), await cancelled(code)],
         Promise.resolve([]),
       );
-    expect(done).toBe(reason);
-    expect(skipped).toBe(reason);
-    expect(failed).toBe(own);
-    expect(itsReason).toBe(reason);
-    expect(wrapped).toEqual(new Error("aborted", { cause: reason }));
-    expect(nothing).toBeUndefined();
-    expect(timeoutOf(late)).toEqual(["step", 1000, "Step"]);
+    expect(done).toEqual([]);
+    expect(skipped).toEqual([new Error("scenario skipped")]);
+    expect(failed).toEqual([own]);
+    expect(itsReason).toEqual([]);
+    expect(wrapped).toEqual([new Error("aborted", { cause: reason })]);
+    expect(nothing).toEqual([undefined]);
+    expect(late?.map(timeoutOf)).toEqual([["step", 1000, "Step"]]);
   });
 });
 
@@ -1356,7 +1487,9 @@ describe("a scenario's cancel", () => {
           lotun("After", code("After 1")),
         ],
         settings,
-      ).runScenario(feature.document, pickle, {
+      ).runScenario({
+        gherkinDocument: feature.document,
+        pickle,
         ...control,
         signal: controller.signal,
       }),
@@ -1382,7 +1515,7 @@ describe("a scenario's cancel", () => {
     ["AfterStep 1", [...befores, ...stepOf(1)]],
     ["step 2", [...befores, ...stepOf(1), ...stepOf(2)]],
   ] as const)(
-    "in %s: one failure, the reason; nothing else runs but what cleans up",
+    "in %s: the reason, then its timeout if it goes on; nothing else runs but what cleans up",
     async ([at, ran]) => {
       for (const milliseconds of [50, 2000]) {
         const { order, failures, success } = await cancelledAt(
@@ -1392,17 +1525,18 @@ describe("a scenario's cancel", () => {
         // A World that wasn't made: no hook gets it.
         const cleanup = at === "World" ? [] : afters;
         expect(order).toEqual([...ran, ...cleanup]);
-        expect(failures).toEqual([reason]);
+        expect(failures[0]).toBe(reason);
+        expect(failures).toHaveLength(1);
         expect(success).toBe(false);
       }
     },
   );
 
-  test("the step running failed, ended in time or not; the rest is skipped", async () => {
+  test("the step running is skipped, ended in time or not, as the rest is", async () => {
     for (const milliseconds of [50, 2000]) {
       const { query } = await cancelledAt("step 1", milliseconds);
       expect(statusesOf(query).slice(3, 6)).toEqual([
-        "FAILED",
+        "SKIPPED",
         "SKIPPED",
         "SKIPPED",
       ]);
@@ -1411,7 +1545,7 @@ describe("a scenario's cancel", () => {
     expect([last.order, last.failures]).toEqual([all, [reason]]);
   });
 
-  test("with nothing running: the next to run fails with the reason, its code not called", async () => {
+  test("with nothing running: the next to run is stopped by the reason, its code not called", async () => {
     const controller = new AbortController();
     const called = vi.fn();
     const { query } = await scenario(
@@ -1425,7 +1559,7 @@ describe("a scenario's cancel", () => {
     );
     expect(statusesOf(query)).toEqual([
       "PASSED",
-      "FAILED",
+      "SKIPPED",
       "SKIPPED",
       "SKIPPED",
     ]);
@@ -1467,7 +1601,9 @@ describe("a scenario's cancel", () => {
       runtimeOf([
         ...steps(called),
         lotun("After", () => called("After")),
-      ]).runScenario(feature.document, pickle, {
+      ]).runScenario({
+        gherkinDocument: feature.document,
+        pickle,
         signal: controller.signal,
         around: ({ kind }, run) =>
           kind === "Step" ? new Promise(() => {}) : run(),
@@ -1486,7 +1622,7 @@ describe("the host's own code (`runHostCode`)", () => {
   ) =>
     settled(
       runtimeOf([])
-        .runHostCode("Story", code, control)
+        .runHostCode({ name: "Story", code, ...control })
         .then(
           (value) => ({ value }),
           (error: unknown) => ({ error }),
@@ -1522,13 +1658,13 @@ describe("the host's own code (`runHostCode`)", () => {
         settings: pluginSettings(),
         environment: environment(),
       })
-        .runHostCode("Story", blocks(60), { timeouts })
+        .runHostCode({ name: "Story", code: blocks(60), timeouts })
         .catch((error: unknown) => error),
     );
     expect(timeoutOf(blocking)).toEqual(["hook", 50, "Host"]);
   });
 
-  test("cancelled: told by its signal, waited for within its limit; its own error before the cancel's reason", async () => {
+  test("cancelled: told by its signal, waited for within its limit; the cancel's reason, however it ends", async () => {
     const cancelled = async (code: () => Promise<unknown>) => {
       const controller = new AbortController();
       setTimeout(() => {
@@ -1557,11 +1693,8 @@ describe("the host's own code (`runHostCode`)", () => {
     const own = new Error("own");
     expect(
       await cancelled(() => takes(30)().then(() => Promise.reject(own))),
-    ).toMatchObject({ outcome: { error: own }, ended: true });
-    expect(lateOf((await cancelled(takes(200))).outcome)).toEqual([
-      "Story timed out in 50ms",
-      ...["hook", 50, "Host"],
-    ]);
+    ).toMatchObject({ outcome: { error: reason }, ended: true });
+    expect((await cancelled(takes(200))).outcome).toEqual({ error: reason });
   });
 
   test("cancelled before: never called", async () => {
@@ -1608,7 +1741,7 @@ describe("the BeforeAll and AfterAll hooks' cancel", () => {
   };
   const afters = ["AfterAll 1", "AfterAll 2"];
 
-  test("the BeforeAll hook running fails with the reason, ended in time or not; the rest skipped, the AfterAll hooks run", async () => {
+  test("the BeforeAll hook running is stopped by the reason, ended in time or not, its run no success; the rest skipped, the AfterAll hooks run", async () => {
     for (const milliseconds of [50, 2000]) {
       const { order, beforeAll, afterAll } = await cancelledAt(
         "BeforeAll 1",
@@ -1617,7 +1750,7 @@ describe("the BeforeAll and AfterAll hooks' cancel", () => {
       expect(order).toEqual(["Context", "BeforeAll 1", ...afters]);
       expect(beforeAll.success).toBe(false);
       expect(statusesOf(beforeAll.query)).toEqual([
-        "FAILED",
+        "SKIPPED",
         "SKIPPED",
         "SKIPPED",
       ]);
@@ -1666,23 +1799,21 @@ describe("a scenario without steps", () => {
           controller.abort(new Error("cancelled"));
           throw failure;
         }),
-        lotun("After", ({ result, willBeRetried }: Record<string, unknown>) => {
-          order.push([(result as { status: string }).status, willBeRetried]);
+        lotun("After", ({ result }: { result: { status: string } }) => {
+          order.push(result.status);
         }),
-      ]).runScenario(empty.document, pickle, {
+      ]).runScenario({
+        gherkinDocument: empty.document,
+        pickle,
         signal: controller.signal,
         moreAttemptsRemaining: true,
         timeouts: { hook: 100, afterHook: 200 },
-        beforeDefinition: ({ definition, timeout }) => {
+        onDefinitionStart: ({ definition, timeout }) => {
           order.push([definition.kind, timeout]);
         },
       }),
     );
-    expect(order).toEqual([
-      ["Before", 100],
-      ["After", 200],
-      ["FAILED", true],
-    ]);
+    expect(order).toEqual([["Before", 100], ["After", 200], "FAILED"]);
     expect(statusesOf(query)).toEqual(["FAILED", "PASSED"]);
     expect(failuresOf(query)).toEqual([failure]);
   });
@@ -1721,17 +1852,23 @@ describe("`skipRemainingHooks`: whether a failed hook skips the rest of its grou
               hook(method, `${method} 1`, method === kind),
             ]),
             // The first step alone runs: the others are skipped after it.
-            lotun("Given", "a {word} step", () => {
-              order.push("step");
-              return "skipped";
-            }),
+            lotun(
+              "Given",
+              "a {word} step",
+              ({ scenario }: { scenario: InvocationScenario }) => {
+                order.push("step");
+                scenario.skip();
+              },
+            ),
           ],
           conventions: presetConventions(),
           settings: createPreset(name).settings,
         });
         const runs = [
           await settled(runtime.beforeAll()),
-          await settled(runtime.runScenario(feature.document, pickle)),
+          await settled(
+            runtime.runScenario({ gherkinDocument: feature.document, pickle }),
+          ),
           await settled(runtime.afterAll()),
         ];
         const second = `${kind} 2`;
@@ -1782,7 +1919,7 @@ describe("`skipRemainingHooks`: whether a failed hook skips the rest of its grou
         {
           skipRemainingHooks: { ...settings.skipRemainingHooks, before: false },
         },
-      ).runScenario(feature.document, pickle),
+      ).runScenario({ gherkinDocument: feature.document, pickle }),
     );
     expect(order).toEqual(["Before 2"]);
     expect(statusesOf(query).slice(0, 3)).toEqual([
@@ -1805,7 +1942,9 @@ describe("`skipRemainingHooks`: whether a failed hook skips the rest of its grou
     ]);
     const beforeAll = await settled(runtime.beforeAll());
     expect(statusesOf(beforeAll.query)).toEqual(["FAILED", "SKIPPED"]);
-    const run = await settled(runtime.runScenario(feature.document, pickle));
+    const run = await settled(
+      runtime.runScenario({ gherkinDocument: feature.document, pickle }),
+    );
     expect(statusesOf(run.query).slice(-2)).toEqual(["FAILED", "SKIPPED"]);
   });
 });

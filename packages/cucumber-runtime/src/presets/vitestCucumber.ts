@@ -8,10 +8,17 @@
 //   parameter type is cucumber's reading (`./cucumberArguments.ts`) and its transformer's `timeout`.
 // - A `timeout` is milliseconds, `0` no limit of its own; a tag's name is refused here, the host's to
 //   know (its own `timeoutOf`).
-// - Code gets one object first, no `this`: a step `{ world, dataTable, docString, signal }`, then its
-//   expression's arguments; a hook `{ world, …its parameter, signal }`; a run hook
-//   `{ context, signal }`; a transformer `{ world, signal }`, then its match. `world` and `context`
-//   are its builder's. The table is the runtime's `DataTable`, the doc string a `DocString`.
+// - Code gets one object first, no `this`: a step `{ world, scenario, step, signal }`, then its
+//   expression's arguments; a hook the same without `step`, but for a BeforeStep or AfterStep hook,
+//   and with `result`, how it ended, for an After (its scenario) or AfterStep hook (its step);
+//   a run hook `{ context, signal }`; a transformer `{ world, signal }`, then its match. `world` and
+//   `context` are its builder's.
+// - `scenario` is cucumber's data of the scenario, `{ pickle, gherkinDocument }`, with `skip` and
+//   `pending`, which end it (what code returns says nothing); `step` is the step's,
+//   `{ pickle, dataTable, docString }`: the table is the runtime's `DataTable`, the doc string a
+//   `DocString`. `result` is `{ status, errors }`, its errors always Errors. Of cucumber's hook
+//   parameter that leaves out its messages' ids, `willBeRetried`, and what its result has for its
+//   reports (one error's text, a duration that isn't the scenario's).
 // - No arity check, no callback, no definition function wrapper; `tags` are Vitest's tag expressions
 //   (`./vitestTagExpression.ts`).
 // - `makeWorld` and `makeContext` (a builder's makers) are taken, cucumber's three settings calls
@@ -27,6 +34,7 @@ import {
   snippetComment,
 } from "../runner/scenario/suggestion.ts";
 import type {
+  InvocationStep,
   Preset,
   RunHookArguments,
   StepArguments,
@@ -128,21 +136,40 @@ const runHookOf = (method: string, args: unknown[]): RunHookArguments => {
   };
 };
 
+/** `step` as code gets it: its data table and doc string read, each `undefined` when it has none. */
+const stepOfCall = ({ pickle, arguments: written }: InvocationStep) => {
+  let dataTable: DataTable | undefined;
+  let docString: DocString | undefined;
+  for (const argument of written) {
+    if ("rows" in argument) {
+      dataTable = new DataTable(argument);
+    } else {
+      const { content, mediaType } = argument;
+      docString = {
+        content,
+        mediaType: mediaType === "" ? undefined : mediaType,
+      };
+    }
+  }
+  return { pickle, dataTable, docString };
+};
+
 /**
- * A snippet's code: double quotes, its first argument's `world` destructured with the step's data
- * table or doc string, then the expression's arguments (one named as a destructured one given `1`:
- * `world1`).
+ * A snippet's code: double quotes, its first argument's `world` and `scenario` destructured, and its
+ * `step` if the step has a data table or doc string, then the expression's arguments (one named as a
+ * destructured one given `1`: `world1`); pending until it's written.
  */
 const makeSnippet = (
   functionName: string,
   expression: GeneratedExpression,
   pickleStep: PickleStep,
 ) => {
-  const stepData = [
-    ...(pickleStep.argument?.dataTable ? ["dataTable"] : []),
-    ...(pickleStep.argument?.docString ? ["docString"] : []),
+  const { dataTable, docString } = pickleStep.argument ?? {};
+  const own = [
+    "world",
+    "scenario",
+    ...(dataTable || docString ? ["step"] : []),
   ];
-  const own = ["world", ...stepData];
   const parameterNames = [
     `{ ${own.join(", ")} }`,
     ...expression.parameterNames.map((name) =>
@@ -151,7 +178,7 @@ const makeSnippet = (
   ];
   return (
     `${functionName}("${escapedSource(expression, '"')}", (${parameterNames.join(", ")}) => {\n` +
-    `  // ${snippetComment}\n  return "pending";\n});`
+    `  // ${snippetComment}\n  return scenario.pending();\n});`
   );
 };
 
@@ -210,9 +237,17 @@ export const vitestCucumberPreset = (): Preset => ({
     },
     wrapped: false,
     compileTags: parseVitestTagExpression,
-    // A step's data (`[{ dataTable, docString }]`) or a hook's parameter in its first object.
-    call: (_code, { parameters, data: [own] }, world, signal) => ({
-      args: [{ world, ...(own as object | undefined), signal }, ...parameters],
+    call: (_code, { parameters, scenario, step, result }, world, signal) => ({
+      args: [
+        {
+          world,
+          scenario,
+          ...(step && { step: stepOfCall(step) }),
+          ...(result && { result }),
+          signal,
+        },
+        ...parameters,
+      ],
       thisArg: undefined,
     }),
     runHookCall: (context, signal) => ({
@@ -220,25 +255,10 @@ export const vitestCucumberPreset = (): Preset => ({
       thisArg: undefined,
     }),
     transformerThis: (world, signal) => ({ world, signal }),
-    // Its keys in the step's own order (Gherkin's), the missing ones after, each `undefined`.
-    stepData: (stepArguments) => {
-      const data: { dataTable?: unknown; docString?: DocString } = {};
-      for (const argument of stepArguments) {
-        if ("rows" in argument) {
-          data.dataTable = new DataTable(argument);
-        } else {
-          data.docString = {
-            content: argument.content,
-            mediaType:
-              argument.mediaType === "" ? undefined : argument.mediaType,
-          };
-        }
-      }
-      data.dataTable ??= undefined;
-      data.docString ??= undefined;
-      return [data];
-    },
+    // In its `step`: `call` puts them there.
+    stepData: () => [],
     callback: false,
+    returnsStatus: false,
   },
   // No World, no context, no limit (the host's: Vitest's), every scenario assignable
   // (Vitest schedules its tests), no coordinator (a `"COORDINATOR"` run hook refused at its call).

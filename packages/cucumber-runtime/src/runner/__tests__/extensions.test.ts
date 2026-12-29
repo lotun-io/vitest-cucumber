@@ -2,8 +2,8 @@
 // the support's the user's); each builder's makers get what it extends by the names it gave
 // (`extend(extension, name)`: a World maker each one's World, a context maker each one's run
 // object), the code nothing of it. The user's World and context untouched (a class instance too).
-// The plugin's convention gives them: a step `({ world, dataTable, docString }, ...args)`, a hook
-// `({ world, pickle, … })`, a run hook `({ context })`, a transformer `({ world }, ...match)`, the
+// The plugin's convention gives them: a step `({ world, scenario, step }, ...args)`, a hook
+// `({ world, scenario })`, a run hook `({ context })`, a transformer `({ world }, ...match)`, the
 // support's World maker `({ context, extensions })`; cucumber's `this` still the user's World.
 import { describe, expect, test } from "vitest";
 import { gherkinOf } from "../../__tests__/gherkinOf.ts";
@@ -116,8 +116,10 @@ class ShopWorld {
   }
 }
 interface StepData {
-  dataTable: { raw(): string[][] } | undefined;
-  docString: { content: string; mediaType: string | undefined } | undefined;
+  step: {
+    dataTable: { raw(): string[][] } | undefined;
+    docString: { content: string; mediaType: string | undefined } | undefined;
+  };
 }
 interface Parameter<W> {
   world: W;
@@ -200,7 +202,10 @@ const shopCalls = (seen: unknown[]): SupportCall[] => [
 
 /** The message of the first failed step of `calls`' scenario two (else its crash). */
 const failureOf = async (calls: SupportCall[]) => {
-  const run = await runtimeOf(calls).runScenario(feature.document, two);
+  const run = await runtimeOf(calls).runScenario({
+    gherkinDocument: feature.document,
+    pickle: two,
+  });
   const failed = run.query
     .results()
     .find(({ result }) => result.status === "FAILED");
@@ -214,12 +219,22 @@ describe("extensions", () => {
     const seen: unknown[] = [];
     const runtime = runtimeOf(shopCalls(seen));
     expect((await runtime.beforeAll()).success).toBe(true);
-    expect((await runtime.runScenario(feature.document, one)).success).toBe(
-      true,
-    );
-    expect((await runtime.runScenario(feature.document, two)).success).toBe(
-      true,
-    );
+    expect(
+      (
+        await runtime.runScenario({
+          gherkinDocument: feature.document,
+          pickle: one,
+        })
+      ).success,
+    ).toBe(true);
+    expect(
+      (
+        await runtime.runScenario({
+          gherkinDocument: feature.document,
+          pickle: two,
+        })
+      ).success,
+    ).toBe(true);
     expect(seen).toEqual([
       ["http's BeforeAll", { baseUrl: "http://shop" }],
       ["the support's BeforeAll", { admin: "ann" }],
@@ -276,9 +291,14 @@ describe("extensions", () => {
         seen.push([this instanceof ShopWorld, this.story]);
       }),
     ]);
-    expect((await runtime.runScenario(feature.document, one)).success).toBe(
-      true,
-    );
+    expect(
+      (
+        await runtime.runScenario({
+          gherkinDocument: feature.document,
+          pickle: one,
+        })
+      ).success,
+    ).toBe(true);
     expect(seen).toEqual([
       ["world", "signal"],
       ["cart--empty", "http://shop/cart"],
@@ -324,9 +344,10 @@ describe("extensions", () => {
       "features/items.feature",
     );
     const [pickle] = items.pickles as [(typeof items.pickles)[0]];
-    expect((await runtime.runScenario(items.document, pickle)).success).toBe(
-      true,
-    );
+    expect(
+      (await runtime.runScenario({ gherkinDocument: items.document, pickle }))
+        .success,
+    ).toBe(true);
     expect(seen).toEqual([["cart--empty", { name: "apple", price: 2 }]]);
   });
 
@@ -405,13 +426,23 @@ describe("extensions", () => {
     ]);
     expect((await runtime.beforeAll()).success).toBe(true);
     const contexts = seen.splice(0) as { shop: object }[];
-    expect((await runtime.runScenario(feature.document, one)).success).toBe(
-      true,
-    );
+    expect(
+      (
+        await runtime.runScenario({
+          gherkinDocument: feature.document,
+          pickle: one,
+        })
+      ).success,
+    ).toBe(true);
     const first = seen.splice(0) as { shop: object }[];
-    expect((await runtime.runScenario(feature.document, two)).success).toBe(
-      true,
-    );
+    expect(
+      (
+        await runtime.runScenario({
+          gherkinDocument: feature.document,
+          pickle: two,
+        })
+      ).success,
+    ).toBe(true);
     const second = seen.splice(0) as { shop: object }[];
     expect(made).toEqual(["shop's context", "shop's World", "shop's World"]);
     // Every builder holds the run's one context of shop, and in each scenario its one World.
@@ -426,7 +457,7 @@ describe("extensions", () => {
     expect(first[0]?.shop).toEqual({ cart: ["/cart"] });
   });
 
-  test("a step's data in its first object, with its `world`, no `extensions`; cucumber's step its data last", async () => {
+  test("a step's data in its first object's `step`, with its `world`, no `extensions`; cucumber's step its data last", async () => {
     const seen: unknown[] = [];
     const notes = {};
     const runtime = runtimeOf([
@@ -444,8 +475,8 @@ describe("extensions", () => {
             "extension",
             Object.keys(first),
             first.world.notes,
-            first.docString,
-            first.dataTable,
+            first.step.docString,
+            first.step.dataTable,
             count,
             rest,
           ]);
@@ -461,8 +492,8 @@ describe("extensions", () => {
           seen.push([
             "support",
             first.world.story,
-            first.dataTable?.raw(),
-            first.docString,
+            first.step.dataTable?.raw(),
+            first.step.docString,
             rest,
           ]);
         },
@@ -495,14 +526,14 @@ describe("extensions", () => {
       "features/data.feature",
     );
     const [pickle] = data.pickles as [(typeof data.pickles)[0]];
-    expect((await runtime.runScenario(data.document, pickle)).success).toBe(
-      true,
-    );
+    expect(
+      (await runtime.runScenario({ gherkinDocument: data.document, pickle }))
+        .success,
+    ).toBe(true);
     expect(seen).toEqual([
       [
         "extension",
-        // The preset's order: the step's own data first (here its doc string), the missing after.
-        ["world", "docString", "dataTable", "signal"],
+        ["world", "scenario", "step", "signal"],
         [],
         { content: "Hello", mediaType: "text/plain" },
         undefined,
@@ -514,16 +545,26 @@ describe("extensions", () => {
     ]);
   });
 
-  test("a hook's one object: its `world` and its kind's parameter, no `extensions`; a run hook's its `context`; each its `signal`; cucumber's hook its parameter after `this`", async () => {
+  test("a hook's one object: its `world`, its scenario, a step hook's step, and the outcome of what's over, no `extensions`; a run hook's its `context`; each its `signal`; cucumber's hook its parameter after `this`", async () => {
     const seen: unknown[] = [];
     const audit = {};
     const hook =
       (kind: string) =>
       (
-        { world, ...parameter }: Parameter<unknown> & Record<string, unknown>,
+        { world, ...given }: Parameter<unknown> & Record<string, object>,
         ...rest: unknown[]
       ) => {
-        seen.push([kind, world, Object.keys(parameter).sort(), rest]);
+        const { scenario, step } = given;
+        expect(scenario && Object.keys(scenario)).toEqual([
+          "pickle",
+          "gherkinDocument",
+          "skip",
+          "pending",
+        ]);
+        expect(step && Object.keys(step)).toEqual(
+          step && ["pickle", "dataTable", "docString"],
+        );
+        seen.push([kind, world, Object.keys(given), rest]);
       };
     const runtime = runtimeOf([
       world(audit, 1, () => ({ audit: true })),
@@ -553,37 +594,28 @@ describe("extensions", () => {
       ),
     ]);
     expect((await runtime.beforeAll()).success).toBe(true);
-    expect((await runtime.runScenario(feature.document, two)).success).toBe(
-      true,
-    );
+    expect(
+      (
+        await runtime.runScenario({
+          gherkinDocument: feature.document,
+          pickle: two,
+        })
+      ).success,
+    ).toBe(true);
     expect((await runtime.afterAll()).success).toBe(true);
-    const scenario = [
-      "gherkinDocument",
-      "pickle",
-      "signal",
-      "testCaseStartedId",
-    ];
-    // Both step hooks one parameter, as cucumber's (`result` and `error` `undefined` before a step).
-    const step = [
-      ...scenario,
-      "error",
-      "pickleStep",
-      "result",
-      "testStepId",
-    ].sort();
     expect(seen).toEqual([
       ["BeforeAll", ["context", "signal"]],
-      ["Before", { audit: true }, scenario, []],
-      ["BeforeStep", { audit: true }, step, []],
-      ["AfterStep", { shop: true }, step, []],
-      // After hooks in reverse: cucumber's (the last) first, its callback last, as cucumber's.
-      ["cucumber's After", { shop: true }, "two", [expect.any(Function)]],
+      ["Before", { audit: true }, ["scenario", "signal"], []],
+      ["BeforeStep", { audit: true }, ["scenario", "step", "signal"], []],
       [
-        "After",
+        "AfterStep",
         { shop: true },
-        [...scenario, "error", "result", "willBeRetried"].sort(),
+        ["scenario", "step", "result", "signal"],
         [],
       ],
+      // After hooks in reverse: cucumber's (the last) first, its callback last, as cucumber's.
+      ["cucumber's After", { shop: true }, "two", [expect.any(Function)]],
+      ["After", { shop: true }, ["scenario", "result", "signal"], []],
       ["AfterAll", ["context", "signal"]],
     ]);
   });
@@ -605,9 +637,14 @@ describe("extensions", () => {
         },
       ),
     ]);
-    expect((await runtime.runScenario(feature.document, two)).success).toBe(
-      true,
-    );
+    expect(
+      (
+        await runtime.runScenario({
+          gherkinDocument: feature.document,
+          pickle: two,
+        })
+      ).success,
+    ).toBe(true);
     expect(seen).toEqual([
       ["the support's", undefined],
       ["storybook's After", { story: "cart--empty" }],
@@ -642,9 +679,14 @@ describe("extensions", () => {
       ),
       support("Then", 9, "the project sees it", () => undefined),
     ]);
-    expect((await runtime.runScenario(feature.document, two)).success).toBe(
-      true,
-    );
+    expect(
+      (
+        await runtime.runScenario({
+          gherkinDocument: feature.document,
+          pickle: two,
+        })
+      ).success,
+    ).toBe(true);
     const story = { story: "cart--empty" };
     expect(seen).toEqual([
       // The context's maker: each one's run object (cartSteps has none).
@@ -693,8 +735,14 @@ describe("extensions", () => {
       support("Then", 3, "the project sees it", () => void made.push("step")),
       support("AfterAll", 4, () => void made.push("AfterAll")),
     ]);
-    await runtime.runScenario(feature.document, two);
-    await runtime.runScenario(feature.document, two);
+    await runtime.runScenario({
+      gherkinDocument: feature.document,
+      pickle: two,
+    });
+    await runtime.runScenario({
+      gherkinDocument: feature.document,
+      pickle: two,
+    });
     await runtime.afterAll();
     expect(made).toEqual(["context", "step", "step", "AfterAll"]);
   });
@@ -704,8 +752,10 @@ describe("extensions", () => {
     await runtimeOf([
       context(http, 11, () => ({})),
       world(storybook, 12, () => ({})),
-    ]).runScenario(feature.document, two, {
-      beforeDefinition: ({ definition }) => {
+    ]).runScenario({
+      gherkinDocument: feature.document,
+      pickle: two,
+      onDefinitionStart: ({ definition }) => {
         started.push(definition);
       },
     });
@@ -767,10 +817,10 @@ describe("extensions", () => {
 
   test("a World's maker that fails: the later makers, the Before hooks and the steps don't run; the After hooks of what was made do, and of a builder without a maker", async () => {
     const ran: string[] = [];
-    const run = await runtimeOf(failingMaker("World", ran)).runScenario(
-      feature.document,
-      two,
-    );
+    const run = await runtimeOf(failingMaker("World", ran)).runScenario({
+      gherkinDocument: feature.document,
+      pickle: two,
+    });
     expect(run.success).toBe(false);
     expect(ran).toEqual(["cart After undefined", 'http After {"made":"http"}']);
     expect(run.query.testRunFailures().map(({ value }) => value)).toEqual([
@@ -800,7 +850,10 @@ describe("extensions", () => {
     expect(
       beforeAll.query.results().map(({ result }) => result.status),
     ).toEqual(Array.from({ length: 4 }, () => "SKIPPED"));
-    const scenario = await runtime.runScenario(feature.document, two);
+    const scenario = await runtime.runScenario({
+      gherkinDocument: feature.document,
+      pickle: two,
+    });
     expect(scenario.success).toBe(false);
     expect(ran).toEqual([]);
     expect((await runtime.afterAll()).success).toBe(true);
@@ -820,7 +873,10 @@ describe("extensions", () => {
       true,
     );
     await runtime.beforeAll();
-    await runtime.runScenario(feature.document, two);
+    await runtime.runScenario({
+      gherkinDocument: feature.document,
+      pickle: two,
+    });
     expect(seen).toEqual([]);
   });
 
@@ -857,7 +913,10 @@ describe("extensions", () => {
       context(http, 3, () => void made.push("http context")),
       world(http, 4, () => void made.push("http World")),
     ]);
-    await runtime.runScenario(feature.document, two);
+    await runtime.runScenario({
+      gherkinDocument: feature.document,
+      pickle: two,
+    });
     expect(made).toEqual([
       "http context",
       "project context",

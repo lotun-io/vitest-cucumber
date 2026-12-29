@@ -69,6 +69,7 @@ export const cucumberPreset = (): Preset => ({
         "rows" in argument ? new DataTable(argument) : argument.content,
       ),
     callback: true,
+    returnsStatus: true,
   },
   // Cucumber's builder's: its `World`, its context, 5000 ms, every scenario assignable (its
   // `reset`'s), its snippets; a coordinator, as cucumber's parallel runs have (its `"COORDINATOR"`

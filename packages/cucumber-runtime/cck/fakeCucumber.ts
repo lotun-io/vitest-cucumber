@@ -7,8 +7,12 @@
 // that convention's forms (`argsIn`): the kit's samples, written
 // for cucumber, check the runtime's `"@lotun/vitest-cucumber"` convention too. One sample's support code loads at a
 // time (`recordSupport`).
+import type { PickleStep } from "@cucumber/messages";
 import { DataTable } from "../src/cucumber/dataTable.ts";
-import type { PresetName } from "../src/types/convention.ts";
+import type {
+  InvocationScenario,
+  PresetName,
+} from "../src/types/convention.ts";
 import type { DocString } from "../src/types/docString.ts";
 import type {
   Code,
@@ -19,14 +23,49 @@ import type {
 /** The calls of the support code loading, if one is, and the convention they're recorded in. */
 let recording: { calls: SupportCall[]; convention: PresetName } | undefined;
 
+/** What a sample's code `returned`, `"skipped"` or `"pending"` said as the plugin's code says it. */
+const said = (returned: unknown, { skip, pending }: InvocationScenario) =>
+  returned === "skipped"
+    ? skip()
+    : returned === "pending"
+      ? pending()
+      : returned;
+
+/** The same, awaited if it's a promise. */
+const ended = (returned: unknown, scenario: InvocationScenario) =>
+  returned instanceof Promise
+    ? returned.then((value) => said(value, scenario))
+    : said(returned, scenario);
+
 /**
  * A sample's scenario or step hook code (cucumber's: `this` the World, then its hook parameter) as a
- * `"@lotun/vitest-cucumber"` hook's, which gets `{ world, …parameter }`: called with the World as
- * `this`, the hook parameter as cucumber gives it (the object's other keys).
+ * `"@lotun/vitest-cucumber"` hook's, which gets `{ world, scenario, step, result }`: called with
+ * the World as `this`, and a hook parameter as cucumber's, made of the others.
  */
 const hookAsLotun = (code: Code): Code =>
-  function (this: unknown, { world, ...parameter }: Record<string, unknown>) {
-    return code.call(world, parameter);
+  function (
+    this: unknown,
+    {
+      world,
+      scenario,
+      step,
+      ...outcome
+    }: {
+      world: unknown;
+      scenario: InvocationScenario;
+      step?: { pickle: PickleStep };
+    },
+  ) {
+    const { pickle, gherkinDocument } = scenario;
+    return ended(
+      code.call(world, {
+        pickle,
+        gherkinDocument,
+        ...(step && { pickleStep: step.pickle }),
+        ...outcome,
+      }),
+      scenario,
+    );
   };
 
 /** A sample's run hook code (`this` the run's context) as a `{ context }` one's. */
@@ -57,24 +96,44 @@ const transformerAsLotun = (options: unknown) => {
   };
 };
 
+/** Where a step's data table or doc string stands among the two, if the step has both. */
+const indexOf = ({ argumentIndex }: { argumentIndex?: number }) =>
+  argumentIndex ?? Number.MAX_SAFE_INTEGER;
+
 /**
  * A sample's step code as a `"@lotun/vitest-cucumber"` step's: its first object's `world` as `this`,
- * its `dataTable` and `docString` given back after the expression's arguments as cucumber gives
- * them, those the step has, in its order (the object's keys'), its doc string as its text.
+ * its `step`'s `dataTable` and `docString` given back after the expression's arguments as cucumber
+ * gives them, those the step has, in their `argumentIndex`'s order, its doc string as its text.
  */
 const stepAsLotun = (code: Code): Code =>
-  function (this: unknown, own: Record<string, unknown>, ...args: unknown[]) {
-    return code.call(
-      own.world,
-      ...args,
-      ...Object.entries(own)
-        .filter(
-          ([key, value]) =>
-            (key === "dataTable" || key === "docString") && value !== undefined,
-        )
-        .map(([key, value]) =>
-          key === "docString" ? (value as DocString).content : value,
-        ),
+  function (
+    this: unknown,
+    {
+      world,
+      scenario,
+      step,
+    }: {
+      world: unknown;
+      scenario: InvocationScenario;
+      step: {
+        pickle: PickleStep;
+        dataTable?: DataTable;
+        docString?: DocString;
+      };
+    },
+    ...args: unknown[]
+  ) {
+    return ended(
+      code.call(
+        world,
+        ...args,
+        ...Object.entries(step.pickle.argument ?? {})
+          .toSorted(([, a], [, b]) => indexOf(a) - indexOf(b))
+          .map(([key]) =>
+            key === "docString" ? step.docString?.content : step.dataTable,
+          ),
+      ),
+      scenario,
     );
   };
 

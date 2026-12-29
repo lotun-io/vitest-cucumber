@@ -52,6 +52,9 @@ export type {
   ConventionRules,
   Conventions,
   Invocation,
+  InvocationResult,
+  InvocationScenario,
+  InvocationStep,
   MakeSnippet,
   ParameterTypeArguments,
   Preset,
@@ -68,11 +71,10 @@ export type {
 export type { DocString } from "./types/docString.ts";
 export type { Finished, Query, RunFailure } from "./types/query.ts";
 export type {
-  BeforeDefinition,
   BeforeError,
+  OnDefinitionStart,
   Run,
   RunControl,
-  RunHooks,
   RunHooksOptions,
   RunOptions,
   ScenarioControl,

@@ -8,9 +8,9 @@
 //   timeout and its signal aborts; its code is left running (nothing can stop it), whatever it does then
 //   dropped, as every JavaScript test runner does: what must be cleaned up is an After hook's.
 // - Its run cancelled: its signal aborts, for the cancel's reason, and it's still waited for within its
-//   limit, so nothing cleans up what it uses. Ended well, it fails with that reason (the run is to stop);
-//   its own error is its failure; one that goes on until its time is up fails with its timeout. Failed
-//   with the cancel's reason, whoever threw it, its failure is `cancelled`.
+//   limit, so nothing cleans up what it uses.
+// - Only the code is timed, not the host's functions: its limit, the time it shares and its duration
+//   (`onEnd`) start after `onDefinitionStart` and end before `beforeError`. Those have no limit.
 // - The host hears of each failure (`beforeError`), as it's known, and gives the error to show: it may take
 //   its time (a timeout's, before the signal aborts).
 // - Its limit counts from its start, its synchronous part too: code that blocked past it, so that no
@@ -20,24 +20,29 @@
 // - An uncaught error while it runs fails it at once, cancelled or not. Out of its time, it waits one turn
 //   for what its aborted signal rejects, awaited by nobody, and drops it: the next function would fail
 //   with it. A later error of its code is the host's.
+// - What stops it decides how it ends: its run's cancel, or its code skipping its scenario or leaving it
+//   pending (`said`: `./scenarioControls.ts`), whichever came first. What it throws then, or its timeout
+//   (its limit still ends the wait), comes second (`later`), unless it's what stopped it, thrown on.
+//   Neither failed anything (`RunFailure["stopped"]`).
 // - Its failure is the value it threw, as it is, with cucumber's error of it (`../results/failure.ts`).
 // Anywhere.
 import type { CurrentDefinition } from "../../types/around.ts";
 import type { CodeCall } from "../../types/convention.ts";
 import type {
-  BeforeDefinition,
   BeforeError,
+  OnDefinitionStart,
   Timeouts,
 } from "../../types/run.ts";
 import type { Timers, Uncaught } from "../../types/runtimeEnvironment.ts";
 import type { OwnTimeout } from "../../types/supportCode.ts";
 import { RuntimeError, type TimeoutDetails } from "../../utils/errors.ts";
 import {
-  cancelledBy,
+  cancelledOutcome,
   failedBy,
   failureOf,
   failureWith,
   rejectionOf,
+  stoppedOutcome,
   type FailedOutcome,
 } from "../results/failure.ts";
 import type { SharedTime } from "./sharedTime.ts";
@@ -59,7 +64,7 @@ export type UserCodeOutcome =
 
 /** A cancelled run's call (`signal`, the run's): it fails with the cancel's reason, its code not called. */
 export const abortedOutcome = (signal: AbortSignal | undefined) =>
-  signal?.aborted ? cancelledBy(rejectionOf(signal.reason)) : undefined;
+  signal?.aborted ? cancelledOutcome(signal.reason) : undefined;
 
 /** What every function of a run is given: the environment's timers and errors, the host's options. */
 export interface RunBounds {
@@ -69,7 +74,7 @@ export interface RunBounds {
   timeouts: Timeouts;
   /** The run's cancel (none: what runs can't be cancelled, as what cleans up). */
   signal: AbortSignal | undefined;
-  beforeDefinition: BeforeDefinition | undefined;
+  onDefinitionStart: OnDefinitionStart | undefined;
   beforeError: BeforeError | undefined;
 }
 
@@ -135,14 +140,18 @@ interface UserCode {
   /** Its limit, asked as it starts: what that throws is its failure, its code not called. */
   limitOf: () => FunctionLimit;
   bounds: RunBounds;
+  /** Called as its code is over, before the host hears of its failure. */
+  onEnd?: (() => void) | undefined;
   /** Whether the code may take cucumber's callback (its convention's `callback`). */
   callback: boolean;
+  /** What its code stopped itself with, once it skipped its scenario or left it pending (none: it can't). */
+  said?: (() => FailedOutcome | undefined) | undefined;
 }
 
 /**
  * Runs `code`: its outcome, a failure's with the function that failed. It never rejects: whatever throws
  * as it runs is its failure (its code; its limit, as it's asked; what it returned, read as a promise;
- * the host's `beforeDefinition`).
+ * the host's `onDefinitionStart`).
  */
 export const runUserCode = async (code: UserCode): Promise<UserCodeOutcome> => {
   const outcome = await runLimited(code).catch(failureOf);
@@ -155,37 +164,53 @@ const runLimited = async (code: UserCode): Promise<UserCodeOutcome> => {
   if (aborted) {
     return aborted;
   }
-  const limit = code.limitOf();
-  const { shared } = limit;
-  shared?.start();
-  try {
-    return await runWithin(limit, code);
-  } finally {
-    shared?.stop();
-  }
+  return runWithin(code.limitOf(), code);
 };
 
 /** Runs `code` inside `limit`. */
 const runWithin = async (
   limit: FunctionLimit,
-  { fn, call, definition, bounds, callback }: UserCode,
+  { fn, call, definition, bounds, onEnd, callback, said }: UserCode,
 ): Promise<UserCodeOutcome> => {
-  const { uncaught, timers, signal, beforeDefinition, beforeError } = bounds;
+  const { uncaught, timers, signal, onDefinitionStart, beforeError } = bounds;
   const { timeout } = limit;
   const { promise: outcome, resolve } =
     Promise.withResolvers<UserCodeOutcome>();
   let over = false;
+  /** What stopped it: its run's cancel, as it came, if its code had said nothing. */
+  let cancelled: FailedOutcome | undefined;
+  /** Its outcome, as it ended with `ended`: what stopped it before it did, else that. */
+  const decided = (ended: UserCodeOutcome): UserCodeOutcome => {
+    const stop =
+      cancelled ??
+      said?.() ??
+      // The cancel's reason, thrown before it was heard of here (its synchronous part's).
+      (ended.failure && signal?.aborted && ended.failure.value === signal.reason
+        ? cancelledOutcome(signal.reason)
+        : undefined);
+    if (!stop) {
+      return ended;
+    }
+    const { value, stopped } = stop.failure;
+    return ended.failure && ended.failure.value !== value
+      ? { ...stop, later: stoppedOutcome(ended, stopped) }
+      : stop;
+  };
   /** It's over, with `outcomeOf`'s outcome (its failure, if that throws): its first end alone counts. */
   const end = (outcomeOf: () => UserCodeOutcome) => {
     if (over) {
       return;
     }
     over = true;
+    let ended: UserCodeOutcome;
     try {
-      resolve(outcomeOf());
+      ended = outcomeOf();
     } catch (thrown) {
-      resolve(failureOf(thrown));
+      ended = failureOf(thrown);
     }
+    limit.shared?.stop();
+    onEnd?.();
+    resolve(decided(ended));
   };
   /** Its timeout's failure, however it's found out (its timer, or its late end). */
   const timeoutFailure = () => {
@@ -211,7 +236,7 @@ const runWithin = async (
     // Cucumber's message is text; the test's error, an Error of it.
     return failureWith(invalid, new Error(invalid));
   }
-  beforeDefinition?.({
+  onDefinitionStart?.({
     definition,
     timeout,
     signal: own.signal,
@@ -233,18 +258,16 @@ const runWithin = async (
   const callbackInterface = callback && fn.length === argsArray.length;
 
   /**
-   * Its outcome as its code ended with `result`: its timeout's, past its limit; the cancel's, once
-   * cancelled (it ended well, the run is to stop all the same). With nothing left of the time it
-   * shares, what ends at once passes.
+   * Its outcome as its code ended with `result`: its timeout's, past its limit. With nothing left of the
+   * time it shares, what ends at once passes.
    */
-  const outcomeWith = (result: unknown): UserCodeOutcome => {
-    if (own.timedOut()) {
-      return timeoutFailure();
-    }
-    return own.signal.aborted ? rejectionOf(own.signal.reason) : { result };
-  };
+  const outcomeWith = (result: unknown): UserCodeOutcome =>
+    own.timedOut() ? timeoutFailure() : { result };
   const cancel = () => {
     if (!over) {
+      if (!said?.()) {
+        cancelled = cancelledOutcome(signal?.reason);
+      }
       own.abort(signal?.reason);
     }
   };
@@ -283,18 +306,35 @@ const runWithin = async (
       cancel();
     }
   };
-  /** `failed` with the error the host gives for it, cancelled if it failed with the cancel's reason. */
-  const asShown = async (failed: FailedOutcome): Promise<FailedOutcome> => {
-    const { value } = failed.failure;
+  /** `failed` with the error the host gives for it; stopped, still so, a hook given what it was. */
+  const asGiven = async (failed: FailedOutcome): Promise<FailedOutcome> => {
+    const { value, stopped } = failed.failure;
     const error = beforeError
       ? await beforeError({ definition, error: value })
       : value;
-    const shown = error === value ? failed : rejectionOf(error);
-    return signal?.aborted && value === signal.reason
-      ? cancelledBy(shown)
-      : shown;
+    if (error === value) {
+      return failed;
+    }
+    const given = rejectionOf(error);
+    return stopped
+      ? { ...stoppedOutcome(given, stopped), asError: failed.asError }
+      : given;
+  };
+  /** `ended`, each error the host's; what its code said to stop itself isn't one. */
+  const asShown = async ({
+    later,
+    ...ended
+  }: FailedOutcome): Promise<FailedOutcome> => {
+    const { stopped } = ended.failure;
+    return {
+      ...(stopped === "skipped" || stopped === "pending"
+        ? ended
+        : await asGiven(ended)),
+      ...(later && { later: await asGiven(later) }),
+    };
   };
   own.start();
+  limit.shared?.start();
   try {
     try {
       start();

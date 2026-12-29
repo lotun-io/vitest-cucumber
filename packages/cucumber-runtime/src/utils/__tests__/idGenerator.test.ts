@@ -51,7 +51,10 @@ test("a runtime given no `newId` runs its hooks and scenarios on a page that isn
 
   await runtime.beforeAll();
   for (const pickle of pickles) {
-    const run = await runtime.runScenario(document, pickle);
+    const run = await runtime.runScenario({
+      gherkinDocument: document,
+      pickle,
+    });
     expect(run.success).toBe(true);
   }
   expect(ran).toEqual(["BeforeAll", "Before", "step"]);

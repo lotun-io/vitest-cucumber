@@ -25,10 +25,11 @@ test.for([
   ["`null`", null, "null"],
   ["`undefined`", undefined, "undefined"],
 ] as const)(
-  "a thrown value that isn't an error, %s: its text the error, as cucumber's `util.format` shows it, the value the failure",
+  "a thrown value that isn't an error, %s: its text the error, as cucumber's `util.format` shows it, an Error with it and the value its cause, the value the failure",
   ([, thrown, text]) => {
     expect(failureOf(thrown)).toEqual({
       error: text,
+      asError: new Error(`Thrown value: ${text}`, { cause: thrown }),
       text: {
         message: `Error: ${text}`,
         exception: { type: "Error", message: text },
@@ -45,8 +46,9 @@ test("an Error: as it is, one of another realm or made from Error's prototype to
   expect(foreign).not.toBeInstanceOf(Error);
   const old: unknown = Object.create(Error.prototype);
   for (const thrown of [new TypeError("bad"), foreign, old]) {
-    const { error, failure } = failureOf(thrown);
+    const { error, asError, failure } = failureOf(thrown);
     expect(error).toBe(thrown);
+    expect(asError).toBe(thrown);
     expect(failure.value).toBe(thrown);
   }
   expect(failureOf(new TypeError("bad")).text).toEqual({
@@ -96,8 +98,9 @@ test.for([
 ] as const)(
   "%s: the user's error, its cause what reading it threw",
   ([, thrown, reason]) => {
-    const { error, text, failure } = failureOf(thrown);
+    const { error, asError, text, failure } = failureOf(thrown);
     expect(error).toBeInstanceOf(RuntimeError);
+    expect(asError).toBe(error);
     expect(error).toMatchObject({
       kind: "user",
       message: "the thrown value can't be turned into text",

@@ -76,7 +76,7 @@ test("a parameter type named `world`: its parameters named as cucumber names the
   ).toMatch(/^Given\('on \{world\} with \{world\}', \(world, world2\) => \{\n/);
 });
 
-test("in @lotun/vitest-cucumber's syntax: double quotes, `{ world }` first, the plugin's body", () => {
+test("in @lotun/vitest-cucumber's syntax: double quotes, `{ world, scenario }` first, the plugin's body", () => {
   expect(
     snippetsOf(
       { text: 'I pay with "card"', type: PickleStepType.ACTION },
@@ -85,18 +85,20 @@ test("in @lotun/vitest-cucumber's syntax: double quotes, `{ world }` first, the 
     ),
   ).toEqual([
     [
-      'When("I pay with {string}", ({ world }, string) => {',
+      'When("I pay with {string}", ({ world, scenario }, string) => {',
       "  // Write code here that turns the phrase above into concrete actions",
-      '  return "pending";',
+      "  return scenario.pending();",
       "});",
     ].join("\n"),
   ]);
   expect(
     snippetsOf({ text: 'it\'s "paid"' }, {}, "@lotun/vitest-cucumber")[0],
-  ).toMatch(/^Given\("it's \{string\}", \(\{ world \}, string\) => \{\n/);
+  ).toMatch(
+    /^Given\("it's \{string\}", \(\{ world, scenario \}, string\) => \{\n/,
+  );
 });
 
-test("in @lotun/vitest-cucumber's syntax: a data table or doc string destructured with `world`, an argument named as one of them given `1`", () => {
+test("in @lotun/vitest-cucumber's syntax: a step with a data table or doc string has `step` destructured too, an argument named as one of them is given `1`", () => {
   expect(
     snippetsOf(
       { text: "I add 2 items", argument: { dataTable: { rows: [] } } },
@@ -104,7 +106,7 @@ test("in @lotun/vitest-cucumber's syntax: a data table or doc string destructure
       "@lotun/vitest-cucumber",
     )[0],
   ).toMatch(
-    /^Given\("I add \{int\} items", \(\{ world, dataTable \}, int\) => \{\n/,
+    /^Given\("I add \{int\} items", \(\{ world, scenario, step \}, int\) => \{\n/,
   );
   expect(
     snippetsOf(
@@ -112,12 +114,14 @@ test("in @lotun/vitest-cucumber's syntax: a data table or doc string destructure
       {},
       "@lotun/vitest-cucumber",
     )[0],
-  ).toMatch(/^Given\("a note", \(\{ world, docString \}\) => \{\n/);
+  ).toMatch(/^Given\("a note", \(\{ world, scenario, step \}\) => \{\n/);
   expect(
     snippetsOf(
       { text: "on mars" },
       { world: /earth|mars/ },
       "@lotun/vitest-cucumber",
     )[0],
-  ).toMatch(/^Given\("on \{world\}", \(\{ world \}, world1\) => \{\n/);
+  ).toMatch(
+    /^Given\("on \{world\}", \(\{ world, scenario \}, world1\) => \{\n/,
+  );
 });

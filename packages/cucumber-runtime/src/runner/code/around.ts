@@ -10,6 +10,7 @@
 //   reason, a later call the same.
 // The around isn't timed, the code is. Anywhere.
 import type { Around } from "../../types/around.ts";
+import type { RunFailure } from "../../types/query.ts";
 import { RuntimeError } from "../../utils/errors.ts";
 
 /** What releases a run's arounds: settled as `signal` aborts, never without one. */
@@ -30,6 +31,10 @@ const abortOf = (signal: AbortSignal | undefined) => {
   };
 };
 
+/** Whether code ended by `failure` rejects its `run`: it failed, or was cancelled (not skipped, nor pending). */
+const rejects = ({ failure: { stopped } }: { failure: RunFailure }) =>
+  stopped === undefined || stopped === "cancelled";
+
 /**
  * Runs `call` (a definition's run: its outcome, failed with its real failures) inside `around`: its
  * outcome by the rules above, `failedWith` making a failed one of a host's failure (with the code's
@@ -37,7 +42,7 @@ const abortOf = (signal: AbortSignal | undefined) => {
  */
 export const runAround = async <
   Info extends { kind: string },
-  T extends { failures: readonly { failure: { value: unknown } }[] },
+  T extends { failures: readonly { failure: RunFailure }[] },
 >(
   { around, info }: { around: Around<Info> | undefined; info: Info },
   call: () => Promise<T>,
@@ -61,7 +66,7 @@ export const runAround = async <
       ran = call();
       run = ran.then((outcome) => {
         const [first] = outcome.failures;
-        if (first) {
+        if (first && rejects(first)) {
           throw first.failure.value;
         }
       });
@@ -94,7 +99,7 @@ export const runAround = async <
     return failedWith(failure.value, undefined);
   }
   const outcome = await ran;
-  return outcome.failures.length > 0 || !failure
+  return outcome.failures.some(rejects) || !failure
     ? outcome
     : failedWith(failure.value, outcome);
 };

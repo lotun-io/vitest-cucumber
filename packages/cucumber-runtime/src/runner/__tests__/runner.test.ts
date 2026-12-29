@@ -1,5 +1,10 @@
 import { World } from "@cucumber/cucumber";
-import { AttachmentContentEncoding, type Pickle } from "@cucumber/messages";
+import {
+  AttachmentContentEncoding,
+  type GherkinDocument,
+  type Pickle,
+  type PickleStep,
+} from "@cucumber/messages";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   type FeatureGherkin,
@@ -17,6 +22,10 @@ import { variableScope } from "../../environment/scope.ts";
 import { currentTimers } from "../../environment/timers.ts";
 import { createPreset } from "../../presets/presets.ts";
 import type { Around, ScenarioInfo } from "../../types/around.ts";
+import type {
+  InvocationResult,
+  InvocationScenario,
+} from "../../types/convention.ts";
 import type { DocString } from "../../types/docString.ts";
 import type { Query, RunFailure } from "../../types/query.ts";
 import type { RunOptions } from "../../types/run.ts";
@@ -129,8 +138,10 @@ const statusesOf = (query: Query) =>
     );
 
 /** The arguments of a runner's `scenario` for `feature`'s pickle `index`. */
-const scenario = (feature: FeatureGherkin, index = 0) =>
-  [feature.document, feature.pickles[index] as Pickle] as const;
+const scenario = (feature: FeatureGherkin, index = 0) => ({
+  gherkinDocument: feature.document,
+  pickle: feature.pickles[index] as Pickle,
+});
 
 describe("a scenario", () => {
   const feature = gherkinOf(`Feature: A
@@ -161,7 +172,7 @@ describe("a scenario", () => {
         // Cucumber's: the After hooks left run after one that failed.
         { settings: createPreset("@cucumber/cucumber").settings },
       );
-      await runner.runScenario(...scenario(feature));
+      await runner.runScenario({ ...scenario(feature) });
       return heard;
     };
     const it = call("When", "it fails", passing);
@@ -180,14 +191,98 @@ describe("a scenario", () => {
     await runnerOf([
       { ...lotun("makeWorld", passing), builder: made },
       {
-        ...lotun("After", ({ error }: { error?: unknown }) => {
-          heard.push((error as Error).message);
+        ...lotun("After", ({ result }: { result: InvocationResult }) => {
+          heard.push(...result.errors.map(({ message }) => message));
         }),
         builder: made,
       },
       { ...lotun("makeWorld", failing("World")), builder: other },
-    ]).runScenario(...scenario(feature));
+    ]).runScenario({ ...scenario(feature) });
     expect(heard).toEqual(["World"]);
+  });
+
+  test("the plugin's hooks' `result`: the status and every error, the scenario's in After, the step's in AfterStep (none: it didn't run)", async () => {
+    const seen: unknown[] = [];
+    const failing = (thrown: unknown) => () => {
+      throw thrown;
+    };
+    const step = new Error("step");
+    const afterStep = { code: 1 };
+    const note =
+      (kind: string) =>
+      ({ result }: { result?: InvocationResult }) => {
+        seen.push([kind, result]);
+      };
+    const runWith = async (...calls: SupportCall[]) => {
+      seen.length = 0;
+      await runnerOf(
+        [
+          lotun("After", note("After")),
+          lotun("AfterStep", note("AfterStep")),
+          lotun("Given", "a step", () => undefined),
+          lotun("Then", "a later step", () => undefined),
+          ...calls,
+        ],
+        {},
+        {},
+        // Cucumber's: the hooks left run after one that failed.
+        { settings: createPreset("@cucumber/cucumber").settings },
+      ).runScenario({ ...scenario(feature) });
+      return [...seen];
+    };
+    const passed = { status: "PASSED", errors: [] };
+    expect(await runWith(lotun("When", "it fails", () => undefined))).toEqual([
+      ["AfterStep", passed],
+      ["AfterStep", passed],
+      ["AfterStep", passed],
+      ["After", passed],
+    ]);
+    // Not only the first; what isn't an error is one with its text, the value its cause.
+    const thrownObject = new Error("Thrown value: { code: 1 }", {
+      cause: afterStep,
+    });
+    const thrownUndefined = new Error("Thrown value: undefined", {
+      cause: undefined,
+    });
+    const several = await runWith(
+      lotun("When", "it fails", failing(step)),
+      lotun(
+        "AfterStep",
+        { tags: "not @none" },
+        ({ step: own }: { step: UserStep }) => {
+          if (own.pickle.text === "it fails") {
+            failing(afterStep)();
+          }
+        },
+      ),
+      lotun("After", failing(undefined)),
+    );
+    expect(several).toEqual([
+      ["AfterStep", passed],
+      ["AfterStep", { status: "FAILED", errors: [step] }],
+      [
+        "After",
+        { status: "FAILED", errors: [step, thrownObject, thrownUndefined] },
+      ],
+    ]);
+    // The step's own error itself, and one wrapper for a value, whichever hook reads it.
+    const [ofStep, ofScenario] = (several as [string, InvocationResult][])
+      .slice(1)
+      .map(([, { errors }]) => errors);
+    expect(ofStep?.[0]).toBe(step);
+    expect(ofScenario?.[0]).toBe(step);
+    expect(ofScenario?.[1]?.cause).toBe(afterStep);
+    expect(ofScenario?.[1]?.stack).toBe("Error: Thrown value: { code: 1 }");
+    // Skipped by a BeforeStep hook: no result of the step, the scenario's the skip.
+    expect(
+      await runWith(
+        lotun("When", "it fails", () => undefined),
+        lotun("BeforeStep", ({ scenario: { skip } }: UserScenario) => skip()),
+      ),
+    ).toEqual([
+      ["AfterStep", undefined],
+      ["After", { status: "SKIPPED", errors: [new Error("scenario skipped")] }],
+    ]);
   });
 
   test("its messages in cucumber's order; after a failure, steps skipped, After hooks still run", async () => {
@@ -212,7 +307,7 @@ describe("a scenario", () => {
       }),
       call("Then", "a later step", () => void order.push("never")),
     ]);
-    const run = await runner.runScenario(...scenario(feature));
+    const run = await runner.runScenario({ ...scenario(feature) });
     // An After hook's `error` stays the failing step's, a step skipped after it (not cucumber's:
     // cucumber-js#3029).
     expect(order).toEqual(["Before", "step", "After FAILED error"]);
@@ -271,7 +366,7 @@ describe("a scenario", () => {
       }),
       call("Then", "a later step", () => undefined),
     ]);
-    const run = await runner.runScenario(...scenario(feature));
+    const run = await runner.runScenario({ ...scenario(feature) });
     expect(statusesOf(run.query)).toEqual([
       "a step: PASSED",
       "it fails: FAILED",
@@ -305,7 +400,7 @@ describe("a scenario", () => {
       call("Then", "a later step", () => undefined),
     ]);
     // A failing scenario stays failed, its steps' results as they ran.
-    const failing = await runner.runScenario(...scenario(feature));
+    const failing = await runner.runScenario({ ...scenario(feature) });
     expect(failing.success).toBe(false);
     expect(statusesOf(failing.query)).toContain("it fails: FAILED");
     expect(seen).toEqual(["FAILED"]);
@@ -322,7 +417,7 @@ describe("a scenario", () => {
       }),
       call("Given", "a step", () => undefined),
     ]);
-    const run = await runner.runScenario(...scenario(passing));
+    const run = await runner.runScenario({ ...scenario(passing) });
     expect(run.success).toBe(true);
     expect(statusesOf(run.query)).toContain("a step: PASSED");
   });
@@ -343,22 +438,22 @@ test("undefined, ambiguous and pending steps; `strict: false` passes a pending o
     call("Given", "later", () => "pending"),
   ];
   const runner = runnerOf(calls);
-  const undefinedRun = await runner.runScenario(...scenario(feature, 0));
+  const undefinedRun = await runner.runScenario({ ...scenario(feature, 0) });
   expect(statusesOf(undefinedRun.query)).toEqual([
     "nobody defined this: UNDEFINED",
   ]);
   expect(undefinedRun.success).toBe(false);
   expect(
-    statusesOf((await runner.runScenario(...scenario(feature, 1))).query),
+    statusesOf((await runner.runScenario({ ...scenario(feature, 1) })).query),
   ).toEqual(["twice: AMBIGUOUS"]);
-  expect((await runner.runScenario(...scenario(feature, 2))).success).toBe(
+  expect((await runner.runScenario({ ...scenario(feature, 2) })).success).toBe(
     false,
   );
   expect(
     (
-      await runnerOf(calls, { strict: false }).runScenario(
+      await runnerOf(calls, { strict: false }).runScenario({
         ...scenario(feature, 2),
-      )
+      })
     ).success,
   ).toBe(true);
 });
@@ -377,7 +472,7 @@ test("an option given as `undefined` is its default", async () => {
       }),
     ],
     { strict: undefined, dryRun: undefined, worldParameters: undefined },
-  ).runScenario(...scenario(feature));
+  ).runScenario({ ...scenario(feature) });
   expect(statusesOf(run.query)).toEqual(["later: PENDING"]);
   expect(run.success).toBe(false);
   expect(parameters).toEqual({});
@@ -393,7 +488,7 @@ test("a dry run: hooks and defined steps skipped, undefined ones still undefined
     [call("Before", () => undefined), call("Given", "a step", () => undefined)],
     { dryRun: true },
   );
-  const run = await runner.runScenario(...scenario(feature));
+  const run = await runner.runScenario({ ...scenario(feature) });
   expect(statusesOf(run.query)).toEqual([
     "hook: SKIPPED",
     "a step: SKIPPED",
@@ -446,7 +541,9 @@ test("arguments: parameter types (their transformer's `this` the World), a data 
     {},
     { scope },
   );
-  expect((await runner.runScenario(...scenario(feature))).success).toBe(true);
+  expect((await runner.runScenario({ ...scenario(feature) })).success).toBe(
+    true,
+  );
   expect(seen).toEqual(["#red", [{ a: "1", b: "2" }], "hello", true, "world"]);
 });
 
@@ -470,7 +567,7 @@ test.for([{ thrown: undefined }, { thrown: null }])(
         ran = true;
       }),
     ]);
-    const run = await runner.runScenario(...scenario(feature));
+    const run = await runner.runScenario({ ...scenario(feature) });
     expect(statusesOf(run.query)).toEqual(["a red ball: FAILED"]);
     expect(run.success).toBe(false);
     expect(ran).toBe(false);
@@ -502,7 +599,7 @@ test("the World's attach/log/link: attachments of the running step", async () =>
     {},
     {},
   );
-  const run = await runner.runScenario(...scenario(feature));
+  const run = await runner.runScenario({ ...scenario(feature) });
   const [log, json] = run.query.attachments();
   const testStepId = run.query.results()[0]?.testStepId;
   expect(log).toMatchObject({
@@ -539,7 +636,7 @@ test("the runtime's `attach` with no step or hook running: cucumber's error, not
       contentEncoding: AttachmentContentEncoding.IDENTITY,
     }),
   ).toThrow(notRunning);
-  const run = await runner.runScenario(...scenario(feature));
+  const run = await runner.runScenario({ ...scenario(feature) });
   expect(run.success).toBe(true);
   // After its test case: no step running.
   expect(attachLater).toThrow(notRunning);
@@ -582,8 +679,8 @@ test("a World's `log` called late, by a step its scenario stopped waiting for: c
       }),
     ],
   });
-  const one = await runner.runScenario(...scenario(feature));
-  const two = await runner.runScenario(...scenario(feature, 1));
+  const one = await runner.runScenario({ ...scenario(feature) });
+  const two = await runner.runScenario({ ...scenario(feature, 1) });
   expect(one.success).toBe(false);
   expect(one.query.attachments()).toEqual([]);
   expect(two.success).toBe(true);
@@ -612,7 +709,7 @@ test("the runtime's `attach` in a scenario with no step or hook running (as its 
       steps += 1;
     }),
   ]);
-  const run = await runner.runScenario(...scenario(feature));
+  const run = await runner.runScenario({ ...scenario(feature) });
   expect(run.success).toBe(false);
   expect(valuesOf(run.query.testRunFailures())).toEqual([
     expect.objectContaining({
@@ -643,7 +740,7 @@ describe("user code", () => {
     Promise.all([running, vi.runAllTimersAsync()]).then(([value]) => value);
   const resultOf = async (calls: SupportCall[]) =>
     (
-      await settled(runnerOf(calls).runScenario(...scenario(feature)))
+      await settled(runnerOf(calls).runScenario({ ...scenario(feature) }))
     ).query.results()[0]?.result;
 
   test("a callback, its error; both a callback and a promise: cucumber's error", async () => {
@@ -703,7 +800,7 @@ describe("user code", () => {
     const resultWith = async (calls: SupportCall[]) =>
       (
         await settled(
-          runnerOf(calls, {}, {}, fast).runScenario(...scenario(feature)),
+          runnerOf(calls, {}, {}, fast).runScenario({ ...scenario(feature) }),
         )
       ).query.results()[0]?.result;
     expect(
@@ -721,7 +818,7 @@ describe("user code", () => {
     const resultWith = async (calls: SupportCall[]) =>
       (
         await settled(
-          runnerOf(calls, {}, {}, fast).runScenario(...scenario(feature)),
+          runnerOf(calls, {}, {}, fast).runScenario({ ...scenario(feature) }),
         )
       ).query.results()[0]?.result;
     // A hook's: the Before hook's result, then the step's with its BeforeStep hook.
@@ -770,7 +867,7 @@ describe("user code", () => {
         passed.push(
           (await settled(runtime.beforeAll())).success,
           (
-            await settled(runtime.runScenario(...scenario(feature)))
+            await settled(runtime.runScenario({ ...scenario(feature) }))
           ).query.results()[0]?.result.status === "PASSED",
         );
       }
@@ -809,7 +906,7 @@ describe("user code", () => {
         passed.push(
           (await settled(runtime.beforeAll())).success,
           (
-            await settled(runtime.runScenario(...scenario(feature)))
+            await settled(runtime.runScenario({ ...scenario(feature) }))
           ).query.results()[0]?.result.status === "PASSED",
         );
       }
@@ -853,6 +950,18 @@ describe("user code", () => {
   });
 });
 
+/** What ends the scenario of a plugin's step or hook. */
+interface UserScenario {
+  scenario: Pick<InvocationScenario, "skip" | "pending">;
+}
+
+/** A plugin's step, or step hook, code's `step`. */
+interface UserStep {
+  pickle: PickleStep;
+  dataTable: DataTable | undefined;
+  docString: DocString | undefined;
+}
+
 describe("a step's data table and doc string: its convention's `stepData`", () => {
   const feature = gherkinOf(
     'Feature: A\n  Scenario: one\n    Given cucumber\'s\n      | a |\n    Given the doc string\n      """\n      text\n      """\n    Given the plugin\'s\n      | b |\n',
@@ -865,8 +974,7 @@ describe("a step's data table and doc string: its convention's `stepData`", () =
         lotun(
           "Given",
           "the plugin's",
-          ({ dataTable }: { world: unknown } & { dataTable: unknown }) =>
-            void got.push(dataTable),
+          ({ step }: { step: UserStep }) => void got.push(step.dataTable),
         ),
       ],
       {},
@@ -876,7 +984,9 @@ describe("a step's data table and doc string: its convention's `stepData`", () =
 
   test("the presets' conventions: a table the runtime's `DataTable`, cucumber's doc string its text", async () => {
     const got: unknown[] = [];
-    const { query } = await runnerWith(got).runScenario(...scenario(feature));
+    const { query } = await runnerWith(got).runScenario({
+      ...scenario(feature),
+    });
     expect(statusesOf(query)).toEqual([
       "cucumber's: PASSED",
       "the doc string: PASSED",
@@ -905,7 +1015,7 @@ describe("a step's data table and doc string: its convention's `stepData`", () =
             "rows" in argument ? new HostTable(argument) : argument.content,
           ),
       })),
-    }).runScenario(...scenario(feature));
+    }).runScenario({ ...scenario(feature) });
     expect(statusesOf(query)).toEqual([
       "cucumber's: PASSED",
       "the doc string: PASSED",
@@ -921,21 +1031,132 @@ describe("a step's data table and doc string: its convention's `stepData`", () =
   });
 });
 
+describe("what the user's code gets of the pickle and the document: copies, the runtime reads its own", () => {
+  /** What a hook gets of them, by either convention: cucumber's hook parameter, or the plugin's object. */
+  type Given =
+    | {
+        pickle: Pickle;
+        gherkinDocument: GherkinDocument;
+        pickleStep?: PickleStep;
+      }
+    | { scenario: InvocationScenario; step?: UserStep };
+  const dataOf = (given: Given) =>
+    "scenario" in given
+      ? { ...given.scenario, pickleStep: given.step?.pickle }
+      : given;
+  const tagged = `@smoke
+Feature: A
+  Scenario: s
+    Given a step
+    And another step
+`;
+
+  test.each([
+    ["cucumber's", call],
+    ["the plugin's", lotun],
+  ])(
+    "by %s convention: writing to them changes no hook or step that runs, not the next attempt, not the host's",
+    async (_name, define) => {
+      const feature = gherkinOf(tagged);
+      const before = structuredClone(feature);
+      const ran: string[] = [];
+      const note = (kind: string) => (given: Given) => {
+        const { pickle, pickleStep } = dataOf(given);
+        ran.push(`${kind}: ${String(pickle.tags.length)} tag`);
+        // Its own step is one of its pickle's.
+        expect(!pickleStep || pickle.steps.includes(pickleStep)).toBe(true);
+        for (const step of pickle.steps) {
+          step.id = "0";
+          step.text = "nobody defined this";
+        }
+        pickle.tags = [];
+      };
+      const tags = { tags: "@smoke" };
+      const runner = runnerOf([
+        define("Before", tags, note("Before")),
+        define("BeforeStep", tags, note("BeforeStep")),
+        define("AfterStep", tags, note("AfterStep")),
+        define("After", tags, note("After")),
+        define("Given", "a step", () => void ran.push("a step")),
+        define("Given", "another step", () => void ran.push("another step")),
+      ]);
+      const attempt = [
+        // The attempt's one copy, new for the next: what a hook wrote, the hooks after it read.
+        "Before: 1 tag",
+        "BeforeStep: 0 tag",
+        "a step",
+        "AfterStep: 0 tag",
+        "BeforeStep: 0 tag",
+        "another step",
+        "AfterStep: 0 tag",
+        "After: 0 tag",
+      ];
+      for (let count = 1; count <= 2; count += 1) {
+        const run = await runner.runScenario({ ...scenario(feature) });
+        expect(run.success).toBe(true);
+      }
+      expect(ran).toEqual([...attempt, ...attempt]);
+      expect(feature).toEqual(before);
+    },
+  );
+
+  test("one copy of the pickle for an attempt, one of the document for its file; the step's the step that runs", async () => {
+    const pickles: Pickle[] = [];
+    const documents: GherkinDocument[] = [];
+    const texts: string[] = [];
+    const note = ({
+      scenario: own,
+      step,
+    }: {
+      scenario: InvocationScenario;
+      step?: UserStep;
+    }) => {
+      pickles.push(own.pickle);
+      documents.push(own.gherkinDocument);
+      texts.push(step?.pickle.text ?? "none");
+    };
+    const feature = gherkinOf(tagged);
+    const runner = runnerOf([
+      lotun("Before", note),
+      lotun("Given", "a step", note),
+      lotun("AfterStep", note),
+      lotun("Given", "another step", note),
+      lotun("After", note),
+    ]);
+    await runner.runScenario({ ...scenario(feature) });
+    expect(new Set(pickles).size).toBe(1);
+    expect(texts).toEqual([
+      "none",
+      "a step",
+      "a step",
+      "another step",
+      "another step",
+      "none",
+    ]);
+    await runner.runScenario({ ...scenario(feature) });
+    expect(new Set(pickles).size).toBe(2);
+    expect(new Set(documents).size).toBe(1);
+    expect(pickles).not.toContain(feature.pickles[0]);
+    expect(documents).not.toContain(feature.document);
+    expect(pickles[0]).toEqual(feature.pickles[0]);
+    expect(documents[0]).toEqual(feature.document);
+  });
+});
+
 describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
   type Cart = { parameters: unknown; items?: unknown[] };
   const oneStep = (step: string) =>
     gherkinOf(`Feature: A\n  Scenario: one\n    Given ${step}\n`);
 
-  test("a step: one object first, `world` and the step's `dataTable` and `docString` (each `undefined` without one), then the expression's arguments; no `this`", async () => {
+  test("a step: one object first, `world`, `scenario` and `step`, its `dataTable` and `docString` each `undefined` without one, then the expression's arguments; no `this`", async () => {
     const seen: unknown[] = [];
     const worlds: unknown[] = [];
     const code = function (
       this: unknown,
       {
         world,
-        dataTable,
-        docString,
-      }: { world: Cart; dataTable?: DataTable; docString?: DocString },
+        step: { dataTable, docString },
+      }: { world: Cart; step: UserStep },
       count: number,
     ) {
       worlds.push(this, world);
@@ -962,7 +1183,7 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
         { worldParameters: { currency: "EUR" } },
         {},
       );
-      const { query } = await runner.runScenario(...scenario(feature));
+      const { query } = await runner.runScenario({ ...scenario(feature) });
       expect(statusesOf(query)).toEqual(["hook: PASSED", "2 items: PASSED"]);
     }
     expect(seen).toEqual([
@@ -977,25 +1198,24 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
     expect(worlds[2]).toBe(worlds[0]);
   });
 
-  test("the first object's keys: `world`, then the step's data in its own order, the missing ones after", async () => {
+  test("the first object's keys, and its step's: the same whatever data the step has, in whatever order", async () => {
     const keys: string[][] = [];
     const runner = runnerOf([
-      lotun("Given", "a step", (own: object) => {
-        keys.push(Object.keys(own));
+      lotun("Given", "a step", (own: { step: UserStep }) => {
+        keys.push([...Object.keys(own), ...Object.keys(own.step)]);
       }),
     ]);
     for (const argument of [
       '\n      """\n      text\n      """\n      | a |',
       '\n      | a |\n      """\n      text\n      """',
-      '\n      """\n      text\n      """',
+      "",
     ]) {
-      await runner.runScenario(...scenario(oneStep(`a step${argument}`)));
+      await runner.runScenario({ ...scenario(oneStep(`a step${argument}`)) });
     }
-    expect(keys).toEqual([
-      ["world", "docString", "dataTable", "signal"],
-      ["world", "dataTable", "docString", "signal"],
-      ["world", "docString", "dataTable", "signal"],
-    ]);
+    const all = ["world", "scenario", "step", "signal"];
+    const ofStep = ["pickle", "dataTable", "docString"];
+    const each = [...all, ...ofStep];
+    expect(keys).toEqual([each, each, each]);
   });
 
   test("no arity check: fewer parameters, or more (`undefined`), both run", async () => {
@@ -1013,13 +1233,13 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
           void seen.push(count, extra),
       ),
     ]);
-    const { query } = await runner.runScenario(
+    const { query } = await runner.runScenario({
       ...scenario(
         gherkinOf(
           "Feature: A\n  Scenario: one\n    Given 2 items\n    When 3 more\n",
         ),
       ),
-    );
+    });
     expect(statusesOf(query)).toEqual(["2 items: PASSED", "3 more: PASSED"]);
     expect(seen.slice(1)).toEqual([3, undefined]);
   });
@@ -1043,13 +1263,13 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
         (_: unknown, done: unknown) => void seen.push(typeof done),
       ),
     ]);
-    const { query } = await runner.runScenario(
+    const { query } = await runner.runScenario({
       ...scenario(
         gherkinOf(
           "Feature: A\n  Scenario: one\n    Given 2 items\n    When 3 more\n",
         ),
       ),
-    );
+    });
     expect(statusesOf(query)).toEqual([
       "hook: PASSED",
       "2 items: PASSED",
@@ -1058,7 +1278,7 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
     expect(seen).toEqual(["undefined", "undefined", 3]);
   });
 
-  test("a hook: one object, `world` and its parameter", async () => {
+  test("a hook: one object, `world` and its scenario, a step hook's step", async () => {
     const seen: unknown[] = [];
     const runner = runnerOf([
       lotun("makeWorld", (): Cart => ({ parameters: undefined })),
@@ -1073,20 +1293,22 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
       ),
       lotun(
         "After",
-        ({ world, pickle }: { world: Cart } & { pickle: Pickle }) =>
-          void seen.push(["After", world.items, pickle.name]),
+        ({
+          world,
+          scenario: own,
+        }: {
+          world: Cart;
+          scenario: { pickle: Pickle };
+        }) => void seen.push(["After", world.items, own.pickle.name]),
       ),
       lotun(
         "BeforeStep",
-        ({
-          world,
-          pickleStep,
-        }: { world: Cart } & { pickleStep: { text: string } }) =>
-          void seen.push(["BeforeStep", world.items, pickleStep.text]),
+        ({ world, step }: { world: Cart; step: UserStep }) =>
+          void seen.push(["BeforeStep", world.items, step.pickle.text]),
       ),
       lotun(
         "AfterStep",
-        ({ world, result }: { world: Cart } & { result: { status: string } }) =>
+        ({ world, result }: { world: Cart; result: { status: string } }) =>
           void seen.push(["AfterStep", world.items, result.status]),
       ),
       lotun(
@@ -1097,7 +1319,9 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
         },
       ),
     ]);
-    const { query } = await runner.runScenario(...scenario(oneStep("2 items")));
+    const { query } = await runner.runScenario({
+      ...scenario(oneStep("2 items")),
+    });
     expect(statusesOf(query)).toEqual([
       "hook: PASSED",
       "2 items: PASSED",
@@ -1130,7 +1354,9 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
       {},
       {},
     );
-    const { query } = await runner.runScenario(...scenario(oneStep("2 items")));
+    const { query } = await runner.runScenario({
+      ...scenario(oneStep("2 items")),
+    });
     expect(statusesOf(query)).toEqual(["2 items: PASSED"]);
     expect(seen).toEqual([
       // Cucumber's callback last, as cucumber passes it (the code's length decides if it's used).
@@ -1230,9 +1456,9 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
           void seen.push(tagged, plain),
       ),
     ]);
-    const { query } = await runner.runScenario(
+    const { query } = await runner.runScenario({
       ...scenario(oneStep("#a and !b")),
-    );
+    });
     expect(statusesOf(query)).toEqual(["#a and !b: PASSED"]);
     expect(seen).toEqual([undefined, "#a", "#b"]);
   });
@@ -1251,13 +1477,13 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
         },
       ),
     ]);
-    const { query } = await runner.runScenario(
+    const { query } = await runner.runScenario({
       ...scenario(
         gherkinOf(
           "Feature: A\n  Scenario: one\n    Given 2 items\n    When 3 more\n",
         ),
       ),
-    );
+    });
     expect(statusesOf(query)).toEqual(["2 items: PASSED", "3 more: PASSED"]);
     expect(seen).toEqual([2, undefined, "object", 3]);
   });
@@ -1265,6 +1491,97 @@ describe('a call\'s `convention: "@lotun/vitest-cucumber"`', () => {
 
 describe("the run's context (a `makeContext` call's function: the plugin's `defineSupport`)", () => {
   const feature = gherkinOf("Feature: A\n  Scenario: one\n    Given a step\n");
+
+  test("one a run: after `afterAll`, `beforeAll` or a scenario starts another, its context made anew on the world parameters as given", async () => {
+    const seen: string[] = [];
+    interface Context {
+      id: number;
+      open: boolean;
+      parameters: { used?: number };
+    }
+    const saw =
+      (name: string) =>
+      ({ id, open, parameters }: Context) => {
+        seen.push(
+          `${name} ${String(id)} ${open ? "open" : "closed"}, used ${String(parameters.used)}`,
+        );
+      };
+    let made = 0;
+    const runner = runnerOf(
+      [
+        lotun(
+          "makeContext",
+          ({ parameters }: { parameters: { used?: number } }): Context => {
+            parameters.used = (parameters.used ?? 0) + 1;
+            made += 1;
+            return { id: made, open: true, parameters };
+          },
+        ),
+        lotun("makeWorld", ({ context }: { context: Context }) => context),
+        lotun("BeforeAll", ({ context }: { context: Context }) => {
+          saw("BeforeAll")(context);
+        }),
+        lotun("AfterAll", async ({ context }: { context: Context }) => {
+          context.open = false;
+          await Promise.resolve();
+          saw("AfterAll")(context);
+        }),
+        lotun("Given", "a step", ({ world }: { world: Context }) => {
+          saw("step")(world);
+        }),
+      ],
+      { worldParameters: {} },
+    );
+    const runs = [
+      await runner.beforeAll(),
+      await runner.runScenario({ ...scenario(feature) }),
+      await runner.afterAll(),
+      await runner.beforeAll(),
+      await runner.runScenario({ ...scenario(feature) }),
+    ];
+    // The third starts as the second is still being closed.
+    runs.push(
+      ...(await Promise.all([
+        runner.afterAll(),
+        runner.runScenario({ ...scenario(feature) }),
+      ])),
+    );
+    expect(runs.map(({ success }) => success)).toEqual(runs.map(() => true));
+    expect(seen.slice(0, 5)).toEqual([
+      "BeforeAll 1 open, used 1",
+      "step 1 open, used 1",
+      "AfterAll 1 closed, used 1",
+      "BeforeAll 2 open, used 1",
+      "step 2 open, used 1",
+    ]);
+    expect(seen.slice(5).sort()).toEqual([
+      "AfterAll 2 closed, used 1",
+      "step 3 open, used 1",
+    ]);
+  });
+
+  test("`beforeAll` or `afterAll` called again in the same run: the host's error, no hook run", async () => {
+    const ran: string[] = [];
+    const runner = runnerOf([
+      call("BeforeAll", () => void ran.push("BeforeAll")),
+      call("AfterAll", () => void ran.push("AfterAll")),
+    ]);
+    const nothingToEnd =
+      "afterAll() has no run to end: it was already called, or nothing ran before it";
+    await expect(runner.afterAll()).rejects.toThrow(nothingToEnd);
+    await runner.beforeAll();
+    await expect(runner.beforeAll()).rejects.toMatchObject({
+      kind: "internal",
+      message:
+        "beforeAll() was already called: call afterAll() before you call it again",
+    });
+    await runner.afterAll();
+    await expect(runner.afterAll()).rejects.toMatchObject({
+      kind: "internal",
+      message: nothingToEnd,
+    });
+    expect(ran).toEqual(["BeforeAll", "AfterAll"]);
+  });
 
   test("made once, as the first run starts: given a copy of the world parameters, awaited", async () => {
     const made: unknown[] = [];
@@ -1299,8 +1616,12 @@ describe("the run's context (a `makeContext` call's function: the plugin's `defi
       { worldParameters: parameters },
     );
     expect((await runner.beforeAll()).success).toBe(true);
-    expect((await runner.runScenario(...scenario(feature))).success).toBe(true);
-    expect((await runner.runScenario(...scenario(feature))).success).toBe(true);
+    expect((await runner.runScenario({ ...scenario(feature) })).success).toBe(
+      true,
+    );
+    expect((await runner.runScenario({ ...scenario(feature) })).success).toBe(
+      true,
+    );
     expect((await runner.afterAll()).success).toBe(true);
     // What the support extends too, by its names (here none).
     expect(made).toEqual([
@@ -1359,8 +1680,12 @@ describe("the run's context (a `makeContext` call's function: the plugin's `defi
       {},
     );
     expect((await runner.beforeAll()).success).toBe(true);
-    expect((await runner.runScenario(...scenario(feature))).success).toBe(true);
-    expect((await runner.runScenario(...scenario(feature))).success).toBe(true);
+    expect((await runner.runScenario({ ...scenario(feature) })).success).toBe(
+      true,
+    );
+    expect((await runner.runScenario({ ...scenario(feature) })).success).toBe(
+      true,
+    );
     expect(seen).toEqual([
       { url: "x", token: "t" },
       { url: "x", token: "t" },
@@ -1378,7 +1703,9 @@ describe("the run's context (a `makeContext` call's function: the plugin's `defi
         expect(world.context).toBe("the context");
       }),
     ]);
-    expect((await runner.runScenario(...scenario(feature))).success).toBe(true);
+    expect((await runner.runScenario({ ...scenario(feature) })).success).toBe(
+      true,
+    );
   });
 
   test("one that fails: BeforeAll fails with its error, no test run hook of its builder runs, nor any scenario", async () => {
@@ -1394,7 +1721,7 @@ describe("the run's context (a `makeContext` call's function: the plugin's `defi
     const beforeAll = await runner.beforeAll();
     expect(beforeAll.success).toBe(false);
     expect(valuesOf(beforeAll.query.testRunFailures())).toEqual([failure]);
-    const run = await runner.runScenario(...scenario(feature));
+    const run = await runner.runScenario({ ...scenario(feature) });
     expect(run.success).toBe(false);
     expect(valuesOf(run.query.testRunFailures())).toEqual([failure]);
     // Its failure shown once: nothing was made for AfterAll to clean up, its hook skipped.
@@ -1415,8 +1742,8 @@ describe("the run's context (a `makeContext` call's function: the plugin's `defi
       lotun("Given", "a step", () => undefined),
     ]);
     for (const run of [
-      await runner.runScenario(...scenario(feature)),
-      await runner.runScenario(...scenario(feature)),
+      await runner.runScenario({ ...scenario(feature) }),
+      await runner.runScenario({ ...scenario(feature) }),
     ]) {
       expect(run.success).toBe(false);
       expect(valuesOf(run.query.testRunFailures())).toEqual([failure]);
@@ -1438,7 +1765,9 @@ describe("the run's context (a `makeContext` call's function: the plugin's `defi
       { dryRun: true },
     );
     expect((await runner.beforeAll()).success).toBe(true);
-    expect((await runner.runScenario(...scenario(feature))).success).toBe(true);
+    expect((await runner.runScenario({ ...scenario(feature) })).success).toBe(
+      true,
+    );
     expect(made).toEqual([]);
   });
 });
@@ -1479,7 +1808,7 @@ describe("a `makeWorld` call's function (the plugin's `defineSupport`)", () => {
       {},
     );
     for (let index = 0; index < 2; index++) {
-      const { query } = await runner.runScenario(...scenario(feature));
+      const { query } = await runner.runScenario({ ...scenario(feature) });
       expect(statusesOf(query)).toEqual([
         "hook: PASSED",
         "2 items: PASSED",
@@ -1501,7 +1830,7 @@ describe("a `makeWorld` call's function (the plugin's `defineSupport`)", () => {
         throw failure;
       }),
       lotun("Given", "{int} items", () => undefined),
-    ]).runScenario(...scenario(feature));
+    ]).runScenario({ ...scenario(feature) });
     expect(run.success).toBe(false);
     expect(valuesOf(run.query.testRunFailures())).toEqual([failure]);
   });
@@ -1514,13 +1843,11 @@ describe("a cancel (`runScenario`'s `signal`)", () => {
     When a slow step
     Then a later step
 `);
-  /** A hook parameter's error, as the order shows it. */
-  const shown = (error: unknown, reason: unknown) =>
-    error === reason ? "the reason" : String(error);
-
-  test("a step running: waited for, it fails with the reason as it ends; the steps after it skipped; its AfterStep and the After hooks run, given the reason", async () => {
+  test("a step running: waited for, it's skipped as it ends, as the steps after it; its AfterStep and the After hooks run, given no error in cucumber's style, in the plugin's the cancel and what it threw", async () => {
     const order: string[] = [];
+    const ended: [string, InvocationResult][] = [];
     const reason = new Error("aborted");
+    const own = new Error("its own");
     const controller = new AbortController();
     const runner = runnerOf([
       call(
@@ -1536,31 +1863,34 @@ describe("a cancel (`runScenario`'s `signal`)", () => {
         }: {
           pickleStep: { text: string };
           error?: unknown;
-        }) =>
-          void order.push(
-            `AfterStep ${pickleStep.text} ${shown(error, reason)}`,
-          ),
+        }) => void order.push(`AfterStep ${pickleStep.text} ${String(error)}`),
       ),
       call("After", async ({ error }: { error?: unknown }) => {
         await new Promise((resolve) => setTimeout(resolve, 5));
-        order.push(`After ${shown(error, reason)}`);
+        order.push(`After ${String(error)}`);
       }),
+      ...["AfterStep", "After"].map((kind) =>
+        lotun(kind, ({ result }: { result: InvocationResult }) => {
+          ended.push([kind, result]);
+        }),
+      ),
       call("Given", "a step", () => void order.push("step")),
       call("When", "a slow step", () => {
         order.push("slow step");
         setTimeout(() => {
           controller.abort(reason);
         }, 1);
-        return new Promise<void>((resolve) => {
+        return new Promise<void>((_, reject) => {
           setTimeout(() => {
             order.push("slow step ended");
-            resolve();
+            reject(own);
           }, 20);
         });
       }),
       call("Then", "a later step", () => void order.push("never")),
     ]);
-    const run = await runner.runScenario(...scenario(feature), {
+    const run = await runner.runScenario({
+      ...scenario(feature),
       signal: controller.signal,
     });
     expect(order).toEqual([
@@ -1570,23 +1900,33 @@ describe("a cancel (`runScenario`'s `signal`)", () => {
       "BeforeStep a slow step",
       "slow step",
       "slow step ended",
-      "AfterStep a slow step the reason",
-      "After the reason",
+      "AfterStep a slow step undefined",
+      "After undefined",
     ]);
+    const stopped = {
+      status: "SKIPPED",
+      errors: [new Error("scenario cancelled", { cause: reason }), own],
+    };
+    expect(ended).toEqual([
+      ["AfterStep", { status: "PASSED", errors: [] }],
+      ["AfterStep", stopped],
+      ["After", stopped],
+    ]);
+    expect(ended[1]?.[1].errors[0]?.cause).toBe(reason);
     expect(statusesOf(run.query)).toEqual([
       "a step: PASSED",
-      "a slow step: FAILED",
+      "a slow step: SKIPPED",
       "a later step: SKIPPED",
       "hook: PASSED",
+      "hook: PASSED",
     ]);
-    const failed = run.query
-      .results()
-      .find(({ result }) => result.status === "FAILED");
-    expect(valuesOf(failed?.failures)).toEqual([reason]);
+    expect(
+      run.query.results().flatMap(({ failures }) => valuesOf(failures)),
+    ).toEqual([reason, own]);
     expect(run.success).toBe(false);
   });
 
-  test("cancelled before: the first to run (here its World's maker, then with none a Before hook or a step) failed with the reason, its code not called; only the After hooks run, those whose World was made", async () => {
+  test("cancelled before: the first to run (here its World's maker, then with none a Before hook or a step) stopped by the reason, its code not called; only the After hooks run, those whose World was made", async () => {
     const order: string[] = [];
     const reason = new Error("aborted");
     const controller = new AbortController();
@@ -1599,11 +1939,12 @@ describe("a cancel (`runScenario`'s `signal`)", () => {
     ];
     const skippedSteps = [
       "a step: SKIPPED",
-      "a slow step: UNDEFINED",
-      "a later step: UNDEFINED",
+      "a slow step: SKIPPED",
+      "a later step: SKIPPED",
     ];
     // Its World's maker is the first to run: the run's failure.
-    const making = await runnerOf(calls).runScenario(...scenario(feature), {
+    const making = await runnerOf(calls).runScenario({
+      ...scenario(feature),
       signal: controller.signal,
     });
     expect(making.success).toBe(false);
@@ -1615,23 +1956,20 @@ describe("a cancel (`runScenario`'s `signal`)", () => {
     ]);
     expect(order).toEqual([]);
     // No maker: the Before hook.
-    const run = await createRuntime({ calls }).runScenario(
+    const run = await createRuntime({ calls }).runScenario({
       ...scenario(feature),
-      { signal: controller.signal },
-    );
+      signal: controller.signal,
+    });
     expect(run.success).toBe(false);
     expect(statusesOf(run.query)).toEqual([
-      "hook: FAILED",
+      "hook: SKIPPED",
       ...skippedSteps,
       "hook: PASSED",
     ]);
-    const failed = run.query
-      .results()
-      .find(({ result }) => result.status === "FAILED");
-    expect(valuesOf(failed?.failures)).toEqual([reason]);
+    expect(valuesOf(run.query.results()[0]?.failures)).toEqual([reason]);
     expect(order).toEqual(["After"]);
 
-    // No Before hook: the first step fails, its transformer not called either.
+    // No Before hook: the first step, its transformer not called either.
     const transforms: string[] = [];
     const stepsOnly = createRuntime({
       calls: [
@@ -1643,14 +1981,15 @@ describe("a cancel (`runScenario`'s `signal`)", () => {
         call("Given", "{thing} step", () => void order.push("never: step")),
       ],
     });
-    const stepRun = await stepsOnly.runScenario(...scenario(feature), {
+    const stepRun = await stepsOnly.runScenario({
+      ...scenario(feature),
       signal: controller.signal,
     });
-    expect(statusesOf(stepRun.query)[0]).toBe("a step: FAILED");
+    expect(statusesOf(stepRun.query)[0]).toBe("a step: SKIPPED");
     expect(transforms).toEqual([]);
   });
 
-  test("aborted as a step's arguments are made (in a parameter type's transformer): the step fails with the reason, its code not called", async () => {
+  test("aborted as a step's arguments are made (in a parameter type's transformer): the step is stopped by the reason, its code not called", async () => {
     const order: string[] = [];
     const reason = new Error("aborted");
     const controller = new AbortController();
@@ -1670,15 +2009,13 @@ describe("a cancel (`runScenario`'s `signal`)", () => {
         (thing: string) => void order.push(`never: step ${thing}`),
       ),
     ]);
-    const run = await runner.runScenario(...scenario(feature), {
+    const run = await runner.runScenario({
+      ...scenario(feature),
       signal: controller.signal,
     });
     expect(order).toEqual(["transformer"]);
-    expect(statusesOf(run.query)[0]).toBe("a step: FAILED");
-    const failed = run.query
-      .results()
-      .find(({ result }) => result.status === "FAILED");
-    expect(valuesOf(failed?.failures)).toEqual([reason]);
+    expect(statusesOf(run.query)[0]).toBe("a step: SKIPPED");
+    expect(valuesOf(run.query.results()[0]?.failures)).toEqual([reason]);
   });
 
   test("a call's uncaught error listener, its timeout and its abort listener removed as it's stopped (a timeout, an abort), its code still running", async () => {
@@ -1707,7 +2044,7 @@ describe("a cancel (`runScenario`'s `signal`)", () => {
       [call("Given", "a step", { timeout: 5 }, pending)],
       {},
       { uncaught },
-    ).runScenario(...scenario(feature), { signal });
+    ).runScenario({ ...scenario(feature), signal });
     expect(statusesOf(timedOut.query)[0]).toBe("a step: FAILED");
     expect([listening, aborts]).toEqual([0, 0]);
     const aborted = runnerOf(
@@ -1716,11 +2053,11 @@ describe("a cancel (`runScenario`'s `signal`)", () => {
       {
         uncaught,
       },
-    ).runScenario(...scenario(feature), { signal });
+    ).runScenario({ ...scenario(feature), signal });
     setTimeout(() => {
       controller.abort(new Error("aborted"));
     }, 1);
-    expect(statusesOf((await aborted).query)[0]).toBe("a step: FAILED");
+    expect(statusesOf((await aborted).query)[0]).toBe("a step: SKIPPED");
     expect([listening, aborts]).toEqual([0, 0]);
   });
 
@@ -1748,7 +2085,7 @@ describe("a cancel (`runScenario`'s `signal`)", () => {
       ],
       {},
       { uncaught },
-    ).runScenario(...scenario(feature));
+    ).runScenario({ ...scenario(feature) });
     expect(statusesOf(run.query)).toEqual([
       "a step: FAILED",
       "a slow step: SKIPPED",
@@ -1760,7 +2097,7 @@ describe("a cancel (`runScenario`'s `signal`)", () => {
     expect(valuesOf(failed?.failures)).toEqual([thrown]);
   });
 
-  test("aborted by a step's own synchronous part: it fails all the same", async () => {
+  test("aborted by a step's own synchronous part: it's stopped all the same", async () => {
     const controller = new AbortController();
     const reason = new Error("aborted");
     const run = await runnerOf([
@@ -1768,12 +2105,12 @@ describe("a cancel (`runScenario`'s `signal`)", () => {
         controller.abort(reason);
         return Promise.resolve();
       }),
-    ]).runScenario(...scenario(feature), { signal: controller.signal });
-    expect(statusesOf(run.query)[0]).toBe("a step: FAILED");
+    ]).runScenario({ ...scenario(feature), signal: controller.signal });
+    expect(statusesOf(run.query)[0]).toBe("a step: SKIPPED");
   });
 });
 
-describe('a hook or step returning "skipped" or "pending": what cleans up alone still runs', () => {
+describe("a hook or step that skips its scenario or leaves it pending: what cleans up alone still runs", () => {
   const feature = gherkinOf(`Feature: A
   Scenario: one
     Given one
@@ -1782,7 +2119,7 @@ describe('a hook or step returning "skipped" or "pending": what cleans up alone 
   const before = ["Before 1", "Before 2", "BeforeStep 1", "BeforeStep 2"];
   const after = ["AfterStep 2", "AfterStep 1", "After 2", "After 1"];
   const second = ["BeforeStep 1", "BeforeStep 2", "two", ...after];
-  /** What runs in the plugin's style, by what returned the word. */
+  /** What runs in the plugin's style, by what said it. */
   const plugins = {
     "Before 1": ["Before 1", "After 2", "After 1"],
     // Cucumber runs the step's code all the same (only a failed BeforeStep hook stops it there).
@@ -1803,11 +2140,21 @@ describe('a hook or step returning "skipped" or "pending": what cleans up alone 
     for (const word of ["skipped", "pending"]) {
       for (const [returning, expected] of Object.entries(ran)) {
         const order: string[] = [];
+        // The plugin's by its `scenario`, cucumber's by what it returns.
+        const codeOf = (name: string) =>
+          convention === "@lotun/vitest-cucumber"
+            ? ({ scenario: { skip, pending } }: UserScenario) => {
+                order.push(name);
+                if (name === returning) {
+                  (word === "skipped" ? skip : pending)();
+                }
+              }
+            : () => {
+                order.push(name);
+                return name === returning ? word : undefined;
+              };
         const made = (method: string, name: string, ...args: unknown[]) => ({
-          ...call(method, ...args, () => {
-            order.push(name);
-            return name === returning ? word : undefined;
-          }),
+          ...call(method, ...args, codeOf(name)),
           convention,
         });
         const run = await createRuntime({
@@ -1819,7 +2166,7 @@ describe('a hook or step returning "skipped" or "pending": what cleans up alone 
             made("Given", "two", "two"),
           ],
           settings: createPreset(convention).settings,
-        }).runScenario(...scenario(feature));
+        }).runScenario({ ...scenario(feature) });
         expect(order, `${word} from ${returning}`).toEqual(expected);
         const statuses = run.query
           .testStepResults()
@@ -1830,6 +2177,273 @@ describe('a hook or step returning "skipped" or "pending": what cleans up alone 
         expect(run.success).toBe(word === "skipped");
       }
     }
+  });
+});
+
+describe("the plugin's `scenario.skip()` and `scenario.pending()`", () => {
+  const feature = gherkinOf(`Feature: A
+  Scenario: one
+    Given a step
+    Then a later step
+`);
+  type Code = (parameter: UserScenario) => unknown;
+  /**
+   * The first step's results, its code `code`, what the error handler heard, and what the After hook got;
+   * `cancel`, the run's.
+   */
+  const ran = async (
+    code: Code,
+    options: Partial<RunOptions> = {},
+    { cancel, step }: { cancel?: AbortController; step?: number } = {},
+  ) => {
+    const heard: unknown[] = [];
+    let after: InvocationResult | undefined;
+    const later = vi.fn();
+    const run = await runnerOf(
+      [
+        lotun("Given", "a step", code),
+        lotun("Then", "a later step", later),
+        lotun("After", ({ result }: { result: InvocationResult }) => {
+          after = result;
+        }),
+      ],
+      options,
+    ).runScenario({
+      ...scenario(feature),
+      ...(cancel && { signal: cancel.signal }),
+      ...(step !== undefined && { timeouts: { step } }),
+      beforeError: ({ error }) => {
+        heard.push(error);
+        return error;
+      },
+    });
+    const [first] = run.query.results();
+    return {
+      status: first?.result.status,
+      message: first?.result.message,
+      failures: first?.failures.map(({ value }) => value),
+      stopped: first?.failures.map(({ stopped }) => stopped),
+      after,
+      heard,
+      later: later.mock.calls.length,
+      success: run.success,
+    };
+  };
+  /** A step stopped by `how`, for `reason`, its code then throwing `errors`. */
+  const stoppedBy = (
+    how: "skipped" | "pending",
+    reason?: string,
+    ...errors: unknown[]
+  ) => {
+    const status = how.toUpperCase();
+    const all = [
+      new Error(
+        `scenario ${how}`,
+        reason === undefined ? undefined : { cause: reason },
+      ),
+      ...errors,
+    ];
+    return {
+      status,
+      message: reason,
+      failures: all,
+      stopped: all.map(() => how),
+      after: { status, errors: all },
+      heard: errors,
+      later: 0,
+      success: how === "skipped",
+    };
+  };
+
+  test("each ends the code there, its reason the result's message and its error's cause; the host hears of none", async () => {
+    const after = vi.fn();
+    expect(
+      await ran(({ scenario: own }) => {
+        own.skip();
+        after();
+      }),
+    ).toEqual(stoppedBy("skipped"));
+    const { failures, ...noStock } = await ran(function here({
+      scenario: { skip },
+    }) {
+      skip("no stock");
+    });
+    expect({ failures, ...noStock }).toEqual(stoppedBy("skipped", "no stock"));
+    // At the call, not in the runtime.
+    expect((failures?.[0] as Error).stack?.split("\n")[1]).toContain("here");
+    const pending = stoppedBy("pending", "next week");
+    const later: Code = async ({ scenario: own }) => {
+      await Promise.resolve();
+      own.pending("next week");
+      after();
+    };
+    expect(await ran(later)).toEqual(pending);
+    expect(await ran(later, { strict: false })).toEqual({
+      ...pending,
+      success: true,
+    });
+    expect(after).not.toHaveBeenCalled();
+  });
+
+  test("its `finally` is waited for; its error caught, the scenario is skipped all the same, by the first call", async () => {
+    const order: string[] = [];
+    expect(
+      await ran(async ({ scenario: own }) => {
+        try {
+          own.skip("first");
+        } finally {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          order.push("finally");
+        }
+      }),
+    ).toEqual(stoppedBy("skipped", "first"));
+    expect(order).toEqual(["finally"]);
+    expect(
+      await ran(({ scenario: own }) => {
+        for (const say of [own.skip, own.pending]) {
+          try {
+            say(say === own.skip ? "first" : "second");
+          } catch (error) {
+            order.push((error as Error).message);
+          }
+        }
+      }),
+    ).toEqual(stoppedBy("skipped", "first"));
+    expect(order.slice(1)).toEqual(["scenario skipped", "scenario skipped"]);
+  });
+
+  test("another error after it: skipped all the same, or pending, the error a hook's second", async () => {
+    const error = new Error("the cleanup failed");
+    for (const [method, how] of [
+      ["skip", "skipped"],
+      ["pending", "pending"],
+    ] as const) {
+      expect(
+        await ran(({ scenario: own }) => {
+          try {
+            own[method]("why");
+          } finally {
+            throw error;
+          }
+        }),
+      ).toEqual(stoppedBy(how, "why", error));
+    }
+    // A helper's, made of it.
+    const wrapped = await ran(({ scenario: own }) => {
+      try {
+        own.skip();
+      } catch (cause) {
+        throw new Error("the stock check failed", { cause });
+      }
+    });
+    expect(wrapped.status).toBe("SKIPPED");
+    expect(wrapped.after?.errors.map(({ message }) => message)).toEqual([
+      "scenario skipped",
+      "the stock check failed",
+    ]);
+  });
+
+  test("an error before it: its failure", async () => {
+    const error = new Error("no server");
+    expect(
+      await ran(({ scenario: own }) => {
+        if (feature.document) {
+          throw error;
+        }
+        own.skip();
+      }),
+    ).toMatchObject({
+      status: "FAILED",
+      after: { status: "FAILED", errors: [error] },
+    });
+  });
+
+  test("caught, the code going on: its limit ends the wait, its timeout second", async () => {
+    const { status, after, success } = await ran(
+      ({ scenario: own }) => {
+        try {
+          own.skip();
+        } catch {
+          return new Promise(() => {});
+        }
+      },
+      {},
+      { step: 20 },
+    );
+    expect([status, success]).toEqual(["SKIPPED", true]);
+    expect(after?.errors.map(({ message }) => message)).toEqual([
+      "scenario skipped",
+      "Step timed out in 20ms",
+    ]);
+  });
+
+  test("with a cancel: the first of the two counts", async () => {
+    const reason = new Error("aborted");
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 5));
+    const skippedFirst = new AbortController();
+    const skip = await ran(
+      async ({ scenario: own }) => {
+        try {
+          own.skip("no stock");
+        } catch {
+          skippedFirst.abort(reason);
+          await wait();
+        }
+      },
+      {},
+      { cancel: skippedFirst },
+    );
+    expect(skip).toMatchObject({ stopped: ["skipped"], success: true });
+    const cancelledFirst = new AbortController();
+    const cancel = await ran(
+      async ({ scenario: own }) => {
+        await wait();
+        cancelledFirst.abort(reason);
+        own.skip("no stock");
+      },
+      {},
+      { cancel: cancelledFirst },
+    );
+    expect(cancel).toMatchObject({
+      status: "SKIPPED",
+      stopped: ["cancelled", "cancelled"],
+      success: false,
+    });
+    expect(cancel.after?.errors.map(({ message }) => message)).toEqual([
+      "scenario cancelled",
+      "scenario skipped",
+    ]);
+  });
+
+  test("what the plugin's code returns says nothing, cucumber's words neither", async () => {
+    for (const word of ["skipped", "pending", 42]) {
+      expect(await ran(() => word)).toMatchObject({
+        status: "PASSED",
+        failures: [],
+        later: 1,
+      });
+    }
+  });
+
+  test("called once its code ended: the user's error, at the call", async () => {
+    let kept: UserScenario["scenario"] | undefined;
+    const run = await runnerOf([
+      lotun("Given", "a step", ({ scenario: own }: UserScenario) => {
+        kept = own;
+      }),
+      lotun("Then", "a later step", function another() {
+        kept?.skip();
+      }),
+    ]).runScenario({ ...scenario(feature) });
+    const { result, failures } = run.query.results()[1] ?? {};
+    expect(result?.status).toBe("FAILED");
+    const error = failures?.[0]?.value as RuntimeError;
+    expect(error).toBeInstanceOf(RuntimeError);
+    expect(error.kind).toBe("user");
+    expect(error.message).toBe(
+      "scenario.skip() was called after its step or hook ended, await what calls it, and use the running step's or hook's own scenario",
+    );
+    expect(error.stack?.split("\n")[1]).toContain("another");
   });
 });
 
@@ -1847,7 +2461,7 @@ test("step hooks: BeforeStep by tags; a failing one skips the step; AfterStep in
     call("AfterStep", () => void order.push("AfterStep 2")),
     call("Given", "a step", () => void order.push("step")),
   ]);
-  await runner.runScenario(...scenario(feature));
+  await runner.runScenario({ ...scenario(feature) });
   expect(order).toEqual(["BeforeStep", "step", "AfterStep 2", "AfterStep 1"]);
 
   const failing = runnerOf([
@@ -1856,7 +2470,7 @@ test("step hooks: BeforeStep by tags; a failing one skips the step; AfterStep in
     }),
     call("Given", "a step", () => void order.push("not run")),
   ]);
-  const run = await failing.runScenario(...scenario(feature));
+  const run = await failing.runScenario({ ...scenario(feature) });
   expect(statusesOf(run.query)).toEqual(["a step: FAILED"]);
   expect(order).not.toContain("not run");
 });
@@ -1902,7 +2516,7 @@ describe("what breaks as it's read, thrown or returned: the failure of the funct
         call("AfterStep", () => void ran.push("AfterStep")),
         call("After", () => void ran.push("After")),
       ]);
-      const run = await runner.runScenario(...scenario(feature));
+      const run = await runner.runScenario({ ...scenario(feature) });
       expect(ran).toEqual(["AfterStep", "After"]);
       expect(statusesOf(run.query)).toEqual(["a step: FAILED", "hook: PASSED"]);
       expect(run.query.testRunFailures()).toEqual([]);
@@ -1930,7 +2544,7 @@ describe("what breaks as it's read, thrown or returned: the failure of the funct
         lotun("Given", "a step", () => undefined),
       ],
     });
-    const run = await runner.runScenario(...scenario(feature));
+    const run = await runner.runScenario({ ...scenario(feature) });
     expect(run.success).toBe(false);
     expect(ran).toEqual(["After"]);
     expect(run.query.testRunFailures()).toMatchObject([
@@ -1945,6 +2559,7 @@ describe("what breaks as it's read, thrown or returned: the failure of the funct
         throw unreadableValue();
       }),
     ]);
+    await runner.beforeAll();
     const run = await runner.afterAll();
     expect(run.success).toBe(false);
     expect(run.query.results()).toMatchObject([
@@ -1955,14 +2570,15 @@ describe("what breaks as it's read, thrown or returned: the failure of the funct
     ]);
   });
 
-  test("the host's `beforeDefinition`'s: the failure of what it was told of", async () => {
+  test("the host's `onDefinitionStart`'s: the failure of what it was told of", async () => {
     const ran: string[] = [];
     const runner = runnerOf([
       call("Given", "a step", () => void ran.push("step")),
       call("After", () => void ran.push("After")),
     ]);
-    const run = await runner.runScenario(...scenario(feature), {
-      beforeDefinition: ({ definition }) => {
+    const run = await runner.runScenario({
+      ...scenario(feature),
+      onDefinitionStart: ({ definition }) => {
         if (definition.kind === "Step") {
           no();
         }
@@ -1993,9 +2609,9 @@ test("an undefined step whose snippet the host fails to make: the step's failure
       },
     },
   );
-  const run = await runner.runScenario(
+  const run = await runner.runScenario({
     ...scenario(gherkinOf("Feature: A\n  Scenario: one\n    Given a step\n")),
-  );
+  });
   expect(seen).toEqual([boom]);
   expect(statusesOf(run.query)).toEqual(["a step: FAILED", "hook: PASSED"]);
   expect(run.query.results()[0]?.failures).toEqual([{ value: boom }]);
@@ -2014,11 +2630,11 @@ test("a scenario that can't be planned (two parameter types take a step's text):
     color("two"),
     call("Given", /^a (red|blue) car$/, () => undefined),
   ]);
-  const run = await runner.runScenario(
+  const run = await runner.runScenario({
     ...scenario(
       gherkinOf("Feature: A\n  Scenario: one\n    Given a red car\n"),
     ),
-  );
+  });
   expect(run).toMatchObject({
     success: false,
     willBeRetried: false,
@@ -2085,7 +2701,7 @@ describe("a run hook's `on`: the worker's or the coordinator's", () => {
     ).toThrow(`BeforeAll({ on: "COORDINATOR" }) isn't supported`);
   });
 
-  test("cucumber's preset's settings take them; `beforeAll` and `afterAll` run the hooks their predicate takes (each one's name and target, cucumber's default the worker), every one without", async () => {
+  test("cucumber's preset's settings take them; `beforeAll` and `afterAll` run the hooks their `filter` takes (each one's name and target, cucumber's default the worker), every one without", async () => {
     const order: string[] = [];
     const hook = (method: string, name: string, on?: string) =>
       call(method, { name, ...(on && { on }) }, () => void order.push(name));
@@ -2100,11 +2716,13 @@ describe("a run hook's `on`: the worker's or the coordinator's", () => {
     const { settings } = createPreset("@cucumber/cucumber");
     const coordinator = createRuntime({ calls, settings });
     const seen: unknown[] = [];
-    await coordinator.beforeAll((taken) => {
-      seen.push(taken);
-      return taken.on === "COORDINATOR";
+    await coordinator.beforeAll({
+      filter: (taken) => {
+        seen.push(taken);
+        return taken.on === "COORDINATOR";
+      },
     });
-    await coordinator.afterAll(({ on }) => on === "COORDINATOR");
+    await coordinator.afterAll({ filter: ({ on }) => on === "COORDINATOR" });
     // Each hook's message too, its own (its id, its place).
     const hookOf = (name: string) =>
       coordinator.supportMessages().find(({ hook }) => hook?.name === name)
@@ -2133,8 +2751,8 @@ describe("a run hook's `on`: the worker's or the coordinator's", () => {
     expect(order).toEqual(["coordinator's", "third", "first"]);
     order.length = 0;
     const worker = createRuntime({ calls, settings });
-    await worker.beforeAll(({ on }) => on === "WORKER");
-    await worker.afterAll(({ name }) => name !== "third");
+    await worker.beforeAll({ filter: ({ on }) => on === "WORKER" });
+    await worker.afterAll({ filter: ({ name }) => name !== "third" });
     await worker.beforeAll();
     await worker.afterAll();
     expect(order).toEqual([
@@ -2182,7 +2800,8 @@ describe("the host's around: each run's code inside the host's own", () => {
       ({ kind, name, on }) => ({ kind, name, on }),
     );
     await runtime.beforeAll({ around: runHook });
-    const run = await runtime.runScenario(...scenario(feature), {
+    const run = await runtime.runScenario({
+      ...scenario(feature),
       around: recording<ScenarioInfo>(seen, (info) => {
         switch (info.kind) {
           case "Step":
@@ -2261,7 +2880,8 @@ describe("the host's around: each run's code inside the host's own", () => {
       lotun("Given", "a step", () => undefined),
       lotun("After", () => undefined),
     ]);
-    const run = await runtime.runScenario(...scenario(feature), {
+    const run = await runtime.runScenario({
+      ...scenario(feature),
       around: async ({ kind }, run) => {
         if (kind === "Step") {
           await run().catch(() => undefined);
@@ -2305,12 +2925,12 @@ describe("the host's around: each run's code inside the host's own", () => {
     const around = recording<ScenarioInfo>(seen, (info) =>
       info.kind === "Step" ? info.text : info.kind,
     );
-    await runtime.runScenario(...scenario(feature, 0), { around });
-    await runtime.runScenario(...scenario(feature, 1), { around });
+    await runtime.runScenario({ ...scenario(feature, 0), around });
+    await runtime.runScenario({ ...scenario(feature, 1), around });
     expect(seen).toEqual(["Given a failing step"]);
   });
 
-  test("`beforeAll` and `afterAll` take a predicate, the options, or both; a run hook's around failing while its code passed fails the run", async () => {
+  test("`beforeAll` and `afterAll` take a `filter` and an around; a run hook's around failing while its code passed fails the run", async () => {
     const order: string[] = [];
     // Cucumber's convention: ours takes no name.
     const hook = (method: string, name: string) =>
@@ -2330,7 +2950,8 @@ describe("the host's around: each run's code inside the host's own", () => {
     };
     expect(
       (
-        await runtime.beforeAll(({ name }) => name === "second", {
+        await runtime.beforeAll({
+          filter: ({ name }) => name === "second",
           around,
         })
       ).success,
@@ -2345,7 +2966,8 @@ describe("the host's around: each run's code inside the host's own", () => {
       "third",
     ]);
     const error = new Error("the host's");
-    const failed = await runtime.beforeAll(({ name }) => name === "first", {
+    const failed = await runtime.beforeAll({
+      filter: ({ name }) => name === "first",
       around: async (_hook, run) => {
         await run();
         throw error;
@@ -2378,7 +3000,7 @@ test("defaults: a runtime of its support code's calls alone (cucumber's options 
     ],
   });
   expect((await runtime.beforeAll()).success).toBe(true);
-  const run = await runtime.runScenario(...scenario(feature));
+  const run = await runtime.runScenario({ ...scenario(feature) });
   expect(run.success).toBe(true);
   expect(statusesOf(run.query)).toEqual(["a step: PASSED"]);
   // No context, no World.
@@ -2391,7 +3013,7 @@ test("`parallelCanAssign`: a `setParallelCanAssign` call's function's answer (th
   Scenario: one
     Given a step
 `);
-  const [, pickle] = scenario(feature);
+  const { pickle } = scenario(feature);
   expect(createRuntime({ calls: [] }).parallelCanAssign(pickle, [pickle])).toBe(
     true,
   );
@@ -2410,7 +3032,7 @@ test("`parallelCanAssign`: a `setParallelCanAssign` call's function's answer (th
     ],
   });
   await runtime.beforeAll();
-  await runtime.runScenario(...scenario(feature));
+  await runtime.runScenario({ ...scenario(feature) });
   expect(asked).toEqual([]);
   expect(runtime.parallelCanAssign(pickle, [])).toBe(true);
   expect(runtime.parallelCanAssign(pickle, [pickle])).toBe(false);
@@ -2418,7 +3040,7 @@ test("`parallelCanAssign`: a `setParallelCanAssign` call's function's answer (th
 });
 
 test("`parallelCanAssign`: the function's answer read as cucumber's coordinator reads it (truthy: yes; `undefined` no), always a boolean", () => {
-  const [, pickle] = scenario(
+  const { pickle } = scenario(
     gherkinOf(`Feature: A
   Scenario: one
     Given a step
@@ -2486,7 +3108,7 @@ describe("a hook's tags compiled by its call's convention (its rules' `compileTa
         compileTags: allOf,
       })),
     });
-    await runtime.runScenario(...scenario(feature));
+    await runtime.runScenario({ ...scenario(feature) });
     expect(order).toEqual([
       "lotun Before",
       "cucumber Before",
@@ -2522,7 +3144,7 @@ describe("a hook's tags compiled by its call's convention (its rules' `compileTa
         call("Given", "a step", () => void order.push("step")),
       ],
     });
-    await runtime.runScenario(...scenario(feature));
+    await runtime.runScenario({ ...scenario(feature) });
     expect(order).toEqual([
       "lotun Before",
       "cucumber Before",
@@ -2594,7 +3216,7 @@ describe("a host's conventions and settings (`createRuntime`'s `conventions` and
         ),
       ],
       conventions,
-    }).runScenario(...scenario(feature));
+    }).runScenario({ ...scenario(feature) });
     // Its own `call` and `parseArguments.step` still: the World first.
     expect(seen).toEqual([world]);
     expect(() =>
@@ -2625,7 +3247,7 @@ describe("a host's conventions and settings (`createRuntime`'s `conventions` and
     const run = await createRuntime({
       calls: [call("setDefaultTimeout", 5), call("Given", "a step", slow)],
       conventions,
-    }).runScenario(...scenario(feature));
+    }).runScenario({ ...scenario(feature) });
     expect(run.query.results()[0]?.result.status).toBe("PASSED");
     expect(() =>
       createRuntime({
@@ -2662,7 +3284,7 @@ describe("a host's conventions and settings (`createRuntime`'s `conventions` and
           },
         },
       })),
-    }).runScenario(...scenario(feature));
+    }).runScenario({ ...scenario(feature) });
     expect(parsed).toEqual(["a"]);
     expect(own.query.results()[0]?.result.status).toBe("PASSED");
     expect(seen).toEqual([world]);
@@ -2707,7 +3329,7 @@ describe("a host's conventions and settings (`createRuntime`'s `conventions` and
         makeSnippet: (functionName) => `${functionName}: world last`,
       },
     });
-    const run = await runtime.runScenario(...scenario(feature));
+    const run = await runtime.runScenario({ ...scenario(feature) });
     expect(seen).toEqual([[world]]);
     expect(snippetsOf(run.query)).toEqual(["Given: world last"]);
   });
@@ -2730,14 +3352,24 @@ describe("a host's conventions and settings (`createRuntime`'s `conventions` and
       conventions: {
         mine: { ...createPreset("@lotun/vitest-cucumber").convention },
       },
-    }).runScenario(...scenario(feature));
-    // The plugin's: one object, the World, the step's data, its signal.
+    }).runScenario({ ...scenario(feature) });
+    // The plugin's: one object, the World, the scenario, the step, its signal.
+    const [pickle] = feature.pickles;
     expect(seen).toEqual([
       [
         {
           world,
-          dataTable: undefined,
-          docString: undefined,
+          scenario: {
+            pickle,
+            gherkinDocument: feature.document,
+            skip: expect.any(Function),
+            pending: expect.any(Function),
+          },
+          step: {
+            pickle: pickle?.steps[0],
+            dataTable: undefined,
+            docString: undefined,
+          },
           signal: expect.any(AbortSignal),
         },
       ],
@@ -2781,7 +3413,7 @@ describe("a host's conventions and settings (`createRuntime`'s `conventions` and
         environment: { timers },
       });
       expect((await runtime.beforeAll()).success).toBe(true);
-      const run = await runtime.runScenario(...scenario(settingsFeature));
+      const run = await runtime.runScenario({ ...scenario(settingsFeature) });
       const [context, world] = seen as [unknown, Seen];
       expect(context).toEqual({ parameters: worldParameters });
       expect(world).toBeInstanceOf(RuntimeWorld);
@@ -2814,7 +3446,7 @@ describe("a host's conventions and settings (`createRuntime`'s `conventions` and
           calls: [...calls, step],
           options: { worldParameters: { answer: 42 } },
           settings: createPreset("@cucumber/cucumber").settings,
-        }).runScenario(...scenario(settingsFeature));
+        }).runScenario({ ...scenario(settingsFeature) });
         return seen[0];
       };
       const custom = await worldOf([call("setWorldConstructor", Custom)]);
@@ -2847,7 +3479,7 @@ describe("a host's conventions and settings (`createRuntime`'s `conventions` and
         settings: createPreset("@lotun/vitest-cucumber").settings,
       });
       await runtime.beforeAll();
-      await runtime.runScenario(...scenario(settingsFeature));
+      await runtime.runScenario({ ...scenario(settingsFeature) });
       expect(seen).toEqual([undefined, undefined]);
     });
 
@@ -2863,7 +3495,7 @@ describe("a host's conventions and settings (`createRuntime`'s `conventions` and
           ...createPreset("@cucumber/cucumber").settings,
           makeSnippet: (functionName) => `${functionName}: mine`,
         },
-      }).runScenario(...scenario(settingsFeature));
+      }).runScenario({ ...scenario(settingsFeature) });
       expect(seen[0]).toBeInstanceOf(RuntimeWorld);
       expect(snippetsOf(run.query)).toEqual(["Given: mine"]);
     });
@@ -2939,12 +3571,13 @@ test("each failure names the function that failed: its kind, its place", async (
   ];
   for (const [kind, calls] of cases) {
     const runner = runnerOf(calls);
+    const before = await runner.beforeAll();
     const { query } =
       kind === "BeforeAll" || kind === "Context"
-        ? await runner.beforeAll()
+        ? before
         : kind === "AfterAll"
           ? await runner.afterAll()
-          : await runner.runScenario(...scenario(feature));
+          : await runner.runScenario({ ...scenario(feature) });
     const failures = [
       ...query.results().flatMap(({ failures }) => failures),
       ...query.testRunFailures(),
@@ -2958,7 +3591,7 @@ test("each failure names the function that failed: its kind, its place", async (
     throwing("makeContext"),
     lotun("makeWorld", () => ({})),
     step,
-  ]).runScenario(...scenario(feature));
+  ]).runScenario({ ...scenario(feature) });
   expect(query.testRunFailures()).toEqual([
     { value: "boom", definition: expect.objectContaining({ kind: "Context" }) },
   ]);
@@ -2971,7 +3604,8 @@ test("an around's failure names what it ran around", async () => {
   const hostFailure = new Error("the host's");
   const { query } = await runnerOf([
     lotun("Given", "a step", () => undefined),
-  ]).runScenario(...scenario(feature), {
+  ]).runScenario({
+    ...scenario(feature),
     around: async (_info, run) => {
       await run();
       throw hostFailure;

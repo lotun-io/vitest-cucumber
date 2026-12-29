@@ -1,4 +1,4 @@
-// A run's options and outcome, and how a host runs the run hooks (`RunHooks`). Anywhere.
+// A run's options and outcome, and how a host runs the run hooks (`RunHooksOptions`). Anywhere.
 import type { AssembledTestCase } from "@cucumber/core";
 import type {
   Around,
@@ -61,19 +61,22 @@ export interface Timeouts {
  * (`undefined`: none; what's left of the scenario's time, where it shares that) and its signal, aborted
  * if its limit or the run's cancel stops it: its `reason` the timeout (a `RuntimeError` of kind
  * `"timeout"`, whose `definition` is the one given here) or the cancel's. A listener added here hears of
- * it before any of the code's own.
+ * it before any of the code's own. Not awaited, the code starts right after it: what has to wait is an
+ * `around`'s.
  */
-export type BeforeDefinition = (start: {
+export type OnDefinitionStart = (start: {
   definition: CurrentDefinition;
   timeout: number | undefined;
   signal: AbortSignal;
 }) => void;
 
 /**
- * Called as a function that `beforeDefinition` was told of fails (`definition`, the same object), with
+ * Called as a function that `onDefinitionStart` was told of fails (`definition`, the same object), with
  * what it failed with: what it threw, its timeout (a `RuntimeError` of kind `"timeout"`), the cancel's
- * reason. Gives the error to report, `error` or another; it may take its time: a timeout's signal aborts,
- * and the run goes on, once it settles. A cancel stays one, whatever it gives (`RunFailure["cancelled"]`).
+ * reason; one it stopped, then with what its code threw after that. Never with a skip or a pending: no
+ * error. Gives the error to report, `error` or another; it may take its time: a timeout's signal aborts,
+ * and the run goes on, once it settles. What was stopped stays so, whatever it gives
+ * (`RunFailure["stopped"]`).
  */
 export type BeforeError = (failed: {
   definition: CurrentDefinition;
@@ -84,7 +87,7 @@ export type BeforeError = (failed: {
 export interface RunControl {
   /** This run's limits, each over the settings' (`Settings["timeouts"]`): one of `undefined` is theirs, `0` none. */
   timeouts?: Timeouts | undefined;
-  beforeDefinition?: BeforeDefinition | undefined;
+  onDefinitionStart?: OnDefinitionStart | undefined;
   beforeError?: BeforeError | undefined;
 }
 
@@ -92,8 +95,8 @@ export interface RunControl {
 export interface ScenarioControl extends RunControl {
   /**
    * Cancels the scenario: what's running is told to stop (its own signal aborted) and waited for, within
-   * its limit. It fails with the reason if it ends well, else with its own error or its timeout (nothing
-   * running: the next to run fails with the reason, its code not called). The rest is skipped. The
+   * its limit. However it ends, it's skipped, with the reason (`RunFailure["stopped"]`), then its own error
+   * or its timeout (nothing running: the next to run is, its code not called). The rest is skipped. The
    * AfterStep and After hooks still run, never told of it.
    */
   signal?: AbortSignal | undefined;
@@ -101,8 +104,10 @@ export interface ScenarioControl extends RunControl {
   around?: Around<ScenarioInfo> | undefined;
 }
 
-/** What a host gives a run of the BeforeAll or AfterAll hooks besides which ones run. */
+/** What a host may give a run of the BeforeAll or AfterAll hooks (`Runtime["beforeAll"]`, `["afterAll"]`). */
 export interface RunHooksOptions extends RunControl {
+  /** Which of them run. Default: every one. */
+  filter?: ((hook: RunHookInfo) => boolean) | undefined;
   /**
    * Cancels the BeforeAll hooks (and the context's makers), as a scenario's does it
    * (`ScenarioControl["signal"]`): what's running is told to stop, the rest is skipped. The AfterAll
@@ -111,16 +116,4 @@ export interface RunHooksOptions extends RunControl {
   signal?: AbortSignal | undefined;
   /** Runs each hook's code inside the host's own (`./around.ts`). */
   around?: Around<RunHookInfo>;
-}
-
-/**
- * `Runtime["beforeAll"]`, `["afterAll"]`: runs the hooks `predicate` takes (default: every one),
- * with the options; or every one, with the options.
- */
-export interface RunHooks {
-  (
-    predicate?: (hook: RunHookInfo) => boolean,
-    options?: RunHooksOptions,
-  ): Promise<Run>;
-  (options: RunHooksOptions): Promise<Run>;
 }
