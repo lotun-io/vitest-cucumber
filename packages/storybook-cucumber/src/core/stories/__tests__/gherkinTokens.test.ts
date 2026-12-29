@@ -71,6 +71,19 @@ test("a feature's tokens: its tags, keywords, comments, a step's placeholders, a
   ]);
 });
 
+test("a tag Gherkin cuts at its second @ is one token, tags written as one two", () => {
+  expect(
+    shown(["@ui @tag(!@smoke) @a@b", "Feature: Cart"]).filter((token) =>
+      token.includes(" type "),
+    ),
+  ).toEqual([
+    "0:0 type @ui",
+    "0:4 type @tag(!@smoke)",
+    "0:18 type @a",
+    "0:20 type @b",
+  ]);
+});
+
 test("a doc string's lines end at its closing delimiter: one with no line, one empty line, an escaped delimiter in it, backticks", () => {
   expect(
     shown([

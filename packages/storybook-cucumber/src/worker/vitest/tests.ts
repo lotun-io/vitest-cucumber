@@ -2,7 +2,7 @@
 // (`../../core/stories/featureStoriesModule.ts` writes the calls): a suite's `describe`, a scenario's
 // `storyTest`, whose test runs the scenario's story (`./storyTest.ts`). The feature's runtime is the
 // plugin's (browser mode's host: the support code, BeforeAll and AfterAll by the file's `beforeAll`),
-// each test one of its (`hostTest`): cancelled with its test, waited for, its errors shown.
+// each test one of its (`hostTest`): cancelled with its test, waited for, its hooks' errors shown.
 //
 // The tests are on Vitest's `test`, not the plugin's worker fixture's: the addon's setup file has
 // an `afterEach((ctx) => …)`, which Vitest rejects for a test using fixtures. Never concurrent: the

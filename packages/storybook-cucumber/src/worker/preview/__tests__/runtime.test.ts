@@ -378,10 +378,13 @@ test("several failures: one error that counts them, without a stack, logged in t
 
 test("a skipped scenario passes, its skip a note among the story's steps", async () => {
   const preview = previewOf(({ Given }) => {
-    Given("a cart", () => "skipped");
+    Given("a cart", ({ scenario }) => scenario.skip("no stock"));
   });
   expect(await preview.play(empty)).toMatchObject({
-    steps: ["✓ Given a cart", "✓ Skipped: skipped step: Given a cart"],
+    steps: [
+      "✓ Given a cart",
+      "✓ Skipped: skipped step: Given a cart (no stock)",
+    ],
     thrown: undefined,
   });
 });
