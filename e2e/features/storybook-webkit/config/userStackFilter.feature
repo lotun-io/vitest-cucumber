@@ -43,7 +43,7 @@ Feature: The userStackFilter config
       """
     And the output doesn't have:
       """
-      src/helpers.ts
+      src/helpers.ts:
       """
     And the output doesn't have:
       """

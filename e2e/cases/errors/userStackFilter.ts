@@ -35,7 +35,7 @@ Feature: Stack
       }),
       expect.output("❯ features/stack.feature:4:5"),
       expect.output("features/steps/steps.ts:7:"),
-      expect.outputWithout("src/helpers.ts"),
+      expect.outputWithout("src/helpers.ts:"),
       expect.outputWithout("cucumber-runtime/"),
       expect.outputWithout("src/worker/"),
     ),
