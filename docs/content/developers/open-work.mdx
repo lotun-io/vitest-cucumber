@@ -12,7 +12,6 @@ Each has a number that never changes. The two pages have numbers of their own: 8
 
 | No. | The problem | Who meets it | When |
 |---|---|---|---|
-| [25](#no-25) | Storybook doesn't start with `VITEST` in its environment | who starts it from Vitest | first |
 | [26](#no-26) | features in a symlinked folder fail in Storybook | few monorepos | later |
 | [28](#no-28) | watch mode misses a new support file in a symlinked folder | few monorepos | later |
 | [32](#no-32) | in browser mode, a second copy of the plugin doesn't load | few monorepos | later |
@@ -55,19 +54,6 @@ stories too.
 
 The test fails with what `toJSON` threw. The step's real error isn't shown, nor an `After` hook's.
 Vitest shows "Failed to fully serialize error" instead. `errorTree.ts` in the plugin.
-
-### 25. Storybook with `VITEST` set [#no-25]
-
-`VITEST=true storybook build` stops with "`@storybook/addon-vitest`'s plugin … isn't as expected".
-`storybook dev` never answers.
-
-- **Who sets it:** Storybook's own `storybookTest({ storybookScript: "…" })`. In watch mode it
-  starts that script with Vitest's environment, and hides what it prints. A `globalSetup` that
-  starts Storybook passes it on too.
-- **Why:** `viteFinal` (`preset.ts`) and the indexer (`preset/indexer.ts`) take `VITEST` to mean
-  "these are the story tests".
-- **Fix, not tried:** ask whether the Vite config has the plugin `vite-plugin-storybook-test`. The
-  indexer doesn't get that config, so it needs a sign of its own.
 
 ### 26. Symlinked features in Storybook [#no-26]
 

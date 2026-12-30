@@ -1,5 +1,6 @@
 // A Storybook project's options as the preset's functions get them: Storybook's (its config
-// folder, its presets) and the addon entry's (`./config.ts`: the plugin's options); and, in
+// folder, its presets) and the addon entry's (`./config.ts`: the plugin's options); who loaded the
+// presets, Storybook or its Vitest addon (`isStoryTests`); and, in
 // Storybook's own process (and the Vitest addon's, which loads presets too), its feature files'
 // plans, by its loaded presets: the plugin's (`createFeaturePlans`) and Storybook's on them
 // (`./stories/storybookPlans.ts`), with Storybook's titles and its indexers (a stories
@@ -23,12 +24,25 @@ import { createStorybookPlans } from "./stories/storybookPlans.ts";
 import type { Options } from "./storybook.ts";
 
 /**
- * Storybook's options to a preset's functions: its config folder, its presets (`presetsList`: as it
+ * Storybook's options to a preset's functions: its config folder, the folder it writes to
+ * (`isStoryTests`), its presets (`presetsList`: as it
  * loaded them, always given, optional in its type), the addon entry's options.
  */
-export type PresetOptions = Pick<Options, "configDir" | "presets"> &
+export type PresetOptions = Pick<
+  Options,
+  "configDir" | "outputDir" | "presets"
+> &
   Required<Pick<Options, "presetsList">> &
   AddonOptions;
+
+/**
+ * Whether the Vitest addon loaded the presets, for the story tests, not Storybook itself (`storybook
+ * dev`, a build). `VITEST` alone doesn't say it: a Storybook that Vitest starts (`storybookTest`'s
+ * `storybookScript`, a global setup) inherits it. Storybook's own always has an `outputDir`, the
+ * folder it writes its files to; the Vitest addon loads the presets without one.
+ */
+export const isStoryTests = (options: PresetOptions) =>
+  Boolean(process.env.VITEST) && options.outputDir === undefined;
 
 /**
  * The plugin's options: the addon entry's (none: the preset listed by its name, `import` missing),

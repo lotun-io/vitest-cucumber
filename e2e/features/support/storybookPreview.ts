@@ -109,8 +109,7 @@ export const closePreviewBrowser = async () => {
 /**
  * The build's environment: this worker's without what Vitest sets in it (`VITEST`, `VITEST_*`,
  * `TEST`, `NODE_ENV`, and the Vite env's `MODE`, `DEV`, `PROD`, `SSR`, `BASE_URL`), as a user's
- * `storybook build` has it: the addon's preset tells story tests from Storybook's own preview by
- * `VITEST`, and with it the build makes story tests' modules (all of Vitest in the preview).
+ * `storybook build` has it (one started by Vitest has `VITEST`: the config `startedByVitest`).
  * While this repository's coverage collects its subprocesses' (`NODE_V8_COVERAGE`, set as the
  * worker's coverage starts), the repository's TypeScript loaded as Node loads it, not by
  * Storybook's own hook (`../../utils/sourceLoader.ts`): its counts on the right lines.
@@ -143,10 +142,10 @@ export const buildEnv = () => ({
 });
 
 /**
- * Runs `storybook build` in `dir`: what it printed; throws `BuildFailed` if it failed, another error if
+ * Runs `storybook build` in `dir`, `env` over its environment: what it printed; throws `BuildFailed` if it failed, another error if
  * it hung.
  */
-const build = (dir: string) =>
+const build = (dir: string, env: Config["buildEnv"]) =>
   new Promise<string>((resolve, reject) => {
     execFile(
       process.execPath,
@@ -157,7 +156,7 @@ const build = (dir: string) =>
         // Hung, it may not hear `SIGTERM`: Storybook handles that itself.
         killSignal: "SIGKILL",
         maxBuffer: 64 * 1024 * 1024,
-        env: buildEnv(),
+        env: { ...buildEnv(), ...env },
       },
       (error, stdout, stderr) => {
         const output = stripVTControlCharacters(`${stdout}${stderr}`);
@@ -395,6 +394,6 @@ export const buildStorybook = async ({
     undefined,
     defaultLinks,
   );
-  const output = await build(dir);
+  const output = await build(dir, config?.buildEnv);
   return { dir, ...(await readBuilt(dir)), output };
 };

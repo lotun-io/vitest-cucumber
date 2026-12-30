@@ -57,8 +57,8 @@ The user has the limits in the Vitest config, and a scenario should have the sam
 So the config is read in Node.js, and the numbers are written into the page.
 
 It needs a process of its own. Storybook's Vitest plugin does nothing without the variable `VITEST`,
-and in Storybook's own process that variable must not be set: we use it to know [who loaded
-us](/developers/storybook/hosts#who-loaded-us).
+and in Storybook's own process that variable must not be set: it can [break every
+story](/developers/issues#no-62).
 
 If it can't be read, `storybook build` stops. Another limit than in the tests would only confuse.
 

@@ -67,6 +67,7 @@ e2e topics that check it.
 | an addon's `options` reach every function of its preset | the user's `import` and the rest | our error: the "import" option is missing | `project.ts` |
 | `presetsList` is the same array in all of them | one set of plans per Storybook | "Invalid value used as weak map key" | `project.ts` |
 | the Vitest addon uses the preset's `viteFinal` too, with `VITEST` set | the plugins for story tests | tests lose their suites and lines | `preset.ts` |
+| its options have no `outputDir` then, Storybook's own always do | [who loaded us](/developers/storybook/hosts#who-loaded-us) | the same, or a Storybook that Vitest starts stops | `project.ts` |
 | an addon's `/preview` is loaded by itself | `BeforeAll` before the first story, and `AfterAll` | in Storybook's UI, `BeforeAll` runs in the first story and `AfterAll` never | `index.ts` in `worker/preview/` |
 
 ### From a feature to its stories (`storybook`, `storybookErrors`)

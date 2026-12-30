@@ -75,6 +75,8 @@ export interface Config {
   stories?: readonly (
     string | { directory: string; files?: string; titlePrefix?: string }
   )[];
+  /** Environment variables of `storybook build`'s own process, over the harness's. */
+  buildEnv?: Record<string, string>;
   /**
    * The project's own Vitest config file, by path from its root (one of `files`): Vitest loads it,
    * and nothing of the base config is given (its `include`, its `cucumber()`): the file has its own.

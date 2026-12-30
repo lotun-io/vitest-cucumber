@@ -7,7 +7,7 @@
 // module, no one else: its imports of Storybook's are static. Main only.
 import { featureIndexer } from "./preset/indexer.ts";
 import { previewPlugin } from "./preset/previewPlugin.ts";
-import type { PresetOptions } from "./project.ts";
+import { isStoryTests, type PresetOptions } from "./project.ts";
 import type { Indexer } from "./stories/indexEntries.ts";
 import { storyTestsPlugins } from "./vitest/storyTests.ts";
 
@@ -21,6 +21,7 @@ export const experimental_indexers = async (
  * The Vite config's plugins: in the Vitest addon's runs (which add a preset's `viteFinal` plugins
  * to the Storybook project), the project's story tests' plugins, from Storybook's options (the
  * addon entry's among them); in Storybook's own process, the preview's (`./preset/previewPlugin.ts`).
+ * Which it is: `isStoryTests`.
  */
 export const viteFinal = async (
   config: { plugins?: unknown[] },
@@ -29,7 +30,7 @@ export const viteFinal = async (
   ...config,
   plugins: [
     ...(config.plugins ?? []),
-    ...(process.env.VITEST
+    ...(isStoryTests(options)
       ? storyTestsPlugins(options)
       : [previewPlugin(options)]),
   ],

@@ -7,9 +7,10 @@
 //   Storybook's plugin, else the first there is. Which project: the one `storybookTest` names after the
 //   config folder there.
 // - Read in a process of its own (`./readVitestSettings.ts`): `storybookTest` gives nothing without
-//   `VITEST`, which must not be set in Storybook's (the presets tell the two apart by it, `../preset.ts`).
-//   `NODE_ENV` as `vitest` has it, a build's being `production`. What it prints is dropped: the config's
-//   plugins say it again as the tests run.
+//   `VITEST`, which must not be set in Storybook's: with it, `storybookTest` in a `vite.config.ts`
+//   breaks the preview (`docs/content/developers/issues.mdx` 62). `NODE_ENV` as `vitest` has it, a
+//   build's being `production`. What it prints is dropped: the config's plugins say it again as the
+//   tests run.
 // - What can't be read is the addon's error: a build stops, `storybook dev` shows it in each feature's
 //   story (`./previewPlugin.ts`): never limits other than the tests'.
 // Main only.

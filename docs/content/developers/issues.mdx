@@ -15,7 +15,7 @@ code name it: "33" there is number 33 here. Our own bugs are in
 3. **Report it.** That's the fix we want.
 4. **Work around it only if our users or our tests can't wait.** Keep it small, and name the number
    in a comment, so it's found when the bug is fixed.
-5. **Add it here** with the next number: **62**.
+5. **Add it here** with the next number: **63**.
 
 If our users can meet it, it also goes into Guides › Limitations.
 
@@ -48,6 +48,7 @@ Look at these numbers. If one is fixed, remove what the last column says.
 | [46](#no-46) | a story's `abortSignal` never aborts in story tests | no | the combined signal in `storyTest.ts` |
 | [47](#no-47) | an open story's canvas is emptied while it plays | looks fixed in 11.1.0 | the queue in e2e's `storybookPage.ts` |
 | [48](#no-48) | the preview's `tags` are read only once | no | nothing: ours are right already |
+| [62](#no-62) | `storybookTest()` in `vite.config.ts` breaks a Storybook that Vitest started | no | nothing: we can't work around it |
 
 ### Cucumber, Node.js, Playwright, tsdown and Vite
 
@@ -283,6 +284,21 @@ look at the address after it's resolved, and it's no longer relative then.
 
 **We** take the `?v=…` off as the page asks for one of our two, the support module and the features
 map. The e2e case `storybookDev/openStorySupportAdded` checks it, on Vite 6 and with `--packed`.
+
+### 62. `storybookTest()` breaks a Storybook that Vitest started [#no-62]
+
+Every story shows `Cannot read properties of undefined (reading 'customEqualityTesters')`. The build
+itself says it's completed.
+
+**See it:** `storybookTest()` in `vite.config.ts`, not in `vitest.config.ts`. Run
+`VITEST=true storybook build`, and open a story.
+
+A program that Vitest starts gets its `VITEST`. `storybookTest()` takes that to mean it runs in
+Vitest, and makes a test of each stories file. Storybook reads `vite.config.ts` too, so the tests end
+up in its preview.
+
+**We** had the same mistake in our preset, and [ask for more than `VITEST`](/developers/storybook/hosts#who-loaded-us)
+now. For Storybook's own plugin there's nothing we can do. It's in Limitations.
 
 ### 24. An error with a `BigInt` [#no-24]
 

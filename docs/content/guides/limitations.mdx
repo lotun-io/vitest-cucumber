@@ -106,6 +106,9 @@ saying so. The same holds for Storybook's story tests, which run in a browser.
   'customEqualityTesters')`), though story tests pass. Use `storybook/test` instead (`expect`,
   `fn`: Vitest's matchers), and your code's own `signal`:
   [The abort signal](/guides/storybook/stories-and-steps#the-abort-signal).
+- **A Storybook that Vitest starts** (`storybookTest()`'s `storybookScript`, a `globalSetup`) needs
+  `storybookTest()` in a `vitest.config.ts` of its own. In `vite.config.ts` it breaks every story,
+  with the same `TypeError`: a bug of Storybook's.
 
 ## File names
 

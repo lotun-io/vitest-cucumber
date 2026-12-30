@@ -9,7 +9,7 @@ import {
   featureFilePattern,
   stringify,
 } from "@lotun/vitest-cucumber/internal/core";
-import { type PresetOptions, projectOf } from "../project.ts";
+import { isStoryTests, type PresetOptions, projectOf } from "../project.ts";
 import type { Indexer } from "../stories/indexEntries.ts";
 import { without } from "../stories/storybookTags.ts";
 import { loadCsf, Tag } from "../storybook.ts";
@@ -35,7 +35,7 @@ const brokenFeatureStories = [
  * pattern's `titlePrefix`, never applies). A broken feature file (it doesn't parse, or its links
  * can't be made) stops Storybook (dev or build) as a broken stories file does: the indexer throws,
  * Storybook lists the error (`MultipleIndexingError`), a list as text (`indexingError`: Storybook
- * shows a message). In the Vitest addon's runs (`VITEST` set), where a thrown error would stop
+ * shows a message). In the Vitest addon's runs (`isStoryTests`), where a thrown error would stop
  * every project of the run, a broken feature has its own story's entry alone instead, hidden
  * (`brokenFeatureStories`): only its story tests fail, with the error (its module's suite throws
  * it), as a broken feature file's tests do in node and browser mode.
@@ -50,7 +50,7 @@ export const featureIndexer = (options: PresetOptions): Indexer => ({
       "error" in plan ? undefined : plan.stories,
     );
     if ("error" in plan) {
-      if (!process.env.VITEST) {
+      if (!isStoryTests(options)) {
         throw indexingError(plan.error, project.root);
       }
       // No stories file: Storybook's own title, by its `makeTitle`.

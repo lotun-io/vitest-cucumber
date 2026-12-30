@@ -25,15 +25,27 @@ The stories module is almost the same, and so is `worker/feature.ts`. The rest:
 ## Who loaded us?
 
 Storybook's Vitest addon loads the same `.storybook/main.ts` as Storybook does, so `core/preset.ts`
-is loaded by both. It tells them apart by one environment variable:
+is loaded by both, and has to tell them apart:
 
 ```ts title="core/preset.ts"
-...(process.env.VITEST
+...(isStoryTests(options)
   ? storyTestsPlugins(options)
   : [previewPlugin(options)]),
 ```
 
-This is the point where the two ways split.
+This is the point where the two ways split. `isStoryTests`, in `core/project.ts`, asks two things:
+
+| Who loaded us | `VITEST` | `outputDir` in Storybook's options |
+|---|---|---|
+| Storybook | no | yes |
+| Storybook, started by Vitest | yes | yes |
+| the Vitest addon, for story tests | yes | no |
+
+- **`VITEST` isn't enough**: every program that Vitest starts gets it, Storybook too. A variable of our
+  own would be passed on in the same way.
+- **`outputDir`** is the folder Storybook writes its files to. The Vitest addon only loads the presets
+  and writes nothing. If Storybook ever sets it there too, scenarios still run and can still fail,
+  but without their suites. The e2e topic `storybook` would show it.
 
 ## No Vitest in Storybook's page
 
