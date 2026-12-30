@@ -52,6 +52,9 @@ So we listen for added and deleted files:
 
 - **We listen to Vitest's root watcher.** The server of a project never watches, so Vite's own
   `watchChange` hook is never called there.
+- **Folders outside its root are added to that watcher**: Vite watches its own root and the files it
+  has loaded, so a new support file in another package would tell nobody. The root is Vitest's, not
+  the project's.
 - **We don't touch files on disk.** Vitest has a function for "this file changed", and we call it.
 - **The feature files are searched at that moment**, not remembered. One may be new.
 - **Compared with what the modules were made from**, not with the last search. Two changes that come
@@ -76,6 +79,7 @@ All in the plugin's `src/core/`:
 | File | What it does |
 |---|---|
 | `vitestWatcher.ts` in `plugin/` | listens to Vitest's watcher |
+| `foldersToWatch.ts` in `utils/` | the folders of `import` that Vite doesn't watch, the addon's too |
 | `watchReruns.ts` | tells Vitest what to run again |
 | `pluginProject.ts` | `fileChanged`: what to do for a change |
 | `runStart.ts` | what a new run forgets |

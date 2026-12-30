@@ -8,8 +8,8 @@
 // And what the two must agree on, written once: what a feature file is (`isFeatureFile`, its
 // pattern), a module id without its query (`withoutQuery`), JSON in a module's code (`stringify`,
 // `parsedJson`), a value kept by its file's text (`fileCache`, for the plans' cache), an `import`
-// glob's path changed (`withGlobPath`: a negated one stays one), which project's definition a tag has
-// (`tagDefinitions`). Main only.
+// glob's path changed (`withGlobPath`: a negated one stays one), its folder watched (`watchFolders`),
+// which project's definition a tag has (`tagDefinitions`). Main only.
 export { createParameterTypeRegistry } from "@lotun/cucumber-runtime";
 export type {
   Feature,
@@ -42,6 +42,7 @@ export { tagDefinitions } from "./plugin/tags.ts";
 export { importSupportCode } from "./support/importSupportCode.ts";
 export { featureFilePattern, isFeatureFile } from "./utils/featureFile.ts";
 export { fileCache } from "./utils/fileCache.ts";
+export { watchFolders } from "./utils/foldersToWatch.ts";
 export { withGlobPath } from "./utils/negatedGlob.ts";
 export { parsedJson, stringify } from "./utils/stringify.ts";
 export { withoutQuery } from "./utils/withoutQuery.ts";

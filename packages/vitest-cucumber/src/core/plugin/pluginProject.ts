@@ -53,7 +53,12 @@ export const createPluginProject = ({
   onStackTrace: FrameFilter;
 }) => {
   const plans = createFeaturePlans({ root: () => root, options });
-  const { dryRun, strict, worldParameters } = plans.configuration;
+  const {
+    dryRun,
+    strict,
+    worldParameters,
+    import: imports,
+  } = plans.configuration;
   const extended = extension?.setUp({ root: () => root, plans });
   /** Its Vitest, while it's open. */
   let openVitest: Vitest | undefined;
@@ -108,13 +113,17 @@ export const createPluginProject = ({
     vitest.onClose(() => {
       openVitest = undefined;
     });
-    watchVitest(vitest, (type, file) => {
-      // Its handling followed (`./fileEvents.ts`: the e2e harness waits for it).
-      void handling(
-        fileChanged(type, file).catch((error: unknown) => {
-          vitest.logger.error(error);
-        }),
-      );
+    watchVitest(vitest, {
+      root,
+      globs: imports,
+      listener: (type, file) => {
+        // Its handling followed (`./fileEvents.ts`: the e2e harness waits for it).
+        void handling(
+          fileChanged(type, file).catch((error: unknown) => {
+            vitest.logger.error(error);
+          }),
+        );
+      },
     });
   };
 

@@ -477,6 +477,12 @@ export const packageRoot = config("packageRoot", {
   files: packages,
 });
 
+/** A monorepo's app, its support code in a package next to it: outside Vitest's root. */
+export const supportOutside = config("supportOutside", {
+  root: "app",
+  plugin: { import: ["../shared/**/*.ts"] },
+});
+
 /**
  * A project below the folder its packages are installed in (as a monorepo's), one of them, `prices`,
  * served to a page as it is, not pre-bundled: built, with a source map.
