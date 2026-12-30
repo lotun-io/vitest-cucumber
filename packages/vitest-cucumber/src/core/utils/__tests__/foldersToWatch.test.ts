@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createServer } from "vite";
@@ -43,7 +43,10 @@ test("the `filter`: the folders it takes alone, one in a folder it leaves out to
 });
 
 test("a Vite server tells of a file added outside its root, once its folder is watched; its root isn't added again", async () => {
-  const folder = await mkdtemp(path.join(tmpdir(), "watch-folders-"));
+  // By its real path, as Vite has its root: macOS' and CI's Windows' temporary folder is another name of it.
+  const folder = await mkdtemp(
+    path.join(await realpath(tmpdir()), "watch-folders-"),
+  );
   const project = path.join(folder, "web");
   const shared = path.join(folder, "shared");
   await Promise.all([mkdir(project), mkdir(shared)]);
