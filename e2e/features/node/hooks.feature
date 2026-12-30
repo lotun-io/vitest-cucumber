@@ -4,30 +4,6 @@ Feature: Hooks
   defined, After and AfterStep in reverse, BeforeAll once, AfterAll in reverse at the end), what
   each gets, and what a failing, skipped or pending hook does to its scenario.
 
-  Background:
-    Given the file "features/support/log.ts":
-      """ts
-      import { appendFileSync } from "node:fs";
-      import { fileURLToPath } from "node:url";
-      
-      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
-      
-      export const log = (line: string) => {
-        appendFileSync(logFile, `${line}\n`);
-      };
-      """
-    And the file "features/steps/steps.ts":
-      """ts
-      import { Given, log } from "../support/api.ts";
-      
-      Given("step {word}", (_, name) => {
-        log(`step ${name}`);
-      });
-      Given("a step fails", () => {
-        throw new Error("the step failed");
-      });
-      """
-
   Scenario: a failing BeforeAll hook's AggregateError: its own message, then each of its errors at its line, an expect's with its diff
     Given the file "features/support/api.ts":
       """ts
@@ -41,6 +17,17 @@ Feature: Hooks
         );
       
       export { log } from "./log.ts";
+      """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
       """
     And the file "features/support/hooks.ts":
       """ts
@@ -56,6 +43,17 @@ Feature: Hooks
         }
         errors.push(new TypeError("second failure"));
         throw new AggregateError(errors, "both failed");
+      });
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { Given, log } from "../support/api.ts";
+      
+      Given("step {word}", (_, name) => {
+        log(`step ${name}`);
+      });
+      Given("a step fails", () => {
+        throw new Error("the step failed");
       });
       """
     And the file "features/run.feature":
@@ -109,12 +107,34 @@ Feature: Hooks
       
       export { log } from "./log.ts";
       """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
+      """
     And the file "features/support/hooks.ts":
       """ts
       import { BeforeAll } from "./api.ts";
       
       BeforeAll(() => {
         throw new Error("no shop", { cause: new TypeError("the database is down") });
+      });
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { Given, log } from "../support/api.ts";
+      
+      Given("step {word}", (_, name) => {
+        log(`step ${name}`);
+      });
+      Given("a step fails", () => {
+        throw new Error("the step failed");
       });
       """
     And the file "features/run.feature":
@@ -151,12 +171,34 @@ Feature: Hooks
       
       export { log } from "./log.ts";
       """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
+      """
     And the file "features/support/hooks.ts":
       """ts
       import { After, Before, log } from "./api.ts";
       
       Before(({ scenario }) => scenario.<method>());
       After(({ result }) => log(`After ${result.status}`));
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { Given, log } from "../support/api.ts";
+      
+      Given("step {word}", (_, name) => {
+        log(`step ${name}`);
+      });
+      Given("a step fails", () => {
+        throw new Error("the step failed");
+      });
       """
     And the file "features/outcome.feature":
       """gherkin
@@ -193,6 +235,17 @@ Feature: Hooks
       
       export { log } from "./log.ts";
       """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
+      """
     And the file "features/support/hooks.ts":
       """ts
       import { After, log } from "./api.ts";
@@ -201,6 +254,17 @@ Feature: Hooks
       After(() => {
         log("After 2");
         throw new Error("the cart can't be emptied");
+      });
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { Given, log } from "../support/api.ts";
+      
+      Given("step {word}", (_, name) => {
+        log(`step ${name}`);
+      });
+      Given("a step fails", () => {
+        throw new Error("the step failed");
       });
       """
     And the file "features/after.feature":
@@ -234,12 +298,34 @@ Feature: Hooks
       
       export { log } from "./log.ts";
       """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
+      """
     And the file "features/support/hooks.ts":
       """ts
       import { AfterAll } from "./api.ts";
       
       AfterAll(() => {
         throw new Error("the shop won't close");
+      });
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { Given, log } from "../support/api.ts";
+      
+      Given("step {word}", (_, name) => {
+        log(`step ${name}`);
+      });
+      Given("a step fails", () => {
+        throw new Error("the step failed");
       });
       """
     And the file "features/run.feature":
@@ -276,6 +362,17 @@ Feature: Hooks
       
       export { log } from "./log.ts";
       """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
+      """
     And the file "features/support/hooks.ts":
       """ts
       import { After, Before, log } from "./api.ts";
@@ -288,6 +385,17 @@ Feature: Hooks
       After(({ result }) =>
         log(`After ${result.status} ${result.errors.join()}`),
       );
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { Given, log } from "../support/api.ts";
+      
+      Given("step {word}", (_, name) => {
+        log(`step ${name}`);
+      });
+      Given("a step fails", () => {
+        throw new Error("the step failed");
+      });
       """
     And the file "features/before.feature":
       """gherkin
@@ -320,6 +428,17 @@ Feature: Hooks
       
       export { log } from "./log.ts";
       """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
+      """
     And the file "features/support/hooks.ts":
       """ts
       import { AfterAll, BeforeAll, log } from "./api.ts";
@@ -330,6 +449,17 @@ Feature: Hooks
       });
       BeforeAll(() => log("second BeforeAll"));
       AfterAll(() => log("AfterAll"));
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { Given, log } from "../support/api.ts";
+      
+      Given("step {word}", (_, name) => {
+        log(`step ${name}`);
+      });
+      Given("a step fails", () => {
+        throw new Error("the step failed");
+      });
       """
     And the file "features/run.feature":
       """gherkin
@@ -370,6 +500,17 @@ Feature: Hooks
       
       export { log } from "./log.ts";
       """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
+      """
     And the file "features/support/hooks.ts":
       """ts
       import { After, AfterStep, log } from "./api.ts";
@@ -380,6 +521,17 @@ Feature: Hooks
       After(({ result }) =>
         log(`After ${result.status} ${result.errors.join()}`),
       );
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { Given, log } from "../support/api.ts";
+      
+      Given("step {word}", (_, name) => {
+        log(`step ${name}`);
+      });
+      Given("a step fails", () => {
+        throw new Error("the step failed");
+      });
       """
     And the file "features/step.feature":
       """gherkin
@@ -408,6 +560,48 @@ Feature: Hooks
       After FAILED Error: the step failed
       """
 
+  Scenario: `scenario.skip()` called after its step ended: the plugin's error at the call, unhandled, its scenario not skipped
+    Given the file "features/steps/steps.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      const { Given } = defineSupport();
+      const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      
+      Given("the stock is checked", ({ scenario }) => {
+        void wait(20).then(() => scenario.skip("no stock"));
+      });
+      Given("a slow step", () => wait(200));
+      """
+    And the file "features/late.feature":
+      """gherkin
+      Feature: Late
+      
+        Scenario: Skipping too late
+          Given the stock is checked
+          And a slow step
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST                     | STATE  |
+      | Late > Skipping too late | passed |
+    And the output has:
+      """
+      [@lotun/vitest-cucumber] scenario.skip() was called after its step or hook ended, await what calls it
+      """
+    And the output has:
+      """
+      features/steps/steps.ts:7:
+      """
+    And the output doesn't have:
+      """
+      Serialized Error
+      """
+    And the output doesn't have:
+      """
+      cucumber-runtime/
+      """
+
   Scenario: hooks run in cucumber's order, each given what it's for
     Given the file "features/support/api.ts":
       """ts
@@ -421,6 +615,17 @@ Feature: Hooks
         );
       
       export { log } from "./log.ts";
+      """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
       """
     And the file "features/support/hooks.ts":
       """ts
@@ -451,6 +656,17 @@ Feature: Hooks
       After(() => log("After 2"));
       AfterAll(({ context }) => log(`AfterAll 1 ${context.opened.join()}`));
       AfterAll(() => log("AfterAll 2"));
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { Given, log } from "../support/api.ts";
+      
+      Given("step {word}", (_, name) => {
+        log(`step ${name}`);
+      });
+      Given("a step fails", () => {
+        throw new Error("the step failed");
+      });
       """
     And the file "features/order.feature":
       """gherkin
@@ -510,12 +726,34 @@ Feature: Hooks
       
       export { log } from "./log.ts";
       """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
+      """
     And the file "features/support/hooks.ts":
       """ts
       import { AfterAll, BeforeAll, log } from "./api.ts";
       
       BeforeAll(() => { log("BeforeAll"); return new Promise<void>(() => {}); });
       AfterAll(() => { log("AfterAll"); return new Promise<void>(() => {}); });
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { Given, log } from "../support/api.ts";
+      
+      Given("step {word}", (_, name) => {
+        log(`step ${name}`);
+      });
+      Given("a step fails", () => {
+        throw new Error("the step failed");
+      });
       """
     And the file "features/run.feature":
       """gherkin
@@ -560,6 +798,17 @@ Feature: Hooks
       
       export { log } from "./log.ts";
       """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
+      """
     And the file "features/support/hooks.ts":
       """ts
       import { AfterAll, log } from "./api.ts";
@@ -568,6 +817,17 @@ Feature: Hooks
       AfterAll(() => {
         log("second AfterAll");
         throw new RangeError("second AfterAll failed");
+      });
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { Given, log } from "../support/api.ts";
+      
+      Given("step {word}", (_, name) => {
+        log(`step ${name}`);
+      });
+      Given("a step fails", () => {
+        throw new Error("the step failed");
       });
       """
     And the file "features/run.feature":
@@ -605,6 +865,17 @@ Feature: Hooks
       
       export { log } from "./log.ts";
       """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
+      """
     And the file "features/support/hooks.ts":
       """ts
       import { After, Given, log } from "./api.ts";
@@ -621,6 +892,17 @@ Feature: Hooks
           `After ${status} ${errors.map(({ message }) => message).join(", ")}, ${String(errors[0]?.cause)}`,
         ),
       );
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { Given, log } from "../support/api.ts";
+      
+      Given("step {word}", (_, name) => {
+        log(`step ${name}`);
+      });
+      Given("a step fails", () => {
+        throw new Error("the step failed");
+      });
       """
     And the file "features/skipped.feature":
       """gherkin
@@ -656,6 +938,17 @@ Feature: Hooks
       
       export { log } from "./log.ts";
       """
+    And the file "features/support/log.ts":
+      """ts
+      import { appendFileSync } from "node:fs";
+      import { fileURLToPath } from "node:url";
+      
+      const logFile = fileURLToPath(new URL("../../log.txt", import.meta.url));
+      
+      export const log = (line: string) => {
+        appendFileSync(logFile, `${line}\n`);
+      };
+      """
     And the file "features/support/hooks.ts":
       """ts
       import { After, Before, log } from "./api.ts";
@@ -667,6 +960,17 @@ Feature: Hooks
       After(({ scenario, result }) =>
         log(`After ${scenario.pickle.name} ${result.status}`),
       );
+      """
+    And the file "features/steps/steps.ts":
+      """ts
+      import { Given, log } from "../support/api.ts";
+      
+      Given("step {word}", (_, name) => {
+        log(`step ${name}`);
+      });
+      Given("a step fails", () => {
+        throw new Error("the step failed");
+      });
       """
     And the file "features/empty.feature":
       """gherkin

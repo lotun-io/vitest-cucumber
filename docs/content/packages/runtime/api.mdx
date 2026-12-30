@@ -163,7 +163,8 @@ on each call, for the host to give `createRuntime` as they are or changed
 - **`signal`**: cancels the `BeforeAll` hooks (and the context's makers) as
   [`runScenario()`](#runscenario)'s cancels a scenario: what's running is stopped, the rest is
   skipped. The `AfterAll` hooks clean up, so they run whatever it says.
-- **`timeouts`**, **`onDefinitionStart`**, **`beforeError`**: [every run's](#every-runs-options).
+- **`timeouts`**, **`beforeDefinitionStart`**, **`beforeFailure`**, **`transformError`**:
+  [every run's](#every-runs-options).
 
 ### `runScenario()`
 
@@ -177,8 +178,9 @@ runScenario(scenario: {
   signal?: AbortSignal;
   around?: Around<ScenarioInfo>;
   timeouts?: Timeouts;
-  onDefinitionStart?: OnDefinitionStart;
-  beforeError?: BeforeError;
+  beforeDefinitionStart?: BeforeDefinitionStart;
+  beforeFailure?: BeforeFailure;
+  transformError?: TransformError;
 }): Promise<ScenarioRun>
 ```
 
@@ -191,7 +193,8 @@ runScenario(scenario: {
   `"cancelled"`. The rest is skipped, and `success` is `false`. The `AfterStep` hooks of a step that
   began and the `After` hooks still run, their `signal` never aborted for the cancel.
 - **`around`**: runs each step's and hook's code [inside the host's own](#around).
-- **`timeouts`**, **`onDefinitionStart`**, **`beforeError`**: [every run's](#every-runs-options).
+- **`timeouts`**, **`beforeDefinitionStart`**, **`beforeFailure`**, **`transformError`**:
+  [every run's](#every-runs-options).
 
 ### `runHostCode()`
 
@@ -201,8 +204,9 @@ runHostCode(hostCode: {
   code: (signal: AbortSignal) => unknown;
   signal?: AbortSignal;
   timeouts?: Timeouts;
-  onDefinitionStart?: OnDefinitionStart;
-  beforeError?: BeforeError;
+  beforeDefinitionStart?: BeforeDefinitionStart;
+  beforeFailure?: BeforeFailure;
+  transformError?: TransformError;
 }): Promise<unknown>
 ```
 
@@ -221,38 +225,65 @@ await runtime.runHostCode({
 
 ### Every run's options
 
-`beforeAll`, `runScenario` and `afterAll` take these three (`RunControl`):
+`beforeAll`, `runScenario` and `afterAll` take these (`RunControl`):
 
 ```ts
 interface RunControl {
   timeouts?: Timeouts;
-  onDefinitionStart?: (start: {
+  beforeDefinitionStart?: (start: {
     definition: CurrentDefinition;
     timeout: number | undefined;
     signal: AbortSignal;
   }) => void;
-  beforeError?: (failed: {
+  beforeFailure?: (failed: {
     definition: CurrentDefinition;
-    error: unknown;
-  }) => unknown;
+    error: Error;
+  }) => void | Promise<void>;
+  transformError?: (failed: {
+    definition: CurrentDefinition;
+    error: Error;
+    value: unknown;
+    stopped?: "skipped" | "pending" | "cancelled";
+  }) => Error;
 }
 ```
 
 - **`timeouts`**: this run's [limits](#timeouts), each over the settings'.
-- **`onDefinitionStart`**: called as each function of the support code starts: what runs
+- **`beforeDefinitionStart`**: called just before each function of the support code starts: what runs
   ([`CurrentDefinition`](#currentdefinition)), its limit in milliseconds (`undefined`: none; what's
   left of the scenario's time, where it shares that) and its signal. The signal aborts as the limit
   passes, its `reason` the [`RuntimeError`](#errors) of kind `"timeout"`, or as the run is cancelled,
   its `reason` the cancel's.
-- **`beforeError`**: called as one of them fails, before its failure is reported: the function, by the
-  same `definition` object, and its `error`: what it threw, its timeout, or the cancel's reason (compare it
-  with your `signal.reason`), then what a cancelled one threw. Return the error to report, the same or
-  another, or a promise of it. A timeout's signal aborts, and the run goes on, once that settles. What
-  was stopped stays so, whatever you return.
+- **`beforeFailure`**: called as one of them has failed, before that's reported: the function, by the
+  same `definition` object, and its `error`: what it threw, or its timeout. It isn't called for a skip,
+  a pending or a cancel. A timeout's signal aborts, and the run goes on, once your promise settles.
+- **`transformError`**: gives the error to report in place of `error`. Return the same one to keep what
+  was thrown as it was. It's called once for each error of a function, after `beforeFailure`, and for
+  what `stopped` one too: the error of `scenario.skip()` or `scenario.pending()`, the cancel's, and
+  what the code threw then. That stays `stopped`, whatever you return.
 
-`onDefinitionStart` isn't awaited: to wait for something before a step or hook, use `around`.
-`onDefinitionStart` and `beforeError` have no limit, and their time isn't the scenario's: make sure
-that your `beforeError` settles.
+The `error` of both is always an `Error`, the one the hooks get in `result.errors`. For anything else
+thrown it's `Thrown value: …` with the value as its `cause`, and for a cancel `scenario cancelled` with
+the reason. `transformError` also gets what was really thrown, as `value`: the same as `error`, if
+that's what was thrown.
+
+So a host can put its name in front of every error:
+
+```ts
+transformError: ({ error }) => new Error(`[my-host] ${error.message}`, { cause: error }),
+```
+
+| | Awaited | What it returns | If it throws |
+| --- | --- | --- | --- |
+| `beforeDefinitionStart` | no | ignored | the function fails with it |
+| `beforeFailure` | yes | ignored | ignored, the function's error stays |
+| `transformError` | no | the error to report | ignored, the function's error stays |
+
+`transformError` can't be awaited, as `scenario.skip()` throws the error it gives right at the call.
+One called too late, after its step or hook has ended, throws it as well, although no result has it.
+
+To wait for something before a step or hook, use `around`. None of the three has a limit, and their
+time isn't the scenario's: make sure that your `beforeFailure` settles.
 
 ### `Timeouts`
 
@@ -322,7 +353,7 @@ skipped after a failure, an undefined or ambiguous step, a dry run's code) reach
 
 ### `CurrentDefinition`
 
-What `onDefinitionStart` is told, and a timeout's error holds as its `definition`: every function of
+What `beforeDefinitionStart` is told, and a timeout's error holds as its `definition`: every function of
 the support code or the settings that the runtime starts, told apart by `kind`.
 
 | Starting | `CurrentDefinition` |
@@ -487,7 +518,7 @@ interface RunFailure {
 ```
 
 - **`value`**: what the user's code threw, rejected with or passed its callback, or the runtime's own
-  error (a timeout, a wrong arity); or what `beforeError` returned for it.
+  error (a timeout, a wrong arity); or what `transformError` gave for it.
 - **`stopped`**: what stopped the function before it could fail: its code called `scenario.skip()` or
   `scenario.pending()`, or the run was cancelled. The function's first one has the call's error or the
   cancel's reason, one after it what its code threw then. None of them failed anything: a test fails

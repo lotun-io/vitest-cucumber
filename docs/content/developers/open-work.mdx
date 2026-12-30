@@ -148,7 +148,7 @@ module … `regexp-match-indices` … does not provide an export named 'default'
 - A step with a callback that calls `callback(error)` and then throws: it fails, but the first error
   is also an unhandled rejection. Cucumber does the same.
 - A function in `worldParameters` gives a bare `DataCloneError`, which doesn't name the option.
-- When a parameter type's transformer fails, the time of the host's `beforeError` counts in the
+- When a parameter type's transformer fails, the time of the host's `beforeFailure` counts in the
   step's duration. It counts in no limit.
 
 **The addon**

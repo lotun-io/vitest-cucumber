@@ -114,15 +114,15 @@ Add `-t "steps pass"` for one scenario alone. Commit the case and the feature fi
 
 | Mode | What runs the case | Tests |
 |---|---|---|
-| `node` | Vitest, node mode | 204 |
-| `browser` | Vitest, browser mode in Chromium | 157 |
-| `storybook` | Storybook's story tests, in Vitest | 145 |
+| `node` | Vitest, node mode | 205 |
+| `browser` | Vitest, browser mode in Chromium | 158 |
+| `storybook` | Storybook's story tests, in Vitest | 146 |
 | `storybook-ui-build` | `storybook build`, then each story is opened | 96 |
 | `storybook-ui-dev` | `storybook dev`, then each story is opened | 116 |
 | `browser-firefox`, `browser-webkit` | as `browser`, in Firefox or WebKit | 31 each |
 | `storybook-firefox`, `storybook-webkit` | as `storybook`, in Firefox or WebKit | 29 each |
 
-**A case runs in every mode of its topic**, unless it names fewer (23 of the 246 do). So a
+**A case runs in every mode of its topic**, unless it names fewer (24 of the 247 do). So a
 difference between two modes can't hide. Firefox and WebKit run only `errors` and `engines`:
 browsers differ in how they write an error's stack, and that's what we read.
 

@@ -78,8 +78,9 @@ All of these are optional:
 | The host gives | It's for |
 |---|---|
 | `around` | running each step and hook inside something of its own, like a step in a report |
-| `onDefinitionStart` | knowing what starts now, with its limit and its signal |
-| `beforeError` | showing another error than the one thrown |
+| `beforeDefinitionStart` | knowing what starts now, with its limit and its signal |
+| `beforeFailure` | waiting for something as a function has failed |
+| `transformError` | showing another error than the one thrown |
 | `timers` | the real timers, when a test may replace the global ones |
 | `uncaught` | hearing uncaught errors in its own way |
 
@@ -102,21 +103,36 @@ The arguments and results of each are in [the docs](/packages/runtime/api#every-
   Functions with a limit of their own don't spend it.
 - **An `AfterStep` hook uses the `After` hooks' time** if the scenario's is used up.
 - **The arguments are made before the step's limit starts.** Each transformer has its own.
-- **The host's functions aren't timed.** The time starts after `onDefinitionStart` and stops before
-  `beforeError`, and `around` is outside of it. Only a step's reported duration still has
-  `onDefinitionStart` in it, as it has the making of the arguments.
-- **`onDefinitionStart` isn't awaited**, so nothing runs between it and the code. The plugin keeps
-  the current deadline on Vitest's runner: with a wait in between, transformers that run together
+- **The host's functions aren't timed.** The time starts after `beforeDefinitionStart` and stops
+  before `beforeFailure`, and `around` is outside of it. Only a step's reported duration still has
+  `beforeDefinitionStart` in it, as it has the making of the arguments.
+- **`beforeDefinitionStart` isn't awaited**, so nothing runs between it and the code. The plugin
+  keeps the current deadline on Vitest's runner: with a wait in between, transformers that run together
   would read each other's.
 
 ### After a timeout
 
 1. The timeout is the function's failure, whatever it does later.
-2. `beforeError` is asked, while the signal hasn't aborted yet. A page can still say what it was
+2. `beforeFailure` is awaited, while the signal hasn't aborted yet. A page can still say what it was
    waiting for.
 3. The signal aborts, with the timeout as its `reason`.
 4. We wait one turn of the event loop. What rejects because of the abort is dropped here,
    or the next function would fail with it.
+
+### Waiting, and changing the error
+
+These are two hooks, as only one of them can wait. `scenario.skip()` has to throw at its line, or
+the code after it would run. So the hook that gives its error, `transformError`, isn't awaited, and
+what takes time goes into `beforeFailure`. The plugin finds there what an action was waiting for,
+keeps it, and gives it in `transformError`.
+
+**Both get an `Error`, whatever was thrown**: the one hooks have in `result.errors`. A host can read its
+`message` without a check, and TypeScript tells it when it forgets to return one. If
+`transformError` gives the same one back, the failure keeps the value that was thrown, so a thrown
+string is still reported as that string.
+
+**Every error passes `transformError` once.** One it gave isn't given to it again, also if it comes
+back: a late `scenario.skip()` throws it into another step, which then fails with it.
 
 ### Uncaught errors
 

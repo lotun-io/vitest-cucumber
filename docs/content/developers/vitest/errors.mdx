@@ -114,7 +114,8 @@ error travels as data in the test module: name, message, cause, and its frames a
 
 ### The runtime's errors
 
-They come without a prefix. Here they get ours:
+They come without a prefix. They get ours as soon as they're made, in the runtime's `transformError`,
+so an `After` hook has it in `result.errors` too:
 
 | Kind | Shown as |
 |---|---|
