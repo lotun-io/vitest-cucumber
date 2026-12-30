@@ -13,9 +13,9 @@
     "format": "prettier --write snippets vitest.config.ts --ignore-path ../.gitignore --ignore-path ../.prettierignore"
   },
   "dependencies": {
-    "fumadocs-core": "^17.0.7",
+    "fumadocs-core": "^17.0.8",
     "fumadocs-mdx": "^16.1.7",
-    "fumadocs-ui": "^17.0.7",
+    "fumadocs-ui": "^17.0.8",
     "mermaid": "^13.0.0",
     "next": "^16.5.3",
     "react": "catalog:",

@@ -15,7 +15,7 @@ packages:
 catalog:
   "@cucumber/core": 0.10.0
   "@cucumber/cucumber": ^13.3.0
-  "@cucumber/cucumber-expressions": ^20.2.0
+  "@cucumber/cucumber-expressions": ^20.3.0
   "@cucumber/gherkin": ^43.1.2
   "@cucumber/messages": ^35.0.0
   "@cucumber/query": ^16.4.0
@@ -29,7 +29,7 @@ catalog:
   "@vitest/browser-playwright": 5.1.2
   "@vitest/coverage-v8": 5.1.2
   "@vitest/utils": ^5.1.2
-  magic-string: ^1.5.3
+  magic-string: ^1.5.4
   react: ^19.3.1
   react-dom: ^19.3.1
   storybook: ^11.1.2
