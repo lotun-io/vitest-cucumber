@@ -599,6 +599,30 @@ describe("a story left", () => {
     expect(ran).toEqual(["After"]);
   });
 
+  test("as the panel holds a skipped scenario's note: nothing more to wait for, and the play ends", async () => {
+    const abort = new AbortController();
+    const preview = previewOf(({ Given }) => {
+      Given("a cart", ({ scenario }) => scenario.skip());
+    });
+    const played = preview.play(empty, {
+      abortSignal: abort.signal,
+      step: async (label, code) => {
+        if (!label.startsWith("Skipped")) {
+          return code();
+        }
+        setTimeout(() => {
+          abort.abort();
+        }, 10);
+        return never();
+      },
+    });
+    expect(await within(1000, played)).toMatchObject({
+      thrown: abort.signal.reason as unknown,
+    });
+    const left = preview.ended({ abortSignal: abort.signal });
+    expect(await within(50, left)).not.toBe(hung);
+  });
+
   test("once its scenario ended: nothing to wait for, no hook runs again", async () => {
     const after = vi.fn();
     const preview = previewOf(({ Given, After }) => {

@@ -141,10 +141,14 @@ export const previewRuntime = ({ support, locate }: PreviewSource) => {
         throw previewError(outcome.failures, "the scenario failed", label);
       }
       if ("skip" in outcome) {
-        await storyNote(
-          context,
-          `Skipped${outcome.skip ? `: ${outcome.skip}` : ""}`,
-        );
+        // The panel may hold it: a story left meanwhile waits for it no more, or no other story opens.
+        await Promise.race([
+          abortOf(signal),
+          storyNote(
+            context,
+            `Skipped${outcome.skip ? `: ${outcome.skip}` : ""}`,
+          ),
+        ]);
       }
     });
     runs.set(signal, run);

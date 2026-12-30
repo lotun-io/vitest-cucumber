@@ -68,6 +68,8 @@ export const story = createExtension((eb) =>
 - **Quote the value** in the feature (`Given the "WithItems" story`), as cucumber's `{string}`.
 - **The stories file step goes in the Background**, once; **one story step per scenario**, in the
   scenario or in the Background for all of them.
+- **A scenario without steps** is a story too, if its Background names the story: it renders it and
+  passes. Cucumber runs no Background steps for it, so the Interactions panel is empty.
 - **Write the expression as a plain string**, as the first argument of `Given`, `When` or `Then`, in
   a file the `import` option lists, one placeholder in it: the plugin finds it without running your
   code.

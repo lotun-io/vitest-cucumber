@@ -43,7 +43,7 @@ export interface SameLabel {
 /**
  * A linked feature file (`places`, its places: each error's;
  * `linked`, its links: `./featureLinks.ts`'s,
- * with the Storybook steps' own errors, `stepErrors`), checked against its stories file's stories
+ * unless a Storybook step has an error of its own, `stepErrors`: those alone), checked against its stories file's stories
  * as Storybook reads them (`storiesOf`): its stories file, its stories, its title (the stories
  * file's as Storybook titles it, `titleOf`) and the scenarios that run on them;
  * or every error in its links, these among them: it has no stories file, or another feature on
@@ -74,8 +74,11 @@ export const linkedFeatureOf = async ({
   titleOf: TitleOf;
   storiesOf: (file: string) => Promise<StoriesOf>;
 }): Promise<LinkedFeature> => {
-  const errors = [...stepErrors, ...linked.errors];
-  const { storiesFile, written, links } = linked;
+  // A Storybook step is missing: what the feature's steps name can't be told, its links' errors may be false.
+  if (stepErrors.length > 0) {
+    return { errors: [...stepErrors] };
+  }
+  const { errors, storiesFile, written, links } = linked;
   if (!storiesFile || written === undefined) {
     // Its links' errors say why it has none (none named, one that doesn't exist, two).
     return { errors };

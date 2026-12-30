@@ -33,8 +33,8 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-/** The links of feature file `uri` (from the root), `lines` its Gherkin. */
-const linksOf = (uri: string, lines: string[]) => {
+/** The links of feature file `uri` (from the root), `lines` its Gherkin, by the Storybook steps `by`. */
+const linksOf = (uri: string, lines: string[], by = steps) => {
   const content = lines.join("\n");
   const feature = path.join(root, uri);
   const { gherkin } = planOf(content, uri);
@@ -46,7 +46,7 @@ const linksOf = (uri: string, lines: string[]) => {
     feature,
     uri,
     root,
-    steps,
+    steps: by,
     ...gherkin,
   });
   // Its errors' places as lines (`./located.ts`).
@@ -231,7 +231,7 @@ describe("a feature's scenarios, linked to stories", () => {
     ).toEqual([none]);
   });
 
-  test("the errors of a scenario: no story, two stories, no steps (no Background steps), out of its feature's stories file step's reach", () => {
+  test("the errors of a scenario: no story, two stories, out of its feature's stories file step's reach", () => {
     expect(
       linksOf("src/Button.feature", [
         "Feature: Button",
@@ -242,7 +242,6 @@ describe("a feature's scenarios, linked to stories", () => {
         "  Scenario: Two stories",
         '    Given the "Primary" story',
         '    And the "Secondary" story',
-        "  Scenario: No steps",
       ]).errors,
     ).toEqual([
       {
@@ -258,11 +257,6 @@ describe("a feature's scenarios, linked to stories", () => {
         message:
           'the scenario "No story" names no story, add a story step (a story of the stories file)',
         at: ["src/Button.feature:4"],
-      },
-      {
-        message:
-          'the scenario "No steps" has no steps, give it a story step (a Background\'s steps only reach a scenario with steps)',
-        at: ["src/Button.feature:9"],
       },
     ]);
     expect(
@@ -287,6 +281,98 @@ describe("a feature's scenarios, linked to stories", () => {
           'the scenario "Neither" names no stories file and no story, move the stories file step to the feature\'s Background and add a story step',
         at: ["src/Button.feature:7"],
       },
+    ]);
+  });
+
+  test("a scenario without steps: linked by what its Backgrounds name, its rule's too, with the errors of one with steps", () => {
+    const stories = '    Given the stories of "./Button.stories.tsx"';
+    const story = '    Given the "Primary" story';
+    const { links, errors } = linksOf("src/Button.feature", [
+      "Feature: Button",
+      "  Background:",
+      stories,
+      "  Rule: Named",
+      "    Background:",
+      story,
+      "    Scenario: Empty",
+      "    Scenario Outline: Rows",
+      "      Examples:",
+      "        | n |",
+      "        | 1 |",
+      "  Rule: Not named",
+      "    Scenario: No story",
+    ]);
+    expect(
+      links.map(({ name, line, exportName, storyLine }) => [
+        name,
+        line,
+        exportName,
+        storyLine,
+      ]),
+    ).toEqual([
+      ["Empty", 7, "Primary", 6],
+      ["Rows", 11, "Primary", 6],
+    ]);
+    expect(errors).toEqual([
+      {
+        message:
+          'the scenario "No story" names no story, add a story step (a story of the stories file)',
+        at: ["src/Button.feature:13"],
+      },
+    ]);
+    // Every scenario empty: its stories file is the Background's all the same, and missing only without one.
+    const messagesOf = (...background: string[]) => {
+      const lines = ["  Scenario: A", "  Scenario: B"];
+      const written = ["Feature: Button", ...background];
+      const messages = (more: string[]) =>
+        linksOf("src/Button.feature", [
+          ...written,
+          ...lines.flatMap((line) => [line, ...more]),
+        ]).errors.map(({ message }) => message);
+      const empty = messages([]);
+      expect(empty).toEqual(messages(["    When I click"]));
+      return empty;
+    };
+    const noStory = (name: string) =>
+      `the scenario "${name}" names no story, add a story step (a story of the stories file)`;
+    expect(messagesOf("  Background:", stories, story)).toEqual([]);
+    expect(messagesOf("  Background:", stories)).toEqual([
+      noStory("A"),
+      noStory("B"),
+    ]);
+    expect(messagesOf()).toEqual([
+      noStory("A"),
+      noStory("B"),
+      "the feature names no stories file, add a stories file step to its Background",
+    ]);
+  });
+
+  test("a stories file step that matches two Storybook steps: that error alone, not that the feature names none", () => {
+    const twice = `Given("the stories of {storybook:storiesFile}", (file: string) => {});`;
+    const { errors, named } = linksOf(
+      "src/Button.feature",
+      [
+        "Feature: Button",
+        "  Background:",
+        '    Given the stories of "./Button.stories.tsx"',
+        "  Scenario: A",
+        '    Given the "Primary" story',
+      ],
+      storybookStepsOf([
+        scanSupportCode(
+          [
+            `import { Given } from "@cucumber/cucumber";`,
+            twice,
+            twice,
+            `Given("the {storybook:story} story", (story: string) => {});`,
+          ].join("\n"),
+          "/steps.ts",
+        ),
+      ]),
+    );
+    expect(named).toBeUndefined();
+    expect(errors.map(({ message }) => message)).toEqual([
+      'the step "the stories of "./Button.stories.tsx"" matches 2 Storybook steps, word them so it matches one',
     ]);
   });
 

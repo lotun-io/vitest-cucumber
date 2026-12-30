@@ -7,12 +7,16 @@
 // project's root, or from the feature file's folder with `./` or `../`: a feature runs on one (its
 // module, which Storybook indexes and tests, has one meta: the stories file's). The story is one of
 // the stories file's exports, mounted or not; scenarios may name others. A scenario without steps of its own gets
-// no Background steps, so it names neither: an error.
+// no Background steps from Gherkin: what its Backgrounds name is read from them, so it's linked as any other
+// (it renders its story and passes, as it passes in the plugin's modes).
 // What can be checked from the feature file and the file system is checked here (the export, against
 // the stories file's stories: `./linkedFeature.ts`). Main only.
 import type {
+  FeatureChild,
   GherkinDocument,
   Pickle,
+  RuleChild,
+  Step,
 } from "@lotun/vitest-cucumber/@cucumber/messages";
 import { readTagsOf } from "@lotun/vitest-cucumber/internal/core";
 import { existsSync } from "node:fs";
@@ -37,6 +41,33 @@ export interface ScenarioLink {
   /** The story step's line (the error messages'). */
   storyLine: number;
 }
+
+/**
+ * The Backgrounds' steps of `document` that reach each scenario (the feature's, then its rule's), by the
+ * scenario's id: its pickle has them only if it has steps of its own.
+ */
+const backgroundSteps = (document: GherkinDocument) => {
+  const steps = new Map<string, readonly Step[]>();
+  const add = (
+    children: readonly (FeatureChild | RuleChild)[],
+    outer: readonly Step[],
+  ) => {
+    const reaching = [
+      ...outer,
+      ...children.flatMap(({ background }) => background?.steps ?? []),
+    ];
+    for (const child of children) {
+      if (child.scenario) {
+        steps.set(child.scenario.id, reaching);
+      }
+      if ("rule" in child && child.rule) {
+        add(child.rule.children, reaching);
+      }
+    }
+  };
+  add(document.feature?.children ?? [], []);
+  return steps;
+};
 
 /** Each step's line in `document`, by its id (Backgrounds', scenarios', rules'). */
 const stepLines = (document: GherkinDocument) => {
@@ -84,8 +115,22 @@ export const featureLinksOf = ({
 }) => {
   const errors: Located[] = [];
   const lines = stepLines(document);
+  const backgrounds = backgroundSteps(document);
   const places = featurePlacesOf(feature, document);
   const { positionOf, placeOf } = places;
+  /** A pickle's steps, or those its Backgrounds would give it if it had any: their text and line. */
+  const stepsOf = ({ steps: own, astNodeIds: [id = ""] }: Pickle) =>
+    own.length > 0
+      ? own.map(({ text, astNodeIds: [stepId = ""] }) => ({
+          text,
+          line: lines.get(stepId),
+        }))
+      : (backgrounds.get(id) ?? []).map(({ text, location }) => ({
+          text,
+          line: location.line,
+        }));
+  /** Whether a step that may name the stories file matches two: which file isn't known, its error says why. */
+  let ambiguousFile = false;
   /** Each pickle's Storybook steps, as written. */
   const read: ReadScenario[] = pickles.map((pickle) => {
     const line = pickle.location?.line ?? 0;
@@ -96,8 +141,8 @@ export const featureLinksOf = ({
       storiesFiles: [],
       stories: [],
     };
-    for (const step of pickle.steps) {
-      const stepLine = lines.get(step.astNodeIds[0] ?? "") ?? line;
+    for (const step of stepsOf(pickle)) {
+      const stepLine = step.line ?? line;
       const matches = steps.match(step.text);
       if (matches.length > 1) {
         errors.push({
@@ -105,6 +150,9 @@ export const featureLinksOf = ({
           places: [...matches.map(({ place }) => place), placeOf(stepLine)],
         });
         scenario.ambiguous = true;
+        ambiguousFile ||= matches.some(
+          ({ storiesFile }) => storiesFile !== undefined,
+        );
         continue;
       }
       const [match] = matches;
@@ -135,7 +183,6 @@ export const featureLinksOf = ({
     line: number;
     stories: boolean;
     story: boolean;
-    steps: boolean;
   }[] = [];
   // The repository's own transform first (`./linksTransform.ts`), then what's checked.
   for (const {
@@ -169,32 +216,30 @@ export const featureLinksOf = ({
         line,
         stories: storiesFiles.length === 0,
         story: !storyStep,
-        steps: pickle.steps.length > 0,
       });
     } else if (story.length === 1) {
       linked.push({ pickle, line, storyStep });
     }
   }
   // A scenario that doesn't name both (without any stories file step: the feature's error, below).
-  for (const { scenario, line, stories, story, steps: hasSteps } of lacking) {
+  for (const { scenario, line, stories, story } of lacking) {
     const noFile = stories && storiesSteps.size > 0;
-    const message = !hasSteps
-      ? `${scenario} has no steps, give it a story step (a Background's steps only reach a scenario with steps)`
-      : noFile && story
+    const message =
+      noFile && story
         ? `${scenario} names no stories file and no story, move the stories file step to the feature's Background and add a story step`
         : noFile
           ? `${scenario} names no stories file, move the stories file step to the feature's Background`
           : story
             ? `${scenario} names no story, add a story step (a story of the stories file)`
             : undefined;
-    if (message !== undefined && (noFile || story)) {
+    if (message !== undefined) {
       errors.push({ message, at: positionOf(line) });
     }
   }
   // Its stories file: one step naming it, once.
   const named =
     pickles.length === 0
-      ? // No scenario: no pickle has the Background's steps, none names a stories file.
+      ? // No scenario to link, whatever its Background names.
         {
           error: {
             message:
@@ -210,7 +255,9 @@ export const featureLinksOf = ({
           places,
         });
   if ("error" in named) {
-    errors.push(named.error);
+    if (!ambiguousFile || storiesSteps.size > 0) {
+      errors.push(named.error);
+    }
     return {
       named: undefined,
       written: undefined,

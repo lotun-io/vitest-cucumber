@@ -218,6 +218,28 @@ describe("a feature file, linked to its stories file", () => {
     });
   });
 
+  test("a Storybook step with an error of its own: that alone, the feature's links can't be read without it", async () => {
+    write({
+      "steps/stories.ts": stepsFile.replace(
+        "{storybook:storiesFile}",
+        "{storybook:storiesFile} {storybook:story}",
+      ),
+      "src/Button.stories.ts": buttonStories,
+    });
+    const linked = await linkedOf("features/button.feature", [
+      "Feature: Button",
+      "  Background:",
+      '    Given the stories of "src/Button.stories.ts"',
+      "  Scenario: A",
+      '    Given the "Primary" story',
+    ]);
+    expect(linked).toMatchObject({
+      errors: [
+        { message: expect.stringContaining("has 2 placeholders") as string },
+      ],
+    });
+  });
+
   test("another feature on its stories file with its label: an error, after its links' own, the id named", async () => {
     write({
       "steps/stories.ts": stepsFile,

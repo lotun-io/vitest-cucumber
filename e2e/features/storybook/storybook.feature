@@ -635,3 +635,32 @@ Feature: Storybook
         return scenario.pending();
       });
       """
+
+  Scenario: a scenario without steps is the story its Background names, and passes
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybook } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
+      
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
+      """
+    And the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+          And the "Secondary" story
+      
+        Scenario: Empty
+      """
+    When I run Vitest in storybook mode
+    Then the tests are:
+      | TEST           | STATE  | LINE |
+      | Button > Empty | passed |    7 |

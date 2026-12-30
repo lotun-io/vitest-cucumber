@@ -642,3 +642,32 @@ Feature: Storybook
     Then its stories show:
       | STORY                          | STATUS | STEPS | ERROR                                                                                                                                                                                  |
       | button-feature-button--primary | failed |       | These parameters are missing a parameter type definition:\n  'storybook:storiesFile' in 'the stories of {storybook:storiesFile}'\n  'storybook:story' in 'the {storybook:story} story' |
+
+  Scenario: a scenario without steps is the story its Background names, and passes
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybook } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
+      
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
+      """
+    And the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+          And the "Secondary" story
+      
+        Scenario: Empty
+      """
+    When I start its Storybook dev server
+    Then its stories show:
+      | STORY                        | STATUS | STEPS |
+      | button-feature-button--empty | passed |       |

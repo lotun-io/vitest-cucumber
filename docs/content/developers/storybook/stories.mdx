@@ -95,7 +95,10 @@ story is in Storybook, not what the test is.
 ### Rules to keep
 
 - **Every link is checked, and every error is reported at once.** Fixing one shouldn't only show the
-  next.
+  next. But if a Storybook step itself is wrong, only that is reported: without it we can't tell what
+  the feature names, and would say that it names nothing.
+- **A scenario without steps is linked like any other.** Gherkin gives it none of its Background's
+  steps, so we read what its Backgrounds name ourselves.
 - **A stories file has to be one of Storybook's stories.** Else its scenarios would hang under a
   component that isn't in the sidebar.
 - **Two features with the same name on one stories file are an error.** Their ids would be the same.
