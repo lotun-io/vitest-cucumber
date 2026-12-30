@@ -2,8 +2,8 @@
 // page's on the support module the preset serves; `previewRuntime` on any support code): the
 // support code loaded and the BeforeAll hooks run once, at the project's `beforeAll`
 // (`./index.ts`) or the first story that plays, whichever comes first, their failure each
-// story's; the AfterAll hooks once after them (at the `beforeAll`'s cleanup: a later story runs
-// BeforeAll again). A scenario runs in its story's play (`../story.ts`), cancelled by its story's
+// story's; the AfterAll hooks once after them (at the `beforeAll`'s cleanup, once no
+// scenario runs: a later story runs BeforeAll again). A scenario runs in its story's play (`../story.ts`), cancelled by its story's
 // `abortSignal`: the running step is waited for within its limit, then the After hooks run, and
 // Storybook waits for both as it leaves the story (`ended`, `./feature.ts`). Every function has its
 // limit, as in Vitest (the project's Vitest settings, in the support module: `./supportModule.ts`), and none
@@ -105,8 +105,8 @@ export const previewRuntime = ({ support, locate }: PreviewSource) => {
   const beforeAll = globalHooks("beforeAll", "BeforeAll");
   const afterAll = globalHooks("afterAll", "AfterAll");
 
-  /** Each story's run, by its story's `abortSignal` (one a render). */
-  const runs = new WeakMap<AbortSignal, Promise<void>>();
+  /** Each story's run going on, by its story's `abortSignal` (one a render). */
+  const runs = new Map<AbortSignal, Promise<void>>();
 
   /** Runs `feature`'s scenario, or example, at Gherkin `line` in its story (`context`), up to its After hooks' end. */
   const runScenario = (
@@ -150,7 +150,7 @@ export const previewRuntime = ({ support, locate }: PreviewSource) => {
           ),
         ]);
       }
-    });
+    }).finally(() => runs.delete(signal));
     runs.set(signal, run);
     // A play that was left ends with its abort: after one that ends well, the panel no longer holds the
     // steps of the next ("start" pressed as this one plays).
@@ -162,7 +162,14 @@ export const previewRuntime = ({ support, locate }: PreviewSource) => {
   return {
     /** The project's, before any story: nothing logged, its failure is each story's, logged there. */
     beforeAll: () => beforeAll(),
-    afterAll: () => afterAll("AfterAll"),
+    /**
+     * The AfterAll hooks, once no scenario runs: Storybook cancels those running as it sets its
+     * annotations up again (its `onStoryHotUpdated`), and their After hooks still use the context.
+     */
+    afterAll: async () => {
+      await Promise.allSettled(runs.values());
+      await afterAll("AfterAll");
+    },
     runScenario,
     /** Settles once `context`'s story's scenario ended, however it did (at once: none runs). */
     ended: async ({ abortSignal }: StoryContextLike) => {

@@ -327,6 +327,35 @@ test("AfterAll runs once, only if BeforeAll ran, and a later story runs BeforeAl
   expect(preview.loads()).toBe(1);
 });
 
+test("AfterAll waits for a scenario still running, cancelled or not: its After hooks first", async () => {
+  for (const [cancelled, status] of [
+    [false, "PASSED"],
+    [true, "SKIPPED"],
+  ] as const) {
+    const ran: string[] = [];
+    const preview = previewOf(({ Given, After, AfterAll }) => {
+      Given("a cart", () => wait(50));
+      After(({ result }) => {
+        ran.push(`After ${result.status}`);
+      });
+      AfterAll(() => {
+        ran.push("AfterAll");
+      });
+    });
+    const abort = new AbortController();
+    const played = preview.play(empty, { abortSignal: abort.signal });
+    await wait(20);
+    const ended = preview.afterAll();
+    // As Storybook does it: only once the AfterAll hooks are asked for.
+    if (cancelled) {
+      abort.abort();
+    }
+    await ended;
+    expect(ran).toEqual([`After ${status}`, "AfterAll"]);
+    await played;
+  }
+});
+
 test("a failed step: its error thrown, as the console draws it, logged in a console group named after the scenario", async () => {
   const error = new Error("no card", { cause: new Error("no bank") });
   const preview = previewOf(({ Given }) => {

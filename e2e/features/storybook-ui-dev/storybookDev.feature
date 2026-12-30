@@ -463,6 +463,107 @@ Feature: Storybook dev
         TypeError: the second AfterAll hook failed
       """
 
+  Scenario: a scenario running as Storybook sets its annotations up again: its After hooks have the context still open, then AfterAll closes it
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybook } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
+      
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before, After, BeforeAll, AfterAll } = defineSupport((sb) =>
+        sb.extend({ storybook }).context(() => ({ open: true })).world(({ context, extensions }) => ({
+          context,
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
+      """
+    And the file "features/steps/storybook.ts":
+      """ts
+      import { Given } from "../support/api.ts";
+      
+      Given("the stories of {storybook:storiesFile}", () => {});
+      Given("the {storybook:story} story", () => {});
+      Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
+      """
+    And the file ".storybook/preview.ts":
+      """ts
+      import { layout } from "../src/layout.ts";
+      
+      export default { parameters: { layout } };
+      """
+    And the file "src/layout.ts":
+      """ts
+      export const layout = "padded";
+      """
+    And the file "features/steps/hooks.ts":
+      """ts
+      import { addons } from "storybook/preview-api";
+      import { After, AfterAll, Before } from "../support/api.ts";
+      
+      let plays = 0;
+      
+      Before({ timeout: 60_000 }, async ({ signal }) => {
+        plays += 1;
+        if (plays === 1) {
+          const channel = addons.getChannel();
+          channel.once("storyFinished", ({ storyId }) => {
+            channel.emit("forceRemount", { storyId });
+          });
+        }
+        if (plays === 2) {
+          await new Promise((resolve) => {
+            signal.addEventListener("abort", resolve);
+          });
+        }
+      });
+      
+      After(({ world, result }) => {
+        console.error(`After ${result.status}, ${world.context.open ? "open" : "closed"}`);
+      });
+      
+      AfterAll(({ context }) => {
+        context.open = false;
+        console.error("AfterAll closed it");
+      });
+      """
+    And the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Pressed
+          Given the "Primary" story
+          Then the button says "Primary"
+      """
+    When I start its Storybook dev server
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      console:
+        After PASSED, open
+      """
+    When I save the file "src/layout.ts":
+      """ts
+      export const layout = "centered";
+      """
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      console:
+        After SKIPPED, open
+        AbortError: signal is aborted without reason
+        AfterAll closed it
+        After PASSED, open
+      """
+
   Scenario: an open story's After hooks run as its steps end, once per play, its feature saved playing it again
     Given the file "features/support/api.ts":
       """ts

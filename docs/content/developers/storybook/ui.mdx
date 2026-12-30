@@ -97,7 +97,9 @@ grammar: it takes the ready colors.
   wait for each other.
 - **`After` hooks run in the `play`**, right after the steps. If one empties the cart, you see an
   empty cart. Clean-up for later belongs in what a story's `beforeEach` returns.
-- **`AfterAll` almost never runs.** A closed tab tells nobody.
+- **`AfterAll` almost never runs.** A closed tab tells nobody. It runs when a file that the preview
+  imports is saved, and first waits for the scenario that Storybook has cancelled: its `After` hooks
+  still use the context.
 - **Hooks have no row in the panel.** Only steps have one.
 - **In story tests this code does nothing.** They load the same `preview.ts`, but there the plugin
   runs the hooks.
