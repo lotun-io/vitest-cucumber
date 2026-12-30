@@ -76,3 +76,16 @@ export default defineConfig({
 
 Each package runs with its own support code, from its own directory. This works with pnpm, npm and
 yarn workspaces, and with `npx vitest --root packages/a`.
+
+A package's support code can be in another one, and one Storybook can show the features of several:
+
+```ts title="packages/a/vitest.config.ts"
+cucumber({ import: ["features/support/**/*.ts", "../shared/steps/**/*.ts"] }),
+```
+
+Watch mode and `storybook dev` follow the files there too:
+
+- **They watch the folder before the first wildcard**, with all that's in it: `../shared/steps`
+  here, every package for `../*/steps/**/*.ts`. A narrower pattern starts faster in a big
+  repository.
+- **Deleted that folder and made it again?** Restart, or its files aren't followed.

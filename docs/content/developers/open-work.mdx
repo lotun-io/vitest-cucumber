@@ -12,10 +12,9 @@ Each has a number that never changes. The two pages have numbers of their own: 8
 
 | No. | The problem | Who meets it | When |
 |---|---|---|---|
-| [17](#no-17) | `storybook dev` misses files saved outside its own folder | monorepos | first |
 | [25](#no-25) | Storybook doesn't start with `VITEST` in its environment | who starts it from Vitest | first |
 | [26](#no-26) | features in a symlinked folder fail in Storybook | few monorepos | later |
-| [28](#no-28) | watch mode misses a new support file outside the root, or in a symlinked folder | few monorepos | later |
+| [28](#no-28) | watch mode misses a new support file in a symlinked folder | few monorepos | later |
 | [32](#no-32) | in browser mode, a second copy of the plugin doesn't load | few monorepos | later |
 | [27](#no-27) | `vitest list` leaves out a feature file that can't be parsed | few | small |
 | [31](#no-31) | the error for a missing stories file doesn't say where it looked | a config folder like `config/storybook` | small |
@@ -38,16 +37,6 @@ you've only read the code and not run it, say that too.
 First look at [what stays as it is](#stays-as-it-is). It may be known already.
 
 ## Details
-
-### 17. `storybook dev` outside its own folder [#no-17]
-
-With Storybook in `apps/storybook` and the features in `packages/ui`, a save isn't followed: a docs
-page keeps the old Gherkin, a new title isn't taken, a deleted feature stays.
-
-- **Why:** Vite watches only its own root and the files it has loaded. `watchDevServer` in
-  `devWatch.ts` listens to that alone.
-- **Fix, tried:** add the folders of `stories` and `import` to Vite's watcher. Then say it in
-  [Configuration](/packages/storybook/configuration) and [Projects](/guides/projects).
 
 ### 18. `configLoader: "runner"` [#no-18]
 
@@ -102,16 +91,13 @@ a syntax error in a test file and exits with 1.
 
 ### 28. A new support file in watch mode [#no-28]
 
-| Where the file is added | What happens |
-|---|---|
-| a folder of `import` outside the root (`../shared`) | no run starts. The next one has it |
-| next to features in a symlinked folder | the feature runs again, and its step is still undefined |
+Added next to features in a symlinked folder, the feature runs again, and its step is still
+undefined.
 
-- **Outside the root:** `vitestWatcher.ts` listens to the watcher of the root alone.
-- **Symlinked:** probably `invalidateFile` in `runStart.ts`: it's given the link's path, and Vite
-  has the real one. Only read, not traced.
-- A saved support file that's loaded already does start a run outside the root. In a symlinked
-  folder it doesn't, in plain Vitest either.
+- **Why:** probably `invalidateFile` in `runStart.ts`: it's given the link's path, and Vite has the
+  real one. Only read, not traced.
+- A saved support file that's loaded already starts no run there. In plain Vitest
+  it doesn't either.
 
 ### 29. `vite dev` with a browser project [#no-29]
 
@@ -189,7 +175,6 @@ module … `regexp-match-indices` … does not provide an export named 'default'
   sidebar, and in browser mode and Storybook a cancel during a rerun in watch mode.
 - **The plugin:** `vitest related`.
 - **The runtime:** any engine but Node.js.
-- **The addon:** a support file added outside the root.
 - **The packed addon in Storybook's UI:** CI runs the Storybook example as story tests only. Nobody
   opens its stories in a built Storybook, so a bug that's only in the packed files isn't seen.
 
