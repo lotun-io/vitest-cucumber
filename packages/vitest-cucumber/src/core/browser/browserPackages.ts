@@ -2,15 +2,17 @@
 // pre-bundled as Vite starts (Vite's scanner reads the test files to find them and can't read a
 // feature file: a package found only as the page first imports it is pre-bundled then, and Vite
 // reloads the page mid-run); and the plugin never pre-bundled. Each package as its importer
-// resolves it (`a > b`): the plugin's own through the plugin, the runtime's own
-// (`@lotun/cucumber-runtime`, the plugin's dependency) through the runtime, since the plugin has
-// none of them itself. ESLint's browser rule allows the plugin's browser code its own packages
-// alone (`eslint.config.ts`). Main only.
+// resolves it (`a > b`): the plugin's through the plugin, the runtime's (`@lotun/cucumber-runtime`,
+// the plugin's dependency) through the runtime. A package both import is in both lists: npm and Bun
+// install each a copy of its own where another package pins an older version, and a copy not
+// pre-bundled can break the page (a CommonJS package it imports has no `default` there). ESLint
+// allows the plugin's browser code and the runtime their own list alone (`eslint.config.ts`).
+// Main only.
 
 /** Every package the plugin's browser code imports, by name. */
 export const browserPackages = [
-  // Errors serialized as Vitest sends a test's, a call's stack parsed, a thrown value's text
-  // (the runtime's too), cucumber's messages' statuses, the summary's missing parameter types.
+  // Errors serialized as Vitest sends a test's, a call's stack parsed, a thrown value's text,
+  // cucumber's messages' statuses, the summary's missing parameter types.
   "@vitest/utils/serialize",
   "@vitest/utils/source-map",
   "@vitest/utils/display",
@@ -18,8 +20,16 @@ export const browserPackages = [
   "@cucumber/cucumber-expressions",
 ];
 
-/** The packages the runtime alone imports: cucumber's composition library, its tag expressions, its ids. */
-const runtimePackages = ["@cucumber/core", "@cucumber/tag-expressions", "uuid"];
+/** Every package the runtime imports, by name: the plugin's list having it too isn't enough. */
+export const runtimePackages = [
+  "@cucumber/core",
+  "@cucumber/cucumber-expressions",
+  "@cucumber/messages",
+  "@cucumber/tag-expressions",
+  "@vitest/utils/display",
+  "@vitest/utils/source-map",
+  "uuid",
+];
 
 /** `optimizeDeps.include`'s: each as its importer resolves it. */
 export const browserDependencies = [

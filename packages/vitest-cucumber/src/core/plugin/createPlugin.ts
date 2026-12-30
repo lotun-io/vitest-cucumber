@@ -20,6 +20,7 @@ import {
   type Plugin,
   type ViteUserConfig as UserConfig,
 } from "vitest/config";
+import type { Reporter, TestProject } from "vitest/node";
 import type { Configuration, CucumberOptions } from "../../types/options.ts";
 import { packageName } from "../../utils/names.ts";
 import { browserMode } from "../browserMode.ts";
@@ -47,6 +48,8 @@ export interface PluginMode {
     config: { server: { fs: { allow: string[] } } },
     extension?: PluginExtension,
   ) => void;
+  /** The mode's own reporter of a project's tests, if `project` needs it. */
+  reporter?: (project: TestProject) => Reporter | undefined;
 }
 
 /** The mode of a project's `config` (Vitest's command line options merged in). */

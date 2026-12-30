@@ -5,11 +5,13 @@
 // Vite's scanner (the `import` globs, a folder too, from Vite's root, the project's: what they import
 // pre-bundled too, as Vite makes its cache); the plugin's and the extension's folders served
 // (`./browser/servedOwnFiles.ts`); the command the page locates its support code's calls with
-// (`./browser/locate.ts`). No compatibility: `cucumberCompatibility()`
+// (`./browser/locate.ts`); in Safari, the errors' frames outside the project's folder mapped
+// (`./browser/servedFrames.ts`). No compatibility: `cucumberCompatibility()`
 // refuses a browser project (cucumber's own code needs Node.js: `./plugin/compatibility.ts`).
 // Main only.
 import { vitestCucumberLocate } from "./browser/locate.ts";
 import { pagePackages } from "./browser/pagePackages.ts";
+import { servedFramesReporter } from "./browser/servedFrames.ts";
 import { serveFolders } from "./browser/servedOwnFiles.ts";
 import type { PluginMode } from "./plugin/createPlugin.ts";
 import { ownModule } from "./utils/ownModule.ts";
@@ -39,4 +41,5 @@ export const browserMode: PluginMode = {
   configResolved: (config, extension) => {
     serveFolders(config, pagePackages(extension).folders);
   },
+  reporter: servedFramesReporter,
 };

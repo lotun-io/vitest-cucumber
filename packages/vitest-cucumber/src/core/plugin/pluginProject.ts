@@ -4,7 +4,7 @@
 // instance). Nothing of a project is kept anywhere else, so one `cucumber()` in several projects'
 // plugins runs each with its own support code, in its own mode.
 // Its set-up (`configureVitest`): its tags declared (`./tags.ts`), each run's start
-// (`./runStart.ts`), what its workers are told, the mode's setup file. Its feature files' test
+// (`./runStart.ts`), the mode's reporter, what its workers are told, the mode's setup file. Its feature files' test
 // modules (`featureModule`): one that can't be made fails with the plugin's error, made again where
 // it runs (`../feature/failingModule.ts`): its own (a parse error, a bad tag), the support files that
 // can't be listed, else a bug of the plugin's, the error its cause. In watch mode, a support file
@@ -131,6 +131,10 @@ export const createPluginProject = ({
       await declareProjectTags(project, tagsOf);
       // Vitest makes its reporters after `configureVitest`.
       vitest.config.reporters.push(runStartReporter(project, plans, tagsOf));
+      const reporter = mode.reporter?.(project);
+      if (reporter) {
+        vitest.config.reporters.push(reporter);
+      }
       project.provide("vitestCucumber", {
         isolate: project.config.isolate,
         colors: colorsOf(vitest),
