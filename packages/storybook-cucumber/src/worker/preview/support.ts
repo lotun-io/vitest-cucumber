@@ -1,21 +1,23 @@
-// The preview's support module: a placeholder. Where the preset runs (Storybook's dev server and its
-// builds), its Vite plugin serves its own code for this module's import instead
-// (`../../core/preset/supportModule.ts`): the support files' import, and the run they're loaded for
-// (the project's root, the run's options), and the project's Vitest timeouts and tags, written in as Storybook builds (a static build has no
-// server to ask). This file's code runs only without the preset: no support, which the runtime says
-// (`./runtime.ts`, which imports it dynamically: a build never inlines its `undefined`). Browser-safe.
-import type {
-  FeatureRun,
-  VitestTimeouts,
-} from "@lotun/vitest-cucumber/internal/platform";
+// The preview's support code, for `./index.ts` and `./runtime.ts`. The one file that imports the
+// support module (`./supportModule.ts`; ESLint checks it), so in `storybook dev` it accepts the
+// module's change, and the page loads again. Vite gives what imports a changed module a new address,
+// up to the one that accepts the change: here, so the runtime never gets one, and stays the page's
+// only one. The module accepting itself wouldn't do: its importers still get theirs. Browser-safe.
+/// <reference types="vite/client" />
 
-/** The project's support code, the run it's loaded for, its limits. */
-export interface PreviewSupport {
-  importSupport: () => Promise<void>;
-  run: FeatureRun;
-  /** The project's Vitest timeouts and tags, or why they couldn't be read (`storybook dev`: a build stops). */
-  vitest: VitestTimeouts | { error: string };
+/** The page: the package's types have no DOM. */
+const page = globalThis as unknown as { location: { reload: () => void } };
+
+/**
+ * The preview's support code: none without the preset (story tests). By a dynamic import: with a
+ * static one, the addon's own build would write the placeholder's `undefined` in for good.
+ */
+export const previewSupport = () =>
+  import("./supportModule.ts").then(({ support }) => support);
+
+if (import.meta.hot) {
+  // No extension: the build renames the file, and leaves this text as it is.
+  import.meta.hot.accept("./supportModule", () => {
+    page.location.reload();
+  });
 }
-
-/** The project's support code: none here (the preset serves this module's code). */
-export const support: PreviewSupport | undefined = undefined;

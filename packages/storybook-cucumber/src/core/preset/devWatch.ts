@@ -6,8 +6,7 @@
 // again and a page that has it updated (`reloadModule`; nothing written or touched on disk: a
 // touched file is a change to every watcher, the addon's Vitest among them):
 // - the support files' list another: the support module (the only module written from it,
-//   `./supportModule.ts`, whose own hot update reloads the page: the support code loads once a
-//   page);
+//   `./supportModule.ts`, whose hot update reloads the page: the support code loads once a page);
 // - a feature file saved: nothing (Vite updates its stories module itself, the feature in it:
 //   `../stories/featureRuntimeModule.ts`' `inPreview`);
 // - a feature's stories module out of date (its stories file, the Storybook steps, the others'
@@ -26,7 +25,7 @@
 //   another than the one last made, one at a time: an ask while one waits joins it (a burst of
 //   links is one update), and the links changed as a file's event is handled are followed by the
 //   event's own update (one per event). Its own hot update tells the page's docs blocks
-//   (`../../worker/preview/linkedFeatures.ts`).
+//   (`../../worker/preview/featuresStore.ts`).
 // Each event's handler returns its work's promise, the features map's updates the links started
 // meanwhile included: whoever emits the event may await it. Main only.
 import type { FileChange } from "@lotun/vitest-cucumber/internal/core";

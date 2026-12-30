@@ -1,5 +1,5 @@
 // The features map's store: each stories file's features, and who's told as they change. The map
-// module the preset serves (`./featuresMap.ts`'s placeholder, its code:
+// module the preset serves (`./featuresModule.ts`'s placeholder, its code:
 // `../../core/preset/featuresModule.ts`) fills it; `./features.ts` reads it and subscribes to it.
 // In `storybook dev` the map module is served again as features change (its own hot update, which
 // ends there, not at Storybook's annotations) and fills this again: one object and one set of

@@ -1,4 +1,4 @@
-// Storybook's preview's features map (`../../worker/preview/featuresMap.ts`, a placeholder whose
+// Storybook's preview's features map (`../../worker/preview/featuresModule.ts`, a placeholder whose
 // import the preset's plugin resolves to an id of its own, as the support module's, so Vite serves
 // it `no-cache`: `./placeholder.ts`): each stories file's feature files, as the
 // project's links have them (Storybook's index links every feature), each one's Gherkin written in
@@ -9,7 +9,7 @@
 // another: made again as the links change and at a feature file's event, and compared with the one
 // last made, `createFeaturesMap`'s `changed`; so a feature saved as it was, or one that runs on no
 // stories file, reloads nothing), each copy of the module filling the page's one store and telling
-// its listeners (`../../worker/preview/linkedFeatures.ts`): the update ends here, not at Storybook's
+// its listeners (`../../worker/preview/featuresStore.ts`): the update ends here, not at Storybook's
 // annotations, and a docs block that listens renders again with the new text. No file is touched
 // for it. Main only.
 import { stringify } from "@lotun/vitest-cucumber/internal/core";
@@ -18,14 +18,14 @@ import { featuresMapId } from "../../utils/names.ts";
 import { ownModule } from "../utils/ownModule.ts";
 import { placeholderOf } from "./placeholder.ts";
 
-/** The features map, in place of its placeholder (`worker/preview/featuresMap`). */
+/** The features map, in place of its placeholder (`worker/preview/featuresModule`). */
 export const featuresMapPlaceholder = placeholderOf(
-  "featuresMap",
+  "featuresModule",
   featuresMapId,
 );
 
 /** The features map's store: one for the page, filled by each copy of the map. */
-const linkedFeatures = ownModule("worker/preview/linkedFeatures");
+const featuresStore = ownModule("worker/preview/featuresStore");
 
 /**
  * The features map's code: the store filled with `features`, each stories file's (by its meta's
@@ -37,7 +37,7 @@ export const featuresModuleCode = (
   features: ReadonlyMap<string, readonly FeatureSource[]>,
 ) =>
   [
-    `import { features, fillFeatures, onFeaturesChange } from ${stringify(linkedFeatures)};`,
+    `import { features, fillFeatures, onFeaturesChange } from ${stringify(featuresStore)};`,
     `fillFeatures(${stringify([...features])});`,
     "export { features, onFeaturesChange };",
     "if (import.meta.hot) import.meta.hot.accept();",

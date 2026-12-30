@@ -4,7 +4,7 @@
 // Vite serves as `/@id/__x00__…`, `no-cache`), whose code it writes (`./supportModule.ts`,
 // `./featuresModule.ts`). Not the placeholder's path: a file in `node_modules`, Vite would serve it
 // with its dependencies' version (`?v=`) as `immutable`, and the browser keep it across reloads
-// and restarts. Main only.
+// and restarts (Vite 6 does so for the id too: `./uncachedModules.ts`). Main only.
 import { withoutQuery } from "@lotun/vitest-cucumber/internal/core";
 import { slash } from "../../utils/slash.ts";
 import { ownModule } from "../utils/ownModule.ts";

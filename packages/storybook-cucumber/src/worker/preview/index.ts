@@ -10,15 +10,15 @@
 // `definePreview` (CSF factories), whose page has only what `preview.ts` lists, the project lists
 // `cucumber()` (or the module itself, as `storybook add` writes it) in its `addons`. Story tests load
 // it too (the Vitest addon applies the same annotations), where the support code isn't served (the
-// placeholder's `undefined`, `./support.ts`: the preset's plugin serves it in Storybook's own
+// placeholder's `undefined`, `./supportModule.ts`: the preset's plugin serves it in Storybook's own
 // process alone) and the plugin runs the hooks: there it does nothing. The runtime is imported only
 // once the support code is served. Browser-safe.
 import type { PreviewAddon } from "storybook/internal/csf";
+import { previewSupport } from "./support.ts";
 
 /** Storybook's project `beforeAll`: the BeforeAll hooks, the AfterAll hooks its cleanup. */
 export const beforeAll = async () => {
-  const { support } = await import("./support.ts");
-  if (!support) {
+  if (!(await previewSupport())) {
     return undefined;
   }
   const runtime = await import("./runtime.ts");

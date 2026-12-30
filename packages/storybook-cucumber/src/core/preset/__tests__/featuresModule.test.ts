@@ -20,7 +20,7 @@ test("the map's code: the store filled with each stories file's features (their 
   ]);
   const [first, ...rest] = featuresModuleCode(features).split("\n");
   expect(first).toBe(
-    `import { features, fillFeatures, onFeaturesChange } from ${JSON.stringify(ownModule("worker/preview/linkedFeatures"))};`,
+    `import { features, fillFeatures, onFeaturesChange } from ${JSON.stringify(ownModule("worker/preview/featuresStore"))};`,
   );
   const code = rest.join("\n");
   expect(code).not.toMatch(/\bimport\s*["(]|\bfrom\s*"/);

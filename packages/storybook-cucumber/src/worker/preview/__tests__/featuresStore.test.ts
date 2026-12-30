@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { features, fillFeatures, onFeaturesChange } from "../linkedFeatures.ts";
+import { features, fillFeatures, onFeaturesChange } from "../featuresStore.ts";
 
 const feature = (name: string, text = name) => ({
   uri: `${name}.feature`,

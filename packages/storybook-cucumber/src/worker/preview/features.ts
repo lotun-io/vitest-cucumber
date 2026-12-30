@@ -1,11 +1,11 @@
 // The feature files of a stories file, for its docs page (the docs block, `<Features />`, with the
 // page's stories file's meta's id, `useOf("meta").preparedMeta.id`): every feature naming it
 // in its stories file step whose plan didn't fail, with its Gherkin as written. From the preset's
-// map (`./featuresMap.ts`): in Storybook's preview (dev and static builds). In `storybook dev` the
+// map (`./featuresModule.ts`): in Storybook's preview (dev and static builds). In `storybook dev` the
 // map changes as features do, and `onFeaturesChange` tells: with `featuresOf`, what React's
 // `useSyncExternalStore` takes. The addon's own (not exported). Browser-safe.
 import type { FeatureSource } from "../../utils/featureSource.ts";
-import { features, onFeaturesChange as onMapChange } from "./featuresMap.ts";
+import { features, onFeaturesChange as onMapChange } from "./featuresModule.ts";
 
 /** No features: one array, so a stories file without any has the same one at each ask. */
 const none: readonly FeatureSource[] = [];

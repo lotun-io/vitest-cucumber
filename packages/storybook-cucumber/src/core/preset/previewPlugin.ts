@@ -25,7 +25,8 @@
 // - In `storybook dev`, the page's support code calls located by the dev server
 //   (`./pageAnswers.ts`, the page's `../../worker/preview/devServer.ts`), and its watcher's events
 //   followed (`./devWatch.ts`), each feature's module as last served recorded for it
-//   (`./madeStories.ts`).
+//   (`./madeStories.ts`); the two modules above kept out of the browser's cache
+//   (`./uncachedModules.ts`).
 // Main only.
 import {
   devServerLocate,
@@ -52,6 +53,7 @@ import {
   previewSupportPlaceholder,
   supportModuleCode,
 } from "./supportModule.ts";
+import { uncachedModules } from "./uncachedModules.ts";
 import { vitestSettingsOf } from "./vitestSettings.ts";
 
 /** The preview's Vite plugin, for the Storybook project of `options`. */
@@ -121,6 +123,7 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
       });
       const locate = devServerLocate(server, root);
       answerPage(server, "locate", ({ stacks }) => locate(stacks));
+      server.middlewares.use(uncachedModules);
       watchDevServer({
         server,
         project,

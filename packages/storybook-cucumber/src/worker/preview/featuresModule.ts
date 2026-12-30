@@ -1,6 +1,6 @@
 // The features of each stories file: a placeholder. Where the preset runs (Storybook's dev server
 // and its builds), its Vite plugin serves this module's code instead
-// (`../../core/preset/featuresModule.ts`): it fills the page's store (`./linkedFeatures.ts`) with
+// (`../../core/preset/featuresModule.ts`): it fills the page's store (`./featuresStore.ts`) with
 // each stories file's linked feature files and their Gherkin, as main linked them (Storybook's
 // index), and exports the store's `features` and `onFeaturesChange`. Elsewhere its own code: no
 // features, and nothing ever changes. Its own values, not the store's exported again: the build

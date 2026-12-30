@@ -6,7 +6,7 @@
 // BeforeAll again). A scenario runs in its story's play (`../story.ts`), cancelled by its story's
 // `abortSignal`: the running step is waited for within its limit, then the After hooks run, and
 // Storybook waits for both as it leaves the story (`ended`, `./feature.ts`). Every function has its
-// limit, as in Vitest (the project's Vitest settings, in the support module: `./support.ts`), and none
+// limit, as in Vitest (the project's Vitest settings, in the support module: `./supportModule.ts`), and none
 // of the time between two of them counts: the panel holds a step before it starts, a hook never
 // (`./hiddenCall.ts`). A skipped scenario passes, its skip a note (a story can't be skipped). The
 // preview only.
@@ -28,7 +28,8 @@ import {
 import { previewError } from "./failures.ts";
 import { hiddenCall } from "./hiddenCall.ts";
 import { previewLocate } from "./locate.ts";
-import type { PreviewSupport } from "./support.ts";
+import { previewSupport } from "./support.ts";
+import type { PreviewSupport } from "./supportModule.ts";
 
 /** Settles once `signal` is aborted. */
 const abortOf = (signal: AbortSignal) =>
@@ -167,12 +168,10 @@ export const previewRuntime = ({ support, locate }: PreviewSource) => {
 };
 
 /**
- * The page's runtime, on the support module the preset serves. The module by a dynamic import: a
- * bundler never puts a value in its place (a static import's `support`, the placeholder's
- * `undefined`, would be inlined by the addon's build, the preset's served code never read), and
- * Vite resolves it through the preset's plugin all the same.
+ * The page's runtime, on the support module the preset serves. One per page, so nothing this module
+ * imports may change as a file is saved: the support code comes by `./support.ts`.
  */
 export const { beforeAll, afterAll, runScenario, ended } = previewRuntime({
-  support: () => import("./support.ts").then((served) => served.support),
+  support: previewSupport,
   locate: previewLocate,
 });
