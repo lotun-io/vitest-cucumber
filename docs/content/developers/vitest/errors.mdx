@@ -104,6 +104,9 @@ wrong line. A hook's place is therefore the stack line of its call, exactly as r
 Firefox and Safari write stacks in another format. The added line is written in the format of the
 stack it goes into.
 
+Safari also leaves out a file's query, and Vitest then doesn't find a package outside the project's
+folder. There we look it up ourselves: [issue 60](/developers/issues#no-60).
+
 ### An error of the main process
 
 A feature file that can't be parsed is found in the main process, but reported by the worker. The
@@ -144,3 +147,4 @@ All in the plugin's `src/`:
 | `errors.ts` in `utils/` | makes our own errors |
 | `errorTree.ts` | reads an error, and copies it |
 | `frames.ts` in `core/plugin/` | cuts our own lines |
+| `servedFrames.ts` in `core/browser/` | finds a package's source in Safari |

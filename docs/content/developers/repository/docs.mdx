@@ -116,6 +116,8 @@ pages.
   in every project, and so are the components and the cart where two projects have them.
 - **They are copies, kept the same by hand.** Nothing compares them: change one, change all.
 - **Every scenario passes.** The docs show this code, so none fails on purpose.
+- **They run together too**, in `example/`: `pnpm test:monorepo` runs four of them in one Vitest,
+  `pnpm test:shared` runs `node`'s features in two modes with one config.
 
 ### Check the links
 

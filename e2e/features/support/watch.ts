@@ -7,10 +7,11 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
 import { parseCLI, type Vitest } from "vitest/node";
-import { fileEventsHandled } from "../../../packages/vitest-cucumber/src/core/plugin/fileEvents.ts";
+import type * as FileEvents from "../../../packages/vitest-cucumber/src/core/plugin/fileEvents.ts";
 import type { Config, Mode } from "../../types/cases.ts";
 import type { Run } from "../../types/results.ts";
 import { isStorybookVitestProject } from "../../utils/cases.ts";
+import { loadModule } from "../../utils/packages.ts";
 import { resultsOf } from "../../utils/testResults.ts";
 import {
   capture,
@@ -22,6 +23,11 @@ import {
 } from "./harness.ts";
 import { type EndedRun, watchRuns } from "./watchRuns.ts";
 import { writeAtomically } from "./writeAtomically.ts";
+
+const { fileEventsHandled } = await loadModule<typeof FileEvents>(
+  "vitest-cucumber",
+  "core/plugin/fileEvents",
+);
 
 /** How long a change's run may take to start and end: none by then, the change started none. */
 const noRunAfter = 10_000;

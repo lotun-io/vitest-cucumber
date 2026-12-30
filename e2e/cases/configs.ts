@@ -1,12 +1,13 @@
 // The named configs the cases use (each needing a Vitest of its own).
-import {
-  cucumber,
-  cucumberCompatibility,
-  type CucumberOptions,
-} from "@lotun/vitest-cucumber/config";
+import type * as PluginConfig from "@lotun/vitest-cucumber/config";
 import path from "node:path";
 import type { Plugin } from "vitest/config";
 import { byMode, config } from "../utils/cases.ts";
+import { loadModule } from "../utils/packages.ts";
+
+const { cucumber, cucumberCompatibility } = await loadModule<
+  typeof PluginConfig
+>("vitest-cucumber", "config");
 
 /** A Vite plugin's `configureVitest`. */
 type ConfigureVitest = Extract<
@@ -19,7 +20,7 @@ const compatibility = () => [cucumberCompatibility("@cucumber/cucumber")];
 
 /** Options as a JavaScript config may give them, whatever their type says (a wrong one's case). */
 const untyped = (options: Record<string, unknown>) =>
-  options as Partial<CucumberOptions>;
+  options as Partial<PluginConfig.CucumberOptions>;
 
 export const notStrict = config("notStrict", { plugin: { strict: false } });
 
@@ -52,6 +53,12 @@ export const withTestFiles = config("withTestFiles", {
 export const brokenVitestConfig = config("brokenVitestConfig", {
   files: { "vitest.config.ts": 'throw new Error("no such setting");\n' },
 });
+
+/**
+ * No setting: a step package is there before Vite starts, which looks for the packages to pre-bundle
+ * then only.
+ */
+export const stepPackage = config("stepPackage", {});
 
 /** Browser mode's two pages (two workers): a file runs in one while the other is gone. */
 export const twoPages = config("twoPages", { vitest: { maxWorkers: 2 } });
@@ -468,6 +475,53 @@ export const packageRoot = config("packageRoot", {
   configFile: "packages/a/vitest.config.ts",
   root: "packages/a",
   files: packages,
+});
+
+/**
+ * A project below the folder its packages are installed in (as a monorepo's), one of them, `prices`,
+ * served to a page as it is, not pre-bundled: built, with a source map.
+ * (Its built file's last line is written in two parts here: Vite would take it for this file's own.)
+ */
+export const packageAbove = config("packageAbove", {
+  root: "app",
+  plugins: [
+    {
+      name: "prices-as-it-is",
+      config: () => ({ optimizeDeps: { exclude: ["prices"] } }),
+    },
+  ],
+  files: {
+    "node_modules/prices/package.json": `{
+  "name": "prices",
+  "type": "module",
+  "exports": "./dist/index.js"
+}
+`,
+    "node_modules/prices/src/index.ts": `// Comments, so that the source's lines
+// aren't the built file's.
+
+
+export const closed = () => {
+  return new Error("the shop is closed");
+};
+export const priceOf = (): never => {
+  throw new Error("no price", { cause: closed() });
+};
+`,
+    "node_modules/prices/dist/index.js": `// src/index.ts
+const closed = () => {
+\treturn /* @__PURE__ */ new Error("the shop is closed");
+};
+const priceOf = () => {
+\tthrow new Error("no price", { cause: closed() });
+};
+export { closed, priceOf };
+
+//# ${"sourceMappingURL"}=index.js.map
+`,
+    "node_modules/prices/dist/index.js.map": `{"version":3,"file":"index.js","names":[],"sources":["../src/index.ts"],"mappings":";AAIA,MAAa,eAAe;CAC1B,uBAAO,IAAI,MAAM,oBAAoB;AACvC;AACA,MAAa,gBAAuB;CAClC,MAAM,IAAI,MAAM,YAAY,EAAE,OAAO,OAAO,EAAE,CAAC;AACjD"}
+`,
+  },
 });
 
 /** A Chromium of a config file's own (Vitest gives it none from the command line). */

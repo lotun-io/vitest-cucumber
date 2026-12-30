@@ -3,14 +3,16 @@
 // projects: the packages' sources (`sourcePattern`), what the command asks for
 // (`failFeaturesSkipped`, `isPartialRun`), the workers' allocators (`allocatorEnv`), the fix of v8
 // coverage for the packages' modules (`nodeSourceCoverage`), the e2e project's workers
-// (`e2eMaxWorkers`).
+// (`e2eMaxWorkers`) and their Vite (`e2eViteArgs`).
 // None of it is the plugin's.
 import { slash } from "@vitest/utils/helpers";
 import { transformSync } from "amaro";
 import { readFile } from "node:fs/promises";
 import os from "node:os";
-import { fileURLToPath } from "node:url";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Plugin } from "vitest/config";
+import { runOptions } from "./e2e/utils/runOptions.ts";
 
 /**
  * The packages' modules (`packages/<name>/src/`), by id (Vitest's have `/`, on Windows too):
@@ -145,16 +147,29 @@ export const nodeSourceCoverage = (pattern: RegExp): Plugin => {
 // starts (`os.freemem()`: Linux's `MemAvailable`, what's left with the system's and other programs'
 // share taken, the page cache counted free): a worker's processes ~2 GB at most, past ~2 GB for the
 // run's own (Vitest's main process, Chromium; measured 2026-11-24: one worker's whole run 3.3 GB at
-// most). `E2E_WORKERS` (a number) sets them, e.g. `E2E_WORKERS=2 pnpm test`; empty, the default.
+// most). `E2E="--workers 2" pnpm test` sets them (`./e2e/utils/runOptions.ts`).
 // CI runs them in its whole-suite run (`.github/workflows/ci.yml`; macOS sets 2: its `os.freemem()`
 // leaves the system's cache out, so it reads low).
 const gigabyte = 2 ** 30;
-export const e2eMaxWorkers = process.env.E2E_WORKERS
-  ? Number(process.env.E2E_WORKERS)
-  : Math.max(
-      1,
-      Math.min(
-        Math.ceil(os.availableParallelism() / 2),
-        Math.floor((os.freemem() - 2 * gigabyte) / (2 * gigabyte)),
-      ),
-    );
+export const e2eMaxWorkers =
+  runOptions.workers ??
+  Math.max(
+    1,
+    Math.min(
+      Math.ceil(os.availableParallelism() / 2),
+      Math.floor((os.freemem() - 2 * gigabyte) / (2 * gigabyte)),
+    ),
+  );
+
+/**
+ * The e2e workers' arguments for Node: with `E2E="--vite 6"` (or 7), that Vite in place of the
+ * repository's in them and in all they start (`e2e/utils/viteVersion.ts`), this run's own process
+ * left on the repository's.
+ */
+export const e2eViteArgs = runOptions.vite
+  ? [
+      "--import",
+      pathToFileURL(path.join(import.meta.dirname, "e2e/utils/viteVersion.ts"))
+        .href,
+    ]
+  : [];

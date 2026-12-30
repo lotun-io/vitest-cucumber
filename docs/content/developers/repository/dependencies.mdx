@@ -49,8 +49,9 @@ Cucumber](/developers/runtime/updating).
 - **Ask first if we need it.** Every one is installed by our users too.
 - **Code of a package may import only what that package lists.** It works here without, and fails
   for a user.
-- **Does a browser page load it?** Add it to the plugin's `core/browser/browserPackages.ts`. If it isn't
-  there, Vite finds it in the middle of a run and reloads the page.
+- **Does a browser page load it?** Add it to the plugin's `core/browser/browserPackages.ts`: to
+  `browserPackages` if the plugin imports it, to `runtimePackages` if the runtime does, to both if
+  both do ([why](/developers/vitest/plugin#packages-in-the-page)).
 - **A second package needs it too?** Move its version to the `catalog`.
 
 ## Build
@@ -69,13 +70,29 @@ You rarely need it: here everything runs from the sources
 
 ## Try the packages as a user gets them
 
-A mistake in the build doesn't show in our tests. CI's `smoke` job looks for it, and you can too. Do
-it in another clone, as it changes files in `example/`:
+A mistake in the build doesn't show in our tests, nor does one that needs another package manager.
+CI looks for both, and you can too. Pack the three packages, into an empty folder:
 
 ```bash
 mkdir -p tmp/packs
 pnpm -F "./packages/*" exec pnpm pack --pack-destination "$PWD/tmp/packs"
 ```
+
+**With another package manager**, `npm`, `yarn` or `bun`, each its newest version:
+
+```bash
+node e2e/packed/run.ts npm
+```
+
+It copies `example/` to a temporary folder, writes the versions its `catalog:` entries stand for,
+installs it there, and runs its types and its tests: Node.js, Cucumber's own API, browser mode and
+story tests in one Vitest. If something fails, the folder is kept and named. It's outside the
+repository because Node.js and yarn look at the folders above a project, and would find ours.
+
+**The e2e cases** run on the packed packages too:
+[On the packed packages](/developers/repository/e2e#on-the-packed-packages).
+
+**With pnpm**, in another clone, as it changes files in `example/`:
 
 1. Empty the clone's own `node_modules`: `pnpm clean -y`. Or a package that forgot to list a
    dependency still finds it there.
@@ -143,12 +160,21 @@ flowchart TB
 
 ### Try an older Vite
 
-CI has only the newest Vite. For 6 and 7, in a copy of the repository:
+CI has only the newest Vite. 6 and 7 are installed next to it, as `vite-6` and `vite-7`, and an e2e
+run can take one of them:
 
-1. Set `vite` in the catalog to that version, and install.
-2. Run `unit`, `node`, `browser` and `storybook`.
-3. Run e2e's `errors` and `watch` in browser mode, and all of `storybook-ui-dev`. That one found the
-   only bug so far.
+```bash
+E2E="--vite 6 --packed" pnpm test --project e2e e2e/features/storybook-ui-dev
+```
+
+- **Run `storybook-ui-dev` first**, then `errors` and `watch` in browser mode.
+- **Always with `--packed`.** Vite serves a file from `node_modules` in another way than our sources,
+  and a bug of an older one may show only there.
+- **Only the e2e projects change.** The Vitest that runs the suite stays on our own Vite, and so do
+  the other projects.
+
+In an e2e worker, and in all it starts, each import of `vite` finds the older one
+(`e2e/utils/viteVersion.ts`). One that still finds ours is an error, so a run never mixes two.
 
 ### Our patches
 
@@ -195,4 +221,5 @@ new? Add its line there**, in the package that has the copy.
 | `tsdown.config.ts` of each package | the build |
 | the plugin's `src/core/browser/browserPackages.ts` | what a browser page gets ready before it starts |
 | `eslint.config.ts` | which code may import what |
-| `.github/workflows/ci.yml`, `smoke` | the check of the packed packages |
+| `.github/workflows/ci.yml`, `pack`, `packed` and `smoke` | the checks of the packed packages |
+| `e2e/packed/run.ts` | how npm, yarn and Bun install them |

@@ -5,6 +5,7 @@ import { defineConfig } from "vitest/config";
 import {
   allocatorEnv,
   e2eMaxWorkers,
+  e2eViteArgs,
   failFeaturesSkipped,
   isPartialRun,
   nodeSourceCoverage,
@@ -172,8 +173,9 @@ export default defineConfig({
             groupOrder: 5,
           },
           include: ["e2e/features/**/*.feature"],
-          // A browser server per engine for the run, every nested browser mode Vitest's.
-          globalSetup: ["e2e/utils/browsers.ts"],
+          // With `E2E="--packed"`, the packages packed for the run; a browser server per engine, every
+          // nested browser mode Vitest's.
+          globalSetup: ["e2e/utils/packPackages.ts", "e2e/utils/browsers.ts"],
           maxWorkers: e2eMaxWorkers,
           // A case's run starts a nested Vitest (its Vite server, its workers).
           testTimeout: 90_000,
@@ -183,7 +185,8 @@ export default defineConfig({
           // the native memory its objects hold goes back then, not as V8 gets round to it. It
           // counts where a file's process opens more than one Vitest (a watch case has its own);
           // a file's last Vitest's memory goes back with its process.
-          execArgv: ["--expose-gc"],
+          // With `E2E="--vite 6"` (or 7), that Vite in the workers (`e2eViteArgs`).
+          execArgv: ["--expose-gc", ...e2eViteArgs],
         },
       },
     ],

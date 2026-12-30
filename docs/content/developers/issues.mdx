@@ -15,7 +15,7 @@ code name it: "33" there is number 33 here. Our own bugs are in
 3. **Report it.** That's the fix we want.
 4. **Work around it only if our users or our tests can't wait.** Keep it small, and name the number
    in a comment, so it's found when the bug is fixed.
-5. **Add it here** with the next number: **60**.
+5. **Add it here** with the next number: **62**.
 
 If our users can meet it, it also goes into Guides › Limitations.
 
@@ -38,6 +38,7 @@ Look at these numbers. If one is fixed, remove what the last column says.
 | [43](#no-43) | `vmForks` and `vmThreads` can't load a package's `.ts` file | no | `vmPool` in e2e's `harness.ts` |
 | [51](#no-51) | a page whose first connection fails never connects | [#12304](https://github.com/vitest-dev/vitest/pull/12304), fixed in 5.2 | the patch `@vitest__browser@5.1.2` |
 | [56](#no-56) | a timed-out test leaves its deadline to the next one | no | nothing: we need our own deadlines |
+| [60](#no-60) | in WebKit, a package's frame outside the project shows the built file | no | `servedFrames.ts` |
 
 ### Storybook
 
@@ -48,7 +49,7 @@ Look at these numbers. If one is fixed, remove what the last column says.
 | [47](#no-47) | an open story's canvas is emptied while it plays | looks fixed in 11.1.0 | the queue in e2e's `storybookPage.ts` |
 | [48](#no-48) | the preview's `tags` are read only once | no | nothing: ours are right already |
 
-### Cucumber, Node.js, Playwright and tsdown
+### Cucumber, Node.js, Playwright, tsdown and Vite
 
 | No. | The bug | Reported | Remove when fixed |
 |---|---|---|---|
@@ -58,6 +59,7 @@ Look at these numbers. If one is fixed, remove what the last column says.
 | [50](#no-50) | tsdown: `export type *` loses its types | [#300](https://github.com/sxzz/rolldown-plugin-dts/issues/300), alike, open | `export *` in `messages.ts`, `Status` in `index.ts` |
 | [52](#no-52) | Cucumber: its ids fail on a page without https | no | `idGenerator.ts` and the `uuid` package |
 | [59](#no-59) | Cucumber: a step runs although its `BeforeStep` hook said `"skipped"` | no | nothing: ours stops it |
+| [61](#no-61) | Vite 6: a page keeps a generated module for good | no, Vite 7 and 8 don't have it | `uncachedModules.ts`, with Vite 6 |
 
 ## Known, and nothing to do in our code
 
@@ -249,6 +251,38 @@ the deadline back when a test's code ends, and the code of a timed-out test may 
 `0` that clicks.
 
 **We** set a deadline for each function we run, so ours don't have it.
+
+### 60. In WebKit, a package's frame shows the built file [#no-60]
+
+The place is the one in `dist/`, not in the source, although the package has source maps. Chromium
+and Firefox show the source.
+
+**See it:** a package with source maps in a `node_modules` above the project's folder, as in a
+monorepo, and in `optimizeDeps.exclude`. A test calls a function of it that throws. Inside the
+project's folder it works.
+
+Vite serves such a file with `?v=…`, and WebKit leaves that out of its stacks. Vitest then looks for
+the file by its path, but puts the project's folder in front of it (`getUrlId` in
+`@vitest/browser`). The fix would be to try the path as it is too.
+
+**We** do that for feature files: Vitest's own lookup first, then the whole path. A reporter reads
+their errors' stacks again with it, only in WebKit and Safari. The e2e case `errors/packageAbove`
+checks it.
+
+### 61. A page keeps a generated module for good [#no-61]
+
+A package's file imports a module that a plugin generates. After that module has changed, a reload
+still shows the old one, and so does a restart of the server.
+
+**See it:** on Vite 6, a package in `optimizeDeps.exclude` with a relative import, which a plugin's
+`resolveId` turns into an id with `\0`. Change what its `load` returns, and reload the page.
+
+Vite serves such a package's files with `?v=…`, and the browser never asks for them again. Vite 6
+copies the `?v=…` to every relative import in them, also if a plugin makes the module. Vite 7 and 8
+look at the address after it's resolved, and it's no longer relative then.
+
+**We** take the `?v=…` off as the page asks for one of our two, the support module and the features
+map. The e2e case `storybookDev/openStorySupportAdded` checks it, on Vite 6 and with `--packed`.
 
 ### 24. An error with a `BigInt` [#no-24]
 

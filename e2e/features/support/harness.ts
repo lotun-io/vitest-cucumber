@@ -11,7 +11,6 @@
 // (`storybookTest()`, whose preset gives the project `@lotun/storybook-cucumber`'s), its features
 // without Storybook steps on the empty stories' meta where the case says so (the repository's
 // links transform, set before each run).
-import { cucumber } from "@lotun/vitest-cucumber/config";
 import { playwright } from "@vitest/browser-playwright";
 import { Console } from "node:console";
 import { appendFileSync, existsSync } from "node:fs";
@@ -37,10 +36,8 @@ import {
   parseCLI,
   type Vitest,
 } from "vitest/node";
-import {
-  defaultLinks as linksTo,
-  setLinksTransform,
-} from "../../../packages/storybook-cucumber/src/core/stories/linksTransform.ts";
+import type * as LinksTransform from "../../../packages/storybook-cucumber/src/core/stories/linksTransform.ts";
+import type * as PluginConfig from "../../../packages/vitest-cucumber/src/config.ts";
 import { withGlobPath } from "../../../packages/vitest-cucumber/src/core/utils/negatedGlob.ts";
 import { slash } from "../../../packages/vitest-cucumber/src/utils/slash.ts";
 import { sourcePattern } from "../../../vitest.utils.ts";
@@ -55,11 +52,25 @@ import {
   storybookUIModes,
   textIn,
 } from "../../utils/cases.ts";
+import {
+  loadModule,
+  moduleFile,
+  packageFolder,
+  type PackageName,
+} from "../../utils/packages.ts";
 import { resultsOf, withoutDebugLinks } from "../../utils/testResults.ts";
+
+const { cucumber } = await loadModule<typeof PluginConfig>(
+  "vitest-cucumber",
+  "config",
+);
+const { defaultLinks: linksTo, setLinksTransform } = await loadModule<
+  typeof LinksTransform
+>("storybook-cucumber", "core/stories/linksTransform");
 
 const repository = path.resolve(import.meta.dirname, "../../..");
 
-/** The `storybook/` workspace: Storybook's packages, the addon's among them (`node_modules`). */
+/** The `storybook/` workspace: Storybook's packages (`node_modules`). */
 const storybookWorkspace = path.join(repository, "storybook");
 
 /** The stories file a case's features without Storybook steps run on, and its one story. */
@@ -73,10 +84,10 @@ const emptyStory = "Basic";
  */
 const casesStories = "{src,features}/**/*.stories.ts";
 
-/** The repository's links transform module (a build's `main.ts` imports it: `storybookFiles`). */
-const linksTransformModule = path.join(
-  repository,
-  "packages/storybook-cucumber/src/core/stories/linksTransform.ts",
+/** The addon's links transform module (a build's `main.ts` imports it: `storybookFiles`). */
+const linksTransformModule = moduleFile(
+  "storybook-cucumber",
+  "core/stories/linksTransform",
 );
 
 /**
@@ -367,15 +378,24 @@ const ownFilesOf = (mode: Mode, config: Config | undefined) => [
   ...(isStorybookProject(mode) ? Object.keys(storybookFiles(config)) : []),
 ];
 
+/** Links the repository's packages `names` in `dir`'s `node_modules`, this run's (`packageFolder`). */
+const linkPackages = async (dir: string, names: PackageName[]) => {
+  const scope = path.join(dir, "node_modules/@lotun");
+  await mkdir(scope, { recursive: true });
+  for (const name of names) {
+    await symlink(packageFolder(name), path.join(scope, name), "dir");
+  }
+};
+
 /**
- * A Storybook project's `node_modules` in `dir`: a link to each of the \`storybook/\` workspace's
- * (Storybook, React, both of this repository's packages), its caches its own.
+ * A Storybook project's `node_modules` in `dir`: a link to each of the `storybook/` workspace's
+ * (Storybook, React), its caches its own, and both of this repository's packages.
  */
 const linkStorybookPackages = async (dir: string) => {
   const from = path.join(storybookWorkspace, "node_modules");
   await mkdir(path.join(dir, "node_modules"), { recursive: true });
   for (const entry of await readdir(from)) {
-    if (![".vite", ".vite-temp", ".cache", ".bin"].includes(entry)) {
+    if (![".vite", ".vite-temp", ".cache", ".bin", "@lotun"].includes(entry)) {
       await symlink(
         path.join(from, entry),
         path.join(dir, "node_modules", entry),
@@ -383,6 +403,7 @@ const linkStorybookPackages = async (dir: string) => {
       );
     }
   }
+  await linkPackages(dir, ["vitest-cucumber", "storybook-cucumber"]);
 };
 
 /** A Vitest open for a mode and a config, in its folder, and what it printed. */
@@ -474,12 +495,7 @@ export const emptyFolder = async (mode: Mode, name: string) => {
   if (isStorybookProject(mode)) {
     await linkStorybookPackages(dir);
   } else {
-    await mkdir(path.join(dir, "node_modules/@lotun"), { recursive: true });
-    await symlink(
-      path.join(repository, "packages/vitest-cucumber"),
-      path.join(dir, "node_modules/@lotun/vitest-cucumber"),
-      "dir",
-    );
+    await linkPackages(dir, ["vitest-cucumber"]);
   }
   await writeFile(path.join(dir, "package.json"), '{ "type": "module" }\n');
   return dir;

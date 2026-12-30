@@ -15,7 +15,7 @@ where to put yours. The commands are in [Setup and commands](/developers/setup).
 | `features/` | nothing special: you run it to see results | 21 in each mode | 1 to 2 s |
 | e2e | a user's project works, in a real Vitest or Storybook | about 800 | minutes |
 | The docs' examples | the docs' code works | 57 | 7 s |
-| `example/` and `e2e/declarations/` | the packages work as published | – | CI only |
+| `example/` and `e2e/declarations/` | the packages work as published, `example/` with npm, yarn and Bun too | – | CI, or [by hand](/developers/repository/dependencies#try-the-packages-as-a-user-gets-them) |
 
 The first four are in `pnpm test`. The docs' examples have their own command, `pnpm test` in
 `docs/`. CI doesn't run it, so run it when you change a page's code.
@@ -138,7 +138,9 @@ the chosen project, and that's `storybook/suite/`.
 |---|---|---|
 | `lint` | Linux | `pnpm lint` |
 | `test` | Linux, Windows and macOS, on Node.js 24 and 26 | `pnpm test`, without e2e in Firefox and WebKit |
-| `smoke` | Linux | packs the three packages, then types and tests of `e2e/declarations/` and `example/` on them |
+| `pack` | Linux | packs the three packages, for the two below |
+| `packed` | Linux, once each with npm, yarn and Bun | types and tests of `example/` on the packed packages |
+| `smoke` | Linux | the same with pnpm, and `e2e/declarations/` |
 
 Firefox and WebKit are left out because Playwright's Firefox sometimes never opens a page on CI's
 busy machines.

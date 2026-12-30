@@ -115,16 +115,49 @@ Add `-t "steps pass"` for one scenario alone. Commit the case and the feature fi
 | Mode | What runs the case | Tests |
 |---|---|---|
 | `node` | Vitest, node mode | 204 |
-| `browser` | Vitest, browser mode in Chromium | 156 |
+| `browser` | Vitest, browser mode in Chromium | 157 |
 | `storybook` | Storybook's story tests, in Vitest | 145 |
 | `storybook-ui-build` | `storybook build`, then each story is opened | 96 |
-| `storybook-ui-dev` | `storybook dev`, then each story is opened | 114 |
-| `browser-firefox`, `browser-webkit` | as `browser`, in Firefox or WebKit | 30 each |
+| `storybook-ui-dev` | `storybook dev`, then each story is opened | 116 |
+| `browser-firefox`, `browser-webkit` | as `browser`, in Firefox or WebKit | 31 each |
 | `storybook-firefox`, `storybook-webkit` | as `storybook`, in Firefox or WebKit | 29 each |
 
-**A case runs in every mode of its topic**, unless it names fewer (22 of the 243 do). So a
+**A case runs in every mode of its topic**, unless it names fewer (23 of the 246 do). So a
 difference between two modes can't hide. Firefox and WebKit run only `errors` and `engines`:
 browsers differ in how they write an error's stack, and that's what we read.
+
+## Options of a run
+
+They're in the variable `E2E`, written as a command's:
+
+```bash
+E2E="--workers 2 --vite 6 --packed" pnpm test --project e2e e2e/features/storybook-ui-dev
+```
+
+| Option | What it does |
+|---|---|
+| `--workers <number>` | how many files run at once, see [memory and time](/developers/setup#memory-and-time) |
+| `--vite <6 or 7>` | runs the cases on [an older Vite](/developers/repository/dependencies#try-an-older-vite) |
+| `--packed` | runs them on the packed packages |
+
+An option that isn't there, or a wrong value, is an error before anything runs.
+
+## On the packed packages
+
+The cases run on our sources, so a bug that only a published package has doesn't show. This runs
+the same feature files on the packed ones:
+
+```bash
+E2E="--packed" pnpm test --project e2e e2e/features/storybook-ui-dev
+```
+
+It packs the three packages first, so they're never older than the sources, and unpacks them into
+`tmp/packed/node_modules/`. Each case's project gets those. No case has to know.
+
+**It finds what depends on being in `node_modules`.** Vite lets a page keep such a file for good, and
+watches none. It doesn't find what depends on where another package manager puts things: the packed
+packages get the dependencies pnpm installed here. That's
+[another check](/developers/repository/dependencies#try-the-packages-as-a-user-gets-them).
 
 ## When a case fails
 
@@ -261,5 +294,8 @@ Storybook must load our TypeScript as Node.js does, or the wrong lines are count
 | `e2e/features/support/extensions/` | the steps of the feature files |
 | `e2e/features/support/harness.ts`, `watch.ts` | the inner Vitest |
 | `e2e/features/support/storybook*.ts` | Storybook's build, server, pages and runs |
+| `e2e/utils/runOptions.ts` | the options in `E2E` |
+| `e2e/utils/viteVersion.ts` | the older Vite in place of ours |
 | `e2e/utils/browsers.ts` | the browsers of the whole run |
+| `e2e/utils/packages.ts`, `packPackages.ts` | which copy of our packages a run is on, and the packed one |
 | `e2e/utils/__tests__/` | tests of the harness. Not in `support/`, where every file is support code |

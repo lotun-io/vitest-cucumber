@@ -121,6 +121,8 @@ have a copy that's newer than their Vitest.
 |---|---|---|---|
 | `server.fs.allow`, added to after Vite read it | serving our files when we're outside the project | a page can't load our setup file | `servedOwnFiles.ts` |
 | a served module's `transformResult` | its source map, in `storybook dev` | wrong lines there | `devServerLocate.ts` |
+| `parent.stackTraceOptions.getUrlId` of a project's `browser` | Vitest's own lookup of a frame's file, before ours | in Safari, a package's frame shows the built file ([issue 60](/developers/issues#no-60)) | `servedFrames.ts` |
+| an error's `stacks`, set by a reporter | the frames Vitest prints | the same | `servedFrames.ts` |
 | how each browser writes a stack | adding the step's line to it | the line isn't shown | `stacks.ts` |
 
 ## Details

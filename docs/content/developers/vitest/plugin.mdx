@@ -90,11 +90,19 @@ All other things travel in the test module.
 
 Vite looks through the test files to find packages it should prepare. It can't read a feature file,
 so it would find ours only when the page asks, prepare them then, and **reload the page in the
-middle of the run**. That's why `browserPackages.ts` lists them all. An ESLint rule keeps the list
-complete.
+middle of the run**. That's why `browserPackages.ts` lists them all.
 
 Our own packages are never prepared this way. They would then exist twice, and one copy wouldn't see
-the calls that the other copy recorded.
+the calls that the other copy recorded. It has a price: Vite never looks at what an unprepared
+package in `node_modules` imports. A package missing from the list is served as it is, and one
+that needs a CommonJS package then fails.
+
+**The plugin and the runtime each have a list, and a package that both import is in both.** npm
+and Bun may install it twice, one copy for each: `@cucumber/cucumber` asks for an older
+`@cucumber/cucumber-expressions` than we do, which is enough. With pnpm both share one copy, so a
+gap in the list never shows here. ESLint checks each list against the imports, and CI's `packed`
+job with npm runs
+[the packed packages](/developers/repository/dependencies#try-the-packages-as-a-user-gets-them).
 
 ### Two plugins in one project
 

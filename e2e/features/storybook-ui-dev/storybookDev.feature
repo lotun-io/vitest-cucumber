@@ -17,13 +17,6 @@ Feature: Storybook dev
         await expect(world.story.canvasElement.textContent).toBe(label);
       });
       """
-    And the file "src/Button.ts":
-      """ts
-      import { createElement } from "react";
-      
-      export const Button = ({ label }: { label: string }) =>
-        createElement("button", null, label);
-      """
     And the file "src/Button.stories.ts":
       """ts
       import { createElement } from "react";
@@ -60,6 +53,13 @@ Feature: Storybook dev
       Given("the stories of {storybook:storiesFile}", () => {});
       Given("the {storybook:story} story", () => {});
       Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
       """
     And the file "features/button.feature":
       """gherkin
@@ -142,6 +142,13 @@ Feature: Storybook dev
       Given("the {storybook:story} story", () => {});
       Given("the unmounted {storybook:storyUnmounted} story", () => {});
       """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
+      """
     And the file "features/expected.ts":
       """ts
       export const expectedLabel = "Primary";
@@ -204,6 +211,13 @@ Feature: Storybook dev
       Given("the stories of {storybook:storiesFile}", () => {});
       Given("the {storybook:story} story", () => {});
       Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
       """
     And the file ".storybook/preview.ts":
       """ts
@@ -277,6 +291,13 @@ Feature: Storybook dev
       Given("the stories of {storybook:storiesFile}", () => {});
       Given("the {storybook:story} story", () => {});
       Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
       """
     And the file ".storybook/preview.ts":
       """ts
@@ -383,6 +404,13 @@ Feature: Storybook dev
       Given("the {storybook:story} story", () => {});
       Given("the unmounted {storybook:storyUnmounted} story", () => {});
       """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
+      """
     And the file ".storybook/preview.ts":
       """ts
       import { layout } from "../src/layout.ts";
@@ -457,6 +485,13 @@ Feature: Storybook dev
       Given("the {storybook:story} story", () => {});
       Given("the unmounted {storybook:storyUnmounted} story", () => {});
       """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
+      """
     And the file "features/steps/hooks.ts":
       """ts
       import { After, Before } from "../support/api.ts";
@@ -514,6 +549,140 @@ Feature: Storybook dev
         After Secondary PASSED
       """
 
+  Scenario: a component saved that a support file imports: updated in place, and the page keeps its one runtime
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybook } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
+      
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before, BeforeAll, AfterAll } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
+      """
+    And the file "features/steps/storybook.ts":
+      """ts
+      import { Given } from "../support/api.ts";
+      
+      Given("the stories of {storybook:storiesFile}", () => {});
+      Given("the {storybook:story} story", () => {});
+      Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      // Saved never
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
+      
+      if (import.meta.hot) {
+        import.meta.hot.accept();
+      }
+      """
+    And the file "features/steps/hooks.ts":
+      """ts
+      import { Button } from "../../src/Button.ts";
+      import { BeforeAll } from "../support/api.ts";
+      
+      // `console.error`: the console check reads a page's errors and groups.
+      BeforeAll(() => {
+        console.error(`BeforeAll ran, for ${Button.name}`);
+      });
+      """
+    And the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        # Saved never
+        Scenario: Pressed
+          Given the "Primary" story
+          Then the button says "Primary"
+      """
+    When I start its Storybook dev server
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      plays: 1
+      story: passed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Primary" story
+        ✓ Then the button says "Primary"
+      console:
+        BeforeAll ran, for Button
+      """
+    When I save the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      // Saved once
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
+      
+      if (import.meta.hot) {
+        import.meta.hot.accept();
+      }
+      """
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      plays: 0
+      story: passed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Primary" story
+        ✓ Then the button says "Primary"
+      console:
+        (nothing)
+      """
+    When I save the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        # Saved once
+        Scenario: Pressed
+          Given the "Primary" story
+          Then the button says "Primary"
+      """
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      plays: 1
+      story: passed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Primary" story
+        ✓ Then the button says "Primary"
+      console:
+        (nothing)
+      """
+    When I save the file "features/steps/hooks.ts":
+      """ts
+      import { Button } from "../../src/Button.ts";
+      import { BeforeAll } from "../support/api.ts";
+      
+      // `console.error`: the console check reads a page's errors and groups.
+      BeforeAll(() => {
+        console.error(`BeforeAll ran, for ${Button.name}`);
+      });
+      
+      // Saved once
+      """
+    Then the open story "button-feature-button--pressed", loaded again, shows:
+      """
+      plays: 1
+      story: passed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Primary" story
+        ✓ Then the button says "Primary"
+      console:
+        BeforeAll ran, for Button
+      """
+
   Scenario: a feature saved while its story is open: the page plays the story once, its new steps at its new line, in place
     Given the file "features/support/api.ts":
       """ts
@@ -535,6 +704,13 @@ Feature: Storybook dev
       Given("the stories of {storybook:storiesFile}", () => {});
       Given("the {storybook:story} story", () => {});
       Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
       """
     And the file "features/button.feature":
       """gherkin
@@ -630,6 +806,78 @@ Feature: Storybook dev
         (nothing)
       """
 
+  Scenario: a support file added while a story is open: its page loads again, with the file's steps
+    Given the file "features/support/api.ts":
+      """ts
+      import { storybook } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
+      
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
+      """
+    And the file "features/steps/storybook.ts":
+      """ts
+      import { Given } from "../support/api.ts";
+      
+      Given("the stories of {storybook:storiesFile}", () => {});
+      Given("the {storybook:story} story", () => {});
+      Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
+      """
+    And the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Pressed
+          Given the "Primary" story
+          Then the button says "Primary"
+          And it's pressed
+      """
+    When I start its Storybook dev server
+    Then the open story "button-feature-button--pressed" shows:
+      """
+      plays: 1
+      story: failed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Primary" story
+        ✓ Then the button says "Primary"
+      console:
+        ▼ Scenario: Pressed
+          Error: And it's pressed
+        Error: And it's pressed
+      """
+    When I save the file "features/steps/pressed.ts":
+      """ts
+      import { Then } from "../support/api.ts";
+      
+      Then("it's pressed", () => {});
+      """
+    Then the open story "button-feature-button--pressed", loaded again, shows:
+      """
+      plays: 1
+      story: passed
+        ✓ Given the stories of "src/Button.stories.ts"
+        ✓ Given the "Primary" story
+        ✓ Then the button says "Primary"
+        ✓ And it's pressed
+      console:
+        (nothing)
+      """
+
   Scenario: a support file saved, or a module one imports: an open story's page loads again, with all its support code
     Given the file "features/support/api.ts":
       """ts
@@ -651,6 +899,13 @@ Feature: Storybook dev
       Given("the stories of {storybook:storiesFile}", () => {});
       Given("the {storybook:story} story", () => {});
       Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
       """
     And the file "features/steps/hooks.ts":
       """ts
@@ -757,6 +1012,13 @@ Feature: Storybook dev
       Given("the {storybook:story} story", () => {});
       Given("the unmounted {storybook:storyUnmounted} story", () => {});
       """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
+      """
     And the file "features/button.feature":
       """gherkin
       Feature: Button
@@ -834,6 +1096,13 @@ Feature: Storybook dev
       Given("the {storybook:story} story", () => {});
       Given("the unmounted {storybook:storyUnmounted} story", () => {});
       """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
+      """
     And the file "features/later.feature":
       """gherkin
       Feature: Later
@@ -896,6 +1165,13 @@ Feature: Storybook dev
       Given("the stories of {storybook:storiesFile}", () => {});
       Given("the {storybook:story} story", () => {});
       Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
       """
     And the file "features/button.feature":
       """gherkin
@@ -971,6 +1247,13 @@ Feature: Storybook dev
       Given("the {storybook:story} story", () => {});
       Given("the unmounted {storybook:storyUnmounted} story", () => {});
       """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
+      """
     And the file "features/button.feature":
       """gherkin
       Feature: Button
@@ -1028,6 +1311,13 @@ Feature: Storybook dev
       
       Given("the stories of {storybook:storiesFile}", () => {});
       Given("the {storybook:story} story", () => {});
+      """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
       """
     And the file "features/button.feature":
       """gherkin
@@ -1096,6 +1386,13 @@ Feature: Storybook dev
       Given("the {storybook:story} story", () => {});
       Given("the unmounted {storybook:storyUnmounted} story", () => {});
       """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
+      """
     And the file "features/button.feature":
       """gherkin
       Feature: Button
@@ -1154,6 +1451,13 @@ Feature: Storybook dev
       Given("the stories of {storybook:storiesFile}", () => {});
       Given("the {storybook:story} story", () => {});
       Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
       """
     And the file "features/button.feature":
       """gherkin

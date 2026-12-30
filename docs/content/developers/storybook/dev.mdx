@@ -49,9 +49,42 @@ If all are the same, nobody hears about the save.
 ### Why support code reloads the page
 
 The browser would load only the saved file again. The runtime would then have the steps of that one
-file, and all other steps would be undefined. A reload is simple and always right.
+file, and all other steps would be undefined.
 
-It's done by one line in the support module: it accepts its own update, and reloads.
+The page's `support.ts` does it: it's the one file that imports the support module, so it accepts
+the update, and reloads.
+
+### Why the page has one runtime
+
+The runtime holds the steps and what `BeforeAll` made, so a page may have only one. For the browser,
+the same file under two addresses is two modules, and Vite gives new addresses after every save:
+
+```mermaid
+flowchart BT
+  saved["a support file<br/>or what it imports"] -->|"new address"| module["the support module"]
+  module -->|"new address"| accepts["support.ts<br/>accepts: it stops here"]
+  accepts -->|"same address"| runtime["runtime.ts"]
+  accepts -->|"same address"| annotations["index.ts"]
+```
+
+It goes from importer to importer until one says that it accepts the change. If it got up to the
+runtime, a page could have two: one that loaded the steps, and one that runs the scenario without
+them. A reload alone wouldn't help. In a user's `node_modules`, the browser keeps the file under the
+old address for good, while the features ask for the new one.
+
+So the rule is: **a file that holds state never imports a file that changes.** ESLint refuses an
+import of the support module anywhere else. The docs pages keep the same rule: the features map
+changes, and `featuresStore.ts`, which holds what it says, doesn't import it.
+
+The two modules that change must not be kept by the browser either. On Vite 6 they would be
+([number 61](/developers/issues#no-61)), so `uncachedModules.ts` sees to it.
+
+Two things that look like they would do, and don't:
+
+| Idea | Why not |
+|---|---|
+| the support module accepts its own update | the page reloads, but its importers still get new addresses |
+| the runtime kept on `globalThis` | the page would load the file twice, and we wouldn't notice |
 
 ### Which features depend on a file
 
@@ -104,7 +137,10 @@ All in the addon's `src/core/`:
 |---|---|
 | `devWatch.ts` in `preset/` | what to do for a changed file |
 | `madeStories.ts` | what the page and the index were last given |
-| `supportModule.ts` | reloads the page |
+| `supportModule.ts` | the support module's code |
 | `featuresModule.ts` | the features map |
+| `uncachedModules.ts` | the browser asks for these two each time, on Vite 6 too |
 | `storybookPlans.ts` in `stories/` | which features a file affects |
 | `planReads.ts`, `storiesLinks.ts` | what each plan read, which feature uses which stories file |
+
+And in the page, `src/worker/preview/support.ts`: it reloads the page.

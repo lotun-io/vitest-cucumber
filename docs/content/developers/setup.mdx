@@ -59,6 +59,7 @@ Run them in the repository's root.
 | `pnpm format` | formats everything, and fixes what ESLint can |
 | `pnpm test` | the whole suite with coverage. It takes minutes and a lot of memory |
 | `pnpm test --project <name>` | one part of it, see below |
+| `E2E="--packed" pnpm test --project e2e` | the e2e suite on [the packed packages](/developers/repository/e2e#on-the-packed-packages) |
 | `pnpm e2e:generate` | writes the e2e feature files again, after a change in `e2e/cases/` |
 | `pnpm docs:dev` | the docs and these pages, at `localhost:3000/vitest-cucumber` |
 | `pnpm docs:build` | both as they are published, in `docs/out/` |
@@ -110,8 +111,8 @@ What you need only when something surprises you.
 
 `exports` in each `package.json` names the source files (`./src/index.ts`), and Node.js removes the
 types as it loads them. A published package has other paths, `publishConfig.exports`, which name
-`dist/`. So a mistake in the build doesn't show here: CI's `smoke` job packs the three packages and
-runs the examples on them.
+`dist/`. So a mistake in the build doesn't show here: CI packs the three packages, then its `packed`
+and `smoke` jobs run the examples on them.
 
 ### There are three workspaces, not one
 
@@ -141,7 +142,7 @@ The e2e tests start many Vitests, browsers and Storybooks. Their number follows 
 about 2 GB for each worker, and at most half of the CPU threads. To set it yourself:
 
 ```bash
-E2E_WORKERS=2 pnpm test --project e2e
+E2E="--workers 2" pnpm test --project e2e
 ```
 
 Coverage has its minimum only for the whole suite, never for a part of it.

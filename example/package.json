@@ -5,6 +5,14 @@
   "private": true,
   "scripts": {
     "test": "pnpm -r --workspace-concurrency=1 test",
+    "test:monorepo": "vitest run --project monorepo",
+    "test:shared": "vitest run --project shared",
     "lint": "pnpm -r lint"
+  },
+  "devDependencies": {
+    "@lotun/vitest-cucumber": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
+    "playwright": "catalog:",
+    "vitest": "catalog:"
   }
 }

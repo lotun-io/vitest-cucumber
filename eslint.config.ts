@@ -4,20 +4,23 @@ import tseslint from "typescript-eslint";
 import {
   browserExcluded,
   browserPackages,
+  runtimePackages,
 } from "./packages/vitest-cucumber/src/core/browser/browserPackages.ts";
+
+/** `names` in a pattern: any of them, whole. */
+const oneOf = (names: readonly string[]) =>
+  names.map((name) => name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
 
 /**
  * The packages browser code may import as values: the pre-bundled ones and the plugin's own
  * (loaded by path, `browserPackages.ts`), and Vitest's, which its page serves.
  */
-const browserImports = [
+const browserImports = oneOf([
   ...browserPackages,
   ...browserExcluded,
   "vitest",
   "vitest/browser",
-]
-  .map((name) => name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-  .join("|");
+]);
 
 /**
  * What `@lotun/storybook-cucumber`'s browser code may not import (but story tests' own): Node.js,
@@ -91,6 +94,19 @@ const vitestPatterns = [
   },
 ];
 
+/**
+ * A function called where it's written (`(() => …)()`, `(async () => …)()`, `(function () { … })()`):
+ * a promise chain instead. What the function first awaited goes into `Promise.resolve(…)`, the rest
+ * into `then` (`Promise.resolve(previous).then(async () => …)`), so it starts when the function's
+ * code would have.
+ */
+const calledWhereWritten = {
+  selector:
+    "CallExpression[callee.type=/^(ArrowFunctionExpression|FunctionExpression)$/]",
+  message:
+    "No anonymous function called where it's written: chain a promise, `Promise.resolve(whatItFirstAwaited).then(async () => …)`.",
+};
+
 export default defineConfig(
   // Build output: Storybook's static builds (`storybook/`, `example/`), the docs site's (`docs/`);
   // the fixtures, spikes and e2e scenarios' projects (`tmp/`); `e2e/declarations/`, a workspace of
@@ -142,19 +158,7 @@ export default defineConfig(
         "error",
         { ignoreRestSiblings: true },
       ],
-      // No function called where it's written (`(() => …)()`, `(async () => …)()`, `(function () {
-      // … })()`): a promise chain. What the function first awaited goes into `Promise.resolve(…)`,
-      // the rest into `then` (`Promise.resolve(previous).then(async () => …)`), so it starts when
-      // the function's code would have.
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector:
-            "CallExpression[callee.type=/^(ArrowFunctionExpression|FunctionExpression)$/]",
-          message:
-            "No anonymous function called where it's written: chain a promise, `Promise.resolve(whatItFirstAwaited).then(async () => …)`.",
-        },
-      ],
+      "no-restricted-syntax": ["error", calledWhereWritten],
     },
   },
   {
@@ -314,6 +318,28 @@ export default defineConfig(
     },
   },
   {
+    // The preview's support module, which changes as a support file is saved: one file imports it and
+    // accepts its change. Vite would give any other a new address then, the page's one runtime a
+    // second. A rule on syntax: the ones on imports don't see an `import()`.
+    files: ["packages/storybook-cucumber/src/worker/**/*.{ts,tsx}"],
+    ignores: [
+      "packages/storybook-cucumber/src/worker/preview/support.ts",
+      "packages/storybook-cucumber/src/**/__tests__/**",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        calledWhereWritten,
+        {
+          selector:
+            ":matches(ImportExpression, ImportDeclaration[importKind!='type'])[source.value=/(^|\\/)supportModule\\.ts$/]",
+          message:
+            "Through `previewSupport` (`worker/preview/support.ts`): the support module changes as a support file is saved, and whatever imports it gets a new address then.",
+        },
+      ],
+    },
+  },
+  {
     // Storybook's docs blocks (`worker/blocks/`, in the preview's docs pages): React, addon-docs'
     // blocks and Storybook's highlighter too (`storybook/internal/components`, addon-docs'
     // `Source`'s; no preview global: the one copy is the bundle's, Vite's pre-bundle in `storybook
@@ -367,7 +393,9 @@ export default defineConfig(
   },
   {
     // `@lotun/cucumber-runtime`: any JavaScript environment (a Vitest worker, a page, Storybook's
-    // preview), so no Node.js. Its tests and the compatibility kit (`cck/`) run in Node.
+    // preview), so no Node.js, and each package it imports as a value on the plugin's list for the
+    // page (`browserPackages.ts`), as the runtime's own: npm may install it a copy apart from the
+    // plugin's. Its tests and the compatibility kit (`cck/`) run in Node.
     files: ["packages/cucumber-runtime/src/**/*.ts"],
     ignores: ["packages/cucumber-runtime/src/**/__tests__/**"],
     rules: {
@@ -379,6 +407,12 @@ export default defineConfig(
               group: ["node:*"],
               allowTypeImports: true,
               message: "Runs in any JavaScript environment: no Node.js.",
+            },
+            {
+              regex: `^(?!\\.|node:|(${oneOf(runtimePackages)})$)`,
+              allowTypeImports: true,
+              message:
+                "Runs in the browser too: a package must be pre-bundled first, in the plugin's `runtimePackages` (`core/browser/browserPackages.ts`), its `browserPackages` having it isn't enough; or imported for its types only.",
             },
           ],
         },

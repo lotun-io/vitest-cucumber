@@ -29,7 +29,7 @@ jobs:
       # macOS' runner (3 CPU threads, 7 GB) gives e2e 2 workers: its `os.freemem()` leaves the
       # system's cache out, so the default (`vitest.utils.ts`' `e2eMaxWorkers`) reads 1 there.
       # Empty elsewhere: the default.
-      E2E_WORKERS: ${{ matrix.os == 'macos-latest' && '2' || '' }}
+      E2E: ${{ matrix.os == 'macos-latest' && '--workers 2' || '' }}
       # Playwright's browsers in one folder on every OS, cached by its version (below).
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.cache/ms-playwright
     strategy:
@@ -82,8 +82,9 @@ jobs:
       # opens a page on these loaded runners (microsoft/playwright#44628); they run locally.
       - run: pnpm test --exclude "e2e/features/*-{firefox,webkit}/**"
 
-  smoke:
-    name: "smoke (pack + example)"
+  # The three packages as they're published (each one's `prepack` builds it): what `packed` and
+  # `smoke` install, in `tmp/packs/`.
+  pack:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -93,17 +94,55 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The three packages as they're published (each one's `prepack` builds it), in `tmp/packs/`,
-      # where the examples name them.
-      - name: Pack the plugin, its runtime and the addon
-        run: |
+      - run: |
           mkdir -p tmp/packs
           pnpm -F "./packages/*" exec pnpm pack --pack-destination "$GITHUB_WORKSPACE/tmp/packs"
-      # The repository's own install was for the build alone. Its `node_modules` is a folder above
-      # the examples, where Node would find a package the tarballs import and don't declare:
-      # emptied (the root's and every workspace package's), such an import fails the examples.
-      - name: Empty the repository's node_modules
-        run: pnpm clean -y
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packs
+          path: tmp/packs
+          if-no-files-found: error
+
+  # The examples on the packed packages, once per package manager (its newest version): each puts
+  # them in `node_modules` its own way (`e2e/packed/run.ts`). pnpm's is `smoke`.
+  packed:
+    name: "packed (${{ matrix.package-manager }})"
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      # Each to its end: which ones fail says what kind of bug it is.
+      fail-fast: false
+      matrix:
+        package-manager: [npm, yarn, bun]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v8
+        with:
+          name: packs
+          path: tmp/packs
+      - run: node e2e/packed/run.ts ${{ matrix.package-manager }}
+
+  # No install of the repository itself: in its `node_modules`, a folder above the examples, Node
+  # would find a package the tarballs import and don't declare.
+  smoke:
+    name: "smoke (pack + example)"
+    needs: pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/download-artifact@v8
+        with:
+          name: packs
+          path: tmp/packs
       # A project that emits declarations (`e2e/declarations/`, a workspace of its own) against the
       # packed plugin and addon: each type its exports are inferred as is named by the packages'
       # public entries (no TS2883, nothing named by a path into a package, by an `/internal/…`
@@ -142,3 +181,8 @@ jobs:
         run: pnpm -F ./browser exec playwright install --with-deps chromium
       - working-directory: example
         run: pnpm test
+      # Four of them again in one Vitest, then one in two modes with one config.
+      - working-directory: example
+        run: pnpm test:monorepo
+      - working-directory: example
+        run: pnpm test:shared
