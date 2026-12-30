@@ -101,6 +101,9 @@ ms.
   files and would run the tests.
 - **Only features Storybook lists** count. The watcher reports every file in the folder, also
   features that run only in node mode.
+- **The folders of `stories` and `import` outside Vite's root are added to its watcher.** Storybook
+  watches those of `stories` itself, but tells only its index. A folder that's added isn't removed:
+  another `stories` or `import` needs a restart anyway.
 - **The index is told by Storybook's own index generator.** There's no public way, so it's on the
   list in [Updating Storybook](/developers/storybook/updating).
 - **The features map is made once for a burst of changes.** A question that comes while another
@@ -136,6 +139,7 @@ All in the addon's `src/core/`:
 | File | What it does |
 |---|---|
 | `devWatch.ts` in `preset/` | what to do for a changed file |
+| `storiesFolders.ts` in `preset/` | the folders of `stories`, for the watcher |
 | `madeStories.ts` | what the page and the index were last given |
 | `supportModule.ts` | the support module's code |
 | `featuresModule.ts` | the features map |

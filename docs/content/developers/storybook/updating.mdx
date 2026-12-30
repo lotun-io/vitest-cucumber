@@ -105,6 +105,7 @@ e2e topics that check it.
 | What we use | What for | If it changes | File |
 |---|---|---|---|
 | the `storyIndexGenerator` preset: `invalidate`, `getIndex` | telling the sidebar what changed; a build waits for all features | an old sidebar; a docs page without its features | `devWatch.ts`, `previewPlugin.ts` |
+| `normalizeStories`: a `directory` from the working folder | watching the folders of `stories` outside Vite's root | a save there isn't followed | `storiesFolders.ts` |
 | `normalizeStoryPath`, `slash` | the path we give to `invalidate` | an old sidebar | `devWatch.ts` |
 | `storybookTest` names its project `storybook:` and the config folder, with `VITEST` and `VITEST_STORYBOOK` set | the time limits and tags | our error: "has no project for this Storybook". A build stops | `vitestSettings.ts`, `readVitestSettings.ts` |
 | leaving a story aborts its `play`, then waits for the `beforeEach` cleanups | `After` hooks run before the next story | they're cut off | `runtime.ts` in `worker/preview/` |

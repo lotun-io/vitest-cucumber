@@ -9,7 +9,8 @@
 
 // A file's path and title as Storybook makes them: the preview's file (`previewTags.ts`), a
 // stories file's automatic title (`storiesTitle.ts`), a story's import path (`devWatch.ts`); the
-// folder a Vitest config is looked for up to (`vitestSettings.ts`); the
+// folder a Vitest config is looked for up to (`vitestSettings.ts`); the `stories` entries' folders
+// (`storiesFolders.ts`); the
 // files Storybook's CSF indexer reads (the tests' stand-in for it,
 // `stories/__tests__/csfIndexer.ts`).
 export {
@@ -17,6 +18,7 @@ export {
   getInterpretedFile,
   getProjectRoot,
   getStoryTitle,
+  normalizeStories,
   normalizeStoryPath,
   slash,
 } from "storybook/internal/common";
@@ -37,5 +39,5 @@ export { loadCsf, readConfig } from "storybook/internal/csf-tools";
 // Storybook's built-in tags, public API (`featureStories.ts`, `storiesFile.ts`,
 // `storybookTags.ts`).
 export { Tag } from "storybook/preview-api";
-// A preset's options (`project.ts`), a `stories` entry (`storiesTitle.ts`).
+// A preset's options (`project.ts`), a `stories` entry (`storiesFolders.ts`, `storiesTitle.ts`).
 export type { Options, StoriesEntry } from "storybook/internal/types";

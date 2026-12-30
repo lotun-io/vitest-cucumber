@@ -24,7 +24,8 @@
 //   root being its own: `./rootedGlob.ts`); the plugin's and the addon's folders served.
 // - In `storybook dev`, the page's support code calls located by the dev server
 //   (`./pageAnswers.ts`, the page's `../../worker/preview/devServer.ts`), and its watcher's events
-//   followed (`./devWatch.ts`), each feature's module as last served recorded for it
+//   followed (`./devWatch.ts`), those of the `stories` and `import` folders outside Vite's root too
+//   (`./storiesFolders.ts`), each feature's module as last served recorded for it
 //   (`./madeStories.ts`); the two modules above kept out of the browser's cache
 //   (`./uncachedModules.ts`).
 // Main only.
@@ -32,6 +33,7 @@ import {
   devServerLocate,
   isFeatureFile,
   pagePackages,
+  watchFolders,
 } from "@lotun/vitest-cucumber/internal/core";
 import type { Plugin } from "vite";
 import {
@@ -49,6 +51,7 @@ import { type IndexGenerator, watchDevServer } from "./devWatch.ts";
 import { featuresMapPlaceholder } from "./featuresModule.ts";
 import { answerPage } from "./pageAnswers.ts";
 import { rootedGlob } from "./rootedGlob.ts";
+import { storiesFolders } from "./storiesFolders.ts";
 import {
   previewSupportPlaceholder,
   supportModuleCode,
@@ -114,8 +117,8 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
     },
     // `storybook dev`: the page's support code calls located with the served modules' source maps
     // (the plugin's `devServerLocate`); the watcher's events followed, Storybook's index by its
-    // `storyIndexGenerator` preset (internal: its `invalidate`).
-    configureServer: (server) => {
+    // `storyIndexGenerator` preset (internal: its `invalidate`), those of files outside Vite's root too.
+    configureServer: async (server) => {
       void vitestSettings().then((read) => {
         if ("error" in read) {
           server.config.logger.error(read.error.message);
@@ -129,6 +132,11 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
         project,
         indexGenerator,
         servedOf,
+      });
+      watchFolders({
+        server,
+        root,
+        globs: [...configuration.import, ...(await storiesFolders(options))],
       });
     },
     buildStart: () => {

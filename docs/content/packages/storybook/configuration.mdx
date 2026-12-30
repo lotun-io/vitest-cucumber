@@ -35,6 +35,8 @@ export default config;
   and its story tests alike: the addon has none of its own.
 - **`import` is written from Storybook's config folder**, as `stories` is (`../features/support/**/*.ts`:
   `features/` next to `.storybook`), wherever Storybook or Vitest starts.
+- **Both may be outside Storybook's own folder**, in another package of a monorepo: `storybook dev`
+  follows the files there too ([Monorepos](/guides/projects#monorepos)).
 - **Inline, or from a file of yours**: the plugin reads no options file, so a module that exports
   them, imported in `main.ts`, shares them with other projects.
 - **Feature files in `stories`**: a pattern of their own (`"../features/**/*.feature"`), or one
