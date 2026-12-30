@@ -132,5 +132,5 @@ export interface RunHooksOptions extends RunControl {
    */
   signal?: AbortSignal | undefined;
   /** Runs each hook's code inside the host's own (`./around.ts`). */
-  around?: Around<RunHookInfo>;
+  around?: Around<RunHookInfo> | undefined;
 }

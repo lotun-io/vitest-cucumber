@@ -27,6 +27,7 @@ import {
   type AssembledTestCase as TestCase,
 } from "@cucumber/core";
 import {
+  type Envelope,
   type GherkinDocument,
   type Pickle,
   TestStepResultStatus,
@@ -102,6 +103,64 @@ export interface RuntimeOptions {
   newId?: () => string;
 }
 
+/**
+ * A runtime (`createRuntime`): its BeforeAll hooks, a scenario's attempt, its AfterAll hooks. Written
+ * out, not `createRuntime`'s inferred type: the declarations of a package that exports a runtime then
+ * name this one, not the types of packages it has no dependency on (TypeScript's error under pnpm).
+ */
+export interface Runtime {
+  /** The support code's messages (its definitions, hooks, parameter types), before any run's. */
+  supportMessages: () => readonly Envelope[];
+  /**
+   * Adds an attachment of the running test case's step or hook to its messages (its ids and time
+   * the runtime's: the test case's `record`); none running, cucumber's error. For a host that
+   * makes a World another way: a World's maker gets its own test case's (`WorldRun["attach"]`).
+   * It changes no result.
+   */
+  attach: RecordAttachment;
+  /**
+   * Whether `pickle` may start while `inProgress` run: the support code's `setParallelCanAssign`
+   * function's answer, read as cucumber reads it (truthy: yes; `undefined` no), else the
+   * settings' (always). For a host's scheduler: the runtime never asks it.
+   */
+  parallelCanAssign: (pickle: Pickle, inProgress: readonly Pickle[]) => boolean;
+  /**
+   * Runs the BeforeAll hooks the `filter` takes (cucumber's `runBeforeAllHooks`: a host's
+   * coordinator its `"COORDINATOR"` ones, a worker its `"WORKER"` ones; default: every one).
+   */
+  beforeAll: (options?: RunHooksOptions) => Promise<Run>;
+  /** Runs the AfterAll hooks the `filter` takes, in reverse (cucumber's `runAfterAllHooks`). */
+  afterAll: (options?: RunHooksOptions) => Promise<Run>;
+  /**
+   * Runs the host's own `code`, what it does before or after a scenario (a story's loading), as a
+   * hook's: its limit `hook`, else `scenario`'s time, all of it; its own signal; a cancel waited for
+   * within its limit. Gives what it returned, throws its failure. `name`: what its timeout calls it
+   * (`Story timed out in 700ms`).
+   */
+  runHostCode: (
+    hostCode: Omit<ScenarioControl, "around"> & {
+      name: string;
+      code: (signal: AbortSignal) => unknown;
+    },
+  ) => Promise<unknown>;
+  /**
+   * Runs one attempt of `pickle`, of `gherkinDocument`, as cucumber's test case runner runs an attempt:
+   * a retry's test case its previous attempt's (`testCase`, sent with it), else its own,
+   * assembled. The options are `RunControl`'s and `ScenarioControl`'s. A World's maker that fails
+   * is the attempt's failure (`Query["testRunFailures"]`), of no test step, as is a test case that
+   * can't be planned (a step's text two parameter types take).
+   */
+  runScenario: (
+    scenario: ScenarioControl & {
+      gherkinDocument: GherkinDocument;
+      pickle: Pickle;
+      attempt?: number | undefined;
+      moreAttemptsRemaining?: boolean | undefined;
+      testCase?: TestCase | undefined;
+    },
+  ) => Promise<ScenarioRun>;
+}
+
 /** A BeforeAll or AfterAll hook to run. */
 interface RunHook {
   /** As the host sees it: its filter, its around. */
@@ -117,7 +176,7 @@ export const createRuntime = ({
   conventions,
   settings: startsWith,
   newId = IdGenerator.uuid(),
-}: RuntimeOptions) => {
+}: RuntimeOptions): Runtime => {
   const environment = resolveEnvironment(host);
   const rulesOf = conventionRules(conventions);
   const { makeSnippet } = startsWith;
@@ -391,7 +450,7 @@ export const createRuntime = ({
       hooks: readonly DefinedTestRunHook[],
       reversed: boolean,
     ) =>
-    ({ filter = () => true, ...options }: RunHooksOptions = {}) => {
+    async ({ filter = () => true, ...options }: RunHooksOptions = {}) => {
       const taken = runHooksOf(kind, hooks).filter(({ runHook }) =>
         filter(runHook),
       );
@@ -399,51 +458,21 @@ export const createRuntime = ({
     };
 
   return {
-    /** The support code's messages (its definitions, hooks, parameter types), before any run's. */
     supportMessages: () => support.query.envelopes(),
-    /**
-     * Adds an attachment of the running test case's step or hook to its messages (its ids and time
-     * the runtime's: the test case's `record`); none running, cucumber's error. For a host that
-     * makes a World another way: a World's maker gets its own test case's (`WorldRun["attach"]`).
-     * It changes no result.
-     */
     attach,
-    /**
-     * Whether `pickle` may start while `inProgress` run: the support code's `setParallelCanAssign`
-     * function's answer, read as cucumber reads it (truthy: yes; `undefined` no), else the
-     * settings' (always). For a host's scheduler: the runtime never asks it.
-     */
-    parallelCanAssign: (pickle: Pickle, inProgress: readonly Pickle[]) =>
+    parallelCanAssign: (pickle, inProgress) =>
       Boolean(settings.parallelCanAssign(pickle, inProgress)),
-    /**
-     * Runs the BeforeAll hooks the `filter` takes (cucumber's `runBeforeAllHooks`: a host's
-     * coordinator its `"COORDINATOR"` ones, a worker its `"WORKER"` ones; default: every one).
-     */
     beforeAll: runHooksFrom(
       "BeforeAll",
       support.library.getAllBeforeAllHooks(),
       false,
     ),
-    /** Runs the AfterAll hooks the `filter` takes, in reverse (cucumber's `runAfterAllHooks`). */
     afterAll: runHooksFrom(
       "AfterAll",
       support.library.getAllAfterAllHooks(),
       true,
     ),
-    /**
-     * Runs the host's own `code`, what it does before or after a scenario (a story's loading), as a
-     * hook's: its limit `hook`, else `scenario`'s time, all of it; its own signal; a cancel waited for
-     * within its limit. Gives what it returned, throws its failure. `name`: what its timeout calls it
-     * (`Story timed out in 700ms`).
-     */
-    runHostCode: async ({
-      name,
-      code,
-      ...control
-    }: Omit<ScenarioControl, "around"> & {
-      name: string;
-      code: (signal: AbortSignal) => unknown;
-    }): Promise<unknown> => {
+    runHostCode: async ({ name, code, ...control }) => {
       const bounds = boundsOf(control);
       const { hook, scenario = 0 } = bounds.timeouts;
       const outcome = await runUserCode({
@@ -467,13 +496,6 @@ export const createRuntime = ({
       }
       return outcome.result;
     },
-    /**
-     * Runs one attempt of `pickle`, of `gherkinDocument`, as cucumber's test case runner runs an attempt:
-     * a retry's test case its previous attempt's (`testCase`, sent with it), else its own,
-     * assembled. The options are `RunControl`'s and `ScenarioControl`'s. A World's maker that fails
-     * is the attempt's failure (`Query["testRunFailures"]`), of no test step, as is a test case that
-     * can't be planned (a step's text two parameter types take).
-     */
     runScenario: async ({
       gherkinDocument,
       pickle,
@@ -482,13 +504,7 @@ export const createRuntime = ({
       testCase: retried,
       around,
       ...control
-    }: ScenarioControl & {
-      gherkinDocument: GherkinDocument;
-      pickle: Pickle;
-      attempt?: number;
-      moreAttemptsRemaining?: boolean;
-      testCase?: TestCase | undefined;
-    }): Promise<ScenarioRun> => {
+    }) => {
       // The scenario's Gherkin and a retry's test case: read for the run's lookups, not its own.
       const query = createRunQuery({
         support: support.query,
@@ -508,12 +524,14 @@ export const createRuntime = ({
       };
       let ran: Awaited<ReturnType<typeof runTestCase>>;
       try {
-        testCase ??= planned(gherkinDocument, pickle, query);
-        // One that fails: no scenario runs. Every scenario's, so this one's cancel doesn't fail them.
+        // First, so a scenario that can't be planned is of a run too, which `afterAll` ends. Its
+        // contexts are every scenario's, so this one's cancel doesn't fail them.
         const { makeWorlds, ...run } = currentRun({
           ...bounds,
           signal: undefined,
         });
+        testCase ??= planned(gherkinDocument, pickle, query);
+        // One that fails: no scenario runs.
         const contexts = await run.contexts;
         if (contexts.failure) {
           return crash(contexts.failure);
@@ -555,6 +573,3 @@ export const createRuntime = ({
     },
   };
 };
-
-/** A runtime (`createRuntime`): its BeforeAll hooks, a scenario's attempt, its AfterAll hooks. */
-export type Runtime = ReturnType<typeof createRuntime>;

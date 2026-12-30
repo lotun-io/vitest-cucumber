@@ -99,7 +99,10 @@ export interface InvocationScenario {
 export interface InvocationStep {
   /** One of `InvocationScenario["pickle"]`'s steps. */
   pickle: PickleStep;
-  /** Its data table and doc string, as Gherkin has them. */
+  /**
+   * Its data table and doc string, as Gherkin has them: the runtime's own, no copy, for the convention to
+   * make new objects from. The user's code never gets them as they are: what it writes would stay.
+   */
   arguments: readonly (PickleTable | PickleDocString)[];
 }
 

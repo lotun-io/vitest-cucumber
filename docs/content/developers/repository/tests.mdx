@@ -71,7 +71,7 @@ package we don't own. When one fails, don't change what it expects first: read w
 | the plugin's `src/utils/__tests__/stackFrames.test.ts` | the plugin's and the runtime's copies of `stackFrames.ts` differ |
 | the plugin's `src/worker/vitest/__tests__/callDeadline.test.ts` | Vitest's own deadline has a method ours doesn't |
 | the plugin's `src/worker/vitest/__tests__/limits.test.ts` | Vitest changed how a tag's timeout is chosen |
-| the plugin's `src/types/__tests__/declarations.test.ts` | a type we export can't be named by a user's project |
+| the plugin's `src/types/__tests__/declarations.test.ts`, the runtime's `src/__tests__/declarations.test.ts` | a type we export can't be named by a user's project |
 
 ### Helpers for unit tests
 

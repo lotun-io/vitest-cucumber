@@ -1583,6 +1583,26 @@ describe("the run's context (a `makeContext` call's function: the plugin's `defi
     expect(ran).toEqual(["BeforeAll", "AfterAll"]);
   });
 
+  test("a `filter` that throws: the promise rejects with its error, the run neither begun nor ended", async () => {
+    const ran: string[] = [];
+    const runner = runnerOf([
+      call("BeforeAll", () => void ran.push("BeforeAll")),
+      call("AfterAll", () => void ran.push("AfterAll")),
+    ]);
+    const error = new Error("the host's");
+    const filter = () => {
+      throw error;
+    };
+    // The promise first: an error thrown at the call would fail the test here.
+    const beforeAll = runner.beforeAll({ filter });
+    await expect(beforeAll).rejects.toBe(error);
+    await runner.beforeAll();
+    const afterAll = runner.afterAll({ filter });
+    await expect(afterAll).rejects.toBe(error);
+    await runner.afterAll();
+    expect(ran).toEqual(["BeforeAll", "AfterAll"]);
+  });
+
   test("made once, as the first run starts: given a copy of the world parameters, awaited", async () => {
     const made: unknown[] = [];
     const parameters = { currency: "EUR" };
@@ -2664,7 +2684,8 @@ test("an undefined step whose snippet the host fails to make: the step's failure
   expect(run.query.testRunFailures()).toEqual([]);
 });
 
-test("a scenario that can't be planned (two parameter types take a step's text): a failed run, without a test case", async () => {
+test("a scenario that can't be planned (two parameter types take a step's text): a failed run, without a test case, which `afterAll` ends", async () => {
+  const ran: string[] = [];
   const color = (name: string) =>
     call("defineParameterType", {
       name,
@@ -2675,6 +2696,7 @@ test("a scenario that can't be planned (two parameter types take a step's text):
     color("one"),
     color("two"),
     call("Given", /^a (red|blue) car$/, () => undefined),
+    call("AfterAll", () => void ran.push("AfterAll")),
   ]);
   const run = await runner.runScenario({
     ...scenario(
@@ -2694,6 +2716,8 @@ test("a scenario that can't be planned (two parameter types take a step's text):
       },
     },
   ]);
+  expect((await runner.afterAll()).success).toBe(true);
+  expect(ran).toEqual(["AfterAll"]);
 });
 
 test("BeforeAll and AfterAll: the run's context as `this` (here cucumber's `{ parameters }`), AfterAll in reverse, a failure kept", async () => {
