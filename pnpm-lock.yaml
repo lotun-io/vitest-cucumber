@@ -476,9 +476,6 @@ importers:
       '@cucumber/cucumber-expressions':
         specifier: 'catalog:'
         version: 20.2.0
-      magic-string:
-        specifier: 'catalog:'
-        version: 1.5.3
       oxc-parser:
         specifier: ^0.162.0
         version: 0.162.0
