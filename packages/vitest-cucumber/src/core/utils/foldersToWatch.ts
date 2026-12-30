@@ -7,7 +7,7 @@
 // deleted, then made again, isn't watched any more (chokidar's), those in it are. Main only.
 import path from "node:path";
 import { isDynamicPattern } from "tinyglobby";
-import type { ViteDevServer } from "vite";
+import type { Vitest } from "vitest/node";
 import { isNegated } from "./negatedGlob.ts";
 
 /** Whether `file` is `folder`, or in it. */
@@ -53,7 +53,8 @@ export const watchFolders = ({
   root,
   globs,
 }: {
-  server: Pick<ViteDevServer, "config" | "watcher">;
+  /** Typed as Vitest's own Vite server: the package has no `vite`, whose types its build would pack. */
+  server: Pick<Vitest["vite"], "config" | "watcher">;
   root: string;
   globs: readonly string[];
 }) => {
