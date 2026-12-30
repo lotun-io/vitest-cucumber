@@ -183,7 +183,10 @@ export const startAttempt = async (run: TestCaseRun) => {
     definition: Definition,
     { invocationOf, ...call }: InvokeOptions,
   ) => {
-    const controls = createScenarioControls();
+    const controls = createScenarioControls({
+      definition: call.info,
+      transformError: call.bounds.transformError,
+    });
     const outcome = await runDefinition({
       ...call,
       definition,

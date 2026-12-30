@@ -755,7 +755,7 @@ describe("extensions", () => {
     ]).runScenario({
       gherkinDocument: feature.document,
       pickle: two,
-      onDefinitionStart: ({ definition }) => {
+      beforeDefinitionStart: ({ definition }) => {
         started.push(definition);
       },
     });

@@ -18,6 +18,7 @@ import {
 } from "../results/failure.ts";
 import { runAround } from "./around.ts";
 import type { ScenarioControls } from "./scenarioControls.ts";
+import { transformedOutcome } from "./transformedError.ts";
 import {
   abortedOutcome,
   type FunctionLimit,
@@ -118,15 +119,16 @@ const callCode = async <Info extends CurrentDefinition>(
   onEnd: () => void,
 ): Promise<CodeOutcome> => {
   // Cancelled: not even its arguments made (a parameter type's transformer is user code too).
+  const owner = { definition: info, transformError: bounds.transformError };
   const aborted = abortedOutcome(bounds.signal);
   if (aborted) {
-    return { failures: [aborted] };
+    return { failures: [transformedOutcome(aborted, owner)] };
   }
   let prepared: Prepared;
   try {
     prepared = await prepare();
   } catch (thrown) {
-    return { failures: [failureOf(thrown)] };
+    return { failures: [transformedOutcome(failureOf(thrown), owner)] };
   }
   if (Array.isArray(prepared)) {
     return { failures: prepared };
@@ -169,7 +171,7 @@ export const runDefinition = async <Info extends CurrentDefinition>(
     );
   const run = async (): Promise<DefinitionOutcome> => {
     const stop = clock.startStopwatch();
-    /** Its duration as its code ended: the host's `beforeError` isn't in it. */
+    /** Its duration as its code ended: the host's `beforeFailure` isn't in it. */
     let took: TestStepResult["duration"] | undefined;
     const outcome = await callCode(definitionCall, () => {
       took = stop();
@@ -188,9 +190,12 @@ export const runDefinition = async <Info extends CurrentDefinition>(
       failedWith(
         [
           ...(ran?.failures ?? []),
-          signal?.aborted && value === signal.reason
-            ? cancelledOutcome(value)
-            : rejectionOf(value),
+          transformedOutcome(
+            signal?.aborted && value === signal.reason
+              ? cancelledOutcome(value)
+              : rejectionOf(value),
+            { definition: info, transformError: bounds.transformError },
+          ),
         ],
         ran?.result.duration,
       ),

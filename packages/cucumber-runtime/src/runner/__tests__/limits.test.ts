@@ -1,5 +1,5 @@
 // What bounds a run's functions (`RunControl`): each one's own limit, else its kind's, else the
-// scenario's time shared, code that ends past its limit, `onDefinitionStart`, each
+// scenario's time shared, code that ends past its limit, `beforeDefinitionStart`, each
 // function's own signal, the time it has to end once it's stopped, a scenario's cancel, the global hooks'; a scenario without steps; and what a failed hook skips (`SkipRemainingHooks`).
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { gherkinOf } from "../../__tests__/gherkinOf.ts";
@@ -13,9 +13,10 @@ import type {
 } from "../../types/convention.ts";
 import type { Query } from "../../types/query.ts";
 import type {
-  BeforeError,
+  BeforeFailure,
   RunControl,
   ScenarioControl,
+  TransformError,
 } from "../../types/run.ts";
 import type { SupportCall } from "../../types/supportCode.ts";
 import { RuntimeError } from "../../utils/errors.ts";
@@ -544,7 +545,7 @@ describe("limits", () => {
     expect(await run(60_000, 40)).toEqual([["scenario", 100, "Step"]]);
   });
 
-  test("the host's `onDefinitionStart` and `beforeError` may take as long as they like: only the code is timed", async () => {
+  test("the host's `beforeDefinitionStart` and `beforeFailure` may take as long as they like: only the code is timed", async () => {
     const run = async (code: number) => {
       const runtime = createRuntime({
         calls: [
@@ -564,10 +565,9 @@ describe("limits", () => {
           gherkinDocument: feature.document,
           pickle,
           timeouts: { scenario: 100 },
-          onDefinitionStart: blocks(60_000),
-          beforeError: async ({ error }) => {
+          beforeDefinitionStart: blocks(60_000),
+          beforeFailure: async () => {
             await takes(60_000)();
-            return error;
           },
         }),
       );
@@ -580,16 +580,15 @@ describe("limits", () => {
     expect(timeoutOf(timeout)).toEqual(["scenario", 100, "AfterStep"]);
   });
 
-  test("a failed step's duration: its code's, without the host's `beforeError`", async () => {
+  test("a failed step's duration: its code's, without the host's `beforeFailure`", async () => {
     const { query } = await scenario(
       steps(async () => {
         await takes(20)();
         throw new Error("no stock");
       }),
       {
-        beforeError: async ({ error }) => {
+        beforeFailure: async () => {
           await takes(60_000)();
-          return error;
         },
       },
     );
@@ -749,7 +748,7 @@ describe("limits", () => {
   });
 });
 
-describe("`onDefinitionStart`", () => {
+describe("`beforeDefinitionStart`", () => {
   test("each function as it starts: what it is, its limit; without one, what's left of the scenario's time", async () => {
     const started: unknown[] = [];
     const record = ({
@@ -785,7 +784,7 @@ describe("`onDefinitionStart`", () => {
     ]);
     const control = {
       timeouts: { hook: 50, globalHook: 60, scenario: 100 },
-      onDefinitionStart: record,
+      beforeDefinitionStart: record,
     };
     await settled(runtime.beforeAll(control));
     await settled(
@@ -827,7 +826,7 @@ describe("`onDefinitionStart`", () => {
       ],
       {
         timeouts: { hook: 100 },
-        onDefinitionStart: ({ definition, signal }) => {
+        beforeDefinitionStart: ({ definition, signal }) => {
           signal.addEventListener("abort", () => {
             const error = signal.reason as RuntimeError;
             expect(error.definition).toBe(definition);
@@ -858,7 +857,7 @@ describe("`onDefinitionStart`", () => {
       ],
       {
         timeouts: { hook: 100 },
-        onDefinitionStart: ({ definition, signal }) => {
+        beforeDefinitionStart: ({ definition, signal }) => {
           const index = started.push(definition) - 1;
           signal.addEventListener("abort", () => heard.push(index));
         },
@@ -892,7 +891,7 @@ describe("signals", () => {
       {
         timeouts: { hook: 100 },
         signal: controller.signal,
-        onDefinitionStart: ({ definition, signal }) => {
+        beforeDefinitionStart: ({ definition, signal }) => {
           signals.push([definition.kind, signal]);
         },
       },
@@ -941,7 +940,7 @@ describe("signals", () => {
       lotun("Given", "a {color} step", code("Step")),
     ]);
     const control: RunControl = {
-      onDefinitionStart: ({ definition, signal }) => {
+      beforeDefinitionStart: ({ definition, signal }) => {
         heard.set(definition.kind, signal);
       },
     };
@@ -1016,7 +1015,7 @@ describe("signals", () => {
         {
           timeouts: { hook: 100 },
           signal: controller.signal,
-          onDefinitionStart: ({ definition, signal }) => {
+          beforeDefinitionStart: ({ definition, signal }) => {
             if (definition.kind === "ParameterType") {
               signals.push(signal);
             }
@@ -1201,27 +1200,62 @@ describe("signals", () => {
   });
 });
 
-describe("the host's `beforeError`", () => {
+describe("the host's `beforeFailure` and `transformError`", () => {
   const thrown = new Error("no");
   const other = new Error("the host's");
+  const fails = () => {
+    throw thrown;
+  };
+  /** Both ways code throws. */
+  const failing = [fails, () => Promise.reject(thrown)];
   const told = async (
     calls: SupportCall[],
-    { control, give }: { control?: ScenarioControl; give?: BeforeError } = {},
+    {
+      control,
+      wait,
+      give,
+    }: {
+      control?: ScenarioControl;
+      wait?: BeforeFailure;
+      give?: TransformError;
+    } = {},
   ) => {
-    const heard: { kind: string; error: unknown; started: boolean }[] = [];
+    /** Each call of the two, in order. */
+    const heard: {
+      by: "failure" | "transform";
+      kind: string;
+      error: unknown;
+      value?: unknown;
+      started: boolean;
+      stopped?: string;
+    }[] = [];
     const started = new Set<unknown>();
     const { query } = await scenario(calls, {
       ...control,
-      onDefinitionStart: ({ definition }) => {
+      beforeDefinitionStart: ({ definition }) => {
         started.add(definition);
       },
-      beforeError: (failed) => {
+      beforeFailure: (failed) => {
+        const { definition, error } = failed;
         heard.push({
-          kind: failed.definition.kind,
-          error: failed.error,
-          started: started.has(failed.definition),
+          by: "failure",
+          kind: definition.kind,
+          error,
+          started: started.has(definition),
         });
-        return give ? give(failed) : failed.error;
+        return wait?.(failed);
+      },
+      transformError: (failed) => {
+        const { definition, error, value, stopped } = failed;
+        heard.push({
+          by: "transform",
+          kind: definition.kind,
+          error,
+          value,
+          started: started.has(definition),
+          ...(stopped && { stopped }),
+        });
+        return give ? give(failed) : error;
       },
     });
     const failures = [
@@ -1231,16 +1265,17 @@ describe("the host's `beforeError`", () => {
     return { heard, failures };
   };
 
-  test("told of what a function threw, once, by the definition it was started with; the error it gives is reported", async () => {
-    const fails = () => {
-      throw thrown;
-    };
-    for (const code of [fails, () => Promise.reject(thrown)]) {
+  test("told of what a function threw, once each, by the definition it was started with; the error `transformError` gives is reported", async () => {
+    for (const code of failing) {
       const { heard, failures } = await told([
         lotun("Before", code),
         ...steps(),
       ]);
-      expect(heard).toEqual([{ kind: "Before", error: thrown, started: true }]);
+      const failed = { kind: "Before", error: thrown, started: true };
+      expect(heard).toEqual([
+        { by: "failure", ...failed },
+        { by: "transform", ...failed, value: thrown },
+      ]);
       expect(failures.map(({ value }) => value)).toEqual([thrown]);
     }
     const { failures } = await told([lotun("Before", fails), ...steps()], {
@@ -1250,6 +1285,38 @@ describe("the host's `beforeError`", () => {
       { value: other, definition: { kind: "Before" } },
     ]);
     expect((await told(steps())).heard).toEqual([]);
+  });
+
+  test("a hook gets the error given, what `beforeFailure` returns says nothing", async () => {
+    let errors: unknown;
+    await told(
+      [
+        lotun("After", ({ result }: { result: { errors: Error[] } }) => {
+          ({ errors } = result);
+        }),
+        ...steps(fails),
+      ],
+      { wait: () => new Error("ignored") as never, give: () => other },
+    );
+    expect(errors).toEqual([other]);
+  });
+
+  test("a function that can't be called: `transformError` alone, it never started", async () => {
+    const { heard, failures } = await told(
+      [
+        cucumber("Before", (one: unknown, two: unknown, more: unknown) => [
+          one,
+          two,
+          more,
+        ]),
+        ...steps(),
+      ],
+      { give: () => other },
+    );
+    expect(heard).toMatchObject([
+      { by: "transform", kind: "Before", started: false },
+    ]);
+    expect(failures.map(({ value }) => value)).toEqual([other]);
   });
 
   test("of a timeout before its signal aborts: waited for, what the code does meanwhile dropped", async () => {
@@ -1267,8 +1334,11 @@ describe("the host's `beforeError`", () => {
       ],
       {
         control: { timeouts: { hook: 100 } },
-        give: async () => {
+        wait: async () => {
           await takes(100)();
+          order.push("waited");
+        },
+        give: () => {
           order.push("given");
           return other;
         },
@@ -1276,16 +1346,14 @@ describe("the host's `beforeError`", () => {
     );
     expect(heard.map(({ error }) => timeoutOf(error))).toEqual([
       ["hook", 100, "Before"],
+      ["hook", 100, "Before"],
     ]);
-    expect(order).toEqual(["ended", "given", "aborted", "After"]);
+    expect(order).toEqual(["ended", "waited", "aborted", "given", "After"]);
     expect(failures.map(({ value }) => value)).toEqual([other]);
   });
 
-  test("that takes longer than the function's limit: the function is over, its signal doesn't abort", async () => {
-    const fails = () => {
-      throw thrown;
-    };
-    for (const code of [fails, () => Promise.reject(thrown)]) {
+  test("a `beforeFailure` that takes longer than the function's limit: the function is over, its signal doesn't abort", async () => {
+    for (const code of failing) {
       let signal: AbortSignal | undefined;
       const { heard, failures } = await settled(
         told(
@@ -1300,39 +1368,96 @@ describe("the host's `beforeError`", () => {
             ),
             ...steps(),
           ],
-          { give: ({ error }) => takes(80)().then(() => error) },
+          { wait: () => takes(80)() as Promise<void> },
         ),
       );
-      expect(heard).toHaveLength(1);
+      expect(heard).toHaveLength(2);
       expect(failures.map(({ value }) => value)).toEqual([thrown]);
       expect(signal?.aborted).toBe(false);
     }
   });
 
-  test("of a cancel: the reason as it is; cancelled, whatever error it gives", async () => {
+  test("what was thrown is no Error: both get the one a hook gets, `transformError` the value too; the same one back, the value is reported as it was", async () => {
+    for (const [value, text] of [
+      ["no stock", "no stock"],
+      [{ code: 1 }, "{ code: 1 }"],
+    ] as const) {
+      let errors: Error[] = [];
+      const calls = [
+        lotun("After", ({ result }: { result: { errors: Error[] } }) => {
+          ({ errors } = result);
+        }),
+        ...steps(() => {
+          throw value;
+        }),
+      ];
+      const kept = await told(calls);
+      expect(kept.heard.map(({ by }) => by)).toEqual(["failure", "transform"]);
+      for (const { error } of kept.heard) {
+        expect(error).toEqual(
+          new Error(`Thrown value: ${text}`, { cause: value }),
+        );
+        expect(error).toBe(errors[0]);
+      }
+      expect(kept.heard[1]?.value).toBe(value);
+      expect(kept.failures.map(({ value: of }) => of)).toEqual([value]);
+      const prefixed = await told(calls, {
+        give: ({ error }) =>
+          new Error(`[host] ${error.message}`, { cause: error }),
+      });
+      expect(prefixed.failures).toMatchObject([
+        { value: { message: `[host] Thrown value: ${text}` } },
+      ]);
+      expect(errors).toEqual([prefixed.failures[0]?.value]);
+    }
+  });
+
+  test("of a cancel: `transformError` alone, its reason the cause, then what the code threw; cancelled, whatever it gives", async () => {
     const reason = new Error("cancelled");
     const controller = new AbortController();
     setTimeout(() => {
       controller.abort(reason);
     }, 10);
     const { heard, failures } = await told(
-      [lotun("Before", takes(50)), ...steps()],
+      [
+        lotun("Before", async () => {
+          await takes(50)();
+          throw thrown;
+        }),
+        ...steps(),
+      ],
       { control: { signal: controller.signal }, give: () => other },
     );
-    expect(heard.map(({ error }) => error)).toEqual([reason]);
-    expect(failures).toMatchObject([{ value: other, stopped: "cancelled" }]);
+    const stopped = { by: "transform", stopped: "cancelled" };
+    expect(heard).toMatchObject([
+      {
+        ...stopped,
+        error: { message: "scenario cancelled", cause: reason },
+        value: reason,
+      },
+      { ...stopped, error: thrown, value: thrown },
+    ]);
+    expect(failures).toMatchObject([
+      { value: other, stopped: "cancelled" },
+      { value: other, stopped: "cancelled" },
+    ]);
   });
 
-  test("that throws: its error is the failure", async () => {
-    const { failures } = await told(
-      [lotun("Before", () => Promise.reject(thrown)), ...steps()],
-      {
-        give: () => {
-          throw other;
-        },
-      },
-    );
-    expect(failures.map(({ value }) => value)).toEqual([other]);
+  test("one that throws: the function's own error stays", async () => {
+    const throws = () => {
+      throw other;
+    };
+    for (const hooks of [
+      { wait: throws },
+      { wait: () => Promise.reject(other) },
+      { give: throws },
+    ]) {
+      const { failures } = await told(
+        [lotun("Before", () => Promise.reject(thrown)), ...steps()],
+        hooks,
+      );
+      expect(failures.map(({ value }) => value)).toEqual([thrown]);
+    }
   });
 });
 
@@ -1808,7 +1933,7 @@ describe("a scenario without steps", () => {
         signal: controller.signal,
         moreAttemptsRemaining: true,
         timeouts: { hook: 100, afterHook: 200 },
-        onDefinitionStart: ({ definition, timeout }) => {
+        beforeDefinitionStart: ({ definition, timeout }) => {
           order.push([definition.kind, timeout]);
         },
       }),

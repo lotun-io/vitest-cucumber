@@ -2188,7 +2188,7 @@ describe("the plugin's `scenario.skip()` and `scenario.pending()`", () => {
 `);
   type Code = (parameter: UserScenario) => unknown;
   /**
-   * The first step's results, its code `code`, what the error handler heard, and what the After hook got;
+   * The first step's results, its code `code`, what `transformError` heard, and what the After hook got;
    * `cancel`, the run's.
    */
   const ran = async (
@@ -2212,8 +2212,8 @@ describe("the plugin's `scenario.skip()` and `scenario.pending()`", () => {
       ...scenario(feature),
       ...(cancel && { signal: cancel.signal }),
       ...(step !== undefined && { timeouts: { step } }),
-      beforeError: ({ error }) => {
-        heard.push(error);
+      transformError: ({ error, stopped }) => {
+        heard.push([error, stopped]);
         return error;
       },
     });
@@ -2249,13 +2249,13 @@ describe("the plugin's `scenario.skip()` and `scenario.pending()`", () => {
       failures: all,
       stopped: all.map(() => how),
       after: { status, errors: all },
-      heard: errors,
+      heard: all.map((error) => [error, how]),
       later: 0,
       success: how === "skipped",
     };
   };
 
-  test("each ends the code there, its reason the result's message and its error's cause; the host hears of none", async () => {
+  test("each ends the code there, its reason the result's message and its error's cause; the host hears of it", async () => {
     const after = vi.fn();
     expect(
       await ran(({ scenario: own }) => {
@@ -2445,6 +2445,52 @@ describe("the plugin's `scenario.skip()` and `scenario.pending()`", () => {
     );
     expect(error.stack?.split("\n")[1]).toContain("another");
   });
+
+  test("each throws the error `transformError` gives, a late one too; the host isn't asked about that one again", async () => {
+    const heard: [message: string, stopped?: string][] = [];
+    let kept: UserScenario["scenario"] | undefined;
+    const thrown: unknown[] = [];
+    const keeping = (say: () => unknown) => {
+      try {
+        say();
+      } catch (error) {
+        thrown.push(error);
+        throw error;
+      }
+    };
+    const runner = runnerOf([
+      lotun("Given", "a step", ({ scenario: own }: UserScenario) => {
+        kept = own;
+      }),
+      lotun("Then", "a later step", () => {
+        keeping(() => kept?.pending());
+      }),
+      lotun("After", ({ scenario: own }: UserScenario) => {
+        keeping(() => own.skip("no stock"));
+      }),
+    ]);
+    const { query } = await runner.runScenario({
+      ...scenario(feature),
+      transformError: ({ error, stopped }) => {
+        const { message } = error;
+        heard.push(stopped ? [message, stopped] : [message]);
+        return new Error(`[host] ${message}`);
+      },
+    });
+    const late =
+      "scenario.pending() was called after its step or hook ended, await what calls it, and use the running step's or hook's own scenario";
+    expect(heard).toEqual([[late], ["scenario skipped", "skipped"]]);
+    expect(thrown.map((error) => (error as Error).message)).toEqual([
+      `[host] ${late}`,
+      "[host] scenario skipped",
+    ]);
+    const [, step, after] = query.results();
+    expect(step?.failures.map(({ value }) => value)).toEqual([thrown[0]]);
+    expect(after).toMatchObject({
+      result: { status: "SKIPPED", message: "no stock" },
+      failures: [{ value: thrown[1], stopped: "skipped" }],
+    });
+  });
 });
 
 test("step hooks: BeforeStep by tags; a failing one skips the step; AfterStep in reverse", async () => {
@@ -2570,7 +2616,7 @@ describe("what breaks as it's read, thrown or returned: the failure of the funct
     ]);
   });
 
-  test("the host's `onDefinitionStart`'s: the failure of what it was told of", async () => {
+  test("the host's `beforeDefinitionStart`'s: the failure of what it was told of", async () => {
     const ran: string[] = [];
     const runner = runnerOf([
       call("Given", "a step", () => void ran.push("step")),
@@ -2578,7 +2624,7 @@ describe("what breaks as it's read, thrown or returned: the failure of the funct
     ]);
     const run = await runner.runScenario({
       ...scenario(feature),
-      onDefinitionStart: ({ definition }) => {
+      beforeDefinitionStart: ({ definition }) => {
         if (definition.kind === "Step") {
           no();
         }

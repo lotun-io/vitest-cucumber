@@ -6,7 +6,7 @@ import type {
   RunHookInfo,
   ScenarioInfo,
 } from "./around.ts";
-import type { Query } from "./query.ts";
+import type { Query, RunFailure } from "./query.ts";
 
 /** The options a run follows: of the plugin's configuration (main's, with cucumber's defaults), what the runtime reads. */
 export interface RunOptions {
@@ -57,38 +57,55 @@ export interface Timeouts {
 }
 
 /**
- * Called as each function of the support code's starts: what runs, its limit in milliseconds
+ * Called just before each function of the support code's starts: what runs, its limit in milliseconds
  * (`undefined`: none; what's left of the scenario's time, where it shares that) and its signal, aborted
  * if its limit or the run's cancel stops it: its `reason` the timeout (a `RuntimeError` of kind
  * `"timeout"`, whose `definition` is the one given here) or the cancel's. A listener added here hears of
  * it before any of the code's own. Not awaited, the code starts right after it: what has to wait is an
  * `around`'s.
  */
-export type OnDefinitionStart = (start: {
+export type BeforeDefinitionStart = (start: {
   definition: CurrentDefinition;
   timeout: number | undefined;
   signal: AbortSignal;
 }) => void;
 
 /**
- * Called as a function that `onDefinitionStart` was told of fails (`definition`, the same object), with
- * what it failed with: what it threw, its timeout (a `RuntimeError` of kind `"timeout"`), the cancel's
- * reason; one it stopped, then with what its code threw after that. Never with a skip or a pending: no
- * error. Gives the error to report, `error` or another; it may take its time: a timeout's signal aborts,
- * and the run goes on, once it settles. What was stopped stays so, whatever it gives
- * (`RunFailure["stopped"]`).
+ * Called as a function that `beforeDefinitionStart` was told of failed (`definition`, the same object),
+ * before that's reported: what it threw, an Error always (as `InvocationResult`'s `errors`), or its
+ * timeout (a `RuntimeError` of kind `"timeout"`). Never for what stopped it (a skip, a pending, a cancel)
+ * or what it threw then. Awaited, however long it takes: a timeout's signal aborts, and the run goes on,
+ * once it settles. What it returns says nothing (`TransformError` gives another error); one that fails
+ * changes nothing.
  */
-export type BeforeError = (failed: {
+export type BeforeFailure = (failed: {
   definition: CurrentDefinition;
-  error: unknown;
-}) => unknown;
+  error: Error;
+}) => void | Promise<void>;
+
+/**
+ * Gives the error to report for `error`, another or the same one: an Error always, as `BeforeFailure`'s
+ * (the same one back, what was thrown is reported as it was, no Error too). Asked for each a function of
+ * the support code's failed with, what stopped it, and what it threw then (`stopped`:
+ * `RunFailure["stopped"]`; it stays so, whatever is given). A failure's after `beforeFailure`; a skip's or a
+ * pending's as `scenario.skip()` or `scenario.pending()` is called, which throws what's given, so one called
+ * too late too, which no result has. So it isn't awaited. One that throws changes nothing.
+ */
+export type TransformError = (failed: {
+  definition: CurrentDefinition;
+  error: Error;
+  /** What was really thrown: `error` itself, or what that's an Error of (`RunFailure["value"]`). */
+  value: unknown;
+  stopped?: RunFailure["stopped"];
+}) => Error;
 
 /** What a host may give every run (`beforeAll`, `runScenario`, `afterAll`). */
 export interface RunControl {
   /** This run's limits, each over the settings' (`Settings["timeouts"]`): one of `undefined` is theirs, `0` none. */
   timeouts?: Timeouts | undefined;
-  onDefinitionStart?: OnDefinitionStart | undefined;
-  beforeError?: BeforeError | undefined;
+  beforeDefinitionStart?: BeforeDefinitionStart | undefined;
+  beforeFailure?: BeforeFailure | undefined;
+  transformError?: TransformError | undefined;
 }
 
 /** What a host may give a scenario's run besides. */

@@ -3,7 +3,7 @@
 // by `kind`: a step of a host's own report, a span; the code a run starts,
 // what its around gets, or, for the code no around wraps, a parameter type's transformer making a
 // step's argument, a maker making the World or the run's context, or the host's own code
-// (`CurrentDefinition`: `OnDefinitionStart`'s, `./run.ts`). The rules (the code's outcome is the
+// (`CurrentDefinition`: `BeforeDefinitionStart`'s, `./run.ts`). The rules (the code's outcome is the
 // result, whatever the around does): `../runner/code/around.ts`. Anywhere.
 import type {
   Hook,
@@ -119,7 +119,7 @@ export interface HostCodeInfo {
 }
 
 /**
- * The code the runtime starts (`OnDefinitionStart`, `./run.ts`), told apart by `kind`: a step or
+ * The code the runtime starts (`BeforeDefinitionStart`, `./run.ts`), told apart by `kind`: a step or
  * hook, what an around of its kind gets; a parameter type's transformer; a maker; the host's own.
  */
 export type CurrentDefinition =

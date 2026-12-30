@@ -58,6 +58,7 @@ import {
 import { hookBounds, hookLimit, runHooks } from "./code/hooks.ts";
 import { createMakers, type Made, nothingMade } from "./code/makers.ts";
 import { createSharedTime } from "./code/sharedTime.ts";
+import { askedOnce } from "./code/transformedError.ts";
 import { functionLimit, type RunBounds, runUserCode } from "./code/userCode.ts";
 import { createClock } from "./results/clock.ts";
 import {
@@ -130,19 +131,23 @@ export const createRuntime = ({
   const settings = { ...startsWith, ...support.settings };
   const { skipRemainingHooks } = settings;
   const clock = createClock(environment.timers);
+  /** The errors the hosts gave (`TransformError`). */
+  const givenErrors = new WeakSet<object>();
   /** What each function of a run is given: `control`'s limits over the settings', its cancel. */
   const boundsOf = ({
     timeouts,
     signal,
-    onDefinitionStart,
-    beforeError,
+    beforeDefinitionStart,
+    beforeFailure,
+    transformError,
   }: ScenarioControl): RunBounds => ({
     uncaught: environment.uncaught,
     timers: environment.timers,
     timeouts: withDefaults(settings.timeouts, timeouts),
     signal,
-    onDefinitionStart,
-    beforeError,
+    beforeDefinitionStart,
+    beforeFailure,
+    transformError: askedOnce(transformError, givenErrors),
   });
   const { strict, dryRun, ...run } = withDefaults(defaultRunOptions, options);
   // The runtime's own copy of the world parameters: the context's factory gets it as it is, so

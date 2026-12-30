@@ -71,8 +71,8 @@ export type {
 export type { DocString } from "./types/docString.ts";
 export type { Finished, Query, RunFailure } from "./types/query.ts";
 export type {
-  BeforeError,
-  OnDefinitionStart,
+  BeforeDefinitionStart,
+  BeforeFailure,
   Run,
   RunControl,
   RunHooksOptions,
@@ -80,6 +80,7 @@ export type {
   ScenarioControl,
   ScenarioRun,
   Timeouts,
+  TransformError,
 } from "./types/run.ts";
 export type {
   HostParameterType,

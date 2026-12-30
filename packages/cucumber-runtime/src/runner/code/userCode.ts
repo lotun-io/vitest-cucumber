@@ -10,9 +10,10 @@
 // - Its run cancelled: its signal aborts, for the cancel's reason, and it's still waited for within its
 //   limit, so nothing cleans up what it uses.
 // - Only the code is timed, not the host's functions: its limit, the time it shares and its duration
-//   (`onEnd`) start after `onDefinitionStart` and end before `beforeError`. Those have no limit.
-// - The host hears of each failure (`beforeError`), as it's known, and gives the error to show: it may take
-//   its time (a timeout's, before the signal aborts).
+//   (`onEnd`) start after `beforeDefinitionStart` and end before `beforeFailure`. Those have no limit.
+// - The host hears of its failure (`beforeFailure`), as it's known, and may take its time (a timeout's, before
+//   the signal aborts); one that fails itself changes nothing. Then it gives the error to report, for what
+//   stopped it too (`./transformedError.ts`).
 // - Its limit counts from its start, its synchronous part too: code that blocked past it, so that no
 //   timer fired, fails all the same, as Vitest's does (vitest-dev/vitest#2920; cucumber passes it).
 //   Its own error, late or not, stays its failure. A limit of `0` fails only what's awaited, as
@@ -29,9 +30,10 @@
 import type { CurrentDefinition } from "../../types/around.ts";
 import type { CodeCall } from "../../types/convention.ts";
 import type {
-  BeforeError,
-  OnDefinitionStart,
+  BeforeDefinitionStart,
+  BeforeFailure,
   Timeouts,
+  TransformError,
 } from "../../types/run.ts";
 import type { Timers, Uncaught } from "../../types/runtimeEnvironment.ts";
 import type { OwnTimeout } from "../../types/supportCode.ts";
@@ -47,6 +49,7 @@ import {
 } from "../results/failure.ts";
 import type { SharedTime } from "./sharedTime.ts";
 import { createTimeoutController } from "./timeoutController.ts";
+import { transformedOutcome } from "./transformedError.ts";
 
 /** Whether `value` is a promise, or anything with a `then` (as cucumber tells a promise apart). */
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
@@ -74,8 +77,9 @@ export interface RunBounds {
   timeouts: Timeouts;
   /** The run's cancel (none: what runs can't be cancelled, as what cleans up). */
   signal: AbortSignal | undefined;
-  onDefinitionStart: OnDefinitionStart | undefined;
-  beforeError: BeforeError | undefined;
+  beforeDefinitionStart: BeforeDefinitionStart | undefined;
+  beforeFailure: BeforeFailure | undefined;
+  transformError: TransformError | undefined;
 }
 
 /** A function's limit: how long it may take, and which limit that is, as its timeout's error says. */
@@ -149,13 +153,22 @@ interface UserCode {
 }
 
 /**
- * Runs `code`: its outcome, a failure's with the function that failed. It never rejects: whatever throws
+ * Runs `code`: its outcome, a failure's with the function that failed, its error the host's. It never rejects: whatever throws
  * as it runs is its failure (its code; its limit, as it's asked; what it returned, read as a promise;
- * the host's `onDefinitionStart`).
+ * the host's `beforeDefinitionStart`).
  */
 export const runUserCode = async (code: UserCode): Promise<UserCodeOutcome> => {
   const outcome = await runLimited(code).catch(failureOf);
-  return outcome.failure ? failedBy(outcome, code.definition) : outcome;
+  const { definition, bounds } = code;
+  return outcome.failure
+    ? failedBy(
+        transformedOutcome(outcome, {
+          definition,
+          transformError: bounds.transformError,
+        }),
+        definition,
+      )
+    : outcome;
 };
 
 /** Runs `code` inside its limit, asked as it starts. */
@@ -172,7 +185,8 @@ const runWithin = async (
   limit: FunctionLimit,
   { fn, call, definition, bounds, onEnd, callback, said }: UserCode,
 ): Promise<UserCodeOutcome> => {
-  const { uncaught, timers, signal, onDefinitionStart, beforeError } = bounds;
+  const { uncaught, timers, signal, beforeDefinitionStart, beforeFailure } =
+    bounds;
   const { timeout } = limit;
   const { promise: outcome, resolve } =
     Promise.withResolvers<UserCodeOutcome>();
@@ -236,7 +250,7 @@ const runWithin = async (
     // Cucumber's message is text; the test's error, an Error of it.
     return failureWith(invalid, new Error(invalid));
   }
-  onDefinitionStart?.({
+  beforeDefinitionStart?.({
     definition,
     timeout,
     signal: own.signal,
@@ -306,33 +320,6 @@ const runWithin = async (
       cancel();
     }
   };
-  /** `failed` with the error the host gives for it; stopped, still so, a hook given what it was. */
-  const asGiven = async (failed: FailedOutcome): Promise<FailedOutcome> => {
-    const { value, stopped } = failed.failure;
-    const error = beforeError
-      ? await beforeError({ definition, error: value })
-      : value;
-    if (error === value) {
-      return failed;
-    }
-    const given = rejectionOf(error);
-    return stopped
-      ? { ...stoppedOutcome(given, stopped), asError: failed.asError }
-      : given;
-  };
-  /** `ended`, each error the host's; what its code said to stop itself isn't one. */
-  const asShown = async ({
-    later,
-    ...ended
-  }: FailedOutcome): Promise<FailedOutcome> => {
-    const { stopped } = ended.failure;
-    return {
-      ...(stopped === "skipped" || stopped === "pending"
-        ? ended
-        : await asGiven(ended)),
-      ...(later && { later: await asGiven(later) }),
-    };
-  };
   own.start();
   limit.shared?.start();
   try {
@@ -342,7 +329,11 @@ const runWithin = async (
       end(() => failureOf(thrown));
     }
     const ended = await outcome;
-    const shown = ended.failure ? await asShown(ended).catch(failureOf) : ended;
+    if (beforeFailure && ended.failure && !ended.failure.stopped) {
+      await Promise.resolve({ definition, error: ended.asError })
+        .then(beforeFailure)
+        .catch(() => undefined);
+    }
     if (expired) {
       own.abort(expired.failure.value);
       // What the abort rejects, awaited by nobody, is heard here, not as the next function's.
@@ -350,7 +341,7 @@ const runWithin = async (
         timers.setTimeout(next, 0);
       });
     }
-    return shown;
+    return ended;
   } finally {
     own.stop();
     stopListening?.();
