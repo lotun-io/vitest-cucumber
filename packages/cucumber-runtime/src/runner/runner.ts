@@ -46,9 +46,9 @@ import type {
 } from "../types/run.ts";
 import type { RuntimeEnvironment } from "../types/runtimeEnvironment.ts";
 import type { Definition, SupportCall } from "../types/supportCode.ts";
+import { deepFreeze } from "../utils/deepFreeze.ts";
 import { RuntimeError } from "../utils/errors.ts";
 import { IdGenerator } from "../utils/idGenerator.ts";
-import { jsonCopy } from "../utils/jsonCopy.ts";
 import { defaultRunOptions } from "../utils/runOptions.ts";
 import { withDefaults } from "../utils/withDefaults.ts";
 import {
@@ -148,7 +148,8 @@ export interface Runtime {
    * a retry's test case its previous attempt's (`testCase`, sent with it), else its own,
    * assembled. The options are `RunControl`'s and `ScenarioControl`'s. A World's maker that fails
    * is the attempt's failure (`Query["testRunFailures"]`), of no test step, as is a test case that
-   * can't be planned (a step's text two parameter types take).
+   * can't be planned (a step's text two parameter types take). Both are frozen, with everything in
+   * them: the user's code gets them as they are.
    */
   runScenario: (
     scenario: ScenarioControl & {
@@ -319,12 +320,13 @@ export const createRuntime = ({
     );
   };
 
-  /** Each document's copy for the user's code, made as its first scenario starts. */
-  const documentCopies = new WeakMap<GherkinDocument, GherkinDocument>();
-  const documentCopyOf = (document: GherkinDocument) => {
-    const copy = documentCopies.get(document) ?? jsonCopy(document);
-    documentCopies.set(document, copy);
-    return copy;
+  /** The documents and pickles frozen already: a file's other scenarios and a retry have them again. */
+  const frozen = new WeakSet<object>();
+  /** Freezes the host's `data`, once: the user's code gets it as it is. */
+  const freeze = (data: GherkinDocument | Pickle) => {
+    if (!frozen.has(data)) {
+      frozen.add(deepFreeze(data));
+    }
   };
 
   /** The test case of `pickle`, of `document`, planned (its steps matched), its messages `query`'s. */
@@ -524,7 +526,9 @@ export const createRuntime = ({
       };
       let ran: Awaited<ReturnType<typeof runTestCase>>;
       try {
-        // First, so a scenario that can't be planned is of a run too, which `afterAll` ends. Its
+        freeze(gherkinDocument);
+        freeze(pickle);
+        // Before it's planned, so a scenario that can't be planned is of a run too, which `afterAll` ends. Its
         // contexts are every scenario's, so this one's cancel doesn't fail them.
         const { makeWorlds, ...run } = currentRun({
           ...bounds,
@@ -537,7 +541,7 @@ export const createRuntime = ({
           return crash(contexts.failure);
         }
         ran = await runTestCase({
-          documentCopy: documentCopyOf(gherkinDocument),
+          gherkinDocument,
           pickle,
           testCase,
           support,

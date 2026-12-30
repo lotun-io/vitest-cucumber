@@ -13,10 +13,8 @@
 //   string; a hook: its hook parameter), the last kept apart (`Invocation`'s `data`), and the scenario
 //   and step it runs for, given to its code as its call's convention has it (`ConventionRules`'
 //   `call`), with its builder's World.
-// - What the user's code gets of the pickle and the document is a copy (`forUser`), the pickle's made
-//   once as the attempt starts, the document's once for its file (`TestCaseRun["documentCopy"]`): the
-//   runtime reads its own, so writing to them changes no hook, step or attempt that runs. Cucumber
-//   hands over its own objects.
+// - What the user's code gets of the pickle and the document is what the runtime reads, frozen
+//   (`../runner.ts`): no code changes a hook, step or attempt that runs. Cucumber's aren't frozen.
 // - Its Worlds' makers get its own attachment recorder: what a step it stopped waiting for attaches
 //   late is cucumber's error, never the next test case's. It's the runtime's `attach` too while it
 //   runs (`TestCaseRun["attaching"]`).
@@ -27,7 +25,7 @@
 //   result.
 // Anywhere.
 import type { AssembledTestCase } from "@cucumber/core";
-import type { GherkinDocument, Pickle, PickleStep } from "@cucumber/messages";
+import type { GherkinDocument, Pickle } from "@cucumber/messages";
 import type { Around, ScenarioInfo } from "../../types/around.ts";
 import type { RecordAttachment } from "../../types/attachments.ts";
 import type {
@@ -37,8 +35,6 @@ import type {
 } from "../../types/convention.ts";
 import type { ResolvedEnvironment } from "../../types/runtimeEnvironment.ts";
 import type { Definition, SupportCode } from "../../types/supportCode.ts";
-import { RuntimeError } from "../../utils/errors.ts";
-import { jsonCopy } from "../../utils/jsonCopy.ts";
 import { type DefinitionCall, runDefinition } from "../code/definition.ts";
 import type { HookRun } from "../code/hooks.ts";
 import { type Made, nothingMade } from "../code/makers.ts";
@@ -51,8 +47,8 @@ import type { RunQuery } from "../results/runQuery.ts";
 import { createTestStepResults } from "./testStepResults.ts";
 
 export interface TestCaseRun {
-  /** The user's code's copy of its document: the runtime's own is the query's. */
-  documentCopy: GherkinDocument;
+  /** Its document and its pickle, both frozen. */
+  gherkinDocument: GherkinDocument;
   pickle: Pickle;
   testCase: AssembledTestCase;
   support: SupportCode;
@@ -103,29 +99,17 @@ interface InvokeOptions extends Pick<
 
 type Prepared = Omit<Invocation, "scenario"> | FailedOutcome[];
 
-/** The user's code's copies of `run`'s document and pickle, and the copied step of one of its own. */
-const copiesOf = ({ documentCopy, pickle }: TestCaseRun) => {
-  const own = jsonCopy(pickle);
-  // Read once, before the user's code has them: by the ids the runtime's own steps have.
-  const steps = new Map(own.steps.map((step) => [step.id, step]));
-  return {
-    gherkinDocument: documentCopy,
-    pickle: own,
-    stepOf: ({ id }: PickleStep) => {
-      const step = steps.get(id);
-      if (!step) {
-        throw new RuntimeError("a step its pickle's copy hasn't", {
-          kind: "internal",
-        });
-      }
-      return step;
-    },
-  };
-};
-
 /** Starts an attempt at `run`'s test case: its Worlds made, nothing of it run yet. */
 export const startAttempt = async (run: TestCaseRun) => {
-  const { support, dryRun, query, environment, bounds } = run;
+  const {
+    gherkinDocument,
+    pickle,
+    support,
+    dryRun,
+    query,
+    environment,
+    bounds,
+  } = run;
   const clock = createClock(environment.timers);
   const testCaseStartedId = run.newId();
   const results = createTestStepResults({
@@ -172,9 +156,6 @@ export const startAttempt = async (run: TestCaseRun) => {
     cancelled ||= Boolean(signal?.aborted);
   };
 
-  /** What the user's code gets of the scenario: its own copies. */
-  const forUser = copiesOf(run);
-
   /**
    * Runs one of its definitions (`../code/definition.ts`), given its own builder's World and a `skip`
    * and `pending` of its own, inside the host's around, keeping its failures.
@@ -202,8 +183,8 @@ export const startAttempt = async (run: TestCaseRun) => {
                   {
                     ...invocation,
                     scenario: {
-                      pickle: forUser.pickle,
-                      gherkinDocument: forUser.gherkinDocument,
+                      pickle,
+                      gherkinDocument,
                       skip: controls.skip,
                       pending: controls.pending,
                     },
@@ -225,8 +206,8 @@ export const startAttempt = async (run: TestCaseRun) => {
   };
 
   return {
-    pickle: run.pickle,
-    forUser,
+    gherkinDocument,
+    pickle,
     testCaseStartedId,
     support,
     environment,

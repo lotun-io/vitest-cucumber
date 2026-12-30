@@ -141,8 +141,8 @@ export interface Timed {
 }
 
 /**
- * The scenario a step or hook runs for: cucumber's own data of it, a copy of the user's (writing to it
- * changes nothing of the run), and what ends it early.
+ * The scenario a step or hook runs for: cucumber's own data of it, read-only (frozen: writing to it is
+ * a `TypeError`), and what ends it early.
  */
 export interface Scenario {
   /** The scenario as it runs: its name, the tags that apply to it, its steps. */

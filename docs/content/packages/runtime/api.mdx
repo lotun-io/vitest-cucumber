@@ -184,7 +184,9 @@ runScenario(scenario: {
 }): Promise<ScenarioRun>
 ```
 
-- **`gherkinDocument`, `pickle`**: the feature file as Cucumber parses it, and its scenario to run.
+- **`gherkinDocument`, `pickle`**: the feature file as Cucumber parses it, and its scenario to run. The
+  runtime freezes both, with everything in them: hooks and steps get these very objects. Give it a
+  copy if you change yours later.
 - **`attempt`, `moreAttemptsRemaining`**: for a host that retries. A failed run with attempts
   remaining has `willBeRetried`; the next attempt is given the run's `testCase`.
 - **`signal`**: cancels the scenario. The code running has its own signal aborted, for the same reason,

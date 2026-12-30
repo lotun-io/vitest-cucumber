@@ -78,12 +78,11 @@ export interface ParameterTypeArguments {
 }
 
 /**
- * What a definition gets of its scenario: the user's code's own copies, one for the whole attempt, and
- * what ends the scenario there.
+ * What a definition gets of its scenario: the host's pickle and document, frozen, and what ends the
+ * scenario there.
  */
 export interface InvocationScenario {
   pickle: Pickle;
-  /** One copy for every scenario of its file. */
   gherkinDocument: GherkinDocument;
   /**
    * Ends the step or hook there, its result `SKIPPED` (its `message` the reason), whatever its code does
@@ -99,10 +98,7 @@ export interface InvocationScenario {
 export interface InvocationStep {
   /** One of `InvocationScenario["pickle"]`'s steps. */
   pickle: PickleStep;
-  /**
-   * Its data table and doc string, as Gherkin has them: the runtime's own, no copy, for the convention to
-   * make new objects from. The user's code never gets them as they are: what it writes would stay.
-   */
+  /** Its data table and doc string, as Gherkin has them: its pickle's, frozen. */
   arguments: readonly (PickleTable | PickleDocString)[];
 }
 

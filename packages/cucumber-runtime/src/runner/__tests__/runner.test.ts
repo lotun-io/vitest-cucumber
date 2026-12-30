@@ -4,6 +4,8 @@ import {
   type GherkinDocument,
   type Pickle,
   type PickleStep,
+  type TestStepResult,
+  TestStepResultStatus,
 } from "@cucumber/messages";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
@@ -379,47 +381,52 @@ describe("a scenario", () => {
     expect(valuesOf(failed?.failures)).toEqual([noPrototype]);
   });
 
-  test("a hook's result is a copy of its own: writing to it changes nothing of the run's, either way", async () => {
-    const seen: string[] = [];
-    const runner = runnerOf([
-      call("After", ({ result }: { result: { status: string } }) => {
-        seen.push(result.status);
-        result.status = result.status === "FAILED" ? "PASSED" : "FAILED";
-      }),
-      call(
-        "AfterStep",
-        ({ result }: { result: { status: string; duration: object } }) => {
-          result.status = "PASSED";
-          result.duration = {};
-        },
-      ),
-      call("Given", "a step", () => undefined),
-      call("When", "it fails", () => {
-        throw new Error("no");
-      }),
-      call("Then", "a later step", () => undefined),
-    ]);
-    // A failing scenario stays failed, its steps' results as they ran.
-    const failing = await runner.runScenario({ ...scenario(feature) });
-    expect(failing.success).toBe(false);
-    expect(statusesOf(failing.query)).toContain("it fails: FAILED");
-    expect(seen).toEqual(["FAILED"]);
-  });
-
-  test("an After hook marking a passing scenario's result FAILED changes nothing (its copy)", async () => {
+  test("cucumber's `result` is the recorded one, frozen: a hook that writes to it fails, what ran stays as it ended", async () => {
     const passing = gherkinOf(`Feature: A
   Scenario: s
     Given a step
 `);
+    for (const kind of ["AfterStep", "After"]) {
+      const runner = runnerOf([
+        call(kind, ({ result }: { result: TestStepResult }) => {
+          expect(Object.isFrozen(result.duration)).toBe(true);
+          result.status = TestStepResultStatus.SKIPPED;
+        }),
+        call("Given", "a step", () => undefined),
+      ]);
+      const run = await runner.runScenario({ ...scenario(passing) });
+      expect(run.success).toBe(false);
+      expect(
+        run.query.results().flatMap(({ failures }) => valuesOf(failures)),
+      ).toEqual([
+        new TypeError(
+          "Cannot assign to read only property 'status' of object '#<Object>'",
+        ),
+      ]);
+    }
+  });
+
+  test("the plugin's `result` is each hook's own: writing to it changes nothing of the run's, its errors never frozen", async () => {
+    const error = new Error("no");
+    const seen: unknown[] = [];
+    const write = ({ result }: { result: InvocationResult }) => {
+      seen.push(result.status, ...result.errors);
+      result.status = TestStepResultStatus.PASSED;
+      result.errors.length = 0;
+    };
     const runner = runnerOf([
-      call("After", ({ result }: { result: { status: string } }) => {
-        result.status = "FAILED";
+      lotun("After", write),
+      lotun("After", write),
+      lotun("Given", "a step", () => undefined),
+      lotun("When", "it fails", () => {
+        throw error;
       }),
-      call("Given", "a step", () => undefined),
+      lotun("Then", "a later step", () => undefined),
     ]);
-    const run = await runner.runScenario({ ...scenario(passing) });
-    expect(run.success).toBe(true);
-    expect(statusesOf(run.query)).toContain("a step: PASSED");
+    const run = await runner.runScenario({ ...scenario(feature) });
+    expect(run.success).toBe(false);
+    expect(seen).toEqual(["FAILED", error, "FAILED", error]);
+    expect(Object.isFrozen(error)).toBe(false);
   });
 });
 
@@ -1031,7 +1038,7 @@ describe("a step's data table and doc string: its convention's `stepData`", () =
   });
 });
 
-describe("what the user's code gets of the pickle and the document: copies, the runtime reads its own", () => {
+describe("what the user's code gets of the pickle and the document: the host's own, frozen", () => {
   /** What a hook gets of them, by either convention: cucumber's hook parameter, or the plugin's object. */
   type Given =
     | {
@@ -1044,102 +1051,132 @@ describe("what the user's code gets of the pickle and the document: copies, the 
     "scenario" in given
       ? { ...given.scenario, pickleStep: given.step?.pickle }
       : given;
+  const firstStep = ({ steps: [step] }: Pickle) => step as PickleStep;
   const tagged = `@smoke
 Feature: A
   Scenario: s
     Given a step
-    And another step
+      | a |
 `;
 
   test.each([
     ["cucumber's", call],
     ["the plugin's", lotun],
   ])(
-    "by %s convention: writing to them changes no hook or step that runs, not the next attempt, not the host's",
+    "by %s convention: the same objects in every hook and attempt",
     async (_name, define) => {
       const feature = gherkinOf(tagged);
       const before = structuredClone(feature);
-      const ran: string[] = [];
+      const [pickle] = feature.pickles;
+      const kinds: string[] = [];
       const note = (kind: string) => (given: Given) => {
-        const { pickle, pickleStep } = dataOf(given);
-        ran.push(`${kind}: ${String(pickle.tags.length)} tag`);
-        // Its own step is one of its pickle's.
-        expect(!pickleStep || pickle.steps.includes(pickleStep)).toBe(true);
-        for (const step of pickle.steps) {
-          step.id = "0";
-          step.text = "nobody defined this";
+        kinds.push(kind);
+        const data = dataOf(given);
+        expect(data.pickle).toBe(pickle);
+        expect(data.gherkinDocument).toBe(feature.document);
+        if (kind.endsWith("Step")) {
+          expect(data.pickleStep).toBe(pickle?.steps[0]);
         }
-        pickle.tags = [];
       };
-      const tags = { tags: "@smoke" };
       const runner = runnerOf([
-        define("Before", tags, note("Before")),
-        define("BeforeStep", tags, note("BeforeStep")),
-        define("AfterStep", tags, note("AfterStep")),
-        define("After", tags, note("After")),
-        define("Given", "a step", () => void ran.push("a step")),
-        define("Given", "another step", () => void ran.push("another step")),
+        define("Before", note("Before")),
+        define("BeforeStep", note("BeforeStep")),
+        define("AfterStep", note("AfterStep")),
+        define("After", note("After")),
+        define("Given", "a step", (table: unknown) => void table),
       ]);
-      const attempt = [
-        // The attempt's one copy, new for the next: what a hook wrote, the hooks after it read.
-        "Before: 1 tag",
-        "BeforeStep: 0 tag",
-        "a step",
-        "AfterStep: 0 tag",
-        "BeforeStep: 0 tag",
-        "another step",
-        "AfterStep: 0 tag",
-        "After: 0 tag",
-      ];
       for (let count = 1; count <= 2; count += 1) {
         const run = await runner.runScenario({ ...scenario(feature) });
         expect(run.success).toBe(true);
       }
-      expect(ran).toEqual([...attempt, ...attempt]);
+      const attempt = ["Before", "BeforeStep", "AfterStep", "After"];
+      expect(kinds).toEqual([...attempt, ...attempt]);
       expect(feature).toEqual(before);
     },
   );
 
-  test("one copy of the pickle for an attempt, one of the document for its file; the step's the step that runs", async () => {
-    const pickles: Pickle[] = [];
-    const documents: GherkinDocument[] = [];
-    const texts: string[] = [];
-    const note = ({
-      scenario: own,
-      step,
-    }: {
-      scenario: InvocationScenario;
-      step?: UserStep;
-    }) => {
-      pickles.push(own.pickle);
-      documents.push(own.gherkinDocument);
-      texts.push(step?.pickle.text ?? "none");
-    };
-    const feature = gherkinOf(tagged);
+  test.each<[string, (data: InvocationScenario) => void]>([
+    ["the pickle's tags", ({ pickle }) => void (pickle.tags = [])],
+    ["a step's text", ({ pickle }) => void (firstStep(pickle).text = "x")],
+    [
+      "a step's data table",
+      ({ pickle }) =>
+        void (firstStep(pickle).argument?.dataTable?.rows as unknown[]).push({
+          cells: [],
+        }),
+    ],
+    [
+      "the document's tags",
+      ({ gherkinDocument }) =>
+        void (gherkinDocument.feature?.tags as unknown[]).pop(),
+    ],
+  ])(
+    "writing to %s: the hook's `TypeError`, a retry's too",
+    async (_what, write) => {
+      const feature = gherkinOf(tagged);
+      const before = structuredClone(feature);
+      const runner = runnerOf([
+        lotun("Before", (given: { scenario: InvocationScenario }) => {
+          write(given.scenario);
+        }),
+        lotun("Given", "a step", () => undefined),
+      ]);
+      for (let count = 1; count <= 2; count += 1) {
+        const run = await runner.runScenario({ ...scenario(feature) });
+        expect(run.success).toBe(false);
+        expect(
+          run.query.results().flatMap(({ failures }) => valuesOf(failures)),
+        ).toEqual([expect.any(TypeError)]);
+      }
+      expect(feature).toEqual(before);
+    },
+  );
+
+  test("a step's `DataTable` is its call's own: writing to it changes no other call's", async () => {
+    const seen: string[][][] = [];
     const runner = runnerOf([
-      lotun("Before", note),
-      lotun("Given", "a step", note),
-      lotun("AfterStep", note),
-      lotun("Given", "another step", note),
-      lotun("After", note),
+      lotun("Given", "a step", ({ step }: { step: UserStep }) => {
+        const rows = step.dataTable?.raw() ?? [];
+        seen.push(structuredClone(rows));
+        rows[0]?.push("mine");
+      }),
     ]);
-    await runner.runScenario({ ...scenario(feature) });
-    expect(new Set(pickles).size).toBe(1);
-    expect(texts).toEqual([
-      "none",
-      "a step",
-      "a step",
-      "another step",
-      "another step",
-      "none",
-    ]);
-    await runner.runScenario({ ...scenario(feature) });
-    expect(new Set(pickles).size).toBe(2);
-    expect(new Set(documents).size).toBe(1);
-    expect(pickles).not.toContain(feature.pickles[0]);
-    expect(documents).not.toContain(feature.document);
-    expect(pickles[0]).toEqual(feature.pickles[0]);
-    expect(documents[0]).toEqual(feature.document);
+    const feature = gherkinOf(tagged);
+    for (let count = 1; count <= 2; count += 1) {
+      const run = await runner.runScenario({ ...scenario(feature) });
+      expect(run.success).toBe(true);
+    }
+    expect(seen).toEqual([[["a"]], [["a"]]]);
+  });
+
+  test("a convention's `arguments` and `stepData`: the frozen pickle's", async () => {
+    const feature = gherkinOf(tagged);
+    const table = feature.pickles[0]?.steps[0]?.argument?.dataTable;
+    const given: unknown[] = [];
+    const runner = runnerOf(
+      [lotun("Given", "a step", () => undefined)],
+      {},
+      {},
+      {
+        conventions: conventionsWith("@lotun/vitest-cucumber", (own) => ({
+          ...own,
+          stepData: (written) => {
+            given.push(...written);
+            return [];
+          },
+          call: (code, invocation, world, signal) => {
+            given.push(...(invocation.step?.arguments ?? []));
+            return own.call(code, invocation, world, signal);
+          },
+        })),
+      },
+    );
+    const run = await runner.runScenario({ ...scenario(feature) });
+    expect(run.success).toBe(true);
+    expect(given.length).toBe(2);
+    expect(given[0]).toBe(table);
+    expect(given[1]).toBe(table);
+    expect(Object.isFrozen(table?.rows[0]?.cells[0])).toBe(true);
   });
 });
 

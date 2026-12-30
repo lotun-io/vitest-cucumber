@@ -79,8 +79,9 @@ One object, with what runs and, once it's over, how it ended:
   `BeforeStep` hook failed or skipped the step: it never ran.
 - **`signal`** aborts when the hook runs out of time:
   [Stop when the time is up](/guides/support-code/timeouts#stop-when-the-time-is-up).
-- **`scenario`, `step` and `result` are copies**, for reading: writing to them doesn't change what
-  runs, nor its result. To pass something to a later hook, keep it on the World.
+- **Cucumber's data is read-only**: `scenario.pickle`, `scenario.gherkinDocument` and `step.pickle` are
+  frozen, so writing to them is a `TypeError`. The step's `dataTable` is its own, to change as you
+  like. To pass something to a later hook, keep it on the World.
 
 ### What was thrown
 

@@ -48,8 +48,9 @@ error or warning saying what to use instead; an unsupported option is ignored.
   its test: [Retries](/guides/running#retries).
 - **A feature file with no scenarios** fails (`No test found in suite`), as a test file without
   tests does.
-- **What a hook gets is a copy**: writing to its `result`, or to the scenario's `pickle`, doesn't
-  change what runs or its outcome. Cucumber doesn't support that either
+- **What a hook gets is read-only**: a hook written for Cucumber that writes to its `result`, or to the
+  scenario's `pickle` or `gherkinDocument`, fails with a `TypeError`: they're frozen. Cucumber doesn't
+  stop it, but doesn't support changing a result either
   ([cucumber-js#1724](https://github.com/cucumber/cucumber-js/issues/1724)).
 
 ## Node mode

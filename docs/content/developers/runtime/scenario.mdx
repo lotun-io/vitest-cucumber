@@ -105,13 +105,14 @@ out of Cucumber's:
 | the result's `message` and `exception` | the text of one error, for Cucumber's reports. `errors` has everything thrown, as `Error`s |
 | the result's `duration` | in `After` it's only the worst step's. Vitest knows when the scenario started |
 
-- **All the data but the errors is a copy, the user's own.** The runtime reads the originals, so a
-  hook that writes to the pickle changes no hook, step or retry. In Cucumber it does: a tag removed
-  in a `Before` hook changes which `BeforeStep` and `AfterStep` hooks run.
-- **There are as few copies as possible:** the document's is made once for its file, the pickle's
-  once for an attempt, `result`'s for each hook. `step.pickle` is one of `scenario.pickle.steps`.
-- **A copy is made by JSON**, not by `structuredClone`: with Vitest's `vm` pools, that one makes
-  arrays that aren't `instanceof Array` in the test.
+- **Cucumber's data is frozen, never copied:** the pickle, the document and Cucumber's `result`. The
+  runtime goes on reading them, and a retry gets the same pickle, so a hook that writes to one gets a
+  `TypeError`. In Cucumber the write works: a tag removed in a `Before` hook changes which
+  `BeforeStep` and `AfterStep` hooks run.
+- **Freezing isn't for speed:** it takes as long as a copy. But everybody can get the same object, a
+  convention too, and a write that would do nothing is an error.
+- **What's made for one call stays writable:** `dataTable`, `docString`, our `result` and its list of
+  errors. The errors, the World and the context are the user's own: they're never frozen.
 - **The errors in an `After` hook are the scenario's**, a `Before` hook's too. Cucumber's style gets
   the first that failed alone, in `error`: none if it was only stopped.
 - **What isn't an error is made one for our hooks**, once, as it fails: `Thrown value: ` and its

@@ -80,7 +80,7 @@ const runStepCode = async (
   { fn, args, stepArguments: written }: PreparedStep,
   info: StepInfo,
 ) => {
-  const { support, bounds, scenarioTime, forUser } = attempt;
+  const { support, bounds, scenarioTime } = attempt;
   const definition = support.definitionOf(fn);
   return attempt.invoke(definition, {
     invocationOf: async () => {
@@ -93,7 +93,7 @@ const runStepCode = async (
         parameters: values,
         data,
         lengths: [values.length + data.length],
-        step: { pickle: forUser.stepOf(info.pickleStep), arguments: written },
+        step: { pickle: info.pickleStep, arguments: written },
       };
     },
     info,

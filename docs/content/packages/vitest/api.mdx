@@ -256,8 +256,8 @@ time, never once it's done. A cancelled run aborts it too, for a scenario's step
 
 ### `Scenario`
 
-What runs, the `scenario` of a step's or hook's first object: Cucumber's own data, a copy for you.
-Writing to it changes nothing of the run.
+What runs, the `scenario` of a step's or hook's first object: Cucumber's own data, and what ends it
+early. The data is read-only: it's frozen, so writing to it is a `TypeError`.
 
 | Property | Type | |
 | --- | --- | --- |

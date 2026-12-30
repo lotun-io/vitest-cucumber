@@ -5,12 +5,11 @@
 // - Without a limit of its own a hook shares the scenario's time, an After hook a fresh one of the
 //   same length: what cleans up has time whatever ran before it (an AfterStep hook too, once the
 //   scenario's ran out).
-// - What a hook gets of the pickle and the document is the user's code's copy (`./attempt.ts`), and
-//   its `result` (an After hook's, an AfterStep hook's) one of its own. Cucumber hands
-//   over the recorded result itself, so a hook that writes to it changes the run's verdict but not
-//   what was already reported (and in parallel runs not even the reports), which its maintainers
-//   don't support (cucumber-js#1724: "rewrite history doesn't seem workable"). Here a hook reads
-//   it, and shares what it needs through the World.
+// - What a hook gets of the pickle and the document is frozen (`./attempt.ts`), and so is cucumber's
+//   `result` (an After hook's, an AfterStep hook's): the recorded one. Cucumber doesn't freeze it, so a
+//   hook that writes to it changes the run's verdict but not what was already reported (and in parallel
+//   runs not even the reports), which its maintainers don't support (cucumber-js#1724: "rewrite history
+//   doesn't seem workable"). Here a hook reads it, and shares what it needs through the World.
 // Anywhere.
 import type { AssembledTestStep } from "@cucumber/core";
 import type { PickleStep, TestStepResult } from "@cucumber/messages";
@@ -20,8 +19,8 @@ import type {
   InvocationStep,
 } from "../../types/convention.ts";
 import type { Definition } from "../../types/supportCode.ts";
+import { deepFreeze } from "../../utils/deepFreeze.ts";
 import { RuntimeError } from "../../utils/errors.ts";
-import { jsonCopy } from "../../utils/jsonCopy.ts";
 import { type DefinitionOutcome, skippedResult } from "../code/definition.ts";
 import { hookBounds, hookLimit, runHooks } from "../code/hooks.ts";
 import { firstFailed } from "../results/failure.ts";
@@ -53,8 +52,7 @@ const invokeHook = async (
   info: CaseHookInfo | StepHookInfo,
   dataOf: () => HookData,
 ) => {
-  const { forUser, testCaseStartedId, bounds } = attempt;
-  const { pickle, gherkinDocument } = forUser;
+  const { pickle, gherkinDocument, testCaseStartedId, bounds } = attempt;
   const { kind } = info;
   const { result } = await attempt.invoke(definition, {
     info,
@@ -140,7 +138,7 @@ export const runCaseHooks = (
           }
           const { result, error, errors, willBeRetried } = soFar();
           return {
-            parameter: { result: jsonCopy(result), error, willBeRetried },
+            parameter: { result: deepFreeze(result), error, willBeRetried },
             result: { status: result.status, errors },
           };
         });
@@ -166,7 +164,7 @@ export const runStepHooks = async (
     ran?: DefinitionOutcome | undefined;
   },
 ) => {
-  const { pickle, testCaseStartedId, support, forUser } = attempt;
+  const { pickle, testCaseStartedId, support } = attempt;
   const tagNames = pickle.tags.map(({ name }) => name);
   const hooks =
     kind === "BeforeStep"
@@ -192,24 +190,21 @@ export const runStepHooks = async (
         testStepId,
         testCaseStartedId,
       };
-      const result = await invokeHook(attempt, hook, info, () => {
-        const copy = forUser.stepOf(pickleStep);
-        return {
-          parameter: {
-            pickleStep: copy,
-            testStepId,
-            result: ran && jsonCopy(ran.result),
-            error: ran && firstFailed(ran.failures)?.error,
+      const result = await invokeHook(attempt, hook, info, () => ({
+        parameter: {
+          pickleStep,
+          testStepId,
+          result: ran && deepFreeze(ran.result),
+          error: ran && firstFailed(ran.failures)?.error,
+        },
+        step: { pickle: pickleStep, arguments: stepArguments },
+        ...(ran && {
+          result: {
+            status: ran.result.status,
+            errors: ran.failures.map(({ asError }) => asError),
           },
-          step: { pickle: copy, arguments: stepArguments },
-          ...(ran && {
-            result: {
-              status: ran.result.status,
-              errors: ran.failures.map(({ asError }) => asError),
-            },
-          }),
-        };
-      });
+        }),
+      }));
       results.push(result);
       return result.status;
     },
