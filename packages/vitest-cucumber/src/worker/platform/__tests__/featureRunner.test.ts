@@ -1,6 +1,7 @@
 // A host's feature runner (`../featureRunner.ts`): the support code loaded once (a failed load
 // kept), BeforeAll once and its outcome kept until AfterAll, AfterAll only after BeforeAll (then
 // BeforeAll again), a scenario by its Gherkin line, each run's outcome given, never thrown.
+import { RuntimeError } from "@lotun/cucumber-runtime";
 import { expect, test } from "vitest";
 import { planOf } from "../../../core/feature/plan.ts";
 import type { Feature } from "../../../types/feature.ts";
@@ -184,6 +185,62 @@ test("BeforeAll that fails: its failures given, the same each time", async () =>
   const outcome = await runner.beforeAll();
   expect(outcome).toEqual({ failures: [{ value: error }] });
   expect(await runner.beforeAll()).toBe(outcome);
+});
+
+test("the runtime's own error is the plugin's once it's made: what a late `scenario.skip()` throws, what an After hook gets", async () => {
+  const late =
+    "scenario.skip() was called after its step or hook ended, await what calls it, and use the running step's or hook's own scenario";
+  let kept: { skip: () => never } | undefined;
+  let thrown: unknown;
+  let errors: Error[] = [];
+  const { runner } = runnerOf(() => {
+    const support = defineSupport();
+    support.Given("a cart", ({ scenario }) => {
+      kept = scenario;
+    });
+    support.Given("an empty cart", () => {
+      try {
+        kept?.skip();
+      } catch (error) {
+        thrown = error;
+        throw error;
+      }
+    });
+    support.After(({ result }) => {
+      ({ errors } = result);
+    });
+  });
+  await runner.runScenario(feature, paying, options);
+  const outcome = await runner.runScenario(feature, empty, options);
+  expect(thrown).toMatchObject({
+    message: `[@lotun/vitest-cucumber] ${late}`,
+  });
+  expect(errors).toEqual([thrown]);
+  expect(outcome).toMatchObject({ failures: [{ value: thrown }] });
+  // A runtime's error would be printed with its `kind`.
+  expect(thrown).not.toHaveProperty("kind");
+});
+
+test("a host's own `transformError`: its error, as the plugin shows it", async () => {
+  const { runner } = runnerOf(() => {
+    Given("a cart", () => {
+      throw new Error("no cart");
+    });
+  });
+  for (const [given, message] of [
+    [new Error("the host's"), "the host's"],
+    [
+      new RuntimeError("the runtime's", { kind: "user" }),
+      "[@lotun/vitest-cucumber] the runtime's",
+    ],
+  ] as const) {
+    expect(
+      await runner.runScenario(feature, paying, {
+        ...options,
+        transformError: () => given,
+      }),
+    ).toMatchObject({ failures: [{ value: { message } }] });
+  }
 });
 
 test("no scenario at the line: the owner's internal error, the support code not loaded", async () => {

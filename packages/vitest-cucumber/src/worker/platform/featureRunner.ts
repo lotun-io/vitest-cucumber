@@ -4,6 +4,8 @@
 // a scenario, or example, run by its Gherkin line. Each gives its run's outcome
 // (`../scenario/outcome.ts`): the runner throws no run's failures, its host does, its own way (a
 // Vitest host copies, `../errors/serializedErrors.ts`; Storybook's preview the values themselves),
+// each error of a run as the plugin shows it (`shownError`) once it's made, so a hook's `result` has it too,
+// and a `scenario.skip()` that comes too late, which no run reports;
 // and says when BeforeAll and AfterAll run (Vitest's worker fixture, `../vitest/workerFixture.ts`;
 // the preview's page and its stories). Every host's: Vitest's, and Storybook's preview (the
 // addon's, `/internal/platform`). Vitest-free (ESLint's rule for `platform/`).
@@ -40,6 +42,15 @@ export type ScenarioRunnerOptions = Omit<
 > & {
   colors: boolean;
 };
+
+/** `control`, each of its run's errors, as the host gives it, as the plugin shows it. */
+const withShownErrors = <Control extends RunControl>(
+  control: Control,
+): Control => ({
+  ...control,
+  transformError: (failed) =>
+    shownError(control.transformError?.(failed) ?? failed.error),
+});
 
 /**
  * A feature runner on `host`, the support code `support`'s (asked once, as it first loads); its
@@ -92,7 +103,7 @@ export const createFeatureRunner = ({
     beforeAll: async (control: RunControl = {}): Promise<RunOutcome> => {
       const { runtime, ...places } = await load();
       beforeAllRun ??= runtime
-        .beforeAll(control)
+        .beforeAll(withShownErrors(control))
         .then((run) => outcomeOf(run, undefined, places));
       return beforeAllRun;
     },
@@ -108,7 +119,11 @@ export const createFeatureRunner = ({
       }
       beforeAllRun = undefined;
       const { runtime, ...places } = await load();
-      return outcomeOf(await runtime.afterAll(control), undefined, places);
+      return outcomeOf(
+        await runtime.afterAll(withShownErrors(control)),
+        undefined,
+        places,
+      );
     },
     /**
      * Runs the host's own `code`, what it does around a scenario, timed as a hook (`name` in its
@@ -116,9 +131,11 @@ export const createFeatureRunner = ({
      */
     runHostCode: async (hostCode: Parameters<Runtime["runHostCode"]>[0]) => {
       const { runtime } = await load();
-      return runtime.runHostCode(hostCode).catch((error: unknown) => {
-        throw shownFailure(error, { text: hostCode.name });
-      });
+      return runtime
+        .runHostCode(withShownErrors(hostCode))
+        .catch((error: unknown) => {
+          throw shownFailure(error, { text: hostCode.name });
+        });
     },
     /**
      * Runs `feature`'s scenario, or example, at Gherkin `line` (its abort and the host's arounds,
@@ -135,7 +152,7 @@ export const createFeatureRunner = ({
         .runScenario({
           gherkinDocument: feature.gherkin.document,
           pickle,
-          ...options,
+          ...withShownErrors(options),
         })
         .catch((error: unknown) => {
           // A bug of the runtime's (a run's own failures are its results).

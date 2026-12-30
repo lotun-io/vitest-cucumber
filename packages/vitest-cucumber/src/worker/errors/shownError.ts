@@ -7,7 +7,7 @@ import { RuntimeError } from "@lotun/cucumber-runtime";
 import { pluginError } from "../../utils/errors.ts";
 
 /** `value` as the plugin shows it: the runtime's error the plugin's, anything else itself. */
-export const shownError = (value: unknown) => {
+export const shownError = <Value>(value: Value): Value | Error => {
   if (!(value instanceof RuntimeError) || value.kind === "timeout") {
     return value;
   }

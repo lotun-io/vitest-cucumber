@@ -1,7 +1,10 @@
 // A function's deadline on Vitest's runner (`../callDeadline.ts`): Vitest's own class's methods (a
 // Vitest that adds one fails here), what an action takes of it, what a timeout says of its actions, and the
 // runner's slot through a run.
-import { type OnDefinitionStart, RuntimeError } from "@lotun/cucumber-runtime";
+import {
+  type BeforeDefinitionStart,
+  RuntimeError,
+} from "@lotun/cucumber-runtime";
 import { expect, test } from "vitest";
 import { shownTimeout } from "../../scenario/timeoutError.ts";
 import { CallDeadline, callDeadlines } from "../callDeadline.ts";
@@ -12,7 +15,7 @@ const never = new Promise<never>(() => undefined);
 const definition = {
   kind: "Before",
   hook: { sourceReference: {} },
-} as unknown as Parameters<OnDefinitionStart>[0]["definition"];
+} as unknown as Parameters<BeforeDefinitionStart>[0]["definition"];
 /** A function that starts, its limit `timeout`, its signal `controller`'s. */
 const start = (
   timeout: number | undefined,
@@ -54,11 +57,14 @@ const timedOut = async (
   limit: number,
   act: (deadline: CallDeadline) => void,
 ) => {
-  control.onDefinitionStart(start(limit));
+  control.beforeDefinitionStart(start(limit));
   act(vitestRunner()._deadline as CallDeadline);
   // An action that failed by now is no longer pending.
   await Promise.resolve();
-  return control.beforeError({ definition, error: timeout() });
+  const error = timeout();
+  const failed = { definition, error, value: error };
+  await control.beforeFailure(failed);
+  return control.transformError(failed);
 };
 const messageOf = (error: unknown) =>
   shownTimeout(error as RuntimeError).message;
@@ -98,24 +104,39 @@ test("an action due by then: its error, late from the server, instead of the tim
   expect(performance.now() - began).toBeLessThan(800);
 });
 
+test("an action due by then that fails with no Error: the timeout stays", async () => {
+  const deadlines = callDeadlines();
+  const error = await timedOut(deadlines, 100, (deadline) => {
+    const click = new Promise((_, reject) => {
+      setTimeout(reject, 150, "no button");
+    });
+    deadline.track("click", click, 0).catch(() => undefined);
+  });
+  deadlines.end();
+  expect(messageOf(error)).toContain("Hook timed out in 1000ms");
+});
+
 test("an error that's no timeout is given back as it is", async () => {
   const { control, end } = callDeadlines();
-  control.onDefinitionStart(start(1_000));
+  control.beforeDefinitionStart(start(1_000));
   end();
   const thrown = new Error("no");
-  expect(await control.beforeError({ definition, error: thrown })).toBe(thrown);
+  await control.beforeFailure({ definition, error: thrown });
+  expect(
+    control.transformError({ definition, error: thrown, value: thrown }),
+  ).toBe(thrown);
 });
 
 test("each function's on the runner as it starts, none without a limit, what was there back at the end", () => {
   const runner = vitestRunner();
   const vitests = runner._deadline;
   const { control, end } = callDeadlines();
-  control.onDefinitionStart(start(1_000));
+  control.beforeDefinitionStart(start(1_000));
   const first = runner._deadline;
   expect(first).toBeInstanceOf(CallDeadline);
-  control.onDefinitionStart(start(undefined));
+  control.beforeDefinitionStart(start(undefined));
   expect(runner._deadline).toBeUndefined();
-  control.onDefinitionStart(start(1_000));
+  control.beforeDefinitionStart(start(1_000));
   expect(runner._deadline).not.toBe(first);
   end();
   expect(runner._deadline).toBe(vitests);

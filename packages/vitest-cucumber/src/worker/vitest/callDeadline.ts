@@ -6,14 +6,15 @@
 // one due by then is waited for (`settle()`), its error shown instead of the timeout. A copy of Vitest
 // 5.1.2's `TaskDeadline` (exported by no entry) but for its timer: the runtime times each function
 // (`@lotun/cucumber-runtime`'s `runner/code/userCode.ts`) and asks the host as one is up (its
-// `beforeError`), Vitest times none of the plugin's tests and hooks (declared with a
+// `beforeFailure`, then its `transformError`), Vitest times none of the plugin's tests and hooks (declared with a
 // timeout of `0`). One per function, none for one without a limit (a stale one would give its actions
 // no time). Vitest's hosts only.
 import {
   RuntimeError,
-  type BeforeError,
+  type BeforeDefinitionStart,
+  type BeforeFailure,
   type CurrentDefinition,
-  type OnDefinitionStart,
+  type TransformError,
 } from "@lotun/cucumber-runtime";
 import { waitingFor, type PendingAction } from "../scenario/timeoutError.ts";
 import { realTimers } from "./realTimers.ts";
@@ -107,7 +108,12 @@ export const callDeadlines = () => {
   const before = runner._deadline;
   /** Each function's, those running together too (a step's transformers). */
   const deadlines = new WeakMap<CurrentDefinition, CallDeadline>();
-  const onDefinitionStart: OnDefinitionStart = ({ definition, timeout }) => {
+  /** What an action that was due failed with, by its function's timeout. */
+  const due = new WeakMap<Error, Error>();
+  const beforeDefinitionStart: BeforeDefinitionStart = ({
+    definition,
+    timeout,
+  }) => {
     const deadline =
       timeout !== undefined && Number.isFinite(timeout)
         ? new CallDeadline(timeout)
@@ -117,20 +123,22 @@ export const callDeadlines = () => {
       deadlines.set(definition, deadline);
     }
   };
-  const beforeError: BeforeError = async ({ definition, error }) => {
+  const beforeFailure: BeforeFailure = async ({ definition, error }) => {
     const deadline = deadlines.get(definition);
     if (!deadline || !(error instanceof RuntimeError) || !error.timeout) {
-      return error;
+      return;
     }
     try {
       waitingFor(error, await deadline.settle());
-      return error;
     } catch (failed) {
-      return failed;
+      if (failed instanceof Error) {
+        due.set(error, failed);
+      }
     }
   };
+  const transformError: TransformError = ({ error }) => due.get(error) ?? error;
   return {
-    control: { onDefinitionStart, beforeError },
+    control: { beforeDefinitionStart, beforeFailure, transformError },
     end: () => {
       runner._deadline = before;
     },

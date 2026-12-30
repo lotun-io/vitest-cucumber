@@ -116,9 +116,8 @@ test("a pending action: named, its place after a step's line, a hook's first", a
   source.stack = `Error: click\n${at}`;
   const control: RunControl = {
     timeouts: { hook: 5, step: 5 },
-    beforeError: ({ error }) => {
+    beforeFailure: ({ error }) => {
       waitingFor(error as RuntimeError, [{ name: "click", source }]);
-      return error;
     },
   };
   expect(
