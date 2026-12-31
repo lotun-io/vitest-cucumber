@@ -27,4 +27,4 @@ const rebuilt = (part: PartData): unknown => {
 
 /** What a failing module throws for the main error of data `data`. */
 export const failedWith = (data: PartData) =>
-  thrownFor([{ value: rebuilt(data) }], "the feature file");
+  thrownFor([{ value: rebuilt(data) }], "feature file");

@@ -27,14 +27,14 @@ export const configurationOf = (
   ) {
     throw pluginError(
       globs === undefined
-        ? `the "import" option is missing, give it your support code's globs`
-        : `the "import" option should be an array of your support code's globs`,
+        ? `"import" option is missing, give it your support code's globs`
+        : `"import" option should be an array of your support code's globs`,
     );
   }
   const language = options.language ?? "en";
   if (!Object.hasOwn(dialects, language)) {
     throw pluginError(
-      `the "language" option "${language}" isn't a Gherkin language, use one of Gherkin's language codes`,
+      `"language" option "${language}" isn't a Gherkin language, use one of Gherkin's language codes`,
     );
   }
   return {

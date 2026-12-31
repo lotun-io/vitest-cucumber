@@ -16,7 +16,7 @@ test("an empty `import` entry is left out, the others kept in order", () => {
 
 test("an `import` entry that's neither empty nor text is an error", () => {
   expect(() => importOf(["a", 1])).toThrow(
-    `the "import" option should be an array of your support code's globs`,
+    `"import" option should be an array of your support code's globs`,
   );
 });
 

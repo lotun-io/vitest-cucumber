@@ -210,7 +210,7 @@ export const outcomeOf = (
     }),
     ...query.testRunFailures().map((failure) => ({
       failure,
-      step: { text: pluginMessage("the run failed"), hook: false },
+      step: { text: pluginMessage("run failed"), hook: false },
     })),
   ];
   const failures = thrown
@@ -242,10 +242,7 @@ export const outcomeOf = (
           value:
             unexplained && scenario
               ? unexplainedError(query, unexplained.testStepId, scenario)
-              : errorAt(
-                  pluginMessage(describe() ?? "the run failed"),
-                  step?.frame,
-                ),
+              : errorAt(pluginMessage(describe() ?? "run failed"), step?.frame),
         },
       ],
     };

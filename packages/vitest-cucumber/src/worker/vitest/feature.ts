@@ -131,7 +131,7 @@ export const featureRuntime =
               ...control,
             })
             .finally(end);
-          throwFailure(outcome, "the scenario failed");
+          throwFailure(outcome, "scenario failed");
           if ("cancelled" in outcome) {
             throw signal.reason;
           }

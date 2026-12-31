@@ -6,8 +6,8 @@
 // Its set-up (`configureVitest`): its tags declared (`./tags.ts`), each run's start
 // (`./runStart.ts`), the mode's reporter, what its workers are told, the mode's setup file. Its feature files' test
 // modules (`featureModule`): one that can't be made fails with the plugin's error, made again where
-// it runs (`../feature/failingModule.ts`): its own (a parse error, a bad tag), the support files that
-// can't be listed, else a bug of the plugin's, the error its cause. In watch mode, a support file
+// it runs (`../feature/failingModule.ts`): its own (a parse error, a bad tag), else a bug of the
+// plugin's, the error its cause. In watch mode, a support file
 // added or deleted reruns every feature file (`./watchReruns.ts`), the rest Vitest's. Main only.
 import type { TestProject, Vitest } from "vitest/node";
 import type { CucumberOptions } from "../../types/options.ts";
@@ -176,14 +176,7 @@ export const createPluginProject = ({
         const plan = plans.planOf(file, content);
         // Its tags, before anything reads its tests (a list starts no run: `./tags.ts`).
         declareTests(addedTagsOf(plan.gherkin?.document));
-        const supportFiles = await plans
-          .supportFiles()
-          .catch((cause: unknown) => {
-            throw pluginError(
-              `the support files of the "import" option can't be listed`,
-              { cause, stack: "" },
-            );
-          });
+        const supportFiles = await plans.supportFiles();
         const runOptions = { dryRun, strict, worldParameters };
         const checked = plans.checkedPlanOf(file, content);
         if (extended) {

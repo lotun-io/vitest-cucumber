@@ -173,11 +173,11 @@ test("a list of one is a list; a list in a list has no prefix; a package's list 
     position: { file: "/project/features/cart.feature", line: 5, column: 5 },
   });
   const nested = errorList(
-    'the step "the "Primary" story" matches 2 Storybook steps',
+    'step "the "Primary" story" matches 2 Storybook steps',
     [step],
   );
   expect(nested.message).toBe(
-    'the step "the "Primary" story" matches 2 Storybook steps',
+    'step "the "Primary" story" matches 2 Storybook steps',
   );
   expect(nested.stack).toBe("");
   const error = pluginErrors(

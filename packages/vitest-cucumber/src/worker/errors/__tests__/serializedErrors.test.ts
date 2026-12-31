@@ -5,7 +5,7 @@ const frame = { file: "/root/features/cart.feature", line: 4, column: 5 };
 
 /** What a host throws for one failure, as a list (one error, or an AggregateError's members). */
 const thrownOf = (value: unknown): Record<string, unknown>[] => {
-  const thrown = thrownFor([{ value, frame }], "the scenario failed");
+  const thrown = thrownFor([{ value, frame }], "scenario failed");
   return thrown instanceof AggregateError
     ? (thrown.errors as Record<string, unknown>[])
     : [thrown as Record<string, unknown>];
@@ -228,4 +228,37 @@ test("one without: its values the originals, for Vitest's diff", () => {
   const [copy] = thrownOf(error);
   expect(copy?.actual).toBe(actual);
   expect(copy?.showDiff).toBe(true);
+});
+
+test("an error whose own `toJSON` throws: the plugin's at its frames, its cause what that threw; the failures next to it as they are", () => {
+  const error = Object.assign(new Error("the user's error"), {
+    toJSON: () => {
+      throw new Error("toJSON broke");
+    },
+  });
+  const thrown = thrownFor(
+    [{ value: error, frame }, { value: new Error("after failed too") }],
+    "scenario failed",
+  ) as AggregateError;
+  const [first, second] = thrown.errors as Record<string, unknown>[];
+  expect(first).toMatchObject({
+    message: "[@lotun/vitest-cucumber] thrown value can't be shown",
+    cause: { message: "toJSON broke" },
+  });
+  expect(String(first?.stack)).toMatch(
+    /^Error: .* thrown value can't be shown\n {4}at .*cart\.feature:4:5\)?\n {4}at .*serializedErrors\.test\.ts/,
+  );
+  expect(second).toMatchObject({ message: "after failed too" });
+});
+
+test("a value that isn't an error whose `toJSON` throws: the same, without frames of its own", () => {
+  const [thrown] = thrownOf({
+    toJSON: () => {
+      throw new Error("toJSON broke");
+    },
+  });
+  expect(thrown).toMatchObject({
+    message: "[@lotun/vitest-cucumber] thrown value can't be shown",
+    cause: { message: "toJSON broke" },
+  });
 });

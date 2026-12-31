@@ -10,6 +10,7 @@
 // the originals, a copy having no class left), so the user's error is never touched. Anywhere.
 import { inspect } from "@vitest/utils/display";
 import { serializeValue } from "@vitest/utils/serialize";
+import { pluginError } from "./errors.ts";
 
 /**
  * Whether Vitest can print `value` as an error: an `Error`, or else an object with a string `stack`
@@ -77,7 +78,7 @@ interface ErrorCopy {
  * `showDiff`, which Vitest would diff again. A copy without a stack (its error's deleted, or not
  * text) has its error's header as one, for its step's frame.
  */
-export const copyOf = (value: unknown): ErrorCopy => {
+const copied = (value: unknown): ErrorCopy => {
   const copy: unknown = serializeValue(value);
   const aggregates = new WeakSet<object>();
   const visited = new WeakSet<object>();
@@ -112,6 +113,20 @@ export const copyOf = (value: unknown): ErrorCopy => {
   };
   walk(value, copy);
   return { copy, aggregates };
+};
+
+/**
+ * `value`'s copy (`copied`). One that can't be copied (its own `toJSON` throws, which the copy is made
+ * from): the plugin's error at its frames, its cause what that threw, as the runtime's for one whose
+ * message throws, so the run's other failures are still shown.
+ */
+export const copyOf = (value: unknown): ErrorCopy => {
+  try {
+    return copied(value);
+  } catch (cause) {
+    const stack = isError(value) ? (value as Error).stack : "";
+    return copied(pluginError("thrown value can't be shown", { cause, stack }));
+  }
 };
 
 /** `count` errors, as text: `1 error`, `2 errors`. */

@@ -66,7 +66,7 @@ const loadedRuntime = (runner: FeatureRunner): Promise<LoadedRuntime> => {
     })
     .catch((error: unknown) => {
       throw isPluginError(error)
-        ? thrownFor([{ value: error }], "the support code")
+        ? thrownFor([{ value: error }], "support code")
         : error;
     });
   const timeout = hookTimeout();
@@ -137,7 +137,7 @@ export const featureTest = test.extend(
   async ({}, { onCleanup }): Promise<CucumberWorker> => {
     const { source } = worker;
     if (!source) {
-      throw pluginError("the worker has no feature file", { internal: true });
+      throw pluginError("worker has no feature file", { internal: true });
     }
     const runner = runnerOf(source);
     readVitestConfig();
