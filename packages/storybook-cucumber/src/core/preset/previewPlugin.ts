@@ -19,19 +19,24 @@
 //   `./indexer.ts`).
 // - The page's packages as browser mode's (the plugin's `pagePackages`, the addon its extension):
 //   the plugin's browser packages pre-bundled at startup, the docs block's too where addon-docs
-//   is (`../docsBlock.ts`), the plugin and the addon never (one copy of each module); the support
-//   files named to Vite's scanner (the `import` globs from the project's root, Storybook's Vite
-//   root being its own: `./rootedGlob.ts`); the plugin's and the addon's folders served.
+//   is (`../docsBlock.ts`), the plugin and the addon never (one copy of each module), the plugin
+//   always the project's copy; the support files named to Vite's scanner (the `import` globs from
+//   the project's root, Storybook's Vite root being its own: `./rootedGlob.ts`); the plugin's and
+//   the addon's folders served.
 // - In `storybook dev`, the page's support code calls located by the dev server
 //   (`./pageAnswers.ts`, the page's `../../worker/preview/devServer.ts`), and its watcher's events
 //   followed (`./devWatch.ts`), those of the `stories` and `import` folders outside Vite's root too
 //   (`./storiesFolders.ts`), each feature's module as last served recorded for it
 //   (`./madeStories.ts`); the two modules above kept out of the browser's cache
 //   (`./uncachedModules.ts`).
+// - Marked as the addon's instance of the plugin (`markedApi`): a `cucumber()` in the Vite config
+//   Storybook reads (the Vitest projects' too, often) steps aside, else it takes the feature files
+//   first and this one gets its code.
 // Main only.
 import {
   devServerLocate,
   isFeatureFile,
+  markedApi,
   pagePackages,
   watchFolders,
 } from "@lotun/vitest-cucumber/internal/core";
@@ -99,7 +104,9 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
   return {
     name: previewPluginName,
     enforce: "pre",
+    api: markedApi({ extended: true }),
     config: async () => ({
+      resolve: { dedupe: page.dedupe },
       optimizeDeps: {
         include: [...page.include, ...(await docsBlockInclude(options))],
         exclude: page.exclude,

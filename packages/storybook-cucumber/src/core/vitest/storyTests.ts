@@ -8,7 +8,8 @@
 // (`leaveFeatures`). Its tests' tags are their stories' (`../stories/storybookTags.ts`), declared as
 // the plugin's are; one the Vitest addon's tag filter leaves out is skipped (`tagFilterOf`). A
 // watching Vitest's file events go to the Storybook plans (a stories file, the Storybook steps), and
-// the features they say are out of date are rerun. A scenario run from Storybook's UI runs its test (`./uiRuns.ts`). The docs
+// the features they say are out of date are rerun. A scenario run from Storybook's UI runs its test (`./uiRuns.ts`). A
+// `cucumber()` in the project's Vitest config is said to be unused (`./unusedPlugin.ts`). The docs
 // block's packages pre-bundled as the preview's (`../docsBlock.ts`: story tests load the preview's
 // annotations, the block among a `preview.ts`'s imports). Main only.
 import {
@@ -31,6 +32,7 @@ import { createStorybookPlans } from "../stories/storybookPlans.ts";
 import { declaredTagsOf } from "../stories/storybookTags.ts";
 import { ownRoot } from "../utils/ownModule.ts";
 import { runFromUi } from "./uiRuns.ts";
+import { unusedPluginWarning } from "./unusedPlugin.ts";
 
 /** Every test of `tree`. */
 const testsOf = (tree: FeatureSuite): FeatureTest[] =>
@@ -89,7 +91,7 @@ const leaveFeatures: Plugin = {
 const storyTestsExtension = (options: PresetOptions): PluginExtension => ({
   packageName,
   folder: ownRoot,
-  setUp: ({ root, plans }) => {
+  setUp: ({ root, env, plans }) => {
     const storybookPlans = createStorybookPlans({
       plans,
       root,
@@ -98,8 +100,8 @@ const storyTestsExtension = (options: PresetOptions): PluginExtension => ({
       // Its tests' first tags (`../stories/storybookTags.ts`).
       previewTags: previewTagsOf(options.configDir),
     });
-    /** Whether the Vitest addon's tag filter takes a story: known once its Vitest is set up. */
-    let isTested: ReturnType<typeof tagFilterOf> = () => true;
+    /** Whether the Vitest addon's tag filter takes a story. */
+    const isTested = tagFilterOf(env);
 
     return {
       featureModule: async ({ file, content, feature, supportFiles }) => {
@@ -130,8 +132,11 @@ const storyTestsExtension = (options: PresetOptions): PluginExtension => ({
         return declaredTagsOf([...tags, ...tests.flatMap((test) => test.tags)]);
       },
       configureVitest: ({ vitest, project }) => {
-        isTested = tagFilterOf(project.config.env);
         runFromUi(vitest, storybookPlans);
+        const warning = unusedPluginWarning(vitest, project);
+        if (warning !== undefined) {
+          vitest.logger.warn(warning);
+        }
       },
     };
   },
