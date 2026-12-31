@@ -72,6 +72,7 @@ flowchart LR
 | a test runner of our own (`config.runner`) | a page doesn't use it |
 | Vitest's own deadline | its methods are private |
 | one deadline for the whole scenario | the error would name another step's click |
+| a setup file that doesn't load the runtime | only plain tests next to the features gain: a feature file loads it anyway. Plain tests can have a project of their own |
 | our setup as a Node.js preload (`--import`) | `vmForks` and `vmThreads` load their own copies, which it never reaches |
 | an option `stepTimeout` | `testTimeout` already is the time of all steps, and a step can have its own `timeout` |
 | `.timeouts()` for extensions, or limits with names | too many rules to know which one counts |

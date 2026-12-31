@@ -139,8 +139,8 @@ eb.extend({ shop, storybook })
   extension, their builder's World or context holds.
 - **Only the builder's own names**: an extension's names aren't its extender's (extend it there
   too). A name twice in one builder is a type error and the call's error
-  (`extend's name "shop" is this builder's already, give each extension its own name`); an array
-  index (`0`) the call's error. Two names may give one extension: one object.
+  (`extend's name "shop" is this builder's already, give each extension its own name`). Two names may
+  give one extension: one object.
 - **A name never read** still adds its extension's steps, hooks and parameter types.
 
 ### `Given`, `When`, `Then`

@@ -155,7 +155,7 @@ defineSupport((sb) => sb.extend({ cart, payment }));
 - **Added once**: however many extensions extend the shop, under whatever names, each scenario has
   one shop World, and the project one `{money}`.
 - **Names are the builder's own**: to read an extension that another one extends, extend it too. A
-  name given twice in one builder is an error, as is an array index (`0`).
+  name given twice in one builder is an error.
 - **A name never read** still brings its extension's steps, hooks and parameter types.
 
 ## How the files import each other

@@ -96,10 +96,10 @@ is `unknown`.
   nobody could say which World Cucumber's `this` is.
 - **An extension is marked as added before its function runs.** Two extensions that extend each
   other then don't loop.
-- **The names of extensions are strings that aren't numbers.** JavaScript lists `{ b, 1 }` with `1`
-  first, and the order matters here.
-- **The builder can't be async.** A promise returned from its function is an error, or calls would
-  be recorded too late.
+- **We check only what TypeScript lets through.** It refuses a wrong argument of the builder already.
+  It takes an extension that's `undefined` so far (files that import each other), a wrong number as a
+  `timeout`, an async `.define()`, and a second `.world()` on a kept builder.
+- **The builder can't be async**, or calls would be recorded too late.
 - **`.timeouts()` isn't a call of the runtime.** It's kept beside the list, and used for each run's
   limits.
 - **An error is always at the user's call**, also for a mistake in an extension of a package.

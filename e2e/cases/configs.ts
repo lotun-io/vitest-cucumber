@@ -176,17 +176,6 @@ export const compatibilityAlone = config("compatibilityAlone", {
   },
 });
 
-/** `cucumberCompatibility()` of a library it doesn't run (JavaScript: nothing checks its type). */
-export const unknownCompatibility = config("unknownCompatibility", {
-  configFile: "vitest.config.ts",
-  files: {
-    "vitest.config.ts": pluginsConfigFile(
-      "cucumber, cucumberCompatibility",
-      'cucumber({ import: ["features/**/*.ts"] }), cucumberCompatibility("cucumber" as never)',
-    ),
-  },
-});
-
 /** Vitest's `retry`: a failed test run again, twice. */
 export const retried = config("retried", { vitest: { retry: 2 } });
 

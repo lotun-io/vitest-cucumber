@@ -62,17 +62,6 @@ A Storybook test project gets the plugin from its addon in `.storybook/main.ts`.
 its Vitest config, inherited or its own, isn't used there, and Vitest prints a warning that says so:
 [The story tests' project](/packages/storybook/configuration#the-story-tests-project).
 
-## Feature files and unit tests together
-
-Only `.feature` and `.feature.md` files become scenarios. Any other test file a project includes
-runs as a normal Vitest test, so they can share a project:
-
-```ts
-test: { include: ["features/**/*.feature", "src/**/*.test.ts"] },
-```
-
-Keep `import` and `include` from matching the same files.
-
 ## Monorepos
 
 Give each package its own `vitest.config.ts` with its own `cucumber()`, and list them from the root:

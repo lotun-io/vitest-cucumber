@@ -131,6 +131,7 @@ neither, so there you see `assets/steps-….js:1`, as Storybook's own stories do
 ### The features map
 
 - **It's a module of its own**, so a docs page can be updated without a reload.
+- **It's made only once a page asks for it.** Without `<Features />` in the preview, a save makes none.
 - **The key is the id of the meta**, made as Storybook makes it. The file's path would be simpler,
   but Storybook doesn't promise to give it.
 - **A broken feature isn't in it.**
@@ -149,7 +150,7 @@ All in the addon's `src/`:
 | `feature.ts` | a feature's stories in the page, and waiting for a story that's left |
 | `hiddenCall.ts` | a hook's code, never held by the panel |
 | `failures.ts` | the errors the `play` throws |
-| `locate.ts`, `devServer.ts` | asks where a call was made |
+| `locate.ts`, `askLocate.ts` | asks where a call was made |
 | `features.tsx`, `gherkin.ts` in `worker/blocks/` | `<Features />` and its colors |
 | `previewPlugin.ts` in `core/preset/` | our Vite plugin for the page |
 | `supportModule.ts` | the module with the support files and the limits |

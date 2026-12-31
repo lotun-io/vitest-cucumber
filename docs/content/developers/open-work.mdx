@@ -46,7 +46,7 @@ on when we read the timeouts (`readVitestSettings.ts`). Rare, and Vite 9 drops t
 If a page can't reach Vite's websocket, each load waits 5 s for an answer that doesn't come, plain
 stories too.
 
-- **Fix:** about 1 s in `devServer.ts` (`answerTimeout`). Only the places of the step definitions
+- **Fix:** about 1 s in `askLocate.ts` (`answerTimeout`). Only the places of the step definitions
   are lost.
 
 ### 23. An error whose `toJSON` throws [#no-23]
@@ -105,9 +105,6 @@ file.
 
 **The runtime**
 
-- A step with a callback that calls `callback(error)` and then throws: it fails, but the first error
-  is also an unhandled rejection. Cucumber does the same.
-- A function in `worldParameters` gives a bare `DataCloneError`, which doesn't name the option.
 - When a parameter type's transformer fails, the time of the host's `beforeFailure` counts in the
   step's duration. It counts in no limit.
 
@@ -123,15 +120,14 @@ file.
 - `Query` in the runtime's `types/query.ts` repeats four members of `SupportQuery`.
 - The plugin's `browser/locate.ts` and `browser/devServerLocate.ts` both make a path from the root,
   `featureTags.ts` and `plan.ts` both set up the parser.
-- The addon's `devServerRequests.ts`, `pageAnswers.ts` and `devServer.ts` allow for several kinds of
-  request. There's one.
 - `onFeaturesChange` and `featuresIn` in the addon's `preview/features.ts` do little of their own.
 
 **Speed**
 
 - A new support file: the list is read again for each file added in watch mode.
 - Thousands of different tags: finding their timeouts takes 125 ms with 6,000, 5 ms with 1,000.
-- `storybook dev`: one saved feature remakes the docs data of all, about 0.2 s with 300 features.
+- `storybook dev`, once a page has loaded `<Features />`: one saved feature remakes the docs data of all,
+  about 0.1 s with 300 features.
 - 200 files of 25 scenarios take 12.3 s, plain Vitest tests 5.5 s, and 2.1 s with `isolate: false`.
   Most of it is loading our packages in each worker.
 
@@ -173,6 +169,8 @@ These were looked at and decided. They aren't bugs to report or to fix again.
 | Two features with one name on one stories file: only the later one fails | in story tests it can be either |
 | The first wrong step definition is the only error shown | on purpose: stop at the first |
 | A stories file on another Windows drive isn't supported | |
+| A Cucumber step that calls `callback(error)` and then throws: the thrown error fails it, the first one is an unhandled error | both are shown, and the step is wrong. Cucumber's own process ends with the first |
+| A function in the runtime's `worldParameters` gives a `DataCloneError` that doesn't name the option | only another host can meet it: the plugin's types refuse a function |
 
 ### Ideas we turned down
 
