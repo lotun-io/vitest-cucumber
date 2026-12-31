@@ -42,7 +42,7 @@ test("a call's stack in Firefox or Safari (no header): its frames as they are", 
 });
 
 test("without a call's stack: no frames, no cause", () => {
-  const error = new RuntimeError("the support code can't be built", {
+  const error = new RuntimeError("support code can't be built", {
     kind: "user",
   });
   expect(error.stack).toBe("");

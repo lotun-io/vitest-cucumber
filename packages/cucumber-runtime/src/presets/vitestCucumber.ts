@@ -229,7 +229,7 @@ export const vitestCucumberPreset = (): Preset => ({
     timeoutOf: (timeout) => {
       if (typeof timeout === "string") {
         throw new RuntimeError(
-          `the timeout "${timeout}" can't be read (no tags here), give a number of milliseconds`,
+          `timeout "${timeout}" can't be read (no tags here), give a number of milliseconds`,
           { kind: "user" },
         );
       }

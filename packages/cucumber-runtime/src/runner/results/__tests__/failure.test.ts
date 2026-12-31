@@ -103,13 +103,11 @@ test.for([
     expect(asError).toBe(error);
     expect(error).toMatchObject({
       kind: "user",
-      message: "the thrown value can't be turned into text",
+      message: "thrown value can't be shown",
       cause: { message: reason },
     });
     expect(failure.value).toBe(error);
-    expect(text.message).toBe(
-      "Error: the thrown value can't be turned into text",
-    );
+    expect(text.message).toBe("Error: thrown value can't be shown");
   },
 );
 

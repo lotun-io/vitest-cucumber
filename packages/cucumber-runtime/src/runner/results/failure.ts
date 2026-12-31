@@ -82,10 +82,10 @@ export const failureOf = (thrown: unknown): FailedOutcome => {
   try {
     return failureWith(errorOf(thrown), thrown);
   } catch (cause) {
-    const error = new RuntimeError(
-      "the thrown value can't be turned into text",
-      { kind: "user", cause },
-    );
+    const error = new RuntimeError("thrown value can't be shown", {
+      kind: "user",
+      cause,
+    });
     return failureWith(error, error);
   }
 };

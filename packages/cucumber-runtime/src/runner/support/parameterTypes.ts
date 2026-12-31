@@ -60,7 +60,7 @@ export const createParameterTypeRegistry = (
       );
     } catch (error) {
       throw new RuntimeError(
-        `the host's parameter type {${name}} can't be defined`,
+        `host's parameter type {${name}} can't be defined`,
         { kind: "internal", cause: error },
       );
     }

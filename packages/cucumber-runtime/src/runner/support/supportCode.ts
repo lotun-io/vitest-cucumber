@@ -60,7 +60,7 @@ const wrapperOf = (calls: readonly SupportCall[]): SupportCodeParts["wrap"] => {
 /**
  * Builds the support code from `calls`, in order. Throws the user's error for a call it refuses, at
  * the call (one cucumber refuses as it builds: `definitionError`); anything else cucumber throws as
- * it builds, `the support code can't be built` (its cause cucumber's error).
+ * it builds, `support code can't be built` (its cause cucumber's error).
  */
 export const buildSupportCode = (
   calls: readonly SupportCall[],
@@ -152,7 +152,7 @@ export const buildSupportCode = (
       if (error instanceof DefinitionError && call) {
         throw definitionError(call, error.cause);
       }
-      throw new RuntimeError("the support code can't be built", {
+      throw new RuntimeError("support code can't be built", {
         kind: "user",
         cause: error,
       });

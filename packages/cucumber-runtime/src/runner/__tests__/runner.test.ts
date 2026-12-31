@@ -2580,7 +2580,7 @@ test("step hooks: BeforeStep by tags; a failing one skips the step; AfterStep in
 
 describe("what breaks as it's read, thrown or returned: the failure of the function it's of, the rest of the run as after any failure", () => {
   const feature = gherkinOf("Feature: A\n  Scenario: one\n    Given a step\n");
-  const notText = "the thrown value can't be turned into text";
+  const notShown = "thrown value can't be shown";
   const no = () => {
     throw new Error("no");
   };
@@ -2595,7 +2595,7 @@ describe("what breaks as it's read, thrown or returned: the failure of the funct
       () => {
         throw unreadableError();
       },
-      notText,
+      notShown,
     ],
     [
       "rejects with a value that can't be printed",
@@ -2603,7 +2603,7 @@ describe("what breaks as it's read, thrown or returned: the failure of the funct
         await Promise.resolve();
         throw unreadableValue();
       },
-      notText,
+      notShown,
     ],
     [
       "returns what throws as it's read as a promise",
@@ -2651,7 +2651,7 @@ describe("what breaks as it's read, thrown or returned: the failure of the funct
     expect(run.success).toBe(false);
     expect(ran).toEqual(["After"]);
     expect(run.query.testRunFailures()).toMatchObject([
-      { value: { message: notText }, definition: { kind: "World" } },
+      { value: { message: notShown }, definition: { kind: "World" } },
     ]);
   });
 
@@ -2668,7 +2668,7 @@ describe("what breaks as it's read, thrown or returned: the failure of the funct
     expect(run.query.results()).toMatchObject([
       {
         result: { status: "FAILED" },
-        failures: [{ value: { message: notText } }],
+        failures: [{ value: { message: notShown } }],
       },
     ]);
   });

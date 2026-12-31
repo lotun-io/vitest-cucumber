@@ -357,7 +357,7 @@ describe("limits", () => {
       'Error: no tag "slowHook"\n    at features/hooks.ts:3:1',
     );
     const refusal =
-      'the timeout "slowHook" can\'t be read (no tags here), give a number of milliseconds';
+      'timeout "slowHook" can\'t be read (no tags here), give a number of milliseconds';
     for (const call of [
       lotun("After", { timeout: "slowHook" }, () => undefined),
       lotun("makeWorld", { timeout: "slowHook" }, () => undefined),

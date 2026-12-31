@@ -446,7 +446,7 @@ describe("a host's own parameter types, as built-in as cucumber's", () => {
             [],
             [{ ...builtInParameterType("string"), name: "a(b)" }],
           ),
-        "the host's parameter type {a(b)} can't be defined",
+        "host's parameter type {a(b)} can't be defined",
       ],
     ] as const) {
       let thrown: unknown;
