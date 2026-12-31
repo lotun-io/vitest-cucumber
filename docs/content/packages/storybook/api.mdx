@@ -74,7 +74,7 @@ and a World, the running story.
   word: the addon knows no renderer. It must have what every story context has
   (`BaseStoryContext`: `id`, `name`, `title`, `args`, `abortSignal`, `canvasElement`).
 - **Outside a story** (a node or browser project sharing the support), `story()` throws:
-  `[@lotun/storybook-cucumber] the story is read in a scenario no story runs, read it in story tests or Storybook's preview`.
+  `[@lotun/storybook-cucumber] story is read in a scenario no story runs, read it in story tests or Storybook's preview`.
 - **Its `abortSignal`** is the story's, for its whole play. A step or hook has a `signal` of its own,
   the one to use:
   [The abort signal](/guides/storybook/stories-and-steps#the-abort-signal).

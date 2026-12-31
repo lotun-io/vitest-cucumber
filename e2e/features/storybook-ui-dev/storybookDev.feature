@@ -1218,7 +1218,7 @@ Feature: Storybook dev
     When I start its Storybook dev server
     Then storybook dev's index fails with:
       """
-      the stories file "src/Later.stories.ts" doesn't exist (looked for src/Later.stories.ts)
+      stories file "src/Later.stories.ts" doesn't exist (looked for src/Later.stories.ts)
       """
     When I save the file "src/Later.stories.ts":
       """ts
@@ -1242,7 +1242,7 @@ Feature: Storybook dev
     When I delete the file "src/Later.stories.ts"
     Then storybook dev's index fails with:
       """
-      the stories file "src/Later.stories.ts" doesn't exist (looked for src/Later.stories.ts)
+      stories file "src/Later.stories.ts" doesn't exist (looked for src/Later.stories.ts)
       """
 
   Scenario: a stories file saved: its story renamed fails the feature naming it, which, saved naming the new one, plays it
@@ -1446,7 +1446,7 @@ Feature: Storybook dev
       """
     Then storybook dev's index fails with:
       """
-      the scenario "Pressed" names no story, add a story step
+      scenario "Pressed" names no story, add a story step
       """
     When I save the file "features/button.feature":
       """gherkin

@@ -416,15 +416,15 @@ Feature: Errors
       """
     When I build its Storybook
     Then its stories show:
-      | STORY                          | STATUS | STEPS                     | ERROR                             |
-      | empty-feature-after--both-fail | failed | ✗ Given a step that fails | the scenario failed with 2 errors |
+      | STORY                          | STATUS | STEPS                     | ERROR                         |
+      | empty-feature-after--both-fail | failed | ✗ Given a step that fails | scenario failed with 2 errors |
     And the console of the story "empty-feature-after--both-fail" shows:
       """
       ▼ Scenario: Both fail
-        Error: the scenario failed with 2 errors
+        Error: scenario failed with 2 errors
         AssertionError: expected 2 to be 3 // Object.is equality
         Error: the After hook failed
-      Error: the scenario failed with 2 errors
+      Error: scenario failed with 2 errors
       """
 
   Scenario: a skipped Before hook skips its scenario's test, its note the hook's

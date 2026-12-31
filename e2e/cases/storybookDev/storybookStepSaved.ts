@@ -30,7 +30,7 @@ export default testCase({
       expect: [
         expect.storybook.ui.dev(
           expect.indexFailed(
-            'the scenario "Pressed" names no story, add a story step',
+            'scenario "Pressed" names no story, add a story step',
           ),
         ),
       ],

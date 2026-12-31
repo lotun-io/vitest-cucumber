@@ -15,5 +15,5 @@ Feature: The importNotArray config
     When I run Vitest in node mode
     Then Vitest fails to start with:
       """
-      [@lotun/vitest-cucumber] the "import" option should be an array of your support code's globs
+      [@lotun/vitest-cucumber] "import" option should be an array of your support code's globs
       """

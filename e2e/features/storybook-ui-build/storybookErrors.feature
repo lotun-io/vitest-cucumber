@@ -78,7 +78,7 @@ Feature: Storybook errors
     Then storybook build fails with:
       """
       [@lotun/storybook-cucumber] feature file can't be linked to stories
-        - the step "the "Primary" story" matches 2 Storybook steps, word them so it matches one
+        - step "the "Primary" story" matches 2 Storybook steps, word them so it matches one
           features/steps/more.ts:3:1
           features/steps/storybook.ts:4:1
           features/ambiguous.feature:7:5
@@ -115,7 +115,7 @@ Feature: Storybook errors
     Then storybook build fails with:
       """
       [@lotun/storybook-cucumber] feature file can't be linked to stories
-        - the Storybook step "the {color} {storybook:story} story" uses {color}, a Storybook step can only use cucumber's built-in parameter types beside its placeholder ({string}, {int}, {word}, …)
+        - Storybook step "the {color} {storybook:story} story" uses {color}, a Storybook step can only use cucumber's built-in parameter types beside its placeholder ({string}, {int}, {word}, …)
           features/steps/colors.ts:3:1
       """
 
@@ -135,7 +135,7 @@ Feature: Storybook errors
     Then storybook build fails with:
       """
       [@lotun/storybook-cucumber] feature file can't be linked to stories
-        - the stories file "./Gone.stories.ts" doesn't exist (looked for features/Gone.stories.ts)
+        - stories file "./Gone.stories.ts" doesn't exist (looked for features/Gone.stories.ts)
           features/gone.feature:4:5
       """
 
@@ -165,7 +165,7 @@ Feature: Storybook errors
     Then storybook build fails with:
       """
       [@lotun/storybook-cucumber] feature file can't be linked to stories
-        - the scenario "No story" names no story, add a story step (a story of the stories file)
+        - scenario "No story" names no story, add a story step (a story of the stories file)
           features/broken.feature:6:3
       """
 
@@ -188,7 +188,7 @@ Feature: Storybook errors
     Then storybook build fails with:
       """
       [@lotun/storybook-cucumber] feature file can't be linked to stories
-        - the stories file "lib/NoMeta.stories.ts" can't be read
+        - stories file "lib/NoMeta.stories.ts" can't be read
           features/noMeta.feature:4:5
           Caused by: NoMetaError: CSF: missing default export
       """
@@ -356,6 +356,6 @@ Feature: Storybook errors
     Then storybook build fails with:
       """
       [@lotun/storybook-cucumber] feature file can't be linked to stories
-        - the support file can't be parsed (Expected `}` but found `EOF`)
+        - support file can't be parsed (Expected `}` but found `EOF`)
           features/steps/broken.ts:4:1
       """

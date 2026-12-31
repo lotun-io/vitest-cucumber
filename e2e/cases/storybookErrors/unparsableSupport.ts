@@ -4,7 +4,7 @@ import { linksError, project } from "./_meta.ts";
 
 /** The error features/button.feature fails with. */
 const error = `${linksError}
-  - the support file can't be parsed (Expected \`}\` but found \`EOF\`)
+  - support file can't be parsed (Expected \`}\` but found \`EOF\`)
     features/steps/broken.ts:4:1`;
 
 export default testCase({
@@ -28,7 +28,7 @@ Feature: Button
   expect: [
     expect.vitest(
       expect.fileError("features/button.feature", linksError),
-      expect.output(`Error: the support file can't be parsed (Expected \`}\` but found \`EOF\`)
+      expect.output(`Error: support file can't be parsed (Expected \`}\` but found \`EOF\`)
  ❯ features/steps/broken.ts:4:1
 `),
     ),

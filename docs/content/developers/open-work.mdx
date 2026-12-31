@@ -14,11 +14,7 @@ Each has a number that never changes. The two pages have numbers of their own: 8
 |---|---|---|---|
 | [26](#no-26) | features in a symlinked folder fail in Storybook | few monorepos | later |
 | [28](#no-28) | watch mode misses a new support file in a symlinked folder | few monorepos | later |
-| [31](#no-31) | the error for a missing stories file doesn't say where it looked | a config folder like `config/storybook` | small |
 | [29](#no-29) | `vite dev` starts slower with the plugin in `vite.config.ts` | browser mode in one config | small |
-| [23](#no-23) | an error whose own `toJSON` throws hides what failed | very few | small |
-| [20](#no-20) | a page loads 5 s slower without Vite's websocket | behind some proxies | small |
-| [18](#no-18) | a build fails with Vite's `configLoader: "runner"` | very few | skip |
 
 ## You fix one
 
@@ -34,24 +30,6 @@ you've only read the code and not run it, say that too.
 First look at [what stays as it is](#stays-as-it-is). It may be known already.
 
 ## Details
-
-### 18. `configLoader: "runner"` [#no-18]
-
-A Storybook build fails if the Vitest config needs this option of Vite's, because we don't pass it
-on when we read the timeouts (`readVitestSettings.ts`). Rare, and Vite 9 drops the option: skip it.
-
-### 20. 5 seconds without the websocket [#no-20]
-
-If a page can't reach Vite's websocket, each load waits 5 s for an answer that doesn't come, plain
-stories too.
-
-- **Fix:** about 1 s in `askLocate.ts` (`answerTimeout`). Only the places of the step definitions
-  are lost.
-
-### 23. An error whose `toJSON` throws [#no-23]
-
-The test fails with what `toJSON` threw. The step's real error isn't shown, nor an `After` hook's.
-Vitest shows "Failed to fully serialize error" instead. `errorTree.ts` in the plugin.
 
 ### 26. Symlinked features in Storybook [#no-26]
 
@@ -82,14 +60,6 @@ ours are bundled too.
 
 - **Why:** `browserMode.ts` sets `optimizeDeps.entries`, and that replaces Vite's scan of the app.
 - **Fix, not tried:** set it only when Vitest runs.
-
-### 31. A stories file that isn't found [#no-31]
-
-With `-c config/storybook`, `src/Button.stories.ts` is looked for in `config/`, the config folder's
-parent. The error says "doesn't exist (looked for src/Button.stories.ts)", though the user has that
-file.
-
-- **Fix:** show the whole path (`featureLinks.ts`).
 
 ## Smaller still
 
@@ -147,6 +117,9 @@ These were looked at and decided. They aren't bugs to report or to fix again.
 | **8.** In a `.feature.md`, a table that isn't indented by 2 to 5 spaces is ignored | we use Cucumber's official Gherkin parser, and it's [its own rule](https://github.com/cucumber/gherkin/blob/main/MARKDOWN_WITH_GHERKIN.md): there's nothing we can do |
 | **10.** A wide `import` glob (`**/*.steps.ts`) also loads steps from `node_modules`, and is slow | [the docs](/packages/vitest/options#import) say to point it at your own folder. Leaving `node_modules` out ourselves takes rules for globs that name it or start with `../`: too much for something hardly anyone meets |
 | **12.** A step's regular expression with the flag `g` or `y` matches only every second time | it's how JavaScript works, and Cucumber has it too. `d` and `v` are refused, `i`, `m`, `s` and `u` work |
+| **18.** A Storybook build fails if the Vitest config needs Vite's `configLoader: "runner"` | we don't pass it on when we read the timeouts (`readVitestSettings.ts`). It's rare, and Vite 9 drops the option |
+| **20.** If a page can't reach Vite's websocket, each load waits 5 s, plain stories too | it's rare, behind some proxies. The wait is `answerTimeout` in `askLocate.ts` |
+| **31.** With `-c config/storybook`, a feature's `src/Button.stories.ts` is looked for in `config/`, and the error only repeats that path | Storybook takes the config folder's parent as the project's root too. The path to write is `../src/Button.stories.ts` |
 | A failed `After` hook skips the other `After` hooks | [our rule](/guides/support-code/hooks#when-a-hook-fails) |
 | A stop at a `debugger` counts as time, in every mode | nothing tells us it's one: [turn the limits off](/developers/debugging#stop-the-code-with-a-debugger) |
 | An `After` hook of a cancelled scenario gets the status `SKIPPED` | Cucumber has no status for a cancel. The first of its `errors` says `scenario cancelled` |

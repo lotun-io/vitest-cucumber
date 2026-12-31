@@ -10,7 +10,7 @@ export default testCase({
   expect: [
     expect.vitest(
       expect.startError(
-        `[@lotun/vitest-cucumber] the "language" option "xx" isn't a Gherkin language, use one of Gherkin's language codes`,
+        `[@lotun/vitest-cucumber] "language" option "xx" isn't a Gherkin language, use one of Gherkin's language codes`,
       ),
     ),
   ],

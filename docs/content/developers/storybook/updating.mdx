@@ -64,7 +64,7 @@ e2e topics that check it.
 
 | What we use | What for | If it changes | File |
 |---|---|---|---|
-| an addon's `options` reach every function of its preset | the user's `import` and the rest | our error: the "import" option is missing | `project.ts` |
+| an addon's `options` reach every function of its preset | the user's `import` and the rest | our error: "import" option is missing | `project.ts` |
 | `presetsList` is the same array in all of them | one set of plans per Storybook | "Invalid value used as weak map key" | `project.ts` |
 | the Vitest addon uses the preset's `viteFinal` too, with `VITEST` set | the plugins for story tests | tests lose their suites and lines | `preset.ts` |
 | its options have no `outputDir` then, Storybook's own always do | [who loaded us](/developers/storybook/hosts#who-loaded-us) | the same, or a Storybook that Vitest starts stops | `project.ts` |
@@ -86,7 +86,7 @@ e2e topics that check it.
 | What we use | What for | If it changes | File |
 |---|---|---|---|
 | the name of the addon's plugin, `vite-plugin-storybook-test`, and its `transform` | it leaves feature files alone | our error: "your Storybook may be newer than the addon supports" | `storyTests.ts` |
-| `testStory` of `@storybook/addon-vitest/internal/test-utils` | running a scenario's story | the module can't be imported, or our error: "the story ended without playing its scenario" | `featureRuntimeModule.ts`, `storyTest.ts` |
+| `testStory` of `@storybook/addon-vitest/internal/test-utils` | running a scenario's story | the module can't be imported, or our error: "story ended without playing its scenario" | `featureRuntimeModule.ts`, `storyTest.ts` |
 | a story's own loaders run last, and `mount` is called after every `beforeEach` | the limits of a story's parts | a part has another's name and limit | `storyTest.ts` |
 | Storybook takes the `mount` of the meta | the same, and the story's `abortSignal` | the same | `storyTest.ts` |
 | `globalProjectAnnotations` | the project's own `mount` | it isn't used | `storyTest.ts` |

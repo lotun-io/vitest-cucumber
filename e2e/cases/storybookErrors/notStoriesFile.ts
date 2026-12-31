@@ -4,7 +4,7 @@ import { linksError, project } from "./_meta.ts";
 
 /** The error features/noMeta.feature fails with: Storybook's its cause, up to the file's path (in full). */
 const error = `${linksError}
-  - the stories file "lib/NoMeta.stories.ts" can't be read
+  - stories file "lib/NoMeta.stories.ts" can't be read
     features/noMeta.feature:4:5
     Caused by: NoMetaError: CSF: missing default export`;
 
@@ -27,7 +27,7 @@ Feature: No meta
   expect: [
     expect.vitest(
       expect.fileError("features/noMeta.feature", linksError),
-      expect.output(`Error: the stories file "lib/NoMeta.stories.ts" can't be read
+      expect.output(`Error: stories file "lib/NoMeta.stories.ts" can't be read
  ❯ features/noMeta.feature:4:5
 `),
       expect.output("Caused by: NoMetaError: CSF: missing default export"),

@@ -4,7 +4,7 @@ import { buttonStories, project } from "./_meta.ts";
 
 /** The index's error while the stories file the feature names isn't there. */
 const missing =
-  'the stories file "src/Later.stories.ts" doesn\'t exist (looked for src/Later.stories.ts)';
+  'stories file "src/Later.stories.ts" doesn\'t exist (looked for src/Later.stories.ts)';
 
 export default testCase({
   name: "a stories file added after the feature naming it: the feature, which couldn't be linked, plays on it; deleted, it can't be linked again",

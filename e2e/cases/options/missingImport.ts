@@ -10,7 +10,7 @@ export default testCase({
   expect: [
     expect.vitest(
       expect.startError(
-        `[@lotun/vitest-cucumber] the "import" option is missing, give it your support code's globs`,
+        `[@lotun/vitest-cucumber] "import" option is missing, give it your support code's globs`,
       ),
     ),
   ],

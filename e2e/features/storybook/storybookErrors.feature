@@ -81,7 +81,7 @@ Feature: Storybook errors
       """
     And the output has:
       """
-      AggregateError: the step "the "Primary" story" matches 2 Storybook steps, word them so it matches one
+      AggregateError: step "the "Primary" story" matches 2 Storybook steps, word them so it matches one
       Caused by: 3 errors: 
         Error: Given("the {storybook:story} {word}")
         Error: Given("the {storybook:story} story")
@@ -141,7 +141,7 @@ Feature: Storybook errors
       """
     And the output has:
       """
-      Error: the Storybook step "the {color} {storybook:story} story" uses {color}, a Storybook step can only use cucumber's built-in parameter types beside its placeholder ({string}, {int}, {word}, …)
+      Error: Storybook step "the {color} {storybook:story} story" uses {color}, a Storybook step can only use cucumber's built-in parameter types beside its placeholder ({string}, {int}, {word}, …)
        ❯ features/steps/colors.ts:3:1
       """
 
@@ -164,7 +164,7 @@ Feature: Storybook errors
       """
     And the output has:
       """
-      Error: the stories file "./Gone.stories.ts" doesn't exist (looked for features/Gone.stories.ts)
+      Error: stories file "./Gone.stories.ts" doesn't exist (looked for features/Gone.stories.ts)
        ❯ features/gone.feature:4:5
       """
 
@@ -200,7 +200,7 @@ Feature: Storybook errors
       """
     And the output has:
       """
-      Error: the scenario "No story" names no story, add a story step (a story of the stories file)
+      Error: scenario "No story" names no story, add a story step (a story of the stories file)
        ❯ features/broken.feature:6:3
       """
 
@@ -226,7 +226,7 @@ Feature: Storybook errors
       """
     And the output has:
       """
-      Error: the stories file "lib/NoMeta.stories.ts" can't be read
+      Error: stories file "lib/NoMeta.stories.ts" can't be read
        ❯ features/noMeta.feature:4:5
       """
     And the output has:
@@ -442,6 +442,6 @@ Feature: Storybook errors
       """
     And the output has:
       """
-      Error: the support file can't be parsed (Expected `}` but found `EOF`)
+      Error: support file can't be parsed (Expected `}` but found `EOF`)
        ❯ features/steps/broken.ts:4:1
       """

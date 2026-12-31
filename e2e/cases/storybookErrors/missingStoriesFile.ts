@@ -4,7 +4,7 @@ import { linksError, project } from "./_meta.ts";
 
 /** The error features/gone.feature fails with. */
 const error = `${linksError}
-  - the stories file "./Gone.stories.ts" doesn't exist (looked for features/Gone.stories.ts)
+  - stories file "./Gone.stories.ts" doesn't exist (looked for features/Gone.stories.ts)
     features/gone.feature:4:5`;
 
 export default testCase({
@@ -24,7 +24,7 @@ Feature: Gone
   expect: [
     expect.vitest(
       expect.fileError("features/gone.feature", linksError),
-      expect.output(`Error: the stories file "./Gone.stories.ts" doesn't exist (looked for features/Gone.stories.ts)
+      expect.output(`Error: stories file "./Gone.stories.ts" doesn't exist (looked for features/Gone.stories.ts)
  ❯ features/gone.feature:4:5
 `),
     ),

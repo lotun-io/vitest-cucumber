@@ -4,7 +4,7 @@ import { linksError, project } from "./_meta.ts";
 
 /** The error features/ambiguous.feature fails with. */
 const error = `${linksError}
-  - the step "the "Primary" story" matches 2 Storybook steps, word them so it matches one
+  - step "the "Primary" story" matches 2 Storybook steps, word them so it matches one
     features/steps/more.ts:3:1
     features/steps/storybook.ts:4:1
     features/ambiguous.feature:7:5`;
@@ -30,7 +30,7 @@ Feature: Ambiguous
   expect: [
     expect.vitest(
       expect.fileError("features/ambiguous.feature", linksError),
-      expect.output(`AggregateError: the step "the "Primary" story" matches 2 Storybook steps, word them so it matches one
+      expect.output(`AggregateError: step "the "Primary" story" matches 2 Storybook steps, word them so it matches one
 Caused by: 3 errors: 
   Error: Given("the {storybook:story} {word}")
   Error: Given("the {storybook:story} story")

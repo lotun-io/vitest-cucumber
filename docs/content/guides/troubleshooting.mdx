@@ -77,7 +77,7 @@ defineSupport((sb) => sb.extend({ cart, payment }));
 
 In a Storybook project, `import` is the addon entry's, written from `.storybook` as `stories` is.
 There a glob that matches no file shows first as the features' link errors
-(`the feature names no stories file`): the Storybook steps are in your support code too.
+(`feature names no stories file`): the Storybook steps are in your support code too.
 
 ```ts title=".storybook/main.ts"
 addons: [cucumber({ import: ["../features/support/**/*.ts"] })],

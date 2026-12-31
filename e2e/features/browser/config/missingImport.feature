@@ -15,5 +15,5 @@ Feature: The missingImport config
     When I run Vitest in browser mode
     Then Vitest fails to start with:
       """
-      [@lotun/vitest-cucumber] the "import" option is missing, give it your support code's globs
+      [@lotun/vitest-cucumber] "import" option is missing, give it your support code's globs
       """

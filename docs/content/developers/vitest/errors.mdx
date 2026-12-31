@@ -53,8 +53,9 @@ Error: [@lotun/vitest-cucumber] extend's "shop" should be an extension made with
 
 1. The package's name first, so the user knows who is speaking.
 2. One sentence: what's wrong, a comma, then what to do. It starts with a small letter, unless with
-   a name. More details go at the end, in parentheses. No path in it. A method is just its name:
-   `extend`, not `.extend()`, unless it's code to write.
+   a name, and without "the": `stories file "…" can't be read`. More details go at the end, in
+   parentheses. No path in it. A method is just its name: `extend`, not `.extend()`, unless it's code
+   to write.
 3. The place is a real frame. So Vitest shows the code, and the terminal makes it a link.
 
 If two places are to blame, there are two errors inside one:
@@ -78,6 +79,11 @@ user's stays as it was.
 
 The copy is made with Vitest's own function. Only `expected` and `actual` are the real values, or
 the diff of a `Map` would be `{}`.
+
+That function calls the error's own `toJSON`. If it throws, there's no copy, so Vitest gets our error in
+its place, `thrown value can't be shown`, at the same lines, with what `toJSON` threw as its cause. The
+runtime does the same for an error whose `message` can't be read. The scenario's other errors are shown
+either way.
 
 ### Several errors in one
 

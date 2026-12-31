@@ -27,17 +27,17 @@ Feature: After
         "empty-feature-after--both-fail": {
           status: "failed",
           steps: ["✗ Given a step that fails"],
-          error: "the scenario failed with 2 errors",
+          error: "scenario failed with 2 errors",
         },
       }),
       expect.storyConsole(
         "empty-feature-after--both-fail",
         `
 ▼ Scenario: Both fail
-  Error: the scenario failed with 2 errors
+  Error: scenario failed with 2 errors
   AssertionError: expected 2 to be 3 // Object.is equality
   Error: the After hook failed
-Error: the scenario failed with 2 errors
+Error: scenario failed with 2 errors
 `,
       ),
     ),

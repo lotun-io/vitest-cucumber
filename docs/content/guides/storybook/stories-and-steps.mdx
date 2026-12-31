@@ -139,7 +139,7 @@ export const payment = createExtension((eb) =>
   it's that much.
 - **A World is made in its story's play**, so `story()` always has one there. Where no story runs
   (a node or browser project sharing the support), `story()` throws:
-  `[@lotun/storybook-cucumber] the story is read in a scenario no story runs, read it in story tests or Storybook's preview`.
+  `[@lotun/storybook-cucumber] story is read in a scenario no story runs, read it in story tests or Storybook's preview`.
 - **It's Storybook's own context**, not a copy: `args` set on it before `mount` are the ones
   Storybook renders ([With args of the scenario's own](#with-args-of-the-scenarios-own)).
 - **Import `expect`, `fn` and `userEvent` from `storybook/test`**, not from Vitest: the same steps
