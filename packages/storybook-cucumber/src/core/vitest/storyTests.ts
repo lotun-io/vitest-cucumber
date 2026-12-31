@@ -141,7 +141,7 @@ const storyTestsExtension = (options: PresetOptions): PluginExtension => ({
       },
       configureVitest: ({ vitest, project }) => {
         runFromUi(vitest, storybookPlans);
-        const warning = unusedPluginWarning(vitest, project);
+        const warning = unusedPluginWarning(project);
         if (warning !== undefined) {
           vitest.logger.warn(warning);
         }
