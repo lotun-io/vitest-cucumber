@@ -165,7 +165,7 @@ export interface SupportCode {
   query: SupportQuery;
   /**
    * The definition behind a function core gives (a step's or a hook's `fn`: always one of the
-   * support code's; any other, the plugin's internal error).
+   * support code's; any other, the runtime's internal error).
    */
   definitionOf(fn: unknown): Definition;
   /** In definition order (cucumber runs `AfterStep` hooks in reverse). */

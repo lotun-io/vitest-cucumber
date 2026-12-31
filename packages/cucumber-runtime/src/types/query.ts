@@ -2,7 +2,7 @@
 // `../runner/results/runQuery.ts`'s `createRunQuery`): its results and their real errors, a step's text and
 // Gherkin location, its attachments, its parameter types, and what the summary reads; and the
 // support code's own (`SupportQuery`, `../runner/support/supportQuery.ts`), which every run's looks its
-// definitions up in. Named after `@cucumber/query`, but only what the plugin needs. Anywhere.
+// definitions up in. Named after `@cucumber/query`, but only what a host needs. Anywhere.
 import type {
   Attachment,
   Envelope,
@@ -63,8 +63,11 @@ export interface SupportQuery {
   hook(id: string): Hook | undefined;
 }
 
-/** A run's query. The lists it gives are kept up to date: read, never written. */
-export interface Query {
+/**
+ * A run's query, with its support code's lookups. The lists it gives are kept up to date: read, never
+ * written.
+ */
+export interface Query extends SupportQuery {
   /** The run's own messages, in order (not its context's, nor the support query's). */
   envelopes(): readonly Envelope[];
   /** Its finished test steps and test run hooks, in order. */
@@ -73,20 +76,12 @@ export interface Query {
   testStepResults(): readonly Finished[];
   /** Its attachments, in order. */
   attachments(): readonly Attachment[];
-  /** The parameter types its support code defines. */
-  parameterTypes(): readonly ParameterType[];
-  /** The parameter types its support code's expressions name but nobody defined. */
-  undefinedParameterTypes(): readonly UndefinedParameterType[];
   /** Its undefined steps' suggestions (their snippets), in order. */
   suggestions(): readonly Suggestion[];
   /** The test step `testStepId`, if its test case was read. */
   testStep(testStepId: string): TestStep | undefined;
   /** The Gherkin step a pickle step comes from (its keyword, its location). */
   stepOf(pickleStep: PickleStep): Step | undefined;
-  /** A step definition, by id. */
-  stepDefinition(id: string): StepDefinition | undefined;
-  /** A hook, by id. */
-  hook(id: string): Hook | undefined;
   /** The first undefined, pending or ambiguous result, if any. */
   firstUnexplained(): Finished | undefined;
   /** The run's `testRunFinished`, once it's read. */

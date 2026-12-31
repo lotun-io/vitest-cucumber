@@ -62,8 +62,7 @@ const isThenable = (value: unknown): value is PromiseLike<unknown> =>
  * What a step's or hook's code did: its result, or its error (cucumber's, for the message) with
  * the real failure (the test's error is built from it). Told apart by `failure`.
  */
-export type UserCodeOutcome =
-  { result: unknown; failure?: undefined } | FailedOutcome;
+type UserCodeOutcome = { result: unknown; failure?: undefined } | FailedOutcome;
 
 /** The same, its failure the function's (`./transformedError.ts`'s `failedBy`). */
 export type FunctionOutcome =

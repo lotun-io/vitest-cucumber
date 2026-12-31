@@ -1,5 +1,5 @@
 // Cucumber's support code library (`@cucumber/core` 0.10.0's `SupportCodeLibraryImpl`), ported: core
-// makes its own only inside its builder and doesn't export it, so the plugin's builder
+// makes its own only inside its builder and doesn't export it, so the runtime's builder
 // (`./supportCodeBuilder.ts`) makes this one. Core's own lookups, as written there: a step matched by
 // each definition's compiled expression, a test case hook selected by its tags, the envelopes in
 // definition order, then the undefined parameter types. Its parts are given by name (core's

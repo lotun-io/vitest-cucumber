@@ -10,7 +10,7 @@ import type {
   Step,
 } from "@cucumber/messages";
 
-export interface GherkinIndex {
+interface GherkinIndex {
   /** Its steps, by id: a scenario's, a background's or a rule's. */
   steps: ReadonlyMap<string, Step>;
   /** The document with scenario `id` alone: its rule, and the backgrounds before it. */

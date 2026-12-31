@@ -8,7 +8,7 @@ import type {
 } from "./around.ts";
 import type { Query, RunFailure } from "./query.ts";
 
-/** The options a run follows: of the plugin's configuration (main's, with cucumber's defaults), what the runtime reads. */
+/** The options a run follows, of cucumber's configuration what the runtime reads (`defaultRunOptions`: cucumber's defaults). */
 export interface RunOptions {
   strict: boolean;
   dryRun: boolean;

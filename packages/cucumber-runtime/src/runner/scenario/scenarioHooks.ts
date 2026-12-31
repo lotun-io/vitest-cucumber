@@ -99,7 +99,7 @@ const caseHookOf = (
 };
 
 /** What an After hook gets of the scenario so far. */
-export interface ScenarioSoFar {
+interface ScenarioSoFar {
   result: TestStepResult;
   /** The error behind it: the first, whatever failed (cucumber's, a value that isn't one its text). */
   error: unknown;

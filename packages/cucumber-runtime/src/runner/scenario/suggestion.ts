@@ -3,7 +3,7 @@
 // `JavaScriptSnippetSyntax`, `lib/formatter/step_definition_snippet_builder/`): a snippet for each
 // expression the support code's parameter types allow (its library's, `../support/supportCodeLibrary.ts`:
 // cucumber-expressions' `CucumberExpressionGenerator`), named by the step's keyword type, in
-// cucumber's default interface (synchronous: the plugin has no snippet options). Its function an
+// cucumber's default interface (synchronous: the runtime has no snippet options). Its function an
 // arrow function, as the docs write a step, where cucumber's is a `function` (the compatibility
 // kit compares cucumber's as one). A snippet's code is the run's settings'
 // (`Settings["makeSnippet"]`, `createRuntime`'s `settings`: a preset's, `../presets/`): cucumber's

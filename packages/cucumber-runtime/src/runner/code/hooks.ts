@@ -10,7 +10,7 @@ import type { OwnTimeout } from "../../types/supportCode.ts";
 import type { SharedTime } from "./sharedTime.ts";
 import { functionLimit, type RunBounds } from "./userCode.ts";
 
-export type HookKind = Extract<
+type HookKind = Extract<
   CurrentDefinition["kind"],
   "BeforeAll" | "Before" | "BeforeStep" | "AfterStep" | "After" | "AfterAll"
 >;

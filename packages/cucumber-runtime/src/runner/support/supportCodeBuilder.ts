@@ -3,7 +3,7 @@
 // parameter type, a step's expression, a test case hook's tags), which says nothing of which one.
 // Here each definition is built in its own `try`: a `DefinitionError`, with the `sourceReference`
 // the definition was given (the same object) and cucumber's error as its cause, which
-// `./supportCode.ts` makes the plugin's error at its call. Otherwise core's: definitions registered
+// `./supportCode.ts` makes the runtime's error at its call. Otherwise core's: definitions registered
 // in order (an id and an order each), built as `build()` is called (parameter types first, then the
 // steps, a step whose parameter type is undefined left out and noted, then the hooks), into its
 // library (`./supportCodeLibrary.ts`). Its two test case hook builds are one here. And its registry
@@ -85,7 +85,7 @@ const patternSource = (pattern: string | RegExp) =>
     : pattern;
 
 /** Core's options (`newId`, each definition's id; default: random UUIDs, as core's), and the host's. */
-export type SupportCodeBuilderOptions = SupportCodeOptions & {
+type SupportCodeBuilderOptions = SupportCodeOptions & {
   /** The host's own parameter types, built in (`./parameterTypes.ts`). Default: none. */
   parameterTypes?: readonly HostParameterType[];
 };
