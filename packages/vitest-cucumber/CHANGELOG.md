@@ -1,5 +1,26 @@
 # @lotun/vitest-cucumber
 
+## 1.0.0-beta.19
+
+### Patch Changes
+
+- f09e37a: `cucumber()` gives one Vite plugin, not a list with one in it.
+- f09e37a: A node project with `extends: true` no longer shows the plugin's own lines in its errors.
+- 2d5fef9: An error whose own `toJSON` throws no longer hides the scenario's other errors: it's shown as `thrown value can't be shown`, at its line.
+- f9b1346: A shared folder with a copy of the plugin or the addon of its own (a monorepo's package) works in browser mode and in Storybook too: a page uses the project's copy.
+  Story tests with `vitest --watch`: saving a component or a stories file runs the scenarios on its stories again.
+  Scenarios of very large feature files (a thousand and more) run faster.
+- b5b9dad: A wrong argument that TypeScript already refuses (in `defineSupport()`, `createExtension()` and `cucumberCompatibility()`) has no error message of its own any more.
+- 2d5fef9: Error messages are a little shorter: they no longer start with "the".
+- aa1f5f0: `vitest list` fails with a feature file that can't be parsed and names it. It was left out without a word.
+- ae59a12: With `cucumber()` and browser mode in an app's own `vite.config.ts`, `vite dev` no longer reloads the app when it first loads a package.
+- f9b1346: A project can have its own `cucumber()` next to one it inherits with `extends: true`: its own is used.
+  The runtime: a step cancelled before it starts gets the host's error and says which step it was, and one error that ends two parameter types is reported once.
+  The runtime's exported types no longer depend on `@cucumber/core`, so a host that writes type declarations compiles.
+- Updated dependencies [2d5fef9]
+- Updated dependencies [f9b1346]
+  - @lotun/cucumber-runtime@0.1.0-beta.6
+
 ## 1.0.0-beta.18
 
 ### Patch Changes
