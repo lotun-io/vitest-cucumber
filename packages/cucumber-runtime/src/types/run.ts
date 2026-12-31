@@ -1,5 +1,5 @@
 // A run's options and outcome, and how a host runs the run hooks (`RunHooksOptions`). Anywhere.
-import type { AssembledTestCase } from "@cucumber/core";
+import type { TestCase } from "../runner/scenario/testCase.ts";
 import type {
   Around,
   CurrentDefinition,
@@ -29,7 +29,7 @@ export interface ScenarioRun extends Run {
   /** Whether cucumber would retry it (its worst status FAILED, attempts remaining). */
   willBeRetried: boolean;
   /** The test case it ran (a retry runs it again); none if it couldn't be planned. */
-  testCase: AssembledTestCase | undefined;
+  testCase: TestCase | undefined;
 }
 
 /**

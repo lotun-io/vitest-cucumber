@@ -10,9 +10,9 @@ import type { ParameterTypeCall } from "../../types/supportCode.ts";
 import {
   functionLimit,
   runUserCode,
-  type UserCodeOutcome,
+  type FunctionOutcome,
 } from "../code/userCode.ts";
-import { type FailedOutcome, failuresOf } from "../results/failure.ts";
+import { failuresOf, type FunctionFailure } from "../results/failure.ts";
 import type { Attempt } from "./attempt.ts";
 
 /** `arg`'s transformer to run (its parameter type's call, none a host's own), if it has one. */
@@ -35,16 +35,16 @@ const transformerOf = (
 
 /**
  * The values of `args`, `step`'s, and the failures of those that failed (the values are of no use then):
- * in the arguments' order, what the cancel stopped after the others (the first is what the step says), the
- * cancel's reason once.
+ * in the arguments' order, what the cancel stopped after the others (the first is what the step says),
+ * an error that several failed with (the cancel's reason, an uncaught one) once.
  */
 export const stepArguments = async (
   args: readonly Argument[],
   step: StepInfo,
   attempt: Attempt,
-): Promise<{ values: unknown[]; failed: FailedOutcome[] }> => {
+): Promise<{ values: unknown[]; failed: FunctionFailure[] }> => {
   const { bounds, world, worlds, scenarioTime } = attempt;
-  const outcomeOf = async (arg: Argument): Promise<UserCodeOutcome> => {
+  const outcomeOf = async (arg: Argument): Promise<FunctionOutcome> => {
     const transformer = transformerOf(arg, attempt);
     if (!transformer) {
       return { result: arg.getValue(world) };
@@ -78,8 +78,8 @@ export const stepArguments = async (
     });
   };
   const values: unknown[] = [];
-  const failed: FailedOutcome[] = [];
-  const cancelled: FailedOutcome[] = [];
+  const failed: FunctionFailure[] = [];
+  const cancelled: FunctionFailure[] = [];
   for (const outcome of await Promise.all(args.map(outcomeOf))) {
     if (!outcome.failure) {
       values.push(outcome.result);
@@ -87,7 +87,9 @@ export const stepArguments = async (
       (outcome.failure.stopped ? cancelled : failed).push(
         ...failuresOf(outcome).filter(
           ({ failure: { value } }) =>
-            !cancelled.some(({ failure }) => failure.value === value),
+            ![...failed, ...cancelled].some(
+              ({ failure }) => failure.value === value,
+            ),
         ),
       );
     }

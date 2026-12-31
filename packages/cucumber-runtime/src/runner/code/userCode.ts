@@ -40,16 +40,16 @@ import type { OwnTimeout } from "../../types/supportCode.ts";
 import { RuntimeError, type TimeoutDetails } from "../../utils/errors.ts";
 import {
   cancelledOutcome,
-  failedBy,
   failureOf,
   failureWith,
   rejectionOf,
   stoppedOutcome,
   type FailedOutcome,
+  type FunctionFailure,
 } from "../results/failure.ts";
 import type { SharedTime } from "./sharedTime.ts";
 import { createTimeoutController } from "./timeoutController.ts";
-import { transformedOutcome } from "./transformedError.ts";
+import { failedBy } from "./transformedError.ts";
 
 /** Whether `value` is a promise, or anything with a `then` (as cucumber tells a promise apart). */
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
@@ -64,6 +64,10 @@ const isThenable = (value: unknown): value is PromiseLike<unknown> =>
  */
 export type UserCodeOutcome =
   { result: unknown; failure?: undefined } | FailedOutcome;
+
+/** The same, its failure the function's (`./transformedError.ts`'s `failedBy`). */
+export type FunctionOutcome =
+  { result: unknown; failure?: undefined } | FunctionFailure;
 
 /** A cancelled run's call (`signal`, the run's): it fails with the cancel's reason, its code not called. */
 export const abortedOutcome = (signal: AbortSignal | undefined) =>
@@ -157,17 +161,11 @@ interface UserCode {
  * as it runs is its failure (its code; its limit, as it's asked; what it returned, read as a promise;
  * the host's `beforeDefinitionStart`).
  */
-export const runUserCode = async (code: UserCode): Promise<UserCodeOutcome> => {
+export const runUserCode = async (code: UserCode): Promise<FunctionOutcome> => {
   const outcome = await runLimited(code).catch(failureOf);
   const { definition, bounds } = code;
   return outcome.failure
-    ? failedBy(
-        transformedOutcome(outcome, {
-          definition,
-          transformError: bounds.transformError,
-        }),
-        definition,
-      )
+    ? failedBy(outcome, { definition, transformError: bounds.transformError })
     : outcome;
 };
 

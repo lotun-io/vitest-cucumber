@@ -35,14 +35,22 @@ import type {
 } from "../../types/convention.ts";
 import type { ResolvedEnvironment } from "../../types/runtimeEnvironment.ts";
 import type { Definition, SupportCode } from "../../types/supportCode.ts";
-import { type DefinitionCall, runDefinition } from "../code/definition.ts";
+import {
+  type DefinitionCall,
+  failedResult,
+  runDefinition,
+} from "../code/definition.ts";
 import type { HookRun } from "../code/hooks.ts";
 import { type Made, nothingMade } from "../code/makers.ts";
 import { createScenarioControls } from "../code/scenarioControls.ts";
 import { createSharedTime, type SharedTime } from "../code/sharedTime.ts";
 import type { RunBounds } from "../code/userCode.ts";
 import { createClock } from "../results/clock.ts";
-import type { FailedOutcome } from "../results/failure.ts";
+import {
+  type FailedOutcome,
+  failureOf,
+  type FunctionFailure,
+} from "../results/failure.ts";
 import type { RunQuery } from "../results/runQuery.ts";
 import { createTestStepResults } from "./testStepResults.ts";
 
@@ -97,7 +105,7 @@ interface InvokeOptions extends Pick<
   invocationOf: () => Prepared | Promise<Prepared>;
 }
 
-type Prepared = Omit<Invocation, "scenario"> | FailedOutcome[];
+type Prepared = Omit<Invocation, "scenario"> | FunctionFailure[];
 
 /** Starts an attempt at `run`'s test case: its Worlds made, nothing of it run yet. */
 export const startAttempt = async (run: TestCaseRun) => {
@@ -154,6 +162,12 @@ export const startAttempt = async (run: TestCaseRun) => {
   const fail = (failures: readonly FailedOutcome[], { signal }: RunBounds) => {
     results.addFailures(failures);
     cancelled ||= Boolean(signal?.aborted);
+  };
+  /** Fails the running test step with what broke outside the user's code, no function's: its result. */
+  const crash = (thrown: unknown) => {
+    const failures = [failureOf(thrown)];
+    fail(failures, bounds);
+    return failedResult(failures);
   };
 
   /**
@@ -223,7 +237,7 @@ export const startAttempt = async (run: TestCaseRun) => {
     scenarioTime,
     cleanupTime,
     hookRun,
-    fail,
+    crash,
     invoke,
   };
 };

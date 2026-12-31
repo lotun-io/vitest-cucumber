@@ -1055,6 +1055,14 @@ describe("signals", () => {
       });
     });
 
+    test("both fail with one error (an uncaught one reaches each that runs): it's there once", async () => {
+      expect(await run(failsIn(50, own), failsIn(10, own))).toEqual({
+        failures: [own],
+        aborted: [false, false],
+        after: [[own]],
+      });
+    });
+
     test("cancelled: the reason once, then what one threw after it; one that failed before it first", async () => {
       const reason = new Error("cancelled");
       const cancel = ["cancelled", reason];
@@ -1441,6 +1449,39 @@ describe("the host's `beforeFailure` and `transformError`", () => {
       { value: other, stopped: "cancelled" },
       { value: other, stopped: "cancelled" },
     ]);
+  });
+
+  test("of a cancel before the scenario began: the same for whichever function is the first to run, a step's its failure too", async () => {
+    const reason = new Error("cancelled");
+    const signal = AbortSignal.abort(reason);
+    const first: [kind: string, calls: SupportCall[]][] = [
+      ["World", [lotun("makeWorld", fails)]],
+      ["Before", [lotun("Before", fails)]],
+      ["Step", [lotun("BeforeStep", fails)]],
+    ];
+    for (const [kind, calls] of first) {
+      const { heard, failures } = await told([...calls, ...steps(fails)], {
+        control: { signal },
+        give: () => other,
+      });
+      expect(heard).toEqual([
+        {
+          by: "transform",
+          kind,
+          error: new Error("scenario cancelled", { cause: reason }),
+          value: reason,
+          started: false,
+          stopped: "cancelled",
+        },
+      ]);
+      expect(failures).toEqual([
+        {
+          value: other,
+          stopped: "cancelled",
+          definition: expect.objectContaining({ kind }) as object,
+        },
+      ]);
+    }
   });
 
   test("one that throws: the function's own error stays", async () => {

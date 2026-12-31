@@ -8,7 +8,7 @@ import {
 } from "@cucumber/messages";
 import type { RecordAttachment } from "../../types/attachments.ts";
 import type { RunFailure } from "../../types/query.ts";
-import { failedDefinition } from "../code/definition.ts";
+import { failedResult } from "../code/definition.ts";
 import { type Clock, noDuration } from "../results/clock.ts";
 import {
   type FailedOutcome,
@@ -76,7 +76,7 @@ export const createTestStepResults = ({
     errors: () => failed.map(({ asError }) => asError),
     /** Counts a failure of no test step (a World's maker's, the host's). */
     addFailed: (outcome: FailedOutcome) => {
-      results.push(failedDefinition([outcome]).result);
+      results.push(failedResult([outcome]));
       failed.push(...failuresOf(outcome));
     },
     /** Keeps `outcomes` with the running test step's failures (its result counts as it ends). */

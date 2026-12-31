@@ -10,6 +10,7 @@ import type { TransformError } from "../../types/run.ts";
 import {
   type FailedOutcome,
   failureOf,
+  type FunctionFailure,
   stoppedOutcome,
 } from "../results/failure.ts";
 
@@ -18,6 +19,9 @@ export interface ErrorOwner {
   definition: CurrentDefinition;
   transformError: TransformError | undefined;
 }
+
+/** One failure: a stopped code's own and its `later` are asked about each. */
+type Failed = Omit<FailedOutcome, "later">;
 
 /** What the host is asked about: the error, what was really thrown, and whether it stopped its code. */
 interface ThrownError {
@@ -70,8 +74,8 @@ export const transformedError = (
   }
 };
 
-/** `failed` with the host's error, still stopped if it was; without its `later`. */
-const given = (failed: FailedOutcome, owner: ErrorOwner): FailedOutcome => {
+/** `failed` with the host's error, still stopped if it was. */
+const given = (failed: Failed, owner: ErrorOwner): Failed => {
   const {
     asError,
     failure: { value, stopped },
@@ -80,17 +84,23 @@ const given = (failed: FailedOutcome, owner: ErrorOwner): FailedOutcome => {
   return error === asError ? failed : stoppedOutcome(failureOf(error), stopped);
 };
 
-/** `failed` with the host's errors: its own, and what its code threw once stopped (`later`). */
-export const transformedOutcome = (
+/** `failed` (and its `later`) as the failure of `owner`'s function: named, its error the host's. */
+export const failedBy = (
   { later, ...failed }: FailedOutcome,
   owner: ErrorOwner,
-): FailedOutcome => {
+): FunctionFailure => {
   const { stopped } = failed.failure;
+  const named = (outcome: Failed) => ({
+    ...outcome,
+    failure: { ...outcome.failure, definition: owner.definition },
+  });
   return {
     // A skip's or a pending's was asked at its call.
-    ...(stopped === "skipped" || stopped === "pending"
-      ? failed
-      : given(failed, owner)),
-    ...(later && { later: given(later, owner) }),
+    ...named(
+      stopped === "skipped" || stopped === "pending"
+        ? failed
+        : given(failed, owner),
+    ),
+    ...(later && { later: named(given(later, owner)) }),
   };
 };

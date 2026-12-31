@@ -2,7 +2,6 @@
 // runs with (`ResolvedEnvironment`: each setting the host's, else its default,
 // `../environment/resolve.ts`). The runtime is the same in every JavaScript environment: what differs
 // between hosts is here. Anywhere.
-import type { NewParameterType } from "@cucumber/core";
 
 /** The timers and clock the runtime uses (`../environment/timers.ts`). */
 export interface Timers {
@@ -14,11 +13,19 @@ export interface Timers {
   performanceNow: () => number;
 }
 
-/**
- * A host's own parameter type (`../runner/support/parameterTypes.ts`): core's, without a place in the
- * support code (it has none).
- */
-export type HostParameterType = Omit<NewParameterType, "sourceReference">;
+/** A host's own parameter type (`../runner/support/parameterTypes.ts`), used by a step like a built-in one. */
+export interface HostParameterType {
+  /** Its name in a step's text: `color` for `{color}`. */
+  name: string;
+  /** What it matches: one pattern or several. */
+  regexp: RegExp | string | readonly RegExp[] | readonly string[];
+  /** Makes its value of what was matched (each group's text). Without one, the text. */
+  transformer?: ((...match: string[]) => unknown) | undefined;
+  /** Whether an undefined step's snippet may use it. Default: `true`. */
+  useForSnippets?: boolean | undefined;
+  /** Whether it's taken before other types where a step's regular expression matches both. Default: `false`. */
+  preferForRegexpMatch?: boolean | undefined;
+}
 
 /**
  * Where the runtime keeps the running test case's World and BeforeAll or AfterAll hook's context

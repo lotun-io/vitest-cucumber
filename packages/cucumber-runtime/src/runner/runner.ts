@@ -21,11 +21,7 @@
 // - The host chooses what runs, in which order and how often, one run at a time: `attach` reads the
 //   one running test case.
 // No state but each runtime's own. Anywhere.
-import {
-  type DefinedTestRunHook,
-  makeTestPlan,
-  type AssembledTestCase as TestCase,
-} from "@cucumber/core";
+import { type DefinedTestRunHook, makeTestPlan } from "@cucumber/core";
 import {
   type Envelope,
   type GherkinDocument,
@@ -69,6 +65,7 @@ import {
 } from "./results/failure.ts";
 import { createRunQuery, type RunQuery } from "./results/runQuery.ts";
 import { shouldCauseFailure } from "./results/statuses.ts";
+import { assembledOf, type TestCase, testCaseOf } from "./scenario/testCase.ts";
 import { runTestCase } from "./scenario/testCaseRunner.ts";
 import { notAttaching } from "./scenario/testStepResults.ts";
 import { conventionRules } from "./support/conventions.ts";
@@ -347,13 +344,13 @@ export const createRuntime = ({
     for (const envelope of plan.toEnvelopes()) {
       query.update(envelope);
     }
-    const [testCase] = plan.testCases;
-    if (!testCase) {
+    const [assembled] = plan.testCases;
+    if (!assembled) {
       throw new RuntimeError("no test case for the scenario", {
         kind: "internal",
       });
     }
-    return testCase;
+    return testCaseOf(assembled);
   };
 
   /** Each of `hooks` of `kind`, as the host sees it and with its definition. */
@@ -513,7 +510,7 @@ export const createRuntime = ({
         context: [
           { gherkinDocument },
           { pickle },
-          ...(retried ? [{ testCase: retried.toMessage() }] : []),
+          ...(retried ? [{ testCase: assembledOf(retried).toMessage() }] : []),
         ],
       });
       let testCase = retried;
@@ -543,7 +540,7 @@ export const createRuntime = ({
         ran = await runTestCase({
           gherkinDocument,
           pickle,
-          testCase,
+          testCase: assembledOf(testCase),
           support,
           dryRun,
           newId,

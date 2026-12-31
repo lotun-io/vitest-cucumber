@@ -34,7 +34,7 @@ export interface RunFailure {
    * is what the code threw then. None of them failed anything. None: it failed.
    */
   stopped?: "skipped" | "pending" | "cancelled";
-  /** The function; none for a crash of the run's, or a step cancelled before it began. */
+  /** The function; none for a crash of the run's. */
   definition?: CurrentDefinition;
 }
 

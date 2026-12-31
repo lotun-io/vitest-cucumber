@@ -17,6 +17,9 @@ export {
   builtInParameterType,
   createParameterTypeRegistry,
 } from "./runner/support/parameterTypes.ts";
+// What `createParameterTypeRegistry` gives, for a host to name.
+export type { ParameterTypeRegistry } from "@cucumber/cucumber-expressions";
+export type { TestCase } from "./runner/scenario/testCase.ts";
 export { RuntimeError, type TimeoutDetails } from "./utils/errors.ts";
 export { defaultRunOptions } from "./utils/runOptions.ts";
 

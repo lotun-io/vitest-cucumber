@@ -174,7 +174,7 @@ runScenario(scenario: {
   pickle: Pickle;
   attempt?: number;
   moreAttemptsRemaining?: boolean;
-  testCase?: AssembledTestCase;
+  testCase?: TestCase;
   signal?: AbortSignal;
   around?: Around<ScenarioInfo>;
   timeouts?: Timeouts;
@@ -188,7 +188,8 @@ runScenario(scenario: {
   runtime freezes both, with everything in them: hooks and steps get these very objects. Give it a
   copy if you change yours later.
 - **`attempt`, `moreAttemptsRemaining`**: for a host that retries. A failed run with attempts
-  remaining has `willBeRetried`; the next attempt is given the run's `testCase`.
+  remaining has `willBeRetried`; the next attempt is given the run's `testCase`,
+  which has nothing to read.
 - **`signal`**: cancels the scenario. The code running has its own signal aborted, for the same reason,
   and is waited for within its limit. However it ends, its result is `SKIPPED`: its
   [failures](#failures) are that reason, then what it threw or its timeout, each `stopped` as
@@ -378,7 +379,7 @@ interface Run {
 
 interface ScenarioRun extends Run {
   willBeRetried: boolean;
-  testCase: AssembledTestCase | undefined;
+  testCase: TestCase | undefined;
 }
 ```
 
@@ -482,7 +483,7 @@ Every setting is optional.
 
 For a host building its own: `variableScope`, `asyncScope`, `currentTimers`, `detectedUncaught`,
 `builtInParameterType(name)` (one of Cucumber's built-in types, to define again under another
-name) and `createParameterTypeRegistry(parameterTypes?)`.
+name) and `createParameterTypeRegistry(parameterTypes?)` (a `ParameterTypeRegistry`, Cucumber's).
 
 ## `Query`
 
@@ -527,7 +528,7 @@ interface RunFailure {
   by those without `stopped`.
 - **`definition`**: the function that failed, its `kind` and where it was defined: a step, a hook, a
   transformer, or the World's or context's maker. A thrown string has no stack, so this says where it
-  came from. None when no function failed: a crash of the run, or a step cancelled before it began.
+  came from. None when no function failed: a crash of the run.
 
 ## Errors
 
@@ -573,10 +574,11 @@ plugin exports as its own: [`DataTable`](/packages/vitest/api#datatable).
 
 ## Types
 
-`Runtime`, `RuntimeOptions`, `RuntimeEnvironment`, `Run`, `RunOptions`, `ScenarioRun`, `Query`,
+`Runtime`, `RuntimeOptions`, `RuntimeEnvironment`, `Run`, `RunOptions`, `ScenarioRun`, `TestCase`, `Query`,
 `Finished`, `RunFailure`, `SupportCall`, `ConventionName`, `DefinitionLocation`, `DocString`, `Scope`, `Timers`,
-`Uncaught`, `HostParameterType`, `AttachmentBody`, `RecordAttachment`, `TimeoutDetails`; a
-run's options: `RunControl`, `ScenarioControl`, `Timeouts`, `BeforeError`, `OnDefinitionStart`;
+`Uncaught`, `HostParameterType`, `ParameterTypeRegistry`, `AttachmentBody`, `RecordAttachment`, `TimeoutDetails`; a
+run's options: `RunControl`, `ScenarioControl`, `Timeouts`, `BeforeDefinitionStart`,
+`BeforeFailure`, `TransformError`;
 an around's: `Around`, `ScenarioInfo` (`StepInfo`, `CaseHookInfo`,
 `StepHookInfo`), `RunHookInfo` (a run hook as
 `beforeAll`'s and `afterAll`'s `filter` sees it too), `CurrentDefinition` (with

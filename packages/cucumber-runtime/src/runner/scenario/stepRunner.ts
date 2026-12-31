@@ -14,10 +14,9 @@ import {
 } from "@cucumber/messages";
 import type { StepInfo } from "../../types/around.ts";
 import { RuntimeError } from "../../utils/errors.ts";
-import { failedDefinition, skippedResult } from "../code/definition.ts";
-import { abortedOutcome, functionLimit } from "../code/userCode.ts";
+import { skippedResult } from "../code/definition.ts";
+import { functionLimit } from "../code/userCode.ts";
 import { noDuration } from "../results/clock.ts";
-import { failureOf } from "../results/failure.ts";
 import type { Attempt } from "./attempt.ts";
 import { runStepHooks } from "./scenarioHooks.ts";
 import { stepArguments } from "./stepArguments.ts";
@@ -171,12 +170,11 @@ const runGherkinStep = async (
   if (status !== TestStepResultStatus.PASSED) {
     return skippedResult();
   }
-  // Cancelled before it began: none of its hooks run, those that clean up after it neither.
-  const cancelled = abortedOutcome(bounds.signal);
-  if (cancelled) {
-    const outcome = failedDefinition([cancelled]);
-    attempt.fail(outcome.failures, bounds);
-    return outcome.result;
+  // Cancelled before it began: stopped as any function is, none of its hooks run, those that clean up
+  // after it neither.
+  if (bounds.signal?.aborted) {
+    const info = stepInfo(testStep, pickleStep, attempt);
+    return (await runStepCode(attempt, prepared, info)).result;
   }
   return runWithHooks(attempt, testStep, pickleStep, prepared);
 };
@@ -190,8 +188,4 @@ export const runStep = (
   attempt: Attempt,
   testStep: AssembledTestStep,
 ): Promise<TestStepResult> =>
-  runGherkinStep(attempt, testStep).catch((thrown: unknown) => {
-    const outcome = failedDefinition([failureOf(thrown)]);
-    attempt.fail(outcome.failures, attempt.bounds);
-    return outcome.result;
-  });
+  runGherkinStep(attempt, testStep).catch(attempt.crash);

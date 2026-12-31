@@ -1,6 +1,6 @@
-// A project that emits declarations (`declaration`, `composite`) and exports a runtime: TypeScript
-// writes its type, which it can name only by what `@lotun/cucumber-runtime` exports (`Runtime`), never
-// by the packages the runtime alone depends on (TS2742 under pnpm). The project is a folder of its own,
+// A project that emits declarations (`declaration`, `composite`) and exports a runtime and what it gives:
+// TypeScript writes their types, which it can name only by what `@lotun/cucumber-runtime` exports, never
+// by the packages the runtime alone depends on (TS2742 and TS2883 under pnpm). The project is a folder of its own,
 // the runtime a dependency under its `node_modules`: its `package.json`, and links to its `src/` and its
 // own dependencies (kept where they're linked: `preserveSymlinks`), as the plugin's test of the same name
 // has it, which says why. Node.js.
@@ -58,7 +58,7 @@ const installRuntime = () => {
   }
 };
 
-test("a runtime a project exports: its type is the package's `Runtime`", () => {
+test("what a project exports of a runtime (itself, a scenario's test case, a parameter type registry): each type is the package's", () => {
   installRuntime();
   writeFileSync(
     path.join(folder, "package.json"),
@@ -67,7 +67,12 @@ test("a runtime a project exports: its type is the package's `Runtime`", () => {
   const file = path.join(folder, "runtime.ts");
   writeFileSync(
     file,
-    `import { createPreset, createRuntime } from "@lotun/cucumber-runtime";
+    `import {
+  createParameterTypeRegistry,
+  createPreset,
+  createRuntime,
+  type ScenarioRun,
+} from "@lotun/cucumber-runtime";
 
 const { convention, settings } = createPreset("@cucumber/cucumber");
 
@@ -76,6 +81,8 @@ export const runtime = createRuntime({
   conventions: { "@cucumber/cucumber": convention },
   settings,
 });
+export const testCaseOf = ({ testCase }: ScenarioRun) => testCase;
+export const registry = createParameterTypeRegistry();
 `,
   );
   const program = ts.createProgram([file], {
@@ -100,6 +107,10 @@ export const runtime = createRuntime({
     ),
   ).toEqual([]);
   expect(declarations).toBe(
-    'export declare const runtime: import("@lotun/cucumber-runtime").Runtime;\n',
+    `import { type ScenarioRun } from "@lotun/cucumber-runtime";
+export declare const runtime: import("@lotun/cucumber-runtime").Runtime;
+export declare const testCaseOf: ({ testCase }: ScenarioRun) => import("@lotun/cucumber-runtime").TestCase | undefined;
+export declare const registry: import("@lotun/cucumber-runtime").ParameterTypeRegistry;
+`,
   );
 });

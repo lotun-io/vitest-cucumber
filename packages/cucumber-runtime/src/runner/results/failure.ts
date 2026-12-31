@@ -25,6 +25,15 @@ export interface FailedOutcome {
 }
 
 /**
+ * A function's failure: that function named, its error the host's. Only `failedBy`
+ * (`../code/transformedError.ts`) makes one.
+ */
+export interface FunctionFailure extends FailedOutcome {
+  failure: RunFailure & { definition: CurrentDefinition };
+  later?: FunctionFailure;
+}
+
+/**
  * A thrown value that isn't an error, as its text: cucumber's `util.format` (a string as it is, any
  * other value as `util.inspect` shows it, `null` and `undefined` too), anywhere (`inspect`, Vitest's,
  * on `@vitest/pretty-format`). Unlike `String`, it takes an object without a prototype, or whose
@@ -107,16 +116,7 @@ export const cancelledOutcome = (reason: unknown): FailedOutcome => {
 export const firstFailed = (outcomes: readonly FailedOutcome[]) =>
   outcomes.find(({ failure }) => !failure.stopped);
 
-/** `outcome`, its failure (and its later one) that of `definition`, where it isn't another's (a transformer's). */
-export const failedBy = (
-  { later, ...outcome }: FailedOutcome,
-  definition: CurrentDefinition,
-): FailedOutcome => ({
-  ...outcome,
-  failure: { definition, ...outcome.failure },
-  ...(later && { later: failedBy(later, definition) }),
-});
-
 /** What a function threw, in order: what failed or stopped it, then what it threw once stopped. */
-export const failuresOf = (outcome: FailedOutcome): FailedOutcome[] =>
-  outcome.later ? [outcome, outcome.later] : [outcome];
+export const failuresOf = <Outcome extends FailedOutcome>(
+  outcome: Outcome & { later?: Outcome },
+): Outcome[] => (outcome.later ? [outcome, outcome.later] : [outcome]);
