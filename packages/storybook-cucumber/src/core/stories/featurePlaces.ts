@@ -4,12 +4,12 @@
 // keyword and name; an Examples row, its cells). Main only.
 import type {
   GherkinDocument,
-  Scenario,
   Step,
   TableRow,
 } from "@lotun/vitest-cucumber/@cucumber/messages";
 import type { Position } from "@lotun/vitest-cucumber/internal/core";
 import type { Place } from "../utils/errors.ts";
+import { gherkinChildren } from "./gherkinChildren.ts";
 
 /** A node's location: its line and column. */
 interface Location {
@@ -42,40 +42,22 @@ export const featurePlacesOf = (file: string, document: GherkinDocument) => {
       );
     }
   };
-  const scenario = (written: Scenario) => {
-    add(written.location, named(written));
-    steps(written.steps);
-    for (const examples of written.examples) {
+  if (document.feature) {
+    add(document.feature.location, named(document.feature));
+  }
+  for (const { background, scenario, rule } of gherkinChildren(document)) {
+    for (const written of [background, scenario, rule]) {
+      if (written) {
+        add(written.location, named(written));
+      }
+    }
+    steps((background ?? scenario)?.steps ?? []);
+    for (const examples of scenario?.examples ?? []) {
       add(examples.location, named(examples));
       rows([
         ...(examples.tableHeader ? [examples.tableHeader] : []),
         ...examples.tableBody,
       ]);
-    }
-  };
-  const { feature } = document;
-  if (feature) {
-    add(feature.location, named(feature));
-    for (const child of feature.children) {
-      if (child.background) {
-        add(child.background.location, named(child.background));
-        steps(child.background.steps);
-      }
-      if (child.scenario) {
-        scenario(child.scenario);
-      }
-      if (child.rule) {
-        add(child.rule.location, named(child.rule));
-        for (const ruleChild of child.rule.children) {
-          if (ruleChild.background) {
-            add(ruleChild.background.location, named(ruleChild.background));
-            steps(ruleChild.background.steps);
-          }
-          if (ruleChild.scenario) {
-            scenario(ruleChild.scenario);
-          }
-        }
-      }
     }
   }
   /** Line `line`'s position: its node's column, else its start. */

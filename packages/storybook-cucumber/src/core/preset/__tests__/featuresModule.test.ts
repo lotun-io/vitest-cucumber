@@ -38,7 +38,7 @@ test("the map's code: the store filled with each stories file's features (their 
   expect(filled).toEqual([[...features]]);
 });
 
-test("a project's features map: made at each ask; made again, whether it's another than the one last made (never made: no)", async () => {
+test("a project's features map: made at each ask; made again, whether it's another than the one last made (never made: no, and it isn't made)", async () => {
   const linked = new Map([
     [
       "header",
@@ -46,9 +46,11 @@ test("a project's features map: made at each ask; made again, whether it's anoth
     ],
   ]);
   let features = new Map<string, FeatureSource[]>();
-  const map = createFeaturesMap(() => Promise.resolve(features));
+  const read = vi.fn(() => Promise.resolve(features));
+  const map = createFeaturesMap(read);
   // No page has it yet.
   expect(await map.changed()).toBe(false);
+  expect(read).not.toHaveBeenCalled();
   expect(await map.load()).toBe(featuresModuleCode(new Map()));
   // As it was served (a feature saved as it was, one on no stories file).
   expect(await map.changed()).toBe(false);

@@ -1,7 +1,7 @@
 // The names the addon marks its own things with (`<package>:<name>`), each here once: its package's
 // (its entry's in `.storybook/main.ts`, its extension's, its errors' owner: their prefix), a story
 // test's run's symbol, its Vite plugins, its virtual modules, a request's events
-// (`./devServerRequests.ts`), a title's stand-in. Anywhere.
+// (`./locateRequest.ts`), a title's stand-in. Anywhere.
 
 /** The addon's package. */
 export const packageName = "@lotun/storybook-cucumber";

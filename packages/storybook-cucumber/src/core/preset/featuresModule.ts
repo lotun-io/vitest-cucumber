@@ -6,8 +6,8 @@
 // preview with it), for the docs block (`../../worker/preview/features.ts`).
 //
 // In `storybook dev` it accepts its own hot update (the dev server reloads it as it would be
-// another: made again as the links change and at a feature file's event, and compared with the one
-// last made, `createFeaturesMap`'s `changed`; so a feature saved as it was, or one that runs on no
+// another: once a page has it, made again as the links change and at a feature file's event, and
+// compared with the one last made, `createFeaturesMap`'s `changed`; so a feature saved as it was, or one that runs on no
 // stories file, reloads nothing), each copy of the module filling the page's one store and telling
 // its listeners (`../../worker/preview/featuresStore.ts`): the update ends here, not at Storybook's
 // annotations, and a docs block that listens renders again with the new text. No file is touched
@@ -74,15 +74,18 @@ export const createFeaturesMap = (
         return last;
       }),
     /**
-     * Makes the map again: whether it's another than the one last made (never made: no page has
-     * it, so no). Two asks at once: the first says so, the other finds it made.
+     * Makes the map again: whether it's another than the one last made. Never made, no page has it
+     * (no docs block was loaded): no, and it isn't made. Two asks at once: the first says so, the
+     * other finds it made.
      */
     changed: () =>
       inTurn(async () => {
-        const now = await make();
         const before = last;
-        last = now;
-        return before !== undefined && now !== before;
+        if (before === undefined) {
+          return false;
+        }
+        last = await make();
+        return last !== before;
       }),
   };
 };

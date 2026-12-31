@@ -24,7 +24,7 @@
 //   the project's root, Storybook's Vite root being its own: `./rootedGlob.ts`); the plugin's and
 //   the addon's folders served.
 // - In `storybook dev`, the page's support code calls located by the dev server
-//   (`./pageAnswers.ts`, the page's `../../worker/preview/devServer.ts`), and its watcher's events
+//   (`./answerLocate.ts`, the page's `../../worker/preview/askLocate.ts`), and its watcher's events
 //   followed (`./devWatch.ts`), those of the `stories` and `import` folders outside Vite's root too
 //   (`./storiesFolders.ts`), each feature's module as last served recorded for it
 //   (`./madeStories.ts`); the two modules above kept out of the browser's cache
@@ -52,9 +52,9 @@ import { type PresetOptions, projectOf } from "../project.ts";
 import { inPreview } from "../stories/featureRuntimeModule.ts";
 import type { StorybookPlan } from "../stories/storybookPlans.ts";
 import { ownRoot } from "../utils/ownModule.ts";
+import { answerLocate } from "./answerLocate.ts";
 import { type IndexGenerator, watchDevServer } from "./devWatch.ts";
 import { featuresMapPlaceholder } from "./featuresModule.ts";
-import { answerPage } from "./pageAnswers.ts";
 import { rootedGlob } from "./rootedGlob.ts";
 import { storiesFolders } from "./storiesFolders.ts";
 import {
@@ -131,8 +131,7 @@ export const previewPlugin = (options: PresetOptions): Plugin => {
           server.config.logger.error(read.error.message);
         }
       });
-      const locate = devServerLocate(server, root);
-      answerPage(server, "locate", ({ stacks }) => locate(stacks));
+      answerLocate(server, devServerLocate(server, root));
       server.middlewares.use(uncachedModules);
       watchDevServer({
         server,

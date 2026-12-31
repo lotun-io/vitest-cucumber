@@ -6,14 +6,12 @@
 // name to change, not a number added; node and browser mode run them as cucumber does). The ids
 // are made by Storybook's own functions (`storybook/internal/csf`), as Storybook will make them.
 // Main only.
-import type {
-  GherkinDocument,
-  Scenario,
-} from "@lotun/vitest-cucumber/@cucumber/messages";
+import type { GherkinDocument } from "@lotun/vitest-cucumber/@cucumber/messages";
 import { exampleName } from "@lotun/vitest-cucumber/internal/core";
 import { sanitize, storyNameFromExport, toId } from "../storybook.ts";
 import type { Located, Place } from "../utils/errors.ts";
 import type { FeaturePlaces } from "./featurePlaces.ts";
+import { gherkinChildren } from "./gherkinChildren.ts";
 
 /**
  * The id Storybook gives the story exported as `exportName` by a feature's module titled `title`
@@ -36,21 +34,15 @@ interface ModuleStory {
 const kindsOf = (document: GherkinDocument) => {
   const kinds = new Map<number, string>();
   const example = exampleName(document.feature?.language ?? "en");
-  const add = (scenario: Scenario | undefined) => {
+  for (const { scenario } of gherkinChildren(document)) {
     if (!scenario) {
-      return;
+      continue;
     }
     kinds.set(scenario.location.line, scenario.keyword.trim());
     for (const examples of scenario.examples) {
       for (const row of examples.tableBody) {
         kinds.set(row.location.line, example);
       }
-    }
-  };
-  for (const child of document.feature?.children ?? []) {
-    add(child.scenario);
-    for (const ruleChild of child.rule?.children ?? []) {
-      add(ruleChild.scenario);
     }
   }
   return kinds;

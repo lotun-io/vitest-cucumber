@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { devServerAsker } from "../devServer.ts";
+import { locateAsker } from "../askLocate.ts";
 
 const asked = "@lotun/storybook-cucumber:locate";
 const answered = "@lotun/storybook-cucumber:locate:answer";
@@ -24,7 +24,7 @@ const fakeConnection = ({ sends = true } = {}) => {
     },
   };
   return {
-    ask: devServerAsker(hot as never),
+    ask: locateAsker(hot as never),
     sent,
     /** The connection's event `event`, with `payload`. */
     emit: (event: string, payload?: unknown) => {
@@ -46,15 +46,13 @@ afterEach(() => {
 });
 
 test("without a connection (a static build): no answer, nothing sent", async () => {
-  const ask = devServerAsker(undefined);
-  await expect(
-    ask("locate", { stacks: ["a"] }, "locate"),
-  ).resolves.toBeUndefined();
+  const ask = locateAsker(undefined);
+  await expect(ask(["a"])).resolves.toBeUndefined();
 });
 
 test("a request is sent with an id, and the answer with that id is its answer; its listeners removed", async () => {
   const { ask, sent, emit, listening } = fakeConnection();
-  const answer = ask("locate", { stacks: ["a"] }, "locate");
+  const answer = ask(["a"]);
   expect(sent).toEqual([{ event: asked, data: { id: 1, stacks: ["a"] } }]);
   emit(answered, { id: 1, answer: [location] });
   await expect(answer).resolves.toEqual([location]);
@@ -63,8 +61,8 @@ test("a request is sent with an id, and the answer with that id is its answer; i
 
 test("two requests at once: each its own id, each its own answer, whichever comes first", async () => {
   const { ask, sent, emit, listening } = fakeConnection();
-  const first = ask("locate", { stacks: ["a"] }, "locate");
-  const second = ask("locate", { stacks: ["b"] }, "locate");
+  const first = ask(["a"]);
+  const second = ask(["b"]);
   expect(sent.map(({ data }) => data)).toEqual([
     { id: 1, stacks: ["a"] },
     { id: 2, stacks: ["b"] },
@@ -76,14 +74,14 @@ test("two requests at once: each its own id, each its own answer, whichever come
   expect(listening()).toBe(0);
 });
 
-test("the server's error: no answer, warned with what the request does", async () => {
+test("the server's error: no answer, warned", async () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
   const { ask, emit, listening } = fakeConnection();
-  const answer = ask("locate", { stacks: ["a"] }, "locate the calls");
+  const answer = ask(["a"]);
   emit(answered, { id: 1, error: "Error: no source map" });
   await expect(answer).resolves.toBeUndefined();
   expect(warn).toHaveBeenCalledExactlyOnceWith(
-    "[@lotun/storybook-cucumber] the dev server couldn't locate the calls (Error: no source map)",
+    "[@lotun/storybook-cucumber] the dev server couldn't locate the support code's calls (Error: no source map)",
   );
   expect(listening()).toBe(0);
 });
@@ -92,7 +90,7 @@ test("no answer in 5 s: none, and a late one is no one's", async () => {
   vi.useFakeTimers();
   const { ask, emit, listening } = fakeConnection();
   let settled = false;
-  const answer = ask("locate", { stacks: ["a"] }, "locate").then((value) => {
+  const answer = ask(["a"]).then((value) => {
     settled = true;
     return value;
   });
@@ -106,7 +104,7 @@ test("no answer in 5 s: none, and a late one is no one's", async () => {
 
 test("the connection lost: no answer", async () => {
   const { ask, emit, listening } = fakeConnection();
-  const answer = ask("locate", { stacks: ["a"] }, "locate");
+  const answer = ask(["a"]);
   emit(disconnected);
   await expect(answer).resolves.toBeUndefined();
   expect(listening()).toBe(0);
@@ -115,9 +113,7 @@ test("the connection lost: no answer", async () => {
 test("a request that can't be sent: no answer, no timer left", async () => {
   vi.useFakeTimers();
   const { ask, listening } = fakeConnection({ sends: false });
-  await expect(
-    ask("locate", { stacks: ["a"] }, "locate"),
-  ).resolves.toBeUndefined();
+  await expect(ask(["a"])).resolves.toBeUndefined();
   expect(listening()).toBe(0);
   expect(vi.getTimerCount()).toBe(0);
 });

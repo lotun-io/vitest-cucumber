@@ -24,6 +24,7 @@ import path from "node:path";
 import { slash } from "../../utils/slash.ts";
 import type { Located } from "../utils/errors.ts";
 import { type FeaturePlaces, featurePlacesOf } from "./featurePlaces.ts";
+import { gherkinChildren } from "./gherkinChildren.ts";
 import { type ReadScenario, transformLinks } from "./linksTransform.ts";
 import type { StorybookSteps } from "./storybookSteps.ts";
 
@@ -70,25 +71,15 @@ const backgroundSteps = (document: GherkinDocument) => {
 };
 
 /** Each step's line in `document`, by its id (Backgrounds', scenarios', rules'). */
-const stepLines = (document: GherkinDocument) => {
-  const lines = new Map<string, number>();
-  const add = (
-    steps: readonly { id: string; location: { line: number } }[],
-  ) => {
-    for (const { id, location } of steps) {
-      lines.set(id, location.line);
-    }
-  };
-  for (const child of document.feature?.children ?? []) {
-    add(child.background?.steps ?? []);
-    add(child.scenario?.steps ?? []);
-    for (const ruleChild of child.rule?.children ?? []) {
-      add(ruleChild.background?.steps ?? []);
-      add(ruleChild.scenario?.steps ?? []);
-    }
-  }
-  return lines;
-};
+const stepLines = (document: GherkinDocument) =>
+  new Map(
+    gherkinChildren(document)
+      .flatMap(({ background, scenario }) => [
+        ...(background?.steps ?? []),
+        ...(scenario?.steps ?? []),
+      ])
+      .map(({ id, location }) => [id, location.line]),
+  );
 
 /**
  * The scenarios of feature file `feature` (`uri`, its path from `root`; its Gherkin `document` and

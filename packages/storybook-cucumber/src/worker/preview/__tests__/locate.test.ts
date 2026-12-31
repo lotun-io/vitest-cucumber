@@ -1,12 +1,12 @@
 import { afterEach, expect, test, vi } from "vitest";
-import type { askDevServer } from "../devServer.ts";
+import type { askLocate } from "../askLocate.ts";
 import { previewLocate } from "../locate.ts";
 
 /** The page's requests answered with `answer`, and what was asked. */
-const asking = (answer: Awaited<ReturnType<typeof askDevServer>>) => {
-  const asked: unknown[][] = [];
-  const ask: typeof askDevServer = (...request) => {
-    asked.push(request);
+const asking = (answer: Awaited<ReturnType<typeof askLocate>>) => {
+  const asked: (readonly string[])[] = [];
+  const ask: typeof askLocate = (stacks) => {
+    asked.push(stacks);
     return Promise.resolve(answer);
   };
   return { ask, asked };
@@ -29,9 +29,7 @@ test("the dev server's answer: its locations, one it couldn't locate nowhere; as
     { uri: "features/steps.ts", line: 7, column: 1 },
     undefined,
   ]);
-  expect(asked).toEqual([
-    ["locate", { stacks }, "locate the support code's calls"],
-  ]);
+  expect(asked).toEqual([stacks]);
 });
 
 test("no answer (a static build, the server's error, none in time): each stack's first frame, from the page's folder", async () => {

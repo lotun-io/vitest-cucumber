@@ -22,6 +22,7 @@ import type {
   TableRow,
   Tag,
 } from "@lotun/vitest-cucumber/@cucumber/messages";
+import { gherkinChildren } from "./gherkinChildren.ts";
 
 /** The language server's token types (its legend's order, `parameter` not made yet), each what it marks. */
 export const gherkinTokenTypes = [
@@ -143,14 +144,6 @@ export const gherkinTokens = (
   const rule = (node: Rule) => {
     tags(node.tags);
     at(node.location, node.keyword, "keyword");
-    for (const child of node.children) {
-      if (child.background) {
-        background(child.background);
-      }
-      if (child.scenario) {
-        scenario(child.scenario);
-      }
-    }
   };
 
   for (const comment of document.comments) {
@@ -160,16 +153,16 @@ export const gherkinTokens = (
   if (feature) {
     tags(feature.tags);
     at(feature.location, feature.keyword, "keyword");
-    for (const child of feature.children) {
-      if (child.background) {
-        background(child.background);
-      }
-      if (child.scenario) {
-        scenario(child.scenario);
-      }
-      if (child.rule) {
-        rule(child.rule);
-      }
+  }
+  for (const child of gherkinChildren(document)) {
+    if (child.background) {
+      background(child.background);
+    }
+    if (child.scenario) {
+      scenario(child.scenario);
+    }
+    if (child.rule) {
+      rule(child.rule);
     }
   }
   return tokens.sort((a, b) => a.line - b.line || a.character - b.character);

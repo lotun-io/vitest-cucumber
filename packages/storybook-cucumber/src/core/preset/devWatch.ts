@@ -22,7 +22,7 @@
 //   those whose plan fails): made again as the links change (the plans tell it as they link), and
 //   after a feature file's event, the support files' list another or a feature out of date (what
 //   may change a feature's text, its links or whether its plan fails), and reloaded only if it's
-//   another than the one last made, one at a time: an ask while one waits joins it (a burst of
+//   another than the one last made (none made while no page has a docs block), one at a time: an ask while one waits joins it (a burst of
 //   links is one update), and the links changed as a file's event is handled are followed by the
 //   event's own update (one per event). Its own hot update tells the page's docs blocks
 //   (`../../worker/preview/featuresStore.ts`).
