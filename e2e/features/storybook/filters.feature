@@ -109,6 +109,47 @@ Feature: Filters
       | vitest list features/added.feature                     |
       | vitest list features/added.feature --staticParse=false |
 
+  Scenario: vitest list names a feature file that can't be parsed, as failed
+    Given the file "features/cart.feature":
+      """gherkin
+      @cart
+      Feature: Cart
+      
+        @smoke
+        Scenario: Adding
+          Then a step passes
+      
+        Scenario: Removing
+          Then a step passes
+      
+        Scenario Outline: Paying <method>
+          Then a step passes
+      
+          @smoke
+          Examples:
+            | method |
+            | card   |
+            | cash   |
+      
+        Rule: Discounts
+      
+          Scenario: A coupon
+            Then a step passes
+      """
+    And the file "features/broken.feature":
+      """gherkin
+      Feature: Broken
+      
+        Scenario: Half
+          Then a step passes
+          oops
+      """
+    When I run "vitest list" in storybook mode
+    Then the file "features/broken.feature" fails with an error matching:
+      """
+      /^No test suite found in file .*broken\.feature$/
+      """
+
   Scenario: vitest list --staticParse=false lists the same, collected by running the feature module
     Given the file "features/cart.feature":
       """gherkin

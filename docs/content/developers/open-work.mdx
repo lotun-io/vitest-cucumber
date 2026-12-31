@@ -14,7 +14,6 @@ Each has a number that never changes. The two pages have numbers of their own: 8
 |---|---|---|---|
 | [26](#no-26) | features in a symlinked folder fail in Storybook | few monorepos | later |
 | [28](#no-28) | watch mode misses a new support file in a symlinked folder | few monorepos | later |
-| [27](#no-27) | `vitest list` leaves out a feature file that can't be parsed | few | small |
 | [31](#no-31) | the error for a missing stories file doesn't say where it looked | a config folder like `config/storybook` | small |
 | [29](#no-29) | `vite dev` starts slower with the plugin in `vite.config.ts` | browser mode in one config | small |
 | [23](#no-23) | an error whose own `toJSON` throws hides what failed | very few | small |
@@ -64,15 +63,6 @@ its story doesn't load. The plugin's node mode runs it.
   for two files.
 - **Fix, not tried:** know a file by its real path, and keep the one Storybook listed to tell its
   index.
-
-### 27. `vitest list` and a broken feature file [#no-27]
-
-It prints nothing for that file and exits with 0. `vitest run` shows the error. Plain Vitest prints
-a syntax error in a test file and exits with 1.
-
-- **Where:** `failingSuiteCode` in `failingModule.ts` makes a suite without a test.
-- **Fix, tried in plain Vitest only:** a test in that suite, after the `throw`. The file is then
-  listed, but the exit code stays 0.
 
 ### 28. A new support file in watch mode [#no-28]
 

@@ -26,3 +26,8 @@ Two rules are behind this table:
 2. **A run never dies because of one feature file.** The `transform` doesn't throw. It gives back a
    module that fails with the error (`core/feature/failingModule.ts`), so Vitest reports it like any
    failed test file.
+
+`vitest list` doesn't run that module, it only reads it. The module has no `describe` in its text, and
+Vitest takes such a file as failed: `No test suite found in file …`, exit code 1. A listing can't show the
+real error: Vitest asks for a file's module in the same way for a list and for a run.
+`--staticParse=false` runs the module, and shows it.

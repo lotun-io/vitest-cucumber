@@ -39,6 +39,9 @@ npx vitest list
 npx vitest list features/cart/pricing.feature:15 --tagsFilter "@smoke"
 ```
 
+A feature file that can't be parsed fails the listing with `No test suite found in file …`. To see
+why, add `--staticParse=false`, or run the file.
+
 ## Tag options
 
 Declare a Gherkin tag in [`test.tags`](https://vitest.dev/config/tags) to give its scenarios Vitest

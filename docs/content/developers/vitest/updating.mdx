@@ -71,6 +71,7 @@ Vitest's disk cache. Without it, a changed option isn't seen.
 | What we use | What for | If it changes | File |
 |---|---|---|---|
 | how `vitest list` reads a file: calls named `describe` and `…Test`, with plain text names and tags | our scenarios are in the list | scenarios or their tags are missing from it | `treeCalls.ts` |
+| `vitest list` fails a file it reads no `describe` or test in | a broken feature file is named, exit code 1 | the file is left out, exit code 0 | `failingModule.ts` |
 | Vitest looks for `@vitest-environment` in the text of any test file | `# @vitest-environment happy-dom` works in a feature file | the comment does nothing | none |
 
 ### Watch mode (`watch`)
@@ -97,7 +98,7 @@ Vitest's disk cache. Without it, a changed option isn't seen.
 |---|---|---|---|
 | Vitest changes an error it gets, and splits an `AggregateError` | we give it copies, in a shape it prints well | messages missing or printed twice | `serializedErrors.ts` |
 | `stacks` on an error is printed as it is | an error found in the main process | its lines are wrong | `failingModule.ts` |
-| an error in a `describe` is the file's error | the same | "Failed to import test file" around it | `failingModule.ts` |
+| an error in a `describe` is the file's error | the same | "Failed to import test file" around it | `failFeature.ts` |
 | the stack's first line is shown in the code | the step's line in the feature file | another line is shown | `stacks.ts` |
 | the browser's `parseStacktrace` | where a step was defined, in a page | steps without their place | `locate.ts` in `core/browser/` |
 
