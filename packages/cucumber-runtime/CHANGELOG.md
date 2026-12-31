@@ -1,5 +1,14 @@
 # @lotun/cucumber-runtime
 
+## 0.1.0-beta.6
+
+### Patch Changes
+
+- 2d5fef9: Error messages are a little shorter: they no longer start with "the".
+- f9b1346: A project can have its own `cucumber()` next to one it inherits with `extends: true`: its own is used.
+  The runtime: a step cancelled before it starts gets the host's error and says which step it was, and one error that ends two parameter types is reported once.
+  The runtime's exported types no longer depend on `@cucumber/core`, so a host that writes type declarations compiles.
+
 ## 0.1.0-beta.5
 
 ### Patch Changes
