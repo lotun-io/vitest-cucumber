@@ -77,5 +77,5 @@ Feature: The plainCucumber config
       """
     And the output has:
       """
-      the cucumber() in the Vitest config isn't used
+      the project's own cucumber() isn't used
       """

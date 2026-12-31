@@ -22,7 +22,7 @@ Feature: Button
     expect.vitest(
       expect.tests({ "Button > Primary": { state: "passed", line: 6 } }),
       expect.output("runs with the addon's options from .storybook/main.ts,"),
-      expect.output("the cucumber() in the Vitest config isn't used"),
+      expect.output("the project's own cucumber() isn't used"),
     ),
     expect.storybook.ui(
       expect.stories({
