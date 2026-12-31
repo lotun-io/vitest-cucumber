@@ -103,15 +103,12 @@ test("a value that isn't JSON's its text", () => {
   });
 });
 
-test("the failing module: the plugin's rebuilder by its path, the error's data, thrown in a suite's body", () => {
+test("the failing module: the plugin's function that fails by its path, the error's data; no `describe` `vitest list` would read", () => {
   const code = failingSuiteCode(
     Object.assign(new RangeError("too deep"), { stack: "" }),
   );
   expect(code.split("\n")).toEqual([
-    `import { failedWith } from ${JSON.stringify(ownModule("worker/errors/failedModule"))};`,
-    `import { describe } from "vitest";`,
-    `describe("feature", () => {`,
-    `  throw failedWith({"error":{"name":"RangeError","message":"too deep","stack":"","stacks":[],"fields":{}}});`,
-    "});",
+    `import { failFeature } from ${JSON.stringify(ownModule("worker/vitest/failFeature"))};`,
+    `failFeature({"error":{"name":"RangeError","message":"too deep","stack":"","stacks":[],"fields":{}}});`,
   ]);
 });

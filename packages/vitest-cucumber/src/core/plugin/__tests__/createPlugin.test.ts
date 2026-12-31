@@ -157,6 +157,6 @@ test("an extension's module of a feature file that can't be made is the file's e
     },
   );
   const code = await projectOf(plugin, a)();
-  expect(code).toContain("throw failedWith(");
+  expect(code).toContain("failFeature(");
   expect(code).toContain("no such story");
 });

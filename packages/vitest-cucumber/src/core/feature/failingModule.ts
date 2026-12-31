@@ -13,9 +13,9 @@
 // and a second pass through it would leave every frame out. Parsed frames, not main's stack as text:
 // where that's printed, a page's source maps would be applied to main's files.
 //
-// Thrown in a `describe`'s body, which the runner takes as the file's own error in a worker and in a
-// page alike. Thrown as the module is imported, Vitest's browser tester would wrap it ("Failed to
-// import test file", ours its cause). Main only.
+// The module has no `describe` of its own: `vitest list` only reads its calls, and takes a file
+// without a suite as failed (its name printed, exit code 1). With one it would be a file without
+// tests, listed as nothing. Main only.
 import { parseErrorStacktrace } from "@vitest/utils/source-map";
 import type { TestProject } from "vitest/node";
 import type { ErrorData, PartData } from "../../types/errorData.ts";
@@ -106,15 +106,11 @@ export const errorData = (error: unknown, filter?: FrameFilter) =>
   partOf(error, [], filter);
 
 /**
- * The code of a test module that fails with `error` and no tests: a suite whose body throws it,
- * made again from its data (`filter`: the project's frame filter). The suite's name is never
- * shown: no suite is made, its body throws first.
+ * The code of a test module that fails with `error` and no tests, made again from its data
+ * (`filter`: the project's frame filter).
  */
 export const failingSuiteCode = (error: unknown, filter?: FrameFilter) =>
   [
-    `import { failedWith } from ${stringify(ownModule("worker/errors/failedModule"))};`,
-    `import { describe } from "vitest";`,
-    `describe("feature", () => {`,
-    `  throw failedWith(${stringify(errorData(error, filter))});`,
-    "});",
+    `import { failFeature } from ${stringify(ownModule("worker/vitest/failFeature"))};`,
+    `failFeature(${stringify(errorData(error, filter))});`,
   ].join("\n");
