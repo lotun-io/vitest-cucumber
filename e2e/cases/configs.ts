@@ -482,6 +482,9 @@ export const sharedFolder = config("sharedFolder", {
   plugin: { import: ["features/**/*.ts", "shared/*.ts"] },
 });
 
+/** The stories files' own tests next to the features', as in a user's project. */
+export const storiesTested = config("storiesTested", { storiesTested: true });
+
 /** A monorepo's app, its support code in a package next to it: outside Vitest's root. */
 export const supportOutside = config("supportOutside", {
   root: "app",

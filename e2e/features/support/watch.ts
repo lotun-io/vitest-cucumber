@@ -10,7 +10,6 @@ import { parseCLI, type Vitest } from "vitest/node";
 import type * as FileEvents from "../../../packages/vitest-cucumber/src/core/plugin/fileEvents.ts";
 import type { Config, Mode } from "../../types/cases.ts";
 import type { Run } from "../../types/results.ts";
-import { isStorybookVitestProject } from "../../utils/cases.ts";
 import { loadModule } from "../../utils/packages.ts";
 import { resultsOf } from "../../utils/testResults.ts";
 import {
@@ -74,11 +73,6 @@ export const startWatching = async ({
 }): Promise<Run> => {
   await closeVitest();
   await closeWatching();
-  if (isStorybookVitestProject(mode)) {
-    throw new Error(
-      `watch mode isn't run in ${mode} mode: no watch case has story tests' modes`,
-    );
-  }
   const dir = await folderOf(mode, config, files, "watch");
   const output = capture();
   // The Vitest once it's made: the runs' reporter is made before it.

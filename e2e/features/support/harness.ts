@@ -199,10 +199,11 @@ const vitestOptions = (
     // node and browser mode (`storybook/suite/vitest.config.ts`). The stories files, Storybook's
     // stories (`storybookFiles`), never test files (a case checks its features' tests; a case's
     // stories serve its scenarios, as a slow one: `../../cases/storybook/lateStory.ts`), as a
-    // project leaves them out: Vitest's `--exclude`, added to the addon's own.
+    // project leaves them out: Vitest's `--exclude`, added to the addon's own. A config's
+    // `storiesTested` keeps them.
     ...(isStorybookVitestProject(mode) && {
       api: { allowWrite: true },
-      cliExclude: ["**/*.stories.ts"],
+      cliExclude: config?.storiesTested ? [] : ["**/*.stories.ts"],
     }),
     // The harness's browser, a config's own browser options over it (its instances, …).
     ...(config?.configFile === undefined &&

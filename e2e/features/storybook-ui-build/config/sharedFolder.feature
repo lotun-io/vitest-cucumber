@@ -4,6 +4,88 @@ Feature: The sharedFolder config
   Background:
     Given the config "sharedFolder"
 
+  Scenario: storybook: a shared folder with a copy of the addon of its own (a monorepo's package): its support code reads the story from the project's copy, its own never loaded
+    Given the file "shared/node_modules/@lotun/storybook-cucumber/package.json":
+      """json
+      {
+        "name": "@lotun/storybook-cucumber",
+        "type": "module",
+        "exports": "./index.js"
+      }
+      """
+    And the file "shared/node_modules/@lotun/storybook-cucumber/index.js":
+      """js
+      throw new Error("the shared folder's own copy of the addon");
+      """
+    And the file "shared/api.ts":
+      """ts
+      import { storybook } from "@lotun/storybook-cucumber";
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      import type { StoryContext } from "@storybook/react-vite";
+      
+      // Each scenario's World: its story, Storybook's own context.
+      export const { Given, When, Then, Before, After } = defineSupport((sb) =>
+        sb.extend({ storybook }).world(({ extensions }) => ({
+          story: extensions.storybook.story<StoryContext>(),
+        })),
+      );
+      """
+    And the file "shared/steps.ts":
+      """ts
+      import { expect } from "storybook/test";
+      import { Then } from "./api.ts";
+      
+      Then("the button says {string}", async ({ world }, label) => {
+        await expect(world.story.canvasElement.textContent).toBe(label);
+      });
+      """
+    And the file "features/steps/storybook.ts":
+      """ts
+      import { Given } from "../../shared/api.ts";
+      
+      Given("the stories of {storybook:storiesFile}", () => {});
+      Given("the {storybook:story} story", () => {});
+      Given("the unmounted {storybook:storyUnmounted} story", () => {});
+      """
+    And the file "src/Button.ts":
+      """ts
+      import { createElement } from "react";
+      
+      export const Button = ({ label }: { label: string }) =>
+        createElement("button", null, label);
+      """
+    And the file "src/Button.stories.ts":
+      """ts
+      import { createElement } from "react";
+      import { Button } from "./Button.ts";
+      
+      export default {
+        title: "Button",
+        render: (args: { label: string }) => createElement(Button, args),
+        args: { label: "Button" },
+      };
+      
+      export const Primary = { args: { label: "Primary" } };
+      export const Secondary = { args: { label: "Secondary" } };
+      """
+    And the file "features/button.feature":
+      """gherkin
+      Feature: Button
+      
+        Background:
+          Given the stories of "src/Button.stories.ts"
+      
+        Scenario: Says its label
+          Given the "Primary" story
+          Then the button says "Primary"
+      """
+    When I build its Storybook
+    Then its stories show:
+      | STORY                                 | STATUS | STEPS                                          |
+      | button-feature-button--says-its-label | passed | ✓ Given the stories of "src/Button.stories.ts" |
+      |                                       |        | ✓ Given the "Primary" story                    |
+      |                                       |        | ✓ Then the button says "Primary"               |
+
   Scenario: supportCode: a shared folder with a copy of the plugin of its own (a monorepo's package): in a page its steps run with the project's copy, its own never loaded
     Given the file "shared/node_modules/@lotun/vitest-cucumber/package.json":
       """json

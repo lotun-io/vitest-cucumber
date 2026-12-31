@@ -75,6 +75,11 @@ export interface Config {
   stories?: readonly (
     string | { directory: string; files?: string; titlePrefix?: string }
   )[];
+  /**
+   * Whether a Storybook project's stories files are test files too, as in a user's project. Default:
+   * they aren't, a case's checks its features' tests alone.
+   */
+  storiesTested?: boolean;
   /** Environment variables of `storybook build`'s own process, over the harness's. */
   buildEnv?: Record<string, string>;
   /**
