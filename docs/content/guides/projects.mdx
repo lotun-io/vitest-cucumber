@@ -47,8 +47,19 @@ npx vitest run --project browser
 `import` globs and feature file paths are relative to each project's root. A project with its own
 `root` has its own support code.
 
-A Storybook test project gets the plugin from its addon in `.storybook/main.ts`. A `cucumber()` it
-inherits from this config (`extends: true`) does nothing there, its options not applied:
+**A project can have a `cucumber()` of its own.** It's used instead of the one it inherits, with its
+own options: none are taken from the inherited one.
+
+```ts
+{
+  extends: true,
+  plugins: [cucumber({ import: ["features/api-support/**/*.ts"] })],
+  test: { name: "api", include: ["features/api/**/*.feature"] },
+},
+```
+
+A Storybook test project gets the plugin from its addon in `.storybook/main.ts`. A `cucumber()` in
+its Vitest config, inherited or its own, isn't used there, and Vitest prints a warning that says so:
 [The story tests' project](/packages/storybook/configuration#the-story-tests-project).
 
 ## Feature files and unit tests together

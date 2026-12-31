@@ -32,9 +32,9 @@ pnpm storybook                # Storybook's UI on http://localhost:6006
 ## Setup
 
 - [`.storybook/main.ts`](.storybook/main.ts): the feature files in `stories`, and the plugin in
-  `addons`, next to `@storybook/addon-vitest`: `cucumber({ import: ["../features/support/**/*.ts"] })` from
+  `addons`, next to `@storybook/addon-vitest`: `cucumber({ import: [...] })` from
   `@lotun/storybook-cucumber/config`, with its options, for Storybook and its story tests.
-  `import` lists the support code (steps, the World), from `.storybook/` as `stories` does.
+  `import` lists `support.ts` and the Storybook steps' file, from `.storybook/` as `stories` does.
 - [`.storybook/preview.tsx`](.storybook/preview.tsx): Chakra's provider around every story, and
   autodocs for every stories file.
 - [`vite.config.ts`](vite.config.ts): the Vitest project of Storybook's addon, without `cucumber()`
@@ -42,8 +42,7 @@ pnpm storybook                # Storybook's UI on http://localhost:6006
 
 ## The support code
 
-[`features/support/`](features/support/) holds the support code, as `import` in `.storybook/main.ts`
-lists it: a group of steps in each file of
+[`features/support/`](features/support/) holds the support code: a group of steps in each file of
 [`features/support/extensions/`](features/support/extensions/), an extension with its own World, and
 [`support.ts`](features/support/support.ts), which adds them to the project:
 
@@ -54,7 +53,8 @@ defineSupport((sb) => sb.extend({ buttons, cart, payment }));
 
 The Storybook steps ([`story.ts`](features/support/extensions/story.ts)) link a feature to its
 stories file and a scenario to its story with the addon's placeholders (`{storybook:story}`, which
-`.extend({ storybook })` defines); their code does nothing. Its World is the running story:
+`.extend({ storybook })` defines); their code does nothing. `import` lists their file next to
+`support.ts`: the addon reads them without running it. Its World is the running story:
 
 ```ts
 // features/support/extensions/story.ts

@@ -181,7 +181,7 @@ jobs:
         run: pnpm -F ./browser exec playwright install --with-deps chromium
       - working-directory: example
         run: pnpm test
-      # Four of them again in one Vitest, then one in two modes with one config.
+      # All of them again in one Vitest, then with one config (`vitest.shared.config.ts`).
       - working-directory: example
         run: pnpm test:monorepo
       - working-directory: example

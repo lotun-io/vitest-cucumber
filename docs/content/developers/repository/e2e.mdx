@@ -20,7 +20,7 @@ flowchart TB
 - **Our plugin runs those feature files.** So the suite is also a user of the plugin.
 - **A Vitest runs inside a Vitest.** The outer one is yours, the inner one runs the case's project.
 
-The numbers today: 254 cases in 23 topics, 191 feature files, 864 tests.
+The numbers today: 256 cases in 23 topics, 199 feature files, 872 tests.
 
 ## A case
 
@@ -114,15 +114,15 @@ Add `-t "steps pass"` for one scenario alone. Commit the case and the feature fi
 
 | Mode | What runs the case | Tests |
 |---|---|---|
-| `node` | Vitest, node mode | 209 |
-| `browser` | Vitest, browser mode in Chromium | 162 |
-| `storybook` | Storybook's story tests, in Vitest | 150 |
-| `storybook-ui-build` | `storybook build`, then each story is opened | 101 |
-| `storybook-ui-dev` | `storybook dev`, then each story is opened | 122 |
+| `node` | Vitest, node mode | 210 |
+| `browser` | Vitest, browser mode in Chromium | 164 |
+| `storybook` | Storybook's story tests, in Vitest | 151 |
+| `storybook-ui-build` | `storybook build`, then each story is opened | 103 |
+| `storybook-ui-dev` | `storybook dev`, then each story is opened | 124 |
 | `browser-firefox`, `browser-webkit` | as `browser`, in Firefox or WebKit | 31 each |
 | `storybook-firefox`, `storybook-webkit` | as `storybook`, in Firefox or WebKit | 29 each |
 
-**A case runs in every mode of its topic**, unless it names fewer (25 of the 254 do). So a
+**A case runs in every mode of its topic**, unless it names fewer (25 of the 256 do). So a
 difference between two modes can't hide. Firefox and WebKit run only `errors` and `engines`:
 browsers differ in how they write an error's stack, and that's what we read.
 
@@ -158,6 +158,10 @@ It packs the three packages first, so they're never older than the sources, and 
 watches none. It doesn't find what depends on where another package manager puts things: the packed
 packages get the dependencies pnpm installed here. That's
 [another check](/developers/repository/dependencies#try-the-packages-as-a-user-gets-them).
+
+**Each project has a module cache of its own**, in its own `node_modules/`. Vitest finds a cached file
+by its path and its text, not by where its imports lead. In a shared cache, a packed run would get
+files cached by a run on the sources, and test the sources.
 
 ## When a case fails
 
@@ -211,7 +215,7 @@ Every check is in a group, which says where it runs:
 |---|---|
 | `tests` | **every** test: its state, and its error, line, tags or note if you give them |
 | `testError`, `testErrors`, `fileError` | a test's or a file's whole error message |
-| `output`, `outputWithout` | what Vitest printed |
+| `output`, `outputWithout` | what Vitest printed, as it started too |
 | `listed` | what `vitest list` shows |
 | `startError` | why Vitest didn't start |
 | `coverage` | a file's covered lines |

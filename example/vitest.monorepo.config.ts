@@ -4,6 +4,13 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     name: "monorepo",
-    projects: ["node", "node-cucumber-js", "browser", "storybook"],
+    projects: [
+      "node",
+      "node-jsdom",
+      "node-playwright",
+      "node-cucumber-js",
+      "browser",
+      "storybook",
+    ],
   },
 });

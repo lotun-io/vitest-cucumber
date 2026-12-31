@@ -10,8 +10,14 @@ const config: StorybookConfig = {
     "@storybook/addon-vitest",
     "@storybook/addon-docs",
     // Feature files as stories, with the plugin's options (for Storybook and its story tests):
-    // `import` lists the support code.
-    cucumber({ import: ["../features/support/**/*.ts"] }),
+    // `import` lists the support code, and the Storybook steps' file by itself: the addon reads
+    // them without running anything, so it doesn't follow `support.ts`'s imports.
+    cucumber({
+      import: [
+        "../features/support/support.ts",
+        "../features/support/extensions/story.ts",
+      ],
+    }),
   ],
 
   framework: "@storybook/react-vite",

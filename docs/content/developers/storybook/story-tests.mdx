@@ -21,6 +21,11 @@ The addon would write tests of its own for a feature file: it does so for every 
 `stories`. We tell it to leave these alone (`leaveFeatures` in `storyTests.ts`), with Vite's own
 filter on its plugin's `transform`. Stories files still get their tests from it.
 
+A `cucumber()` in the project's Vitest config [does nothing
+here](/developers/vitest/plugin#two-plugins-in-one-project), and its options don't count. We print
+a warning that says so, for an inherited one too. Storybook's own build and dev server print none:
+the config they read is Vitest's too.
+
 The generated module is in [A run](/developers/storybook/run#the-same-module-in-story-tests).
 
 ## A story's time
@@ -104,6 +109,7 @@ All in the addon's `src/`:
 | File | What it does |
 |---|---|
 | `storyTests.ts` in `core/vitest/` | the plugin with our extension, and the addon told to leave features alone |
+| `unusedPlugin.ts` | the warning of a `cucumber()` that isn't used |
 | `featureStoriesModule.ts` in `core/stories/` | the stories, then our tests |
 | `featureRuntimeModule.ts` | the line that makes the runtime |
 | `tests.ts` in `worker/vitest/` | declares the tests, on the plugin's runtime |

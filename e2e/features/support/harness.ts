@@ -183,6 +183,10 @@ const vitestOptions = (
         ? false
         : path.join(dir, config.configFile),
     cache: false,
+    // In the project's folder, made again for each Vitest: Vitest finds a cached module by its path
+    // and its text, not by what its imports resolve to. In the repository's cache, a packed run got
+    // support files cached on the sources, with the sources' plugin in them.
+    fsModuleCachePath: path.join(dir, "node_modules/.vitest-cache"),
     ...options,
     // A Storybook project's test files are its stories (the addon's `include`, from `main.ts`).
     ...(config?.configFile === undefined &&
@@ -411,6 +415,7 @@ interface Open {
   key: string;
   dir: string;
   vitest: Vitest;
+  /** What it printed as it started, and since `clearOutput`. */
   output: () => string;
   clearOutput: () => void;
   /** The folder's own files (the config's, `package.json`): every other one is a case's. */
@@ -582,11 +587,13 @@ const vitestFor = async (
     output,
     (started) => started.standalone(),
   );
+  // What it printed as it started is each of its runs' output too: a user's run starts its own.
+  const atStart = output.text();
   open = {
     key,
     dir,
     vitest,
-    output: output.text,
+    output: () => atStart + output.text(),
     clearOutput: output.clear,
     ownFiles: new Set(
       ownFilesOf(mode, config).map((file) => path.join(dir, file)),

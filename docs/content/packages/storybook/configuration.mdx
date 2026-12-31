@@ -81,9 +81,15 @@ export default defineConfig({
 });
 ```
 
-- **A `cucumber()` it inherits steps aside**: `extends: true` gives it the config's plugins, so a
-  `cucumber()` written there for node or browser projects is in it too, and does nothing there. The
-  addon's own runs the project, with the options of `.storybook/main.ts`.
+- **A `cucumber()` in the Vitest config isn't used here**: the addon's plugin runs the project, with
+  the options of `.storybook/main.ts`. That goes for one written in the project, and for one it
+  inherits: `extends: true` gives it the config's plugins, those for node or browser projects too.
+  Vitest prints a warning, which is fine to ignore if other projects use that `cucumber()`:
+
+  ```text
+  [@lotun/storybook-cucumber] the "storybook" project runs with the addon's options from .storybook/main.ts,
+  the cucumber() in vite.config.ts isn't used
+  ```
 - **The Vitest addon's own options** (`storybookTest({ tags })`, …) apply to the scenarios' story
   tests as to any story's: [Filters](/guides/storybook/story-tests#filters).
 

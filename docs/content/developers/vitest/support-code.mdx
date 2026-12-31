@@ -34,9 +34,11 @@ flowchart TB
 A list is open **only while support files load**. A `Given` inside a step finds no list, so it's an
 error: `Given can only be called while the support code loads`.
 
-It's kept on `globalThis`, not in the module. In a monorepo a shared folder can have a copy of the
-plugin of its own, for example for another version of Vitest, and its `Given` has to find the same
-list. The list says which version of the plugin started it. A call of another version is an error,
+It's kept on `globalThis`, not in the module. In node mode there can be two copies of the plugin: a
+shared folder of a monorepo or an installed step package has its own, for example for another version
+of Vitest. Its `Given` has to find the same list. Vite could give a shared folder the project's copy,
+[as it does in a page](/developers/vitest/plugin#packages-in-the-page), but Node loads an installed
+package itself, with that package's copy. The list says which version of the plugin started it. A call of another version is an error,
 because its list may look different.
 
 ## The builder

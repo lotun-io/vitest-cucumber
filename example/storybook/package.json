@@ -19,7 +19,7 @@
     "@lotun/storybook-cucumber": "catalog:",
     "@lotun/vitest-cucumber": "catalog:",
     "@storybook/addon-docs": "^11.1.2",
-    "@storybook/addon-vitest": "^11.1.2",
+    "@storybook/addon-vitest": "catalog:",
     "@storybook/react-vite": "^11.1.2",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
@@ -30,7 +30,7 @@
     "@vitest/coverage-v8": "catalog:",
     "oxlint": "^1.100.0",
     "playwright": "catalog:",
-    "storybook": "^11.1.2",
+    "storybook": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

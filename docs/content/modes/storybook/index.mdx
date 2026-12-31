@@ -143,7 +143,7 @@ export default defineConfig({
 This is the project Storybook's Vitest addon writes as it's installed: keep it as it is.
 `@lotun/storybook-cucumber` gives it the plugin, with the options of `.storybook/main.ts`: don't add
 a `cucumber()` to it. One it inherits from the config (`extends: true`), written there for node or
-browser projects, does nothing in it:
+browser projects, isn't used in it, and Vitest prints a warning that says so:
 [The story tests' project](/packages/storybook/configuration#the-story-tests-project).
 
 </Steps>

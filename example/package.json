@@ -11,8 +11,10 @@
   },
   "devDependencies": {
     "@lotun/vitest-cucumber": "catalog:",
+    "@storybook/addon-vitest": "catalog:",
     "@vitest/browser-playwright": "catalog:",
     "playwright": "catalog:",
+    "storybook": "catalog:",
     "vitest": "catalog:"
   }
 }

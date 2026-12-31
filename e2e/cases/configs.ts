@@ -477,6 +477,11 @@ export const packageRoot = config("packageRoot", {
   files: packages,
 });
 
+/** A shared folder's support code next to the project's (a monorepo's package, its packages its own). */
+export const sharedFolder = config("sharedFolder", {
+  plugin: { import: ["features/**/*.ts", "shared/*.ts"] },
+});
+
 /** A monorepo's app, its support code in a package next to it: outside Vitest's root. */
 export const supportOutside = config("supportOutside", {
   root: "app",
@@ -651,12 +656,72 @@ export default defineConfig(() => ({
 });
 
 /**
- * A plain `cucumber()` of the project's own beside Storybook's addon (its preset's): it steps aside
+ * A `cucumber()` in the root config and another of the project extending it: the project's own runs
+ * (`packages/vitest-cucumber/src/core/plugin/instances.ts`). The root's `import` finds no support
+ * code: were it the one running, every step would be undefined.
+ */
+export const ownOverInherited = config("ownOverInherited", {
+  configFile: "vitest.config.ts",
+  files: {
+    "vitest.config.ts": byMode({
+      node: `
+import { cucumber } from "@lotun/vitest-cucumber/config";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig(() => ({
+  plugins: [cucumber({ import: ["nothing/**/*.ts"] })],
+  test: {
+    projects: [
+      {
+        extends: true,
+        plugins: [cucumber({ import: ["features/**/*.ts"] })],
+        test: { name: "own", include: ["features/**/*.feature"] },
+      },
+    ],
+  },
+}));
+`,
+      browser: `
+import { cucumber } from "@lotun/vitest-cucumber/config";
+import { playwright } from "@vitest/browser-playwright";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig(() => ({
+  plugins: [cucumber({ import: ["nothing/**/*.ts"] })],
+  test: {
+    projects: [
+      {
+        extends: true,
+        plugins: [cucumber({ import: ["features/**/*.ts"] })],
+        test: {
+          name: "own",
+          include: ["features/**/*.feature"],
+          browser: ${ownBrowser},
+        },
+      },
+    ],
+  },
+}));
+`,
+    }),
+  },
+});
+
+/**
+ * A plain `cucumber()` beside Storybook's addon (its preset's): in the project's Vitest config
+ * (`plugins`), and in the Vite config that Storybook itself reads (`vite.config.ts`). It steps aside
  * (`packages/vitest-cucumber/src/core/plugin/instances.ts`), the addon's runs the project. Its `import` finds no support
  * code: were it the one running, every step would be undefined.
  */
 export const plainCucumber = config("plainCucumber", {
   plugins: cucumber({ import: ["nothing/**/*.ts"] }),
+  files: {
+    "vite.config.ts": `
+import { cucumber } from "@lotun/vitest-cucumber/config";
+
+export default { plugins: [cucumber({ import: ["nothing/**/*.ts"] })] };
+`,
+  },
 });
 
 /**

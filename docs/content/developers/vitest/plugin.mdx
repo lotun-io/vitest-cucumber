@@ -29,6 +29,7 @@ Vitest as it reads the config.
 | `onStackTrace` | both | cuts our own lines from errors; the user's own one is asked first |
 | the Gherkin tags | both | Vitest refuses a tag it doesn't know |
 | `optimizeDeps` | browser | packages are ready before the page opens |
+| `resolve.dedupe` | browser | a page has one copy of the plugin |
 | our folder in `server.fs.allow` | browser | the page may load our files |
 | a command, `vitestCucumberLocate` | browser | the page asks where a call was made |
 | `fsModuleCache: false` | browser | feature files must not be cached on disk |
@@ -97,6 +98,11 @@ the calls that the other copy recorded. It has a price: Vite never looks at what
 package in `node_modules` imports. A package missing from the list is served as it is, and one
 that needs a CommonJS package then fails.
 
+**A page has one copy of the plugin: the project's.** In a monorepo a shared folder can have a copy
+of its own. Its packages aren't on the list, so its CommonJS ones would fail in the page. Vite's
+`resolve.dedupe` gives the shared folder the project's copy instead. In node mode
+[each copy is used](/developers/vitest/support-code).
+
 **The plugin and the runtime each have a list, and a package that both import is in both.** npm
 and Bun may install it twice, one copy for each: `@cucumber/cucumber` asks for an older
 `@cucumber/cucumber-expressions` than we do, which is enough. With pnpm both share one copy, so a
@@ -106,13 +112,20 @@ job with npm runs
 
 ### Two plugins in one project
 
-It can happen: Storybook's story tests inherit the root config. Each plugin leaves a mark in Vite's
-`api` field:
+With `extends: true`, Vite puts the project's plugins after the config's. It compares no names, so
+two `cucumber()` are both there, and the hooks of both run. Nobody can take one out by then: Vite
+reads the list before any hook. So each plugin leaves a mark in Vite's `api` field, and one of them
+runs the project. The others do nothing, and their options don't count:
 
-| In the project | What happens |
+| In the project | Which one runs |
 |---|---|
-| ours and the Storybook addon's | the addon's runs, ours does nothing |
-| two of the same kind | an error: `keep one` |
+| several `cucumber()` | the last one: the project's own, not the one it inherits |
+| the Storybook addon's, and any `cucumber()` | the addon's |
+
+None of it is an error.
+
+The addon marks its plugin for Storybook's page too. Storybook reads the project's `vite.config.ts`,
+and a `cucumber()` in it would take the feature files first.
 
 ### A plugin built on ours
 

@@ -100,6 +100,7 @@ e2e topics that check it.
 | the addon's reporter has its manager (`testManager.vitestManager`) | finding it | the warning | `uiRuns.ts` |
 | Vitest waits for `onTestRunStart` before it reads its name filter | the filter has the tests' full names | no test runs, and Storybook says "completed" | `uiRuns.ts` |
 | `VITEST_CHILD_PROCESS` | did Storybook start this Vitest? | no warning | `uiRuns.ts` |
+| Storybook prints what its Vitest writes to stderr, but for what starts in yellow | the warning of a `cucumber()` that isn't used, without colors | it isn't seen in runs from the UI | `unusedPlugin.ts` |
 
 ### Storybook's UI (`storybook`, `storybookDev`)
 

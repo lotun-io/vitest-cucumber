@@ -14,7 +14,6 @@ Each has a number that never changes. The two pages have numbers of their own: 8
 |---|---|---|---|
 | [26](#no-26) | features in a symlinked folder fail in Storybook | few monorepos | later |
 | [28](#no-28) | watch mode misses a new support file in a symlinked folder | few monorepos | later |
-| [32](#no-32) | in browser mode, a second copy of the plugin doesn't load | few monorepos | later |
 | [27](#no-27) | `vitest list` leaves out a feature file that can't be parsed | few | small |
 | [31](#no-31) | the error for a missing stories file doesn't say where it looked | a config folder like `config/storybook` | small |
 | [29](#no-29) | `vite dev` starts slower with the plugin in `vite.config.ts` | browser mode in one config | small |
@@ -101,17 +100,6 @@ parent. The error says "doesn't exist (looked for src/Button.stories.ts)", thoug
 file.
 
 - **Fix:** show the whole path (`featureLinks.ts`).
-
-### 32. A second copy of the plugin in a page [#no-32]
-
-A shared folder with a copy of the plugin of its own [works in node
-mode](/developers/vitest/support-code). In browser mode its steps fail every feature: "The requested
-module … `regexp-match-indices` … does not provide an export named 'default'".
-
-- **Why:** Vite never bundles the plugin (`browserPackages.ts`), only what the project's own copy
-  imports. The other copy's CommonJS packages reach the page as they are.
-- **Fix, not tried:** let a page load the project's copy whoever imports the plugin (Vite's
-  `resolve.dedupe`).
 
 ## Smaller still
 

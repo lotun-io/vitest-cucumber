@@ -4,7 +4,7 @@ Feature: The plainCucumber config
   Background:
     Given the config "plainCucumber"
 
-  Scenario: storybook: a plain cucumber() in the project's Vitest config steps aside for the addon's
+  Scenario: storybook: a plain cucumber() in the project's Vitest config, or in the Vite config Storybook reads, steps aside for the addon's
     Given the file "features/support/api.ts":
       """ts
       import { storybook } from "@lotun/storybook-cucumber";
@@ -71,3 +71,11 @@ Feature: The plainCucumber config
     Then the tests are:
       | TEST             | STATE  | LINE |
       | Button > Primary | passed |    6 |
+    And the output has:
+      """
+      runs with the addon's options from .storybook/main.ts,
+      """
+    And the output has:
+      """
+      the cucumber() in the Vitest config isn't used
+      """

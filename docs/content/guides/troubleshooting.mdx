@@ -186,6 +186,17 @@ it's always optimized before the run:
 optimizeDeps: { include: ["react"] },
 ```
 
+### No matching indexer found for a feature file
+
+```text
+Unable to index files:
+- ./features/cart/lines.feature: Invariant failed: No matching indexer found for /shop/features/cart/lines.feature
+```
+
+Storybook's error, as it starts, builds or runs story tests: its `stories` list feature files, and it
+can't read them without the addon. Add `cucumber()` from `@lotun/storybook-cucumber/config` to
+`addons` in `.storybook/main.ts`: [Add the addon](/modes/storybook#add-the-addon).
+
 ### No component is mounted in your story
 
 ```text
