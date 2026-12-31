@@ -11,16 +11,7 @@
   Scenarios of very large feature files (a thousand and more) run faster.
 - 7021ac5: A feature's docs page colors a tag after an emoji, and a table cell with an escape, at the right characters.
 - 2d5fef9: Error messages are a little shorter: they no longer start with "the".
-- Updated dependencies [f09e37a]
-- Updated dependencies [f09e37a]
-- Updated dependencies [2d5fef9]
-- Updated dependencies [f9b1346]
-- Updated dependencies [b5b9dad]
-- Updated dependencies [2d5fef9]
-- Updated dependencies [aa1f5f0]
-- Updated dependencies [ae59a12]
-- Updated dependencies [f9b1346]
-  - @lotun/vitest-cucumber@1.0.0-beta.19
+- Uses `@lotun/vitest-cucumber@1.0.0-beta.19`
 
 ## 1.0.0-beta.18
 

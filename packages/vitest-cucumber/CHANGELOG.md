@@ -15,11 +15,7 @@
 - aa1f5f0: `vitest list` fails with a feature file that can't be parsed and names it. It was left out without a word.
 - ae59a12: With `cucumber()` and browser mode in an app's own `vite.config.ts`, `vite dev` no longer reloads the app when it first loads a package.
 - f9b1346: A project can have its own `cucumber()` next to one it inherits with `extends: true`: its own is used.
-  The runtime: a step cancelled before it starts gets the host's error and says which step it was, and one error that ends two parameter types is reported once.
-  The runtime's exported types no longer depend on `@cucumber/core`, so a host that writes type declarations compiles.
-- Updated dependencies [2d5fef9]
-- Updated dependencies [f9b1346]
-  - @lotun/cucumber-runtime@0.1.0-beta.6
+- Uses `@lotun/cucumber-runtime@0.1.0-beta.6`
 
 ## 1.0.0-beta.18
 
