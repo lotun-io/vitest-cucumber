@@ -1,19 +1,16 @@
 // A run's query (`Query`, `../../types/query.ts`): the run's messages, kept as the runner writes them
 // (`update`), then looked up. A result's real errors come with its message and are kept beside it
 // (`Finished["failures"]`, `testRunFailures`), never on it: the messages stay cucumber's. What every
-// run shares, the support code's definitions, is the support query's (`../support/supportQuery.ts`); a
-// scenario's Gherkin document, its pickle and a retry's test case are read for the lookups, never
-// among its messages (`context`). Named after `@cucumber/query`, but only what the plugin needs.
-// Anywhere.
+// run shares, the support code's definitions, is the support query's (`../support/supportQuery.ts`), and
+// what a document's scenarios share, its Gherkin steps, its index's (`./gherkinIndex.ts`); a scenario's
+// pickle and a retry's test case are read for the lookups, never among its messages (`context`). Named
+// after `@cucumber/query`, but only what a host needs. Anywhere.
 import {
   HookType,
   type Attachment,
   type Envelope,
-  type FeatureChild,
-  type GherkinDocument,
   type Location,
   type PickleStep,
-  type RuleChild,
   type SourceReference,
   type Step,
   type Suggestion,
@@ -38,14 +35,17 @@ export interface RunQuery extends Query {
 }
 
 /**
- * A run's query, on `support` (its definitions, hooks and parameter types looked up there), its
- * `context` read for its lookups (a scenario's Gherkin document and pickle, a retry's test case).
+ * A run's query, on `support` (its definitions, hooks and parameter types looked up there) and `steps`
+ * (a scenario's Gherkin document's, by id), its `context` read for its lookups (a scenario's pickle, a
+ * retry's test case).
  */
 export const createRunQuery = ({
   support,
+  steps = new Map(),
   context = [],
 }: {
   support: SupportQuery;
+  steps?: ReadonlyMap<string, Step>;
   context?: readonly Envelope[];
 }): RunQuery => {
   /** The run's own messages, in order. */
@@ -56,8 +56,6 @@ export const createRunQuery = ({
   /** The test steps, by id. */
   const testSteps = new Map<string, TestStep>();
   const pickleSteps = new Map<string, PickleStep>();
-  /** The Gherkin steps, by id: a scenario's, a background's or a rule's. */
-  const steps = new Map<string, Step>();
   const suggestions: Suggestion[] = [];
   let firstUnexplained: Finished | undefined;
   let testRunFinished: TestRunFinished | undefined;
@@ -67,23 +65,6 @@ export const createRunQuery = ({
     results.push(finished);
     if (!firstUnexplained && isUnexplained(finished.result.status)) {
       firstUnexplained = finished;
-    }
-  };
-
-  const updateSteps = ({ feature }: GherkinDocument) => {
-    const add = ({ background, scenario }: FeatureChild | RuleChild) => {
-      for (const step of [
-        ...(background?.steps ?? []),
-        ...(scenario?.steps ?? []),
-      ]) {
-        steps.set(step.id, step);
-      }
-    };
-    for (const child of feature?.children ?? []) {
-      add(child);
-      for (const ruleChild of child.rule?.children ?? []) {
-        add(ruleChild);
-      }
     }
   };
 
@@ -104,8 +85,6 @@ export const createRunQuery = ({
       for (const step of envelope.pickle.steps) {
         pickleSteps.set(step.id, step);
       }
-    } else if (envelope.gherkinDocument) {
-      updateSteps(envelope.gherkinDocument);
     } else if (envelope.suggestion) {
       suggestions.push(envelope.suggestion);
     } else if (envelope.testRunFinished) {

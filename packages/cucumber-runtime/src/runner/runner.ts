@@ -63,6 +63,7 @@ import {
   failureOf,
   failuresOf,
 } from "./results/failure.ts";
+import { createGherkinIndexes } from "./results/gherkinIndex.ts";
 import { createRunQuery, type RunQuery } from "./results/runQuery.ts";
 import { shouldCauseFailure } from "./results/statuses.ts";
 import { assembledOf, type TestCase, testCaseOf } from "./scenario/testCase.ts";
@@ -326,6 +327,9 @@ export const createRuntime = ({
     }
   };
 
+  /** What its scenarios look up in a document, read once. */
+  const gherkinIndexOf = createGherkinIndexes();
+
   /** The test case of `pickle`, of `document`, planned (its steps matched), its messages `query`'s. */
   const planned = (
     document: GherkinDocument,
@@ -334,7 +338,7 @@ export const createRuntime = ({
   ): TestCase => {
     const plan = makeTestPlan(
       {
-        gherkinDocument: document,
+        gherkinDocument: gherkinIndexOf(document).only(pickle.astNodeIds[0]),
         pickles: [pickle],
         supportCodeLibrary: support.library,
         testRunStartedId: "",
@@ -504,11 +508,11 @@ export const createRuntime = ({
       around,
       ...control
     }) => {
-      // The scenario's Gherkin and a retry's test case: read for the run's lookups, not its own.
+      // The scenario's pickle and a retry's test case: read for the run's lookups, not its own.
       const query = createRunQuery({
         support: support.query,
+        steps: gherkinIndexOf(gherkinDocument).steps,
         context: [
-          { gherkinDocument },
           { pickle },
           ...(retried ? [{ testCase: assembledOf(retried).toMessage() }] : []),
         ],

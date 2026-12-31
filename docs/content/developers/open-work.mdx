@@ -134,9 +134,6 @@ file.
 - `storybook dev`: one saved feature remakes the docs data of all, about 0.2 s with 300 features.
 - 200 files of 25 scenarios take 12.3 s, plain Vitest tests 5.5 s, and 2.1 s with `isolate: false`.
   Most of it is loading our packages in each worker.
-- A scenario in a file of 100 costs 0.1 ms in the runtime, in a file of 4,000 it's 2.35 ms:
-  `runQuery.ts` reads the whole document again for each one, and so does `makeTestPlan` of
-  `@cucumber/core`, about half of it each.
 
 **The examples** (`example/`)
 
