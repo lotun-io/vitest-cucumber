@@ -4,8 +4,6 @@
 import { createLimits, type VitestTimeouts } from "../platform/limits.ts";
 import { vitestRunner } from "./vitestRunner.ts";
 
-export { tagsTimeout } from "../platform/limits.ts";
-
 /** Vitest's settings, as the feature file running found them. */
 let config: VitestTimeouts;
 

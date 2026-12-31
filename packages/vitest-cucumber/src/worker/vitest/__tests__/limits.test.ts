@@ -3,11 +3,11 @@
 // Vitest that changes its rule fails here); a `timeout` that's a tag's name.
 import { describe, expect, test, vi } from "vitest";
 import { pluginConventions } from "../../platform/conventions.ts";
+import { tagsTimeout } from "../../platform/limits.ts";
 import {
   globalTimeouts,
   readVitestConfig,
   scenarioTimeouts,
-  tagsTimeout,
   withTagTimeouts,
 } from "../limits.ts";
 import { keepVitestRunner } from "../vitestRunner.ts";

@@ -73,7 +73,7 @@ export const createPluginProject = ({
     const tags = plans.tagsOf(file, content);
     return extended?.declaredTagsOf?.(file, tags) ?? tags;
   };
-  const declareTests = (tags: readonly string[]) => {
+  const declareTags = (tags: readonly string[]) => {
     for (const project of testProjects) {
       declareTagNames(project, tags);
     }
@@ -175,7 +175,7 @@ export const createPluginProject = ({
       try {
         const plan = plans.planOf(file, content);
         // Its tags, before anything reads its tests (a list starts no run: `./tags.ts`).
-        declareTests(addedTagsOf(plan.gherkin?.document));
+        declareTags(addedTagsOf(plan.gherkin?.document));
         const supportFiles = await plans.supportFiles();
         const runOptions = { dryRun, strict, worldParameters };
         const checked = plans.checkedPlanOf(file, content);
@@ -193,7 +193,7 @@ export const createPluginProject = ({
             },
             supportFiles,
           });
-          declareTests(tags ?? []);
+          declareTags(tags ?? []);
           return { code, map: map ?? null };
         }
         return featureModule({

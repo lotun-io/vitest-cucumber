@@ -18,7 +18,7 @@ import { withoutQuery } from "../utils/withoutQuery.ts";
  * Vite's dev server, as Vitest's types give it (a project's `vite`): the plugin has no dependency on
  * `vite` itself (its type declarations would name it).
  */
-export type DevServer = TestProject["vite"];
+type DevServer = TestProject["vite"];
 
 /**
  * A copy of Vitest's `getSourceMap`: a module's source map (the one on disk if the pipeline's isn't

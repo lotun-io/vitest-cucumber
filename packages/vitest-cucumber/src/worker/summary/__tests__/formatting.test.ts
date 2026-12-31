@@ -202,23 +202,6 @@ test("a doc string: between its quotes, its media type after the first; a data t
   );
 });
 
-test("a doc string and a data table: the doc string first, the table first only by its index", () => {
-  const table = "| item  | n  |\n| apple | 12 | extra |";
-  const text = '"""json\none\n\n  two\n"""';
-  expect(formatPickleStepArgument({ docString, dataTable }, plain)).toBe(
-    `${text}\n${table}`,
-  );
-  expect(
-    formatPickleStepArgument(
-      {
-        docString: { ...docString, argumentIndex: 2 } as typeof docString,
-        dataTable: { ...dataTable, argumentIndex: 1 } as typeof dataTable,
-      },
-      plain,
-    ),
-  ).toBe(`${table}\n${text}`);
-});
-
 test("a step argument with neither: an error", () => {
   expect(() => formatPickleStepArgument({}, plain)).toThrow(
     "PickleStepArgument must have one of dataTable or docString",

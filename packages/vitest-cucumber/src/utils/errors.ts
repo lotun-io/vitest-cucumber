@@ -88,7 +88,7 @@ const atPosition = <E extends Error>(
   });
 };
 
-export interface PluginErrorOptions {
+interface PluginErrorOptions {
   cause?: unknown;
   /** Its frames: a stack's (the user's call's recorded one, a bug's own), `""` none. Default: where it's made. */
   stack?: string;
@@ -135,7 +135,7 @@ export const pluginError = (
  * words: a step, a definition), and where: a call's stack, recorded where it ran, or
  * a position found without a call (a feature's line, a definition the plugin read).
  */
-export type ErrorPlace = (
+type ErrorPlace = (
   { what: string; stack: string } | { what: string; position: Position }
 ) & {
   /** A reason someone else wrote (cucumber's, a parser's). */

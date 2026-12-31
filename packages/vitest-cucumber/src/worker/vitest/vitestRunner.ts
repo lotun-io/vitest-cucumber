@@ -13,7 +13,7 @@ import type { VitestTag } from "../platform/limits.ts";
 import type { CallDeadline } from "./callDeadline.ts";
 
 /** What the plugin uses of Vitest's runner. */
-export interface VitestRunner {
+interface VitestRunner {
   config: { hookTimeout: number; testTimeout: number; tags?: VitestTag[] };
   /** The running call's deadline, which the page's actions read (undocumented). */
   _deadline?: CallDeadline | undefined;

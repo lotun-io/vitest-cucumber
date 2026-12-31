@@ -25,7 +25,7 @@ import type {
 import { invalidTagReason } from "./tagNames.ts";
 
 /** A written tag read: the tag it adds or takes away, or why it can't be read. */
-export type ReadTag =
+type ReadTag =
   { name: string; remove: boolean; error?: undefined } | { error: string };
 
 /** A node's tags (its tag lines) with Gherkin's pieces joined back, each at its first piece's place, with its id. */

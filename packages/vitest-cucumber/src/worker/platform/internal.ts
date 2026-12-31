@@ -26,7 +26,7 @@ export { thrownFor, type Failure } from "../errors/serializedErrors.ts";
 export { shownFailure } from "../scenario/outcome.ts";
 export { createExtension } from "../support/defineSupport.ts";
 export { createFeatureRunner } from "./featureRunner.ts";
-export type { FeatureRun, Host } from "./host.ts";
+export type { FeatureRun } from "./host.ts";
 export { createLimits, type VitestTimeouts } from "./limits.ts";
 export type { Locate } from "./locate.ts";
 export { stackLocate } from "./stackLocate.ts";

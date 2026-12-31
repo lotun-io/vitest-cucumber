@@ -27,7 +27,7 @@ import {
 } from "./loadRuntime.ts";
 
 /** The project's support code, and the run it's loaded for (its root, the run's options). */
-export interface FeatureSupport {
+interface FeatureSupport {
   importSupport: ImportSupport;
   run: FeatureRun;
 }
@@ -36,7 +36,7 @@ export interface FeatureSupport {
  * A scenario's run: what the runtime's `runScenario` takes (its abort, the host's around), and
  * how its outcome says things (its summary's colors: `ScenarioOf`).
  */
-export type ScenarioRunnerOptions = Omit<
+type ScenarioRunnerOptions = Omit<
   Parameters<Runtime["runScenario"]>[0],
   "gherkinDocument" | "pickle"
 > & {

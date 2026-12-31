@@ -2,7 +2,8 @@
 // `TextBuilder.ts`, `utils.ts`'s helpers and the `formatting/` functions the summary uses), styled
 // through our styler (`./style.ts`) instead of Node's `util.styleText`. Left out, as the summary
 // never uses them: status icons, attachments, durations, the styles cucumber's theme doesn't set
-// (step text, data tables, doc strings). A location's path is the plugin's: `/` on every platform
+// (step text, data tables, doc strings), a step with both a data table and a doc string (Gherkin has
+// none). A location's path is the plugin's: `/` on every platform
 // (the runtime's). Anywhere.
 import type {
   Hook,
@@ -166,20 +167,12 @@ const formatDataTable = (dataTable: PickleTable, style: Styler) => {
   return builder.build(undefined, true);
 };
 
-/** A step's data table or doc string (both: in their order). */
+/** A step's data table or doc string. */
 export const formatPickleStepArgument = (
   argument: PickleStepArgument,
   style: Styler,
 ) => {
   const { docString, dataTable } = argument;
-  if (docString && dataTable) {
-    // As pretty-formatter's (its `argumentIndex`, which no message has today).
-    const indexOf = (part: object) =>
-      (part as { argumentIndex?: number }).argumentIndex || -1;
-    return indexOf(dataTable) < indexOf(docString)
-      ? `${formatDataTable(dataTable, style)}\n${formatDocString(docString, style)}`
-      : `${formatDocString(docString, style)}\n${formatDataTable(dataTable, style)}`;
-  }
   if (docString) {
     return formatDocString(docString, style);
   }
