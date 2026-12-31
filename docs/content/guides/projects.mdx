@@ -58,6 +58,9 @@ own options: none are taken from the inherited one.
 },
 ```
 
+Write `extends: true` there, though it's Vitest's default: without it Vitest warns that the plugin is
+applied twice, and says to remove it.
+
 A Storybook test project gets the plugin from its addon in `.storybook/main.ts`. A `cucumber()` in
 its Vitest config, inherited or its own, isn't used there, and Vitest prints a warning that says so:
 [The story tests' project](/packages/storybook/configuration#the-story-tests-project).

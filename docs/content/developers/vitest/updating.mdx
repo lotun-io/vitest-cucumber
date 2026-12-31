@@ -57,6 +57,7 @@ e2e topics that check it.
 | What we use | What for | If it changes | File |
 |---|---|---|---|
 | the project's resolved config is the same object in every hook | finding what we keep of a project | feature files are read as JavaScript: `Parse failure` | `createPlugin.ts` |
+| the names of Vitest's own plugins start with `vitest:` | browser mode's settings are for Vitest, not for `vite dev` | without a cache, the test page reloads: "Vite unexpectedly reloaded a test" | `createPlugin.ts` |
 | the project's `tags`, added to | Gherkin tags are Vitest tags | Vitest's error: "doesn't define any `tags`" | `tags.ts` |
 | the project's `setupFiles`, ours put first | saving the real timers | our error: "timers faked before…" | `pluginProject.ts` |
 | Vitest's `reporters`, ours added | knowing that a run starts | a second run through Vitest's API misses new files and tags | `runStart.ts` |

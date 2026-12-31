@@ -14,7 +14,6 @@ Each has a number that never changes. The two pages have numbers of their own: 8
 |---|---|---|---|
 | [26](#no-26) | features in a symlinked folder fail in Storybook | few monorepos | later |
 | [28](#no-28) | watch mode misses a new support file in a symlinked folder | few monorepos | later |
-| [29](#no-29) | `vite dev` starts slower with the plugin in `vite.config.ts` | browser mode in one config | small |
 
 ## You fix one
 
@@ -51,15 +50,6 @@ undefined.
   real one. Only read, not traced.
 - A saved support file that's loaded already starts no run there. In plain Vitest
   it doesn't either.
-
-### 29. `vite dev` with a browser project [#no-29]
-
-Only if `cucumber()` and `test.browser` are at the top of the app's own `vite.config.ts`, not in
-`test.projects`. The app's dependencies are then found when a page first asks for them, and eight of
-ours are bundled too.
-
-- **Why:** `browserMode.ts` sets `optimizeDeps.entries`, and that replaces Vite's scan of the app.
-- **Fix, not tried:** set it only when Vitest runs.
 
 ## Smaller still
 
@@ -143,6 +133,7 @@ These were looked at and decided. They aren't bugs to report or to fix again.
 | CI for older Vite versions | we try Vite 6 and 7 by hand |
 | the running test in the context's maker | support code can ask Vitest: `TestRunner.getCurrentTest()` |
 | no color codes in the JSON report | one message goes to every reporter |
+| `cucumberCompatibility()` without its argument | the argument says which library's support code runs |
 | feature modules as CSF factories | nobody writes them, and Storybook reads both |
 | Storybook's `getCsfFactoryAnnotations` | it does what we do, and every page would have to load it |
 | one shared plan for Storybook's index and its story tests | they start and end at different times |

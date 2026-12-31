@@ -112,4 +112,5 @@ saying so. The same holds for Storybook's story tests, which run in a browser.
 
 ## File names
 
-A feature file's name can't contain `?`: Vite reads it as a query.
+A feature file's name can't contain `?` or `#`, in browser mode no `%` either: Vite and the browser
+read them as parts of a URL. Vitest's own test files have the same limit.

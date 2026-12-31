@@ -93,6 +93,15 @@ Vite looks through the test files to find packages it should prepare. It can't r
 so it would find ours only when the page asks, prepare them then, and **reload the page in the
 middle of the run**. That's why `browserPackages.ts` lists them all.
 
+**The support files are named too** (`optimizeDeps.entries`), so what your steps import is prepared
+as well.
+
+**Only Vitest gets a mode's settings.** An app's own `vite.config.ts` can have `cucumber()` and
+`test.browser`, and `vite dev` reads it too. `entries` replaces Vite's own search from `index.html`,
+so Vite would find the app's packages one by one, and could reload the app after a click. Vitest is
+known by its plugins in the config (`vitest:…`). Its `VITEST` variable isn't set when a program
+starts it with `createVitest()`.
+
 Our own packages are never prepared this way. They would then exist twice, and one copy wouldn't see
 the calls that the other copy recorded. It has a price: Vite never looks at what an unprepared
 package in `node_modules` imports. A package missing from the list is served as it is, and one
