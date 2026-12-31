@@ -55,7 +55,7 @@ type FoundExpression =
   | { at: At; unparsable: string };
 
 /** What a step's text links: a story (and whether it's unmounted), a stories file. */
-interface StepLink {
+export interface StepLink {
   /** The matching definition: what it is (`Given("the {storybook:story} story")`), its position. */
   place: Place;
   exportName?: string;

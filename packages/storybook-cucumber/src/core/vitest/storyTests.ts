@@ -163,7 +163,7 @@ const docsBlockPlugin = (options: PresetOptions): Plugin => ({
 
 /** A Storybook project's plugins in story tests, from Storybook's `options` (the preset's). */
 export const storyTestsPlugins = (options: PresetOptions): Plugin[] => [
-  ...createPlugin(cucumberOptionsOf(options), storyTestsExtension(options)),
+  createPlugin(cucumberOptionsOf(options), storyTestsExtension(options)),
   leaveFeatures,
   docsBlockPlugin(options),
 ];

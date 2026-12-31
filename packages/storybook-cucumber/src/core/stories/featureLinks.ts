@@ -26,7 +26,7 @@ import type { Located } from "../utils/errors.ts";
 import { type FeaturePlaces, featurePlacesOf } from "./featurePlaces.ts";
 import { gherkinChildren } from "./gherkinChildren.ts";
 import { type ReadScenario, transformLinks } from "./linksTransform.ts";
-import type { StorybookSteps } from "./storybookSteps.ts";
+import type { StepLink, StorybookSteps } from "./storybookSteps.ts";
 
 /** A scenario (or an Outline row) that runs on a story. */
 export interface ScenarioLink {
@@ -145,8 +145,8 @@ export const featureLinksOf = ({
           text,
           line: location.line,
         }));
-  /** Whether a step that may name the stories file matches two: which file isn't known, its error says why. */
-  let ambiguousFile = false;
+  /** What each step that matches several Storybook steps matches. */
+  const ambiguousMatches: StepLink[] = [];
   /** Each pickle's Storybook steps, as written. */
   const read: ReadScenario[] = pickles.map((pickle) => {
     const line = pickle.location?.line ?? 0;
@@ -166,9 +166,7 @@ export const featureLinksOf = ({
           places: [...matches.map(({ place }) => place), placeOf(stepLine)],
         });
         scenario.ambiguous = true;
-        ambiguousFile ||= matches.some(
-          ({ storiesFile }) => storiesFile !== undefined,
-        );
+        ambiguousMatches.push(...matches);
         continue;
       }
       const [match] = matches;
@@ -258,6 +256,10 @@ export const featureLinksOf = ({
           places,
         });
   if ("error" in named) {
+    // None named, but by a step that may name one: which file isn't known, that step's error says why.
+    const ambiguousFile = ambiguousMatches.some(
+      ({ storiesFile }) => storiesFile !== undefined,
+    );
     if (!ambiguousFile || storiesSteps.size > 0) {
       errors.push(named.error);
     }

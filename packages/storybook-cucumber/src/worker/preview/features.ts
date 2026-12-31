@@ -5,7 +5,7 @@
 // map changes as features do, and `onFeaturesChange` tells: with `featuresOf`, what React's
 // `useSyncExternalStore` takes. The addon's own (not exported). Browser-safe.
 import type { FeatureSource } from "../../utils/featureSource.ts";
-import { features, onFeaturesChange as onMapChange } from "./featuresModule.ts";
+import { features } from "./featuresModule.ts";
 
 /** No features: one array, so a stories file without any has the same one at each ask. */
 const none: readonly FeatureSource[] = [];
@@ -29,5 +29,4 @@ export const featuresOf = (metaId: string): readonly FeatureSource[] =>
  * saved with another text, added, deleted, or running on another stories file), until the
  * function it returns is called. Nothing changes in a static build.
  */
-export const onFeaturesChange = (listener: () => void): (() => void) =>
-  onMapChange(listener);
+export { onFeaturesChange } from "./featuresModule.ts";

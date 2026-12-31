@@ -20,11 +20,11 @@ const warningOf = (plugins: object[]) =>
   } as unknown as TestProject);
 
 test("a `cucumber()` next to the addon's plugin: the project named", () => {
-  expect(warningOf([...plain, ...addon])).toBe(
+  expect(warningOf([plain, addon])).toBe(
     `[@lotun/storybook-cucumber] "storybook" project runs with the addon's options from .storybook/main.ts,\nthe project's own cucumber() isn't used`,
   );
 });
 
 test("the addon's plugin alone: nothing said", () => {
-  expect(warningOf([{ name: "other" }, ...addon])).toBeUndefined();
+  expect(warningOf([{ name: "other" }, addon])).toBeUndefined();
 });
