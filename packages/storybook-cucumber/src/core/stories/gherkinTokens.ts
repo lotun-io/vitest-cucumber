@@ -7,7 +7,10 @@
 //   keeps what parsed of a broken file);
 // - it gives each token's line and column, not LSP's relative encoding;
 // - its walk is its own (the original's is `@cucumber/gherkin-utils`' `walkGherkinDocument`);
-// - it marks no step parameters (main has no step definitions' expressions).
+// - it marks no step parameters (main has no step definitions' expressions);
+// - a tag after an emoji, and a table cell with an escape (`\|`, `\\`, `\n`), are marked as they're
+//   written in the line (the parser counts an emoji before a tag as one character, and gives a cell's
+//   value without its escapes: the original is off by them).
 // Its tokens are the original's on the same files, but for a tag Gherkin cuts in two (`@tag(!@smoke)`):
 // one here, as the plan's document has it. Main only.
 import type {
@@ -70,8 +73,11 @@ export const gherkinTokens = (
   let inExamples = false;
 
   const tags = (list: readonly Tag[]) => {
-    for (const tag of list) {
-      at(tag.location, tag.name, "type");
+    for (const { location, name } of list) {
+      // At its column or after it: the parser counts an emoji in the tags before as one character.
+      const line = lines[location.line - 1] ?? "";
+      const character = line.indexOf(name, columnOf(location));
+      token(location.line - 1, character, name, "type");
     }
   };
   const docString = (doc: DocString) => {
@@ -98,8 +104,12 @@ export const gherkinTokens = (
   };
   const tableRow = (row: TableRow) => {
     const type = inExamples ? "property" : "string";
-    for (const cell of row.cells) {
-      at(cell.location, cell.value, type);
+    const line = lines[row.location.line - 1] ?? "";
+    for (const { location } of row.cells) {
+      // As it's written, its escapes too (its value has none), up to the next `|`.
+      const [text = ""] =
+        /^(?:\\.|[^\\|])*/.exec(line.slice(columnOf(location))) ?? [];
+      at(location, text.trimEnd(), type);
     }
     inExamples = false;
   };

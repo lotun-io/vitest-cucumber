@@ -2,10 +2,10 @@ import { expect, test } from "vitest";
 import { planOf } from "../../../__tests__/planOf.ts";
 import { gherkinSpans, gherkinTokens } from "../gherkinTokens.ts";
 
-/** Feature `lines`' text and its parsed document. */
-const parsed = (lines: readonly string[]) => {
+/** Feature `lines`' text (`file`'s) and its parsed document. */
+const parsed = (lines: readonly string[], file = "features/Cart.feature") => {
   const source = lines.join("\n");
-  const plan = planOf(source, "features/Cart.feature");
+  const plan = planOf(source, file);
   const document = plan.gherkin?.document;
   if (!document) {
     throw new Error("not parsed");
@@ -14,8 +14,8 @@ const parsed = (lines: readonly string[]) => {
 };
 
 /** Each token as `<line>:<character> <type> <its text>`. */
-const shown = (lines: readonly string[]) => {
-  const { source, document } = parsed(lines);
+const shown = (lines: readonly string[], file?: string) => {
+  const { source, document } = parsed(lines, file);
   return gherkinTokens(source, document).map(
     ({ line, character, length, type }) =>
       `${line}:${character} ${type} ${(lines[line] ?? "").slice(character, character + length)}`,
@@ -81,6 +81,37 @@ test("a tag Gherkin cuts at its second @ is one token, tags written as one two",
     "0:4 type @tag(!@smoke)",
     "0:18 type @a",
     "0:20 type @b",
+  ]);
+});
+
+test("tags after one with an emoji are at their own place in the line, in a Markdown feature too", () => {
+  expect(
+    shown(["@🛒 @b @🛒🛒 @c", "Feature: Cart"]).filter((token) =>
+      token.includes(" type "),
+    ),
+  ).toEqual(["0:0 type @🛒", "0:4 type @b", "0:7 type @🛒🛒", "0:13 type @c"]);
+  expect(
+    shown(["`@🛒` `@b`", "# Feature: Cart"], "features/Cart.feature.md").filter(
+      (token) => token.includes(" type "),
+    ),
+  ).toEqual(["0:1 type @🛒", "0:7 type @b"]);
+});
+
+test("a table cell is marked as it's written: with its escapes, up to its own end", () => {
+  expect(
+    shown([
+      "Feature: Cart",
+      "  Scenario: Cells",
+      "    Given the table:",
+      String.raw`      | 🛒 | c\|d | e\\ | g\nh |  | last |`,
+    ]).filter((token) => token.includes(" string ")),
+  ).toEqual([
+    "3:8 string 🛒",
+    String.raw`3:13 string c\|d`,
+    String.raw`3:20 string e\\`,
+    String.raw`3:26 string g\nh`,
+    "3:34 string ",
+    "3:36 string last",
   ]);
 });
 
