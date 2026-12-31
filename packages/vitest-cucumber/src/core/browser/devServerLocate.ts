@@ -9,10 +9,9 @@
 import type { DefinitionLocation } from "@lotun/cucumber-runtime";
 import { parseStacktrace } from "@vitest/utils/source-map";
 import { extractSourcemapFromFile } from "@vitest/utils/source-map/node";
-import path from "node:path";
 import type { TestProject } from "vitest/node";
-import { slash } from "../../utils/slash.ts";
 import { withoutQuery } from "../utils/withoutQuery.ts";
+import { placeFrom } from "./placeFrom.ts";
 
 /**
  * Vite's dev server, as Vitest's types give it (a project's `vite`): the plugin has no dependency on
@@ -105,24 +104,11 @@ export const devServerLocate = (vite: DevServer, root: string) => {
     stacks: readonly string[],
   ): Promise<(DefinitionLocation | null)[]> => {
     const options = await mapping(stacks);
-    return stacks.map((stack) => {
-      const [first] = parseStacktrace(stack, {
-        ignoreStackEntries: [],
-        ...options,
-      });
-      if (!first) {
-        return null;
-      }
-      const relative = path.relative(root, first.file);
-      return {
-        uri: slash(
-          relative.startsWith("..") || path.isAbsolute(relative)
-            ? first.file
-            : relative,
-        ),
-        line: first.line,
-        column: first.column,
-      };
-    });
+    return stacks.map((stack) =>
+      placeFrom(
+        root,
+        parseStacktrace(stack, { ignoreStackEntries: [], ...options })[0],
+      ),
+    );
   };
 };

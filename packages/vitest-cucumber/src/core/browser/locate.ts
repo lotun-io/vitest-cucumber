@@ -3,10 +3,9 @@
 // server's source maps, a served URL as its file; Safari's of a file outside the project's folder too:
 // `./servedFrames.ts`), none of its default ignored frames (as node
 // mode's: `../../worker/node/host.ts`), from the project's root. Main only.
-import path from "node:path";
 import type { BrowserCommand } from "vitest/node";
 import type { LocateCommand } from "../../types/commands.ts";
-import { slash } from "../../utils/slash.ts";
+import { placeFrom } from "./placeFrom.ts";
 import { frameLookup } from "./servedFrames.ts";
 
 export const vitestCucumberLocate: BrowserCommand<Parameters<LocateCommand>> = (
@@ -18,21 +17,7 @@ export const vitestCucumberLocate: BrowserCommand<Parameters<LocateCommand>> = (
     ignoreStackEntries: [],
     ...(browser && frameLookup(browser)),
   };
-  return stacks.map((stack) => {
-    const [first] = browser?.parseStacktrace(stack, options) ?? [];
-    if (!first) {
-      return null;
-    }
-    // A file outside the root (a package's) as it is, as node mode's.
-    const relative = path.relative(project.config.root, first.file);
-    return {
-      uri: slash(
-        relative.startsWith("..") || path.isAbsolute(relative)
-          ? first.file
-          : relative,
-      ),
-      line: first.line,
-      column: first.column,
-    };
-  });
+  return stacks.map((stack) =>
+    placeFrom(project.config.root, browser?.parseStacktrace(stack, options)[0]),
+  );
 };

@@ -75,7 +75,7 @@ const isVitest = ({ plugins = [] }: UserConfig) =>
 export const createPlugin = (
   options: CucumberOptions,
   extension?: PluginExtension,
-): Plugin[] => {
+): Plugin => {
   const configuration = configurationOf(options);
   const mark: InstanceMark = { extended: extension !== undefined };
   /** Each project this instance runs, by its resolved config. */
@@ -103,7 +103,8 @@ export const createPlugin = (
       // The mode's: in browser mode, the extension's folder served to a page too.
       mode.configResolved?.(config, extension);
       // The internal frames left out of a test's error, unless `backtrace` (`./frames.ts`): the
-      // extension's too. Vitest reads it from here, for the project and for the root.
+      // extension's too. Vitest reads the root's from here; each project gets it as it's set up too
+      // (`./pluginProject.ts`).
       const { test } = config;
       const onStackTrace = frameFilterOf({
         onStackTrace: test.onStackTrace,
@@ -135,5 +136,5 @@ export const createPlugin = (
         : undefined;
     },
   };
-  return [plugin];
+  return plugin;
 };

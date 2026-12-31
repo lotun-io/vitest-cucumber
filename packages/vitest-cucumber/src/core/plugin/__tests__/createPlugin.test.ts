@@ -47,15 +47,6 @@ const filterOf = (
   return (config as { test: { onStackTrace: FrameFilter } }).test.onStackTrace;
 };
 
-/** The plugin's own instance (`createPlugin`'s first plugin). */
-const instanceOf = (...args: Parameters<typeof createPlugin>): Plugin => {
-  const [instance] = createPlugin(...args);
-  if (!instance) {
-    throw new Error("no instance");
-  }
-  return instance;
-};
-
 const kept = (filter: FrameFilter) => {
   const error: Parameters<FrameFilter>[0] = {
     name: "Error",
@@ -65,21 +56,21 @@ const kept = (filter: FrameFilter) => {
 };
 
 test("an inherited `cucumber()` that steps aside for an extension's applies none of its options: the extension's `backtrace` holds", () => {
-  const plain = instanceOf({ import: [], backtrace: false });
-  const extended = instanceOf({ import: [], backtrace: true }, extension);
+  const plain = createPlugin({ import: [], backtrace: false });
+  const extended = createPlugin({ import: [], backtrace: true }, extension);
   expect(kept(filterOf([plain, extended]))).toEqual([true, true, true]);
 });
 
 test("the extension's own frames cut as its own instance cuts them, whatever the inherited one says", () => {
-  const plain = instanceOf({ import: [], backtrace: true });
-  const extended = instanceOf({ import: [], backtrace: false }, extension);
+  const plain = createPlugin({ import: [], backtrace: true });
+  const extended = createPlugin({ import: [], backtrace: false }, extension);
   // An error whose first frame is the user's: every internal frame from the first one on cut.
   expect(kept(filterOf([plain, extended]))).toEqual([true, false, false]);
 });
 
 test("the user's own `onStackTrace` still applies through an instance that steps aside", () => {
-  const plain = instanceOf({ import: [], backtrace: false });
-  const extended = instanceOf({ import: [], backtrace: true }, extension);
+  const plain = createPlugin({ import: [], backtrace: false });
+  const extended = createPlugin({ import: [], backtrace: true }, extension);
   const filter = filterOf([plain, extended], (_, frame) =>
     frame.file.endsWith("steps.ts") ? false : undefined,
   );
@@ -87,7 +78,7 @@ test("the user's own `onStackTrace` still applies through an instance that steps
 });
 
 test("browser mode's packages are named to Vite in Vitest alone: in the app's `vite dev`, Vite finds the app's own", () => {
-  const plugin = instanceOf({ import: ["features/support"] });
+  const plugin = createPlugin({ import: ["features/support"] });
   const optimizeDepsWith = (...plugins: { name: string }[]) => {
     const hook = plugin.config as (config: object) => {
       optimizeDeps?: { entries: string[] };
@@ -139,7 +130,7 @@ const projectOf = (plugin: Plugin, projectRoot: string, browser = false) => {
 
 test("one plugin in two projects: each feature file made with its own project's support files and mode, whichever was resolved last", async () => {
   const [a = "", b = ""] = twoRoots();
-  const plugin = instanceOf({ import: ["support"] });
+  const plugin = createPlugin({ import: ["support"] });
   // Both resolved before either's feature file is made, as Vitest does.
   const [inA, inB] = [projectOf(plugin, a), projectOf(plugin, b, true)];
   const [codeA, codeB] = [await inA(), await inB()];
@@ -154,7 +145,7 @@ test("one plugin in two projects: each feature file made with its own project's 
 test("an extension is set up once per project, with the project's own root", () => {
   const [a = "", b = ""] = twoRoots();
   const setUp = vi.fn(extension.setUp);
-  const plugin = instanceOf({ import: [] }, { ...extension, setUp });
+  const plugin = createPlugin({ import: [] }, { ...extension, setUp });
   projectOf(plugin, a);
   projectOf(plugin, b);
   expect(setUp.mock.calls.map(([core]) => core.root())).toEqual([a, b]);
@@ -162,7 +153,7 @@ test("an extension is set up once per project, with the project's own root", () 
 
 test("an extension's module of a feature file that can't be made is the file's error, as the plugin's own is", async () => {
   const [a = ""] = twoRoots();
-  const plugin = instanceOf(
+  const plugin = createPlugin(
     { import: [] },
     {
       ...extension,

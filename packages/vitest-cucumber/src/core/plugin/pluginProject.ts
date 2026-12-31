@@ -158,6 +158,9 @@ export const createPluginProject = ({
         colors: colorsOf(vitest),
         maxWorkers: project.config.maxWorkers,
       });
+      // A project extending the config that declares it may share its Vite server: its options are
+      // then a copy from before the plugin set its filter on them (`./createPlugin.ts`).
+      project.config.onStackTrace = onStackTrace;
       // The plugin's setup file first, before the project's own: the real timers saved.
       project.config.setupFiles.unshift(mode.setupFile);
       // A feature module holds the plugin's options and the support files' list, not only its

@@ -12,5 +12,5 @@ export {
 export type { CucumberOptions } from "./types/options.ts";
 
 /** The plugin: feature files as Vitest tests (node mode's, or browser mode's in a browser project). */
-export const cucumber = (options: CucumberOptions): Plugin[] =>
+export const cucumber = (options: CucumberOptions): Plugin =>
   createPlugin(options);

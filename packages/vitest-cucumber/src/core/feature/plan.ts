@@ -1,18 +1,10 @@
-// A feature file's plan, from its Gherkin, as cucumber parses it (`@cucumber/gherkin`, the steps of
-// cucumber's own `gherkin-streams`: the media type by the file's extension, `.md` Gherkin in
-// Markdown, then `generateMessages`): its test tree, its parse errors, its Gherkin document and
-// pickles. Of the plugin's options only the default language applies. Vitest, not cucumber,
+// A feature file's plan, from its Gherkin, as cucumber parses it (`./gherkinMessages.ts`): its test
+// tree, its parse errors, its Gherkin document and pickles. Of the plugin's options only the default language applies. Vitest, not cucumber,
 // filters the tests (names, tags, lines). Main only.
-import { generateMessages, makeSourceEnvelope } from "@cucumber/gherkin";
-import {
-  IdGenerator,
-  SourceMediaType,
-  type GherkinDocument,
-  type ParseError,
-  type Pickle,
-} from "@cucumber/messages";
+import type { GherkinDocument, ParseError, Pickle } from "@cucumber/messages";
 import type { FeatureGherkin, FeatureSuite } from "../../types/feature.ts";
 import { featureTree } from "./featureTree.ts";
+import { gherkinMessages } from "./gherkinMessages.ts";
 import { joinTags, withCombinedTags } from "./gherkinTags.ts";
 
 export interface Plan {
@@ -28,23 +20,11 @@ export const planOf = (
   uri: string,
   language: string,
 ): Plan => {
-  const mediaType =
-    makeSourceEnvelope(content, uri).source?.mediaType ??
-    SourceMediaType.TEXT_X_CUCUMBER_GHERKIN_PLAIN;
   let document: GherkinDocument | undefined;
   const pickles: Pickle[] = [];
   const parseErrors: ParseError[] = [];
-  for (const { gherkinDocument, pickle, parseError } of generateMessages(
-    content,
-    uri,
-    mediaType,
-    {
-      defaultDialect: language,
-      includeGherkinDocument: true,
-      includePickles: true,
-      newId: IdGenerator.incrementing(),
-    },
-  )) {
+  const messages = gherkinMessages(content, uri, language, { pickles: true });
+  for (const { gherkinDocument, pickle, parseError } of messages) {
     if (gherkinDocument) {
       joinTags(gherkinDocument);
       document = gherkinDocument;
