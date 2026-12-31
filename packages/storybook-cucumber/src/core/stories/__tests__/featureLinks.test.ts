@@ -202,19 +202,18 @@ describe("a feature's scenarios, linked to stories", () => {
       errors: [
         {
           message:
-            'the scenario "A" names no story, add a story step (a story of the stories file)',
+            'scenario "A" names no story, add a story step (a story of the stories file)',
           at: ["src/Button.feature:2"],
         },
         {
           message:
-            "the feature names no stories file, add a stories file step to its Background",
+            "feature names no stories file, add a stories file step to its Background",
           at: ["src/Button.feature:1"],
         },
       ],
     });
     const none = {
-      message:
-        "the feature has no scenarios, add one (each scenario is a story)",
+      message: "feature has no scenarios, add one (each scenario is a story)",
       at: ["src/Button.feature:1"],
     };
     expect(linksOf("src/Button.feature", ["Feature: Button"]).errors).toEqual([
@@ -246,7 +245,7 @@ describe("a feature's scenarios, linked to stories", () => {
     ).toEqual([
       {
         message:
-          'the scenario "Two stories" names 2 stories, keep one story step (the Background\'s steps count too)',
+          'scenario "Two stories" names 2 stories, keep one story step (the Background\'s steps count too)',
         at: [
           "src/Button.feature:7",
           "src/Button.feature:8",
@@ -255,7 +254,7 @@ describe("a feature's scenarios, linked to stories", () => {
       },
       {
         message:
-          'the scenario "No story" names no story, add a story step (a story of the stories file)',
+          'scenario "No story" names no story, add a story step (a story of the stories file)',
         at: ["src/Button.feature:4"],
       },
     ]);
@@ -273,12 +272,12 @@ describe("a feature's scenarios, linked to stories", () => {
     ).toEqual([
       {
         message:
-          'the scenario "Not reached" names no stories file, move the stories file step to the feature\'s Background',
+          'scenario "Not reached" names no stories file, move the stories file step to the feature\'s Background',
         at: ["src/Button.feature:5"],
       },
       {
         message:
-          'the scenario "Neither" names no stories file and no story, move the stories file step to the feature\'s Background and add a story step',
+          'scenario "Neither" names no stories file and no story, move the stories file step to the feature\'s Background and add a story step',
         at: ["src/Button.feature:7"],
       },
     ]);
@@ -316,7 +315,7 @@ describe("a feature's scenarios, linked to stories", () => {
     expect(errors).toEqual([
       {
         message:
-          'the scenario "No story" names no story, add a story step (a story of the stories file)',
+          'scenario "No story" names no story, add a story step (a story of the stories file)',
         at: ["src/Button.feature:13"],
       },
     ]);
@@ -334,7 +333,7 @@ describe("a feature's scenarios, linked to stories", () => {
       return empty;
     };
     const noStory = (name: string) =>
-      `the scenario "${name}" names no story, add a story step (a story of the stories file)`;
+      `scenario "${name}" names no story, add a story step (a story of the stories file)`;
     expect(messagesOf("  Background:", stories, story)).toEqual([]);
     expect(messagesOf("  Background:", stories)).toEqual([
       noStory("A"),
@@ -343,7 +342,7 @@ describe("a feature's scenarios, linked to stories", () => {
     expect(messagesOf()).toEqual([
       noStory("A"),
       noStory("B"),
-      "the feature names no stories file, add a stories file step to its Background",
+      "feature names no stories file, add a stories file step to its Background",
     ]);
   });
 
@@ -372,7 +371,7 @@ describe("a feature's scenarios, linked to stories", () => {
     );
     expect(named).toBeUndefined();
     expect(errors.map(({ message }) => message)).toEqual([
-      'the step "the stories of "./Button.stories.tsx"" matches 2 Storybook steps, word them so it matches one',
+      'step "the stories of "./Button.stories.tsx"" matches 2 Storybook steps, word them so it matches one',
     ]);
   });
 
@@ -388,7 +387,7 @@ describe("a feature's scenarios, linked to stories", () => {
     expect(missing.errors).toEqual([
       {
         message:
-          'the stories file "src/Missing.stories.ts" doesn\'t exist (looked for src/Missing.stories.ts)',
+          'stories file "src/Missing.stories.ts" doesn\'t exist (looked for src/Missing.stories.ts)',
         at: ["features/files.feature:3"],
       },
     ]);
@@ -409,7 +408,7 @@ describe("a feature's scenarios, linked to stories", () => {
     ).toEqual([
       {
         message:
-          'the stories file "/src/Button.stories.tsx" starts with "/", drop the "/" to start from the project\'s root, or start it with "./" or "../" from the feature\'s folder',
+          'stories file "/src/Button.stories.tsx" starts with "/", drop the "/" to start from the project\'s root, or start it with "./" or "../" from the feature\'s folder',
         at: ["features/files.feature:3"],
       },
     ]);
@@ -430,7 +429,7 @@ describe("a feature's scenarios, linked to stories", () => {
     ).toEqual([
       {
         message:
-          "the feature has 2 stories file steps, keep one, in its Background",
+          "feature has 2 stories file steps, keep one, in its Background",
         at: ["features/files.feature:4", "features/files.feature:9"],
       },
     ]);
@@ -448,7 +447,7 @@ describe("a feature's scenarios, linked to stories", () => {
     ).toEqual([
       {
         message:
-          "the stories file step names 2 stories files (src/Button.stories.tsx, src/Input.stories.ts), split the feature into one per stories file",
+          "stories file step names 2 stories files (src/Button.stories.tsx, src/Input.stories.ts), split the feature into one per stories file",
         at: ["features/files.feature:3"],
       },
     ]);

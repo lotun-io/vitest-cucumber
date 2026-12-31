@@ -259,6 +259,6 @@ test("a story that ends without playing its scenario is an error, never a passed
   const cancelled = await run({}, { signal: AbortSignal.abort() });
   expect(cancelled.ran).toEqual([]);
   expect(cancelled.error?.message).toContain(
-    "the story ended without playing its scenario",
+    "story ended without playing its scenario",
   );
 });

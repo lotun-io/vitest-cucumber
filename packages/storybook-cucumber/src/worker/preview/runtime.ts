@@ -69,7 +69,7 @@ export const previewRuntime = ({ support, locate }: PreviewSource) => {
       const served = await support();
       if (!served) {
         throw pluginError(
-          "the preview's support code isn't served by the addon's preset",
+          "preview's support code isn't served by the addon's preset",
           { internal: true, owner: packageName },
         );
       }
@@ -86,7 +86,7 @@ export const previewRuntime = ({ support, locate }: PreviewSource) => {
   /** The support code's default timeouts, once it's loaded; its failure logged as `label`'s, if given. */
   const loadedTimeouts = async (label?: string) => {
     const { timeouts } = await runner.load().catch((value: unknown) => {
-      throw previewError([{ value }], "the support code failed", label);
+      throw previewError([{ value }], "support code failed", label);
     });
     return timeouts;
   };
@@ -138,7 +138,7 @@ export const previewRuntime = ({ support, locate }: PreviewSource) => {
         timeouts: limits.scenarioTimeouts(timeouts, tags),
       });
       if ("failures" in outcome) {
-        throw previewError(outcome.failures, "the scenario failed", label);
+        throw previewError(outcome.failures, "scenario failed", label);
       }
       if ("skip" in outcome) {
         // The panel may hold it: a story left meanwhile waits for it no more, or no other story opens.

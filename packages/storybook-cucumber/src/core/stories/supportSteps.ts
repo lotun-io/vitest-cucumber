@@ -24,7 +24,7 @@ export const storybookStepsOfFiles = async (
         // One that can't be read: every Storybook feature's error (the plugin's, at the file).
         const content = await readFile(file, "utf8").catch((error: unknown) => {
           throw locatedError(
-            "the support file can't be read",
+            "support file can't be read",
             { file, line: 1, column: 1 },
             withoutFrames(error),
           );

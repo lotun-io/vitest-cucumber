@@ -26,7 +26,7 @@ test("a support file that can't be read: the addon's error at the file, Node's i
   await expect(
     storybookStepsOfFiles([path.join(root, "app/steps/gone.ts")]),
   ).rejects.toMatchObject({
-    message: "[@lotun/storybook-cucumber] the support file can't be read",
+    message: "[@lotun/storybook-cucumber] support file can't be read",
     cause: { code: "ENOENT", stack: "" },
     stacks: [
       {

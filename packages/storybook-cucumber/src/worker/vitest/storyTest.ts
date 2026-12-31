@@ -176,7 +176,7 @@ export const runStoryTest = async (
     });
   }
   if (!playing) {
-    throw pluginError("the story ended without playing its scenario", {
+    throw pluginError("story ended without playing its scenario", {
       owner: packageName,
     });
   }

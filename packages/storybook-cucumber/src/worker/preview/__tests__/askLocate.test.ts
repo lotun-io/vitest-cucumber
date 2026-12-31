@@ -81,7 +81,7 @@ test("the server's error: no answer, warned", async () => {
   emit(answered, { id: 1, error: "Error: no source map" });
   await expect(answer).resolves.toBeUndefined();
   expect(warn).toHaveBeenCalledExactlyOnceWith(
-    "[@lotun/storybook-cucumber] the dev server couldn't locate the support code's calls (Error: no source map)",
+    "[@lotun/storybook-cucumber] dev server couldn't locate the support code's calls (Error: no source map)",
   );
   expect(listening()).toBe(0);
 });

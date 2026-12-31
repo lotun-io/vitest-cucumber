@@ -390,14 +390,14 @@ test("several failures: one error that counts them, without a stack, logged in t
   });
   const { thrown } = await preview.play(empty);
   expect(thrown).toMatchObject({
-    message: "the scenario failed with 2 errors",
-    stack: "Error: the scenario failed with 2 errors",
+    message: "scenario failed with 2 errors",
+    stack: "Error: scenario failed with 2 errors",
   });
   expect(logged).toEqual([
     ["group", "Scenario: Empty"],
     [
       "error",
-      expect.objectContaining({ message: "the scenario failed with 2 errors" }),
+      expect.objectContaining({ message: "scenario failed with 2 errors" }),
     ],
     ["error", expect.objectContaining({ message: "no cart" })],
     ["error", expect.objectContaining({ message: "no receipt" })],
@@ -492,7 +492,7 @@ test("a support file that throws as it's imported: each story's failure, an Aggr
 test("without the preset's support module: the addon's error asking to report it, the story's failure", async () => {
   const { thrown } = await previewOf().play(paying);
   expect((thrown as Error).message).toBe(
-    "[@lotun/storybook-cucumber] the preview's support code isn't served by the addon's preset (a bug in @lotun/storybook-cucumber, please report it at https://github.com/lotun-io/vitest-cucumber/issues)",
+    "[@lotun/storybook-cucumber] preview's support code isn't served by the addon's preset (a bug in @lotun/storybook-cucumber, please report it at https://github.com/lotun-io/vitest-cucumber/issues)",
   );
   expect(logged).toEqual([
     ["group", "Scenario: Paying"],
@@ -556,11 +556,11 @@ describe("After hooks", () => {
       throw new Error("the step's");
     }).play(empty);
     expect(both.thrown).toMatchObject({
-      message: "the scenario failed with 2 errors",
+      message: "scenario failed with 2 errors",
     });
     expect(logged.map(([, value]) => value)).toMatchObject([
       "Scenario: Empty",
-      { message: "the scenario failed with 2 errors" },
+      { message: "scenario failed with 2 errors" },
       { message: "the step's" },
       { message: "boom" },
       undefined,

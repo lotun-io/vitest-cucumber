@@ -137,7 +137,7 @@ export const featureLinksOf = ({
       const matches = steps.match(step.text);
       if (matches.length > 1) {
         errors.push({
-          message: `the step "${step.text}" matches ${String(matches.length)} Storybook steps, word them so it matches one`,
+          message: `step "${step.text}" matches ${String(matches.length)} Storybook steps, word them so it matches one`,
           places: [...matches.map(({ place }) => place), placeOf(stepLine)],
         });
         scenario.ambiguous = true;
@@ -193,7 +193,7 @@ export const featureLinksOf = ({
     if (ambiguous) {
       continue;
     }
-    const scenario = `the scenario "${pickle.name}"`;
+    const scenario = `scenario "${pickle.name}"`;
     const [storyStep] = story;
     if (story.length > 1) {
       errors.push({
@@ -234,7 +234,7 @@ export const featureLinksOf = ({
         {
           error: {
             message:
-              "the feature has no scenarios, add one (each scenario is a story)",
+              "feature has no scenarios, add one (each scenario is a story)",
             at: positionOf(document.feature?.location.line ?? 1),
           },
         }
@@ -262,7 +262,7 @@ export const featureLinksOf = ({
   const exists = existsSync(named.file);
   if (!exists) {
     errors.push({
-      message: `the stories file "${named.written}" doesn't exist (looked for ${slash(path.relative(root, named.file))})`,
+      message: `stories file "${named.written}" doesn't exist (looked for ${slash(path.relative(root, named.file))})`,
       at: positionOf(named.line),
     });
   }
@@ -312,7 +312,7 @@ const storiesFileOf = ({
     return {
       error: {
         message:
-          "the feature names no stories file, add a stories file step to its Background",
+          "feature names no stories file, add a stories file step to its Background",
         at: positionOf(featureLine),
       },
     };
@@ -321,7 +321,7 @@ const storiesFileOf = ({
   if (found.length > 1) {
     return {
       error: {
-        message: `the feature has ${String(found.length)} stories file steps, keep one, in its Background`,
+        message: `feature has ${String(found.length)} stories file steps, keep one, in its Background`,
         places: found.map(([line]) => placeOf(line)),
       },
     };
@@ -331,7 +331,7 @@ const storiesFileOf = ({
   if (more.length > 0) {
     return {
       error: {
-        message: `the stories file step names ${String(files.size)} stories files (${[...files].join(", ")}), split the feature into one per stories file`,
+        message: `stories file step names ${String(files.size)} stories files (${[...files].join(", ")}), split the feature into one per stories file`,
         at: positionOf(line),
       },
     };
@@ -339,7 +339,7 @@ const storiesFileOf = ({
   if (written.startsWith("/")) {
     return {
       error: {
-        message: `the stories file "${written}" starts with "/", drop the "/" to start from the project's root, or start it with "./" or "../" from the feature's folder`,
+        message: `stories file "${written}" starts with "/", drop the "/" to start from the project's root, or start it with "./" or "../" from the feature's folder`,
         at: positionOf(line),
       },
     };

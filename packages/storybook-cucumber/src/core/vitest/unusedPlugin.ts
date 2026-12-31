@@ -14,6 +14,6 @@ export const unusedPluginWarning = (project: TestProject) => {
   if (!config.plugins.some(isPlainInstance)) {
     return undefined;
   }
-  return `[${packageName}] the "${config.test.name}" project runs with the addon's options from .storybook/main.ts,
+  return `[${packageName}] "${config.test.name}" project runs with the addon's options from .storybook/main.ts,
 the project's own cucumber() isn't used`;
 };

@@ -57,6 +57,6 @@ test("a config without the project of this Storybook: the addon's error", async 
   const configDir = path.join(repository, "storybook/other/.storybook");
   const read = await vitestSettingsOf(configDir);
   expect("error" in read && read.error.message).toMatch(
-    /^\[@lotun\/storybook-cucumber\] the Vitest config in .+ has no project for this Storybook, add Storybook's storybookTest plugin to one \(its configDir: .+\)$/,
+    /^\[@lotun\/storybook-cucumber\] Vitest config in .+ has no project for this Storybook, add Storybook's storybookTest plugin to one \(its configDir: .+\)$/,
   );
 }, 30_000);

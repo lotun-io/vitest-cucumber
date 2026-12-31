@@ -46,7 +46,7 @@ export const locateAsker = (hot: HotConnection | undefined) => {
         }
         if ("error" in response) {
           console.warn(
-            `[${packageName}] the dev server couldn't locate the support code's calls (${response.error})`,
+            `[${packageName}] dev server couldn't locate the support code's calls (${response.error})`,
           );
           done();
           return;

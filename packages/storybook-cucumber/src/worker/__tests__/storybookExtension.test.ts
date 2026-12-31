@@ -110,7 +110,7 @@ describe("its World", () => {
     const made = world();
     expect(() => made.story()).toThrow(
       new Error(
-        "[@lotun/storybook-cucumber] the story is read in a scenario no story runs, read it in story tests or Storybook's preview",
+        "[@lotun/storybook-cucumber] story is read in a scenario no story runs, read it in story tests or Storybook's preview",
       ),
     );
   });

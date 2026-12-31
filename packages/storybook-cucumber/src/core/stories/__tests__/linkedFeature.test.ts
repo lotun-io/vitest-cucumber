@@ -195,7 +195,7 @@ describe("a feature file, linked to its stories file", () => {
       errors: [
         {
           message:
-            "the feature names no stories file, add a stories file step to its Background",
+            "feature names no stories file, add a stories file step to its Background",
           at: ["features/plain.feature:1"],
         },
       ],
@@ -211,7 +211,7 @@ describe("a feature file, linked to its stories file", () => {
       errors: [
         {
           message:
-            'the stories file "src/Gone.stories.ts" doesn\'t exist (looked for src/Gone.stories.ts)',
+            'stories file "src/Gone.stories.ts" doesn\'t exist (looked for src/Gone.stories.ts)',
           at: ["features/plain.feature:3"],
         },
       ],
@@ -361,7 +361,7 @@ describe("a feature file, linked to its stories file", () => {
     expect(errorsOf(linked)).toEqual([
       {
         message:
-          "the feature has 2 stories file steps, keep one, in its Background",
+          "feature has 2 stories file steps, keep one, in its Background",
         at: ["features/forms.feature:4", "features/forms.feature:9"],
       },
     ]);
@@ -411,7 +411,7 @@ describe("a feature file, linked to its stories file", () => {
     // No indexer of Storybook's takes a component (Storybook's CSF indexer: `*.stories.*` alone).
     expect(component).toEqual([
       {
-        message: `the stories file "src/Button.tsx" can't be read`,
+        message: `stories file "src/Button.tsx" can't be read`,
         at: ["features/component.feature:3"],
         cause: expect.objectContaining({
           message: expect.stringMatching(
@@ -431,7 +431,7 @@ describe("a feature file, linked to its stories file", () => {
     );
     expect(folder).toEqual([
       {
-        message: `the stories file "src" can't be read`,
+        message: `stories file "src" can't be read`,
         at: ["features/folder.feature:3"],
         cause: expect.objectContaining({ code: "EISDIR", stack: "" }) as Error,
       },
@@ -454,7 +454,7 @@ describe("a feature file, linked to its stories file", () => {
     );
     expect(errors).toEqual([
       {
-        message: `the stories file "./Card.stories.ts" can't be read`,
+        message: `stories file "./Card.stories.ts" can't be read`,
         at: ["src/Card.feature:3"],
         cause: expect.objectContaining({
           message: expect.stringContaining(

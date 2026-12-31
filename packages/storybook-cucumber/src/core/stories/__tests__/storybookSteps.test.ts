@@ -127,12 +127,12 @@ describe("Storybook steps, from the support code", () => {
     const { match } = stepsOf(files);
     expect(errorsOf(files)).toEqual([
       {
-        message: `the Storybook step "the {color} {storybook:story} story" uses {color}, a Storybook step can only use cucumber's built-in parameter types beside its placeholder ({string}, {int}, {word}, …)`,
+        message: `Storybook step "the {color} {storybook:story} story" uses {color}, a Storybook step can only use cucumber's built-in parameter types beside its placeholder ({string}, {int}, {word}, …)`,
         at: ["steps.ts:1"],
       },
       {
         message:
-          "the Storybook step `the ${word} {storybook:story} story` can't be read, write its expression as a plain string",
+          "Storybook step `the ${word} {storybook:story} story` can't be read, write its expression as a plain string",
         at: ["steps.ts:2"],
       },
     ]);
@@ -193,11 +193,11 @@ describe("Storybook steps, from the support code", () => {
     const { match } = stepsOf(files);
     expect(errorsOf(files)).toEqual([
       {
-        message: `the Storybook step "the {storybook:story} story of {storybook:storiesFile}" has 2 placeholders ({storybook:story}, {storybook:storiesFile}), keep one`,
+        message: `Storybook step "the {storybook:story} story of {storybook:storiesFile}" has 2 placeholders ({storybook:story}, {storybook:storiesFile}), keep one`,
         at: ["steps.ts:1"],
       },
       {
-        message: `the Storybook step "the {storybook:story} next to {storybook:story}" has 2 placeholders ({storybook:story}, {storybook:story}), keep one`,
+        message: `Storybook step "the {storybook:story} next to {storybook:story}" has 2 placeholders ({storybook:story}, {storybook:story}), keep one`,
         at: ["steps.ts:2"],
       },
     ]);
@@ -482,7 +482,7 @@ describe("Storybook steps, from the support code", () => {
       expect(found.unparsable, code).toContain(message);
       expect(errorsOf([code, "/p/a.ts"]), code).toEqual([
         {
-          message: `the support file can't be parsed (${found.unparsable})`,
+          message: `support file can't be parsed (${found.unparsable})`,
           at: [`a.ts:${String(line)}`],
         },
       ]);

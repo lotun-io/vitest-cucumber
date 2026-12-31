@@ -131,7 +131,7 @@ export const linkedFeatureOf = async ({
     stories = await storiesOf(slash(storiesFile));
   } catch (error) {
     return stopped(undefined, {
-      message: `the stories file "${written}" can't be read`,
+      message: `stories file "${written}" can't be read`,
       at,
       cause: withoutFrames(error),
     });

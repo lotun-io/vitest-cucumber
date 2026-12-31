@@ -21,7 +21,7 @@ afterEach(() => {
 const thrownFor = (...values: unknown[]) =>
   previewError(
     values.map((value) => ({ value })),
-    "the scenario failed",
+    "scenario failed",
     "Scenario: Paying",
   ) as Error;
 
@@ -86,7 +86,7 @@ test("several, an AggregateError's members among them: one error that counts the
     return (error as Error).message;
   });
   expect(messages).toEqual([
-    "the scenario failed with 4 errors",
+    "scenario failed with 4 errors",
     "two",
     "first",
     "second",

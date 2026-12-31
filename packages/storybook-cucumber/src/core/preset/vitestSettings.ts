@@ -113,7 +113,7 @@ export const vitestSettingsOf = async (
   if ("failure" in read) {
     return {
       error: addonError(
-        `the Vitest config in ${root} can't be read for the timeouts and tags\n${read.failure}`,
+        `Vitest config in ${root} can't be read for the timeouts and tags\n${read.failure}`,
       ),
     };
   }
@@ -121,7 +121,7 @@ export const vitestSettingsOf = async (
     ? { settings: read.settings }
     : {
         error: addonError(
-          `the Vitest config in ${root} has no project for this Storybook, add Storybook's storybookTest plugin to one (its configDir: ${folder})`,
+          `Vitest config in ${root} has no project for this Storybook, add Storybook's storybookTest plugin to one (its configDir: ${folder})`,
         ),
       };
 };

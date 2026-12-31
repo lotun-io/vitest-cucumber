@@ -193,7 +193,7 @@ test("storybookPlanOf: a feature on its stories file: its plan from the parts as
   });
   const broken = await storybook.storybookPlanOf(id);
   expect("error" in broken && textOf(broken.error)).toContain(
-    `the stories file "./Login.stories.ts" can't be read`,
+    `stories file "./Login.stories.ts" can't be read`,
   );
   expect(counted.linkedChanges).toBe(1);
   // Repaired, nothing said: a read that failed isn't kept, read again at the next ask; the
@@ -255,7 +255,7 @@ test("a feature naming no stories file is stopped by its links' error, and linke
   const { storybook, fileChanged } = project();
   const plan = await storybook.storybookPlanOf(id);
   expect("error" in plan && textOf(plan.error)).toContain(
-    "feature file can't be linked to stories\n  - the feature names no stories file, add a stories file step to its Background\n    c.feature:2",
+    "feature file can't be linked to stories\n  - feature names no stories file, add a stories file step to its Background\n    c.feature:2",
   );
   expect(storybook.links.has(id)).toBe(true);
   expect(storybook.links.storiesFileOf(id)).toBeUndefined();
@@ -736,7 +736,7 @@ test("the Storybook steps' scan errors: every Storybook feature stopped by them,
           "                                ^",
           "    The '(' does not have a matching ')'.",
           "    If you did not intend to use optional text you can use '\\(' to escape the optional text",
-          "  - the support file can't be parsed (Unterminated multiline comment)",
+          "  - support file can't be parsed (Unterminated multiline comment)",
           "    support/unparsable.ts:2:1",
         ].join("\n"),
       );

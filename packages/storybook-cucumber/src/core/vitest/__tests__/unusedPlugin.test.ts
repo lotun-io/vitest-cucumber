@@ -21,7 +21,7 @@ const warningOf = (plugins: object[]) =>
 
 test("a `cucumber()` next to the addon's plugin: the project named", () => {
   expect(warningOf([...plain, ...addon])).toBe(
-    `[@lotun/storybook-cucumber] the "storybook" project runs with the addon's options from .storybook/main.ts,\nthe project's own cucumber() isn't used`,
+    `[@lotun/storybook-cucumber] "storybook" project runs with the addon's options from .storybook/main.ts,\nthe project's own cucumber() isn't used`,
   );
 });
 

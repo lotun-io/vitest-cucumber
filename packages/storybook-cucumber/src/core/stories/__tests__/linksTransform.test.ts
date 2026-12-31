@@ -61,7 +61,7 @@ const unlinked = [
 
 test("no transform: a feature without Storybook steps is an error", () => {
   expect(linksOf(unlinked).errors.map(({ message }) => message)).toContain(
-    "the feature names no stories file, add a stories file step to its Background",
+    "feature names no stories file, add a stories file step to its Background",
   );
 });
 
@@ -111,6 +111,6 @@ test("the default links leave a feature that names either as written: its own li
     "    Given a step",
   ]);
   expect(partial.errors.map(({ message }) => message)).toEqual([
-    'the scenario "A" names no story, add a story step (a story of the stories file)',
+    'scenario "A" names no story, add a story step (a story of the stories file)',
   ]);
 });

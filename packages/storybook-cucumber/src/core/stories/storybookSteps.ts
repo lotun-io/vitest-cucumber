@@ -233,14 +233,14 @@ export const storybookStepsOf = (scans: Scan[]) => {
     const { at } = found;
     if ("unparsable" in found) {
       errors.push({
-        message: `the support file can't be parsed (${found.unparsable})`,
+        message: `support file can't be parsed (${found.unparsable})`,
         at,
       });
       continue;
     }
     if ("unreadable" in found) {
       errors.push({
-        message: `the Storybook step ${found.unreadable} can't be read, write its expression as a plain string`,
+        message: `Storybook step ${found.unreadable} can't be read, write its expression as a plain string`,
         at,
       });
       continue;
@@ -250,7 +250,7 @@ export const storybookStepsOf = (scans: Scan[]) => {
     const used = names.filter((name) => kinds.has(name));
     if (used.length > 1) {
       errors.push({
-        message: `the Storybook step "${source}" has ${String(used.length)} placeholders (${used.map((name) => `{${name}}`).join(", ")}), keep one`,
+        message: `Storybook step "${source}" has ${String(used.length)} placeholders (${used.map((name) => `{${name}}`).join(", ")}), keep one`,
         at,
       });
       continue;
@@ -260,7 +260,7 @@ export const storybookStepsOf = (scans: Scan[]) => {
     );
     if (unknown.length > 0) {
       errors.push({
-        message: `the Storybook step "${source}" uses ${unknown.map((name) => `{${name}}`).join(", ")}, a Storybook step can only use cucumber's built-in parameter types beside its placeholder ({string}, {int}, {word}, …)`,
+        message: `Storybook step "${source}" uses ${unknown.map((name) => `{${name}}`).join(", ")}, a Storybook step can only use cucumber's built-in parameter types beside its placeholder ({string}, {int}, {word}, …)`,
         at,
       });
       continue;
