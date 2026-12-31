@@ -63,6 +63,19 @@ is over when `mount` or `play` is called, whichever comes first.
 **The clean-up of the story before is in Loaders.** Storybook runs it as the next story starts. If it
 hangs, the next test says `Loaders timed out`.
 
+## Watch mode
+
+Vitest looks for the tests of a saved file by who imports it, and **stops at the first test file** it
+meets. A stories file is one, and the features are behind it:
+
+```text
+Button.tsx  ←  Button.stories.tsx  ←  button.feature
+ saved          Vitest runs it         never reached
+```
+
+So when Vitest runs a stories file again, we run every feature on it again too. That's for Vitest's own
+watch mode. Storybook's (the eye) looks further by itself.
+
 ## Details
 
 ### Lines

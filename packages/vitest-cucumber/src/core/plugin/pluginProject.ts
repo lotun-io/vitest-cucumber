@@ -105,9 +105,13 @@ export const createPluginProject = ({
     if (supportFilesChanged) {
       await rerunEveryFeature(openVitest, testProjects);
     }
-    const stale =
-      (await extended?.onFileChange?.(type, file, supportFilesChanged)) ?? [];
-    rerunFeatures(openVitest, stale);
+    const stale = await extended?.onFileChange?.(
+      type,
+      file,
+      supportFilesChanged,
+      openVitest?.watcher.changedTests ?? new Set(),
+    );
+    rerunFeatures(openVitest, stale ?? []);
   };
 
   /** Its Vitest open: a watching one's file events listened to (`./vitestWatcher.ts`). */

@@ -101,7 +101,8 @@ that needs a CommonJS package then fails.
 **A page has one copy of the plugin: the project's.** In a monorepo a shared folder can have a copy
 of its own. Its packages aren't on the list, so its CommonJS ones would fail in the page. Vite's
 `resolve.dedupe` gives the shared folder the project's copy instead. In node mode
-[each copy is used](/developers/vitest/support-code).
+[each copy is used](/developers/vitest/support-code). The Storybook addon's own package is on that
+list too: a second copy wouldn't know which story runs.
 
 **The plugin and the runtime each have a list, and a package that both import is in both.** npm
 and Bun may install it twice, one copy for each: `@cucumber/cucumber` asks for an older

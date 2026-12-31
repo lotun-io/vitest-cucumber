@@ -65,7 +65,8 @@ So we listen for added and deleted files:
 ### The addon has more to watch
 
 A story test also depends on its stories file. The addon tells us which feature files are out of
-date after a change, through `onFileChange` of its extension.
+date after a change, through `onFileChange` of its extension. We tell it which test files Vitest
+already runs again: [it needs them](/developers/storybook/story-tests#watch-mode).
 
 ### Only for our tests
 

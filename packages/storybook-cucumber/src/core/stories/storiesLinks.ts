@@ -2,8 +2,8 @@
 // for so far: the stories file a feature names, whether it exists or not (none: it names none, or
 // it failed before its links were made). One map, read both ways: a stories file's features are
 // the ones naming it (a loop over what's kept, no feature linked again). What it's for: a stories
-// file's event leaves its features out of date (`./storybookPlans.ts`'s `onFileChange`), and the
-// features map is written from the linked ones (`../project.ts`). `onChange` is called as
+// file's event leaves its features out of date (`./storybookPlans.ts`'s `onFileChange`), one that
+// Vitest reruns reruns them (`../vitest/storyTests.ts`), and the features map is written from the linked ones (`../project.ts`). `onChange` is called as
 // anything in it changes. Main only.
 
 /** The stories links of a project. */

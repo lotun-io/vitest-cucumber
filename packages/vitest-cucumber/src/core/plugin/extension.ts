@@ -51,12 +51,14 @@ export interface ExtensionHooks {
   }>;
   /**
    * A watching Vitest's file event (the plugin's plans told first: `supportFilesChanged`, whether the
-   * support files' list is another): the feature files whose modules it made out of date.
+   * support files' list is another; `changedTests`, the test files Vitest runs again by now, by path
+   * with `/`): the feature files it made out of date.
    */
   onFileChange?: (
     type: FileChange,
     file: string,
     supportFilesChanged: boolean,
+    changedTests: ReadonlySet<string>,
   ) => Promise<readonly string[]>;
   /** Every tag feature file `file`'s tests may have (`tags`, its Gherkin tags, among them). */
   declaredTagsOf?: (
@@ -72,7 +74,7 @@ export interface ExtensionHooks {
 
 /** A plugin built on this one. */
 export interface PluginExtension {
-  /** Its package's name: never pre-bundled for a page. */
+  /** Its package's name: never pre-bundled for a page, which has the project's copy alone. */
   packageName: string;
   /** Its package's folder: served to a page, its frames internal. */
   folder: string;

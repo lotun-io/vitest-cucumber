@@ -8,10 +8,11 @@
 // (`leaveFeatures`). Its tests' tags are their stories' (`../stories/storybookTags.ts`), declared as
 // the plugin's are; one the Vitest addon's tag filter leaves out is skipped (`tagFilterOf`). A
 // watching Vitest's file events go to the Storybook plans (a stories file, the Storybook steps), and
-// the features they say are out of date are rerun. A scenario run from Storybook's UI runs its test (`./uiRuns.ts`). A
-// `cucumber()` in the project's Vitest config is said to be unused (`./unusedPlugin.ts`). The docs
-// block's packages pre-bundled as the preview's (`../docsBlock.ts`: story tests load the preview's
-// annotations, the block among a `preview.ts`'s imports). Main only.
+// the features they say are out of date are rerun, as are those on a stories file Vitest reruns. A
+// scenario run from Storybook's UI runs its test (`./uiRuns.ts`). A `cucumber()` in the project's
+// Vitest config is said to be unused (`./unusedPlugin.ts`). The docs block's packages pre-bundled as
+// the preview's (`../docsBlock.ts`: story tests load the preview's annotations, the block among a
+// `preview.ts`'s imports). Main only.
 import {
   createPlugin,
   featureFilePattern,
@@ -122,7 +123,14 @@ const storyTestsExtension = (options: PresetOptions): PluginExtension => ({
           tags: declaredTagsOf(testsOf(plan.tree).flatMap((test) => test.tags)),
         };
       },
-      onFileChange: storybookPlans.onFileChange,
+      // Vitest looks for the tests a saved file concerns up to the first test file on the way: a
+      // stories file is one, the features on it are behind it.
+      onFileChange: async (type, file, supportFilesChanged, changedTests) => [
+        ...[...changedTests].flatMap((test) =>
+          storybookPlans.links.featuresOf(test),
+        ),
+        ...(await storybookPlans.onFileChange(type, file, supportFilesChanged)),
+      ],
       // Its tests have their stories' tags but Storybook's: its declared ones are every one a test
       // may have, a feature's Gherkin tags and what its plan's tests have (its stories file's, the
       // preview's).
