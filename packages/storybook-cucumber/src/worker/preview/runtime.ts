@@ -42,7 +42,7 @@ const abortOf = (signal: AbortSignal) =>
   });
 
 /** What a preview's runtime is made on: the project's support code (none without the preset), how its calls are located. */
-export interface PreviewSource {
+interface PreviewSource {
   support: () => Promise<PreviewSupport | undefined>;
   locate: () => Locate;
 }

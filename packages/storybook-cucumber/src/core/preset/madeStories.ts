@@ -11,7 +11,7 @@
 import { slash } from "../../utils/slash.ts";
 
 /** What a feature's index entries are made of: its stories module's code and titles. */
-export interface IndexedFrom {
+interface IndexedFrom {
   code: string;
   title: string;
   titles: Record<string, string>;

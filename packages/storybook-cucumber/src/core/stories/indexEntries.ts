@@ -11,7 +11,7 @@
 import { loadCsf } from "../storybook.ts";
 
 /** Storybook's function making a file's title, from the one written in it (none: its automatic one). */
-export type MakeTitle = (title?: string) => string;
+type MakeTitle = (title?: string) => string;
 
 /**
  * An index entry, as a Storybook indexer gives them (Storybook's `IndexInput`): a story's `tags`
@@ -26,7 +26,6 @@ export interface IndexInput {
   title?: string;
   /** The meta's `id`. */
   metaId?: string;
-  importPath?: string;
   tags?: string[];
   metaTags?: string[];
   [key: string]: unknown;
@@ -43,19 +42,18 @@ export interface Indexer {
 }
 
 /** The index entries of feature file `fileName`'s stories module (its `code`). */
-export const indexEntriesOf = async ({
+export const indexEntriesOf = ({
   fileName,
   stories: { code, title, titles },
 }: {
   fileName: string;
   stories: { code: string; title: string; titles: Record<string, string> };
-}): Promise<IndexInput[]> => {
+}): IndexInput[] =>
   // The title the module writes, as it is.
-  return loadCsf(code, { makeTitle: (written) => written ?? title, fileName })
+  loadCsf(code, { makeTitle: (written) => written ?? title, fileName })
     .parse()
     .indexInputs.map((input) => ({
       ...input,
       // Every export is a scenario's story, with its title (the module's: only for the type).
       title: titles[input.exportName] ?? title,
     }));
-};

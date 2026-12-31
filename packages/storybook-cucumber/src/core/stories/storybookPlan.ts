@@ -33,8 +33,8 @@ const withTestTags = (
 });
 
 /**
- * Feature file `feature` (its `plan`; its links `linked`, with the Storybook steps' own
- * errors `stepErrors`) for the project at `root`: its links checked against its stories file's
+ * Feature file `feature` (its `plan`; its `links`, with the Storybook steps' own errors
+ * `stepErrors`) for the project at `root`: its links checked against its stories file's
  * stories (`storiesOf`), its title its stories file's (as Storybook titles it: `titleOf`),
  * its stories module written. One that can't be linked (`./linkedFeature.ts`: no stories file,
  * its `label`'s id another feature's on it, `sameLabel`, …) is stopped by its links' errors; one
@@ -44,7 +44,7 @@ const withTestTags = (
 export const storybookPlanFrom = async ({
   feature,
   plan,
-  linked: links,
+  links,
   label,
   sameLabel,
   stepErrors,
@@ -55,7 +55,7 @@ export const storybookPlanFrom = async ({
 }: {
   feature: string;
   plan: FeaturePlan;
-  linked: FeatureLinks;
+  links: FeatureLinks;
   /** Its label (`Feature: <name>`). */
   label: string;
   /** The other feature files on its stories file whose labels give its id (by path). */

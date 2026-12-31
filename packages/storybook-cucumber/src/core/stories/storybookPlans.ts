@@ -336,7 +336,7 @@ export const createStorybookPlans = ({
     return storybookPlanFrom({
       feature: file,
       plan,
-      linked,
+      links: linked,
       label,
       sameLabel: await sameLabelOf(slash(file), label, read),
       stepErrors: by.errors,
@@ -390,7 +390,7 @@ export const createStorybookPlans = ({
           ? plan
           : {
               ...plan,
-              indexEntries: await indexEntriesOf({
+              indexEntries: indexEntriesOf({
                 fileName: file,
                 stories: plan.stories,
               }),

@@ -18,7 +18,7 @@ import { packageName } from "../../utils/names.ts";
 const answerTimeout = 5000;
 
 /** Vite's HMR connection, as the request uses it. */
-export type HotConnection = Pick<
+type HotConnection = Pick<
   NonNullable<ImportMeta["hot"]>,
   "on" | "off" | "send"
 >;

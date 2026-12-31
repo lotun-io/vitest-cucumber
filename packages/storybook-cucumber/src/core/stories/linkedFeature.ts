@@ -19,7 +19,7 @@ import type { StoriesOf } from "./storiesFile.ts";
 import type { TitleOf } from "./storiesTitle.ts";
 
 /** A feature file linked to its stories file, or every error that stops it. */
-export type LinkedFeature =
+type LinkedFeature =
   | {
       /** Its stories file, and its stories as Storybook reads them. */
       storiesFile: string;

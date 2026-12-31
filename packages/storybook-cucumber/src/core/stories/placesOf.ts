@@ -9,7 +9,7 @@ import type {
 } from "@lotun/vitest-cucumber/internal/core";
 
 /** A test's place in its feature's tree. */
-export interface TestPlace {
+interface TestPlace {
   test: FeatureTest;
   /** Whether it's an outline's example (its last suite the outline). */
   isExample: boolean;

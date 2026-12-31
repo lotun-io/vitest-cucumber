@@ -10,7 +10,7 @@ import { slash } from "../../utils/slash.ts";
 import { ownModule } from "../utils/ownModule.ts";
 
 /** A module served in place of a placeholder. */
-export interface Placeholder {
+interface Placeholder {
   /** The module's id. */
   id: string;
   /** Whether Vite's module `id` is the placeholder's (any query). */

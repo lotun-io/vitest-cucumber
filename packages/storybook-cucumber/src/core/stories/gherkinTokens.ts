@@ -27,21 +27,17 @@ import type {
 } from "@lotun/vitest-cucumber/@cucumber/messages";
 import { gherkinChildren } from "./gherkinChildren.ts";
 
-/** The language server's token types (its legend's order, `parameter` not made yet), each what it marks. */
-export const gherkinTokenTypes = [
-  "keyword", // Feature, Scenario, Given etc
-  "parameter", // step parameters
-  "string", // DocString content and ``` delimiter, table cells (except example table header rows)
-  "type", // @tags and DocString ```type
-  "variable", // step <placeholder>
-  "property", // examples table header row
-  "comment", // # comments
-] as const;
-
-export type GherkinTokenType = (typeof gherkinTokenTypes)[number];
+/** The language server's token types, but for `parameter`, each what it marks. */
+type GherkinTokenType =
+  | "keyword" // Feature, Scenario, Given etc
+  | "string" // DocString content and ``` delimiter, table cells (except example table header rows)
+  | "type" // @tags and DocString ```type
+  | "variable" // step <placeholder>
+  | "property" // examples table header row
+  | "comment"; // # comments
 
 /** A highlight: its line and character, 0-based (LSP's), its length and type. */
-export interface GherkinToken {
+interface GherkinToken {
   line: number;
   character: number;
   length: number;
@@ -179,17 +175,15 @@ export const gherkinTokens = (
 };
 
 /**
- * Storybook's syntax theme colors these classes as they are (`keyword`, `string`, `variable`,
- * `property`, `comment`); the other two are drawn with a class it colors as an alias
+ * A token's class. Storybook's syntax theme colors a type's name as it is (`keyword`, `string`,
+ * `variable`, `property`, `comment`), but for `type`: drawn with one it colors as an alias
  * (`storybook/theming`'s syntax colors, light and dark).
  */
-const classOf: Partial<Record<GherkinTokenType, string>> = {
-  type: "type.tag",
-  parameter: "parameter.variable",
-};
+const classOf = (type: GherkinTokenType) =>
+  type === "type" ? "type.tag" : type;
 
 /** A highlight as the page draws it: its offset in the text, its length, its class (`type.alias`). */
-export type GherkinSpan = [offset: number, length: number, kind: string];
+type GherkinSpan = [offset: number, length: number, kind: string];
 
 /** The feature's highlights (its text `source`, parsed as `document`) as the page draws them. */
 export const gherkinSpans = (
@@ -206,7 +200,7 @@ export const gherkinSpans = (
     ({ line, character, length, type }): GherkinSpan => [
       (starts[line] ?? 0) + character,
       length,
-      classOf[type] ?? type,
+      classOf(type),
     ],
   );
 };

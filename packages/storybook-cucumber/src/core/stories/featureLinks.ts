@@ -81,6 +81,31 @@ const stepLines = (document: GherkinDocument) =>
       .map(({ id, location }) => [id, location.line]),
   );
 
+/** A `scenario` that misses its stories file step (`stories`), its story step (`story`) or both. */
+interface Lacking {
+  scenario: string;
+  stories: boolean;
+  story: boolean;
+}
+
+/**
+ * What to say of a scenario that misses a step. No stories file is its error only where another
+ * scenario names one (`othersNameFile`), else the feature's.
+ */
+const lackingMessage = (
+  { scenario, stories, story }: Lacking,
+  othersNameFile: boolean,
+) => {
+  if (stories && othersNameFile) {
+    return story
+      ? `${scenario} names no stories file and no story, move the stories file step to the feature's Background and add a story step`
+      : `${scenario} names no stories file, move the stories file step to the feature's Background`;
+  }
+  return story
+    ? `${scenario} names no story, add a story step (a story of the stories file)`
+    : undefined;
+};
+
 /**
  * The scenarios of feature file `feature` (`uri`, its path from `root`; its Gherkin `document` and
  * `pickles`) that run on a story, by `steps`, and the errors in their links, each at its place in
@@ -169,12 +194,7 @@ export const featureLinksOf = ({
     storyStep: ReadScenario["stories"][number];
   }[] = [];
   /** The pickles that miss the stories file step, the story step or both (their messages after). */
-  const lacking: {
-    scenario: string;
-    line: number;
-    stories: boolean;
-    story: boolean;
-  }[] = [];
+  const lacking: (Lacking & { line: number })[] = [];
   // The repository's own transform first (`./linksTransform.ts`), then what's checked.
   for (const {
     pickle,
@@ -213,16 +233,8 @@ export const featureLinksOf = ({
     }
   }
   // A scenario that doesn't name both (without any stories file step: the feature's error, below).
-  for (const { scenario, line, stories, story } of lacking) {
-    const noFile = stories && storiesSteps.size > 0;
-    const message =
-      noFile && story
-        ? `${scenario} names no stories file and no story, move the stories file step to the feature's Background and add a story step`
-        : noFile
-          ? `${scenario} names no stories file, move the stories file step to the feature's Background`
-          : story
-            ? `${scenario} names no story, add a story step (a story of the stories file)`
-            : undefined;
+  for (const { line, ...lacks } of lacking) {
+    const message = lackingMessage(lacks, storiesSteps.size > 0);
     if (message !== undefined) {
       errors.push({ message, at: positionOf(line) });
     }
