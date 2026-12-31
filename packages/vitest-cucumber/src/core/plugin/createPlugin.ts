@@ -13,8 +13,8 @@
 // them: a restart resolves its own.
 // A plugin built on this one (`./extension.ts`: Storybook's story tests) gives each feature file's
 // test module itself, and what it reads beyond the file's text: its file events, its tests' tags.
-// One instance runs a project (`./instances.ts`): a plain one steps aside for an extension's there,
-// and has no project of that config. Main only.
+// One instance runs a project (`./instances.ts`): the others there step aside, and have no project of
+// that config. Main only.
 import {
   mergeConfig,
   type Plugin,
@@ -66,10 +66,7 @@ export const createPlugin = (
   extension?: PluginExtension,
 ): Plugin[] => {
   const configuration = configurationOf(options);
-  const mark: InstanceMark = {
-    owner: extension?.packageName ?? "cucumber()",
-    extended: extension !== undefined,
-  };
+  const mark: InstanceMark = { extended: extension !== undefined };
   /** Each project this instance runs, by its resolved config. */
   const projects = new WeakMap<object, PluginProject>();
 
@@ -109,6 +106,7 @@ export const createPlugin = (
           options,
           extension,
           onStackTrace,
+          env: test.env ?? {},
         }),
       );
     },

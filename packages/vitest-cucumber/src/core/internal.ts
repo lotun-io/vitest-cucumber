@@ -9,7 +9,8 @@
 // pattern), a module id without its query (`withoutQuery`), JSON in a module's code (`stringify`,
 // `parsedJson`), a value kept by its file's text (`fileCache`, for the plans' cache), an `import`
 // glob's path changed (`withGlobPath`: a negated one stays one), its folder watched (`watchFolders`),
-// which project's definition a tag has (`tagDefinitions`). Main only.
+// which project's definition a tag has (`tagDefinitions`), which plugin runs a project (`markedApi`: the
+// preview's plugin's mark, a `cucumber()` stepping aside for it; `isPlainInstance`: one that did). Main only.
 export { createParameterTypeRegistry } from "@lotun/cucumber-runtime";
 export type {
   Feature,
@@ -38,6 +39,7 @@ export {
 export { treeCalls } from "./feature/treeCalls.ts";
 export { createPlugin } from "./plugin/createPlugin.ts";
 export type { PluginExtension } from "./plugin/extension.ts";
+export { isPlainInstance, markedApi } from "./plugin/instances.ts";
 export { tagDefinitions } from "./plugin/tags.ts";
 export { importSupportCode } from "./support/importSupportCode.ts";
 export { featureFilePattern, isFeatureFile } from "./utils/featureFile.ts";

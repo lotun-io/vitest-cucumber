@@ -10,7 +10,7 @@ import { markedApi } from "../instances.ts";
 /** `cucumber()`'s plugin as a project's resolved plugins hold it. */
 const cucumberInstance = {
   name: "@lotun/vitest-cucumber",
-  api: markedApi({ owner: "cucumber()", extended: false }),
+  api: markedApi({ extended: false }),
 };
 
 /** Another plugin of the project's. */

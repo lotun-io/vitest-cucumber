@@ -14,6 +14,8 @@ import type { FeaturePlans, FileChange } from "../feature/plans.ts";
 export interface PluginCore {
   /** The project's root. */
   root: () => string;
+  /** Its environment variables (Vitest's `env` option, every plugin's `config` hook in it). */
+  env: Readonly<Record<string, unknown>>;
   /**
    * What the plugin knows of the feature files (`../feature/plans.ts`): its cache the extension's
    * too, the user's options (`configuration`).
@@ -61,7 +63,10 @@ export interface ExtensionHooks {
     file: string,
     tags: readonly string[],
   ) => Promise<readonly string[]>;
-  /** As Vitest sets a project up, after the plugin's own (a browser instance is a project). */
+  /**
+   * As Vitest sets the project up, after the plugin's own: once, with the first of its browser
+   * instances (each a Vitest project).
+   */
   configureVitest?: (setup: { vitest: Vitest; project: TestProject }) => void;
 }
 

@@ -1,17 +1,15 @@
-// One plugin instance runs a project. A project can have more: a root `cucumber()` inherited
-// (`extends: true`, as Storybook writes its project) next to an extension's own (Storybook's story
-// tests, its addon's preset's), or `cucumber()` written twice. The extension's runs it, a plain one
-// steps aside (its hooks doing nothing from `configResolved` on: `./createPlugin.ts`); two of one
-// kind are an error. Each instance marks itself in Vite's `api` field under a registered symbol
-// (`../../utils/names.ts`): the same in every copy of the plugin (the config file's, the addon's preset's,
-// loaded by Storybook's own loader). Main only.
-import { pluginError } from "../../utils/errors.ts";
+// One plugin instance runs a project. A project can have more, Vite joining a config's plugins with a
+// project's (`extends: true`), those of one name too: a root `cucumber()` inherited next to the
+// project's own, or next to an extension's (Storybook's story tests, its preview: its addon's
+// preset's). The extension's runs it, else the last one, the project's own coming after what it
+// inherits; the others step aside (their hooks doing nothing from `configResolved` on:
+// `./createPlugin.ts`), their options not applied. Each instance marks itself in Vite's `api` field
+// under a registered symbol (`../../utils/names.ts`): the same in every copy of the plugin (the
+// config file's, the addon's preset's, loaded by Storybook's own loader). Main only.
 import { instanceKey } from "../../utils/names.ts";
 
-/** What an instance tells the others in its project. */
+/** What an instance tells the others in its project: whether it's an extension's. */
 export interface InstanceMark {
-  /** Who added it, for the error: `cucumber()`, or the extension's package. */
-  owner: string;
   extended: boolean;
 }
 
@@ -27,24 +25,15 @@ const markOf = ({ api }: { api?: unknown }): InstanceMark | undefined =>
 export const isInstance = (plugin: { api?: unknown }) =>
   markOf(plugin) !== undefined;
 
-/**
- * Whether the instance marked `self` runs the project of the resolved `plugins`; two instances of
- * one kind there throw.
- */
+/** Whether `plugin` is an instance of `cucumber()`'s, any copy, not an extension's. */
+export const isPlainInstance = (plugin: { api?: unknown }) =>
+  markOf(plugin)?.extended === false;
+
+/** Whether the instance marked `self` runs the project of the resolved `plugins`. */
 export const runsProject = (
   self: InstanceMark,
   plugins: readonly { api?: unknown }[],
 ): boolean => {
   const marks = plugins.flatMap((plugin) => markOf(plugin) ?? []);
-  const extended = marks.filter((mark) => mark.extended);
-  const plain = marks.filter((mark) => !mark.extended);
-  for (const same of [extended, plain]) {
-    if (same.length > 1) {
-      throw pluginError(
-        `the plugin is added ${same.length} times to this project (${same.map((mark) => mark.owner).join(", ")}): keep one`,
-        { stack: "" },
-      );
-    }
-  }
-  return self.extended || extended.length === 0;
+  return self === (marks.find((mark) => mark.extended) ?? marks.at(-1));
 };

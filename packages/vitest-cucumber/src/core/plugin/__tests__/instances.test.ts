@@ -1,11 +1,13 @@
 import { expect, test } from "vitest";
-import { type InstanceMark, markedApi, runsProject } from "../instances.ts";
+import {
+  type InstanceMark,
+  isPlainInstance,
+  markedApi,
+  runsProject,
+} from "../instances.ts";
 
-const plain: InstanceMark = { owner: "cucumber()", extended: false };
-const addon: InstanceMark = {
-  owner: "@lotun/storybook-cucumber",
-  extended: true,
-};
+const plain: InstanceMark = { extended: false };
+const addon: InstanceMark = { extended: true };
 /** A project's resolved plugins: the instances marked, others among them. */
 const pluginsOf = (...marks: InstanceMark[]) => [
   { name: "vite:other" },
@@ -35,11 +37,27 @@ test("an instance of another copy of the plugin is marked the same (a registered
   expect(runsProject(plain, [...pluginsOf(plain), otherCopy])).toBe(false);
 });
 
-test("two instances of one kind: the plugin's error, naming who added each", () => {
-  expect(() => runsProject(plain, pluginsOf(plain, plain))).toThrow(
-    "the plugin is added 2 times to this project (cucumber(), cucumber()): keep one",
-  );
-  expect(() => runsProject(addon, pluginsOf(plain, addon, addon))).toThrow(
-    "the plugin is added 2 times to this project (@lotun/storybook-cucumber, @lotun/storybook-cucumber): keep one",
-  );
+test("several plain instances: the last one runs the project, the others step aside", () => {
+  const inherited = { ...plain };
+  const own = { ...plain };
+  const plugins = pluginsOf(inherited, own);
+  expect(runsProject(inherited, plugins)).toBe(false);
+  expect(runsProject(own, plugins)).toBe(true);
+});
+
+test("an extension's runs the project whatever comes after it, every plain one steps aside", () => {
+  const after = { ...plain };
+  const plugins = pluginsOf(plain, addon, after);
+  expect(
+    [plain, addon, after].map((mark) => runsProject(mark, plugins)),
+  ).toEqual([false, true, false]);
+});
+
+test("a plain instance is told from an extension's and from any other plugin", () => {
+  expect(pluginsOf(plain, addon).map(isPlainInstance)).toEqual([
+    false,
+    false,
+    true,
+    false,
+  ]);
 });

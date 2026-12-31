@@ -44,6 +44,7 @@ export const createPluginProject = ({
   options,
   extension,
   onStackTrace,
+  env,
 }: {
   root: string;
   mode: PluginMode;
@@ -51,6 +52,8 @@ export const createPluginProject = ({
   extension: PluginExtension | undefined;
   /** The project's stack filter (`./frames.ts`). */
   onStackTrace: FrameFilter;
+  /** Its environment variables, for the extension. */
+  env: Readonly<Record<string, unknown>>;
 }) => {
   const plans = createFeaturePlans({ root: () => root, options });
   const {
@@ -59,7 +62,7 @@ export const createPluginProject = ({
     worldParameters,
     import: imports,
   } = plans.configuration;
-  const extended = extension?.setUp({ root: () => root, plans });
+  const extended = extension?.setUp({ root: () => root, env, plans });
   /** Its Vitest, while it's open. */
   let openVitest: Vitest | undefined;
   /** Its projects there: one, or one per browser instance. */
@@ -133,7 +136,9 @@ export const createPluginProject = ({
       project,
       defineCacheKeyGenerator,
     }: VitestSetup) => {
-      if (testProjects.size === 0) {
+      /** Whether it's the first of its projects: its other browser instances come after. */
+      const isFirst = testProjects.size === 0;
+      if (isFirst) {
         opened(vitest);
       }
       testProjects.add(project);
@@ -156,7 +161,9 @@ export const createPluginProject = ({
       defineCacheKeyGenerator(({ id }) =>
         isFeatureFile(id) ? false : undefined,
       );
-      extended?.configureVitest?.({ vitest, project });
+      if (isFirst) {
+        extended?.configureVitest?.({ vitest, project });
+      }
     },
     /** Feature file `file`'s test module, from its text `content`. */
     featureModule: async (content: string, file: string) => {
