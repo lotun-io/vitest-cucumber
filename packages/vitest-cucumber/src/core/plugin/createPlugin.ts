@@ -1,7 +1,9 @@
 // The plugin (`cucumber()`'s), its mode the project's: browser mode with `test.browser.enabled`
 // (`../browserMode.ts`), else node mode (`../nodeMode.ts`), each giving its own (`PluginMode`),
 // Vitest's command line options merged in by then (`--browser`; a plugin's `apply` sees the config
-// file's alone). Each feature file (`.feature`, `.feature.md`: `../utils/featureFile.ts`) is a test
+// file's alone). A mode's config is added for Vitest alone: the app's `vite dev` can read the same
+// `vite.config.ts`, and browser mode's `optimizeDeps` would keep Vite from finding the app's packages.
+// Each feature file (`.feature`, `.feature.md`: `../utils/featureFile.ts`) is a test
 // module (`../feature/featureModule.ts`) whose tests run in the mode's host (its feature runtime:
 // `../../worker/node/feature.ts`, `../../worker/browser/feature.ts`). Its tests at their Gherkin
 // lines (`includeTaskLocation`), its errors without the plugin's frames (`./frames.ts`).
@@ -57,6 +59,15 @@ const modeOf = (config: {
   test?: { browser?: { enabled?: boolean } };
 }): PluginMode => (config.test?.browser?.enabled ? browserMode : nodeMode);
 
+/** Whether Vitest reads `config`, its own plugins in it: `vite dev` and `vite build` have none. */
+const isVitest = ({ plugins = [] }: UserConfig) =>
+  plugins
+    .flat()
+    .some(
+      (plugin) =>
+        plugin && "name" in plugin && plugin.name.startsWith("vitest:"),
+    );
+
 /**
  * The plugin, with the user's `options` (a wrong one throws here); its feature modules
  * `extension`'s, if it's given one (`./extension.ts`).
@@ -78,7 +89,9 @@ export const createPlugin = (
       mergeConfig(
         { test: { includeTaskLocation: true } },
         // The mode's: in browser mode, the extension's browser modules never pre-bundled.
-        modeOf(userConfig).config?.(configuration, extension) ?? {},
+        isVitest(userConfig)
+          ? (modeOf(userConfig).config?.(configuration, extension) ?? {})
+          : {},
       ),
     configResolved: (config) => {
       // What the `config` hook added, an instance stepping aside too, is what the one running the

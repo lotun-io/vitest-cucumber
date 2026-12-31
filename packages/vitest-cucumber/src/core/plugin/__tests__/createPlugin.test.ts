@@ -86,6 +86,21 @@ test("the user's own `onStackTrace` still applies through an instance that steps
   expect(kept(filter)).toEqual([false, true, true]);
 });
 
+test("browser mode's packages are named to Vite in Vitest alone: in the app's `vite dev`, Vite finds the app's own", () => {
+  const plugin = instanceOf({ import: ["features/support"] });
+  const optimizeDepsWith = (...plugins: { name: string }[]) => {
+    const hook = plugin.config as (config: object) => {
+      optimizeDeps?: { entries: string[] };
+    };
+    const test = { browser: { enabled: true } };
+    return hook({ plugins: [plugin, plugins], test }).optimizeDeps;
+  };
+  expect(optimizeDepsWith({ name: "vitest:config" })?.entries).toEqual([
+    "features/support",
+  ]);
+  expect(optimizeDepsWith({ name: "react" })).toBeUndefined();
+});
+
 /** Two projects' folders, each with a support file of its own. */
 const twoRoots = () => {
   const folder = mkdtempSync(path.join(tmpdir(), "create-plugin-"));
