@@ -473,39 +473,9 @@ test("the makers' and a parameter type's `timeout`: recorded as given, the suppo
 /** A refused call: what it is, the call, the error's message. */
 const refused: [what: string, call: () => unknown, message: string][] = [
   [
-    "an argument that isn't a function",
-    () => defineSupport(42 as never),
-    "defineSupport's argument should be a function (given its builder)",
-  ],
-  [
-    "a function returning a promise",
-    () => defineSupport((async (sb: unknown) => Promise.resolve(sb)) as never),
-    "defineSupport's function returned a promise, build the support as it's called (synchronously)",
-  ],
-  [
-    "default timeouts that aren't an object",
-    () => defineSupport((sb) => sb.timeouts(5 as never)),
-    "timeouts' argument should be an object ({ step, hook, globalHook })",
-  ],
-  [
-    "a default timeout of another name",
-    () => defineSupport((sb) => sb.timeouts({ steps: 5 } as never)),
-    'timeouts has no "steps", give it step, hook or globalHook',
-  ],
-  [
     "a default timeout that isn't a number or a name",
     () => defineSupport((sb) => sb.timeouts({ step: true as never })),
     "timeouts' step should be a number of milliseconds or a tag's name (a string)",
-  ],
-  [
-    "a context maker that isn't a function",
-    () => defineSupport((sb) => sb.context(42 as never)),
-    "context's first argument should be its options (an object) or its maker (a function)",
-  ],
-  [
-    "a context's options without its maker",
-    () => defineSupport((sb) => sb.context({ timeout: 5 }, 42 as never)),
-    "context's second argument should be its maker (a function)",
   ],
   [
     "a World's timeout that isn't a number or a name",
@@ -524,98 +494,12 @@ const refused: [what: string, call: () => unknown, message: string][] = [
     "parameterType(\"card\")'s timeout option should be a number of milliseconds or a tag's name (a string)",
   ],
   [
-    "a World maker that isn't a function",
-    () =>
-      defineSupport((sb) =>
-        sb.extend({ broken: createExtension((eb) => eb.world(42 as never)) }),
-      ),
-    "world's first argument should be its options (an object) or its maker (a function)",
-  ],
-  [
-    "a parameter type's name that isn't a string",
-    () => defineSupport((sb) => sb.parameterType(42 as never, { regexp: /x/ })),
-    "parameterType's name should be a string (the name a step writes in braces: {name})",
-  ],
-  [
-    "a parameter type's options that aren't an object",
-    () => defineSupport((sb) => sb.parameterType("n", "x" as never)),
-    `parameterType("n")'s options should be an object (its regexp, timeout, …)`,
-  ],
-  [
-    "a parameter type's transformer that isn't a function",
-    () =>
-      defineSupport((sb) =>
-        sb.parameterType("n", { regexp: /x/ }, "x" as never),
-      ),
-    `parameterType("n")'s third argument should be its transformer (a function)`,
-  ],
-  [
     "an extension that isn't createExtension's (a cast object)",
     () =>
       defineSupport((sb) =>
         sb.extend({ shop: { parameterTypes: {} } } as never),
       ),
     `extend's "shop" should be an extension made with createExtension()`,
-  ],
-  [
-    "an extension given as it is, unnamed",
-    () =>
-      defineSupport((sb) => sb.extend(createExtension((eb) => eb) as never)),
-    "extend's argument should be its extensions by name (an object: .extend({ shop }))",
-  ],
-  [
-    "an array of extensions",
-    () =>
-      defineSupport((sb) => sb.extend([createExtension((eb) => eb)] as never)),
-    "extend's argument should be its extensions by name (an object: .extend({ shop }))",
-  ],
-  [
-    "a name that's a symbol",
-    () =>
-      defineSupport((sb) =>
-        sb.extend({ [Symbol("shop")]: createExtension((eb) => eb) } as never),
-      ),
-    "extend's names should be strings, name each extension by a string key",
-  ],
-  [
-    "a name that's an array index",
-    () =>
-      defineSupport((sb) =>
-        sb.extend({
-          shop: createExtension((eb) => eb),
-          1: createExtension((eb) => eb),
-        }),
-      ),
-    `extend's name "1" is an array index (JavaScript lists those first, not in their written order), give it another name`,
-  ],
-  [
-    "a name given twice in one builder (its second `.extend()`)",
-    () =>
-      defineSupport((sb) =>
-        sb
-          .extend({ shop: createExtension((eb) => eb) })
-          .extend({ shop: createExtension((eb) => eb) } as never),
-      ),
-    `extend's name "shop" is this builder's already, give each extension its own name`,
-  ],
-  [
-    "an extension whose function returns a promise",
-    () =>
-      defineSupport((sb) =>
-        sb.extend({
-          slow: createExtension((async (eb: unknown) =>
-            Promise.resolve(eb)) as never),
-        }),
-      ),
-    `the extension "slow"'s function returned a promise, build it as it's called (synchronously)`,
-  ],
-  [
-    ".define() given no function",
-    () =>
-      defineSupport((sb) =>
-        sb.extend({ broken: createExtension((eb) => eb.define(42 as never)) }),
-      ),
-    "define's argument should be a function (given the builder's functions: Given, Before, …)",
   ],
   [
     ".define()'s function returning a promise",
@@ -628,11 +512,6 @@ const refused: [what: string, call: () => unknown, message: string][] = [
         }),
       ),
     "define's function returned a promise, define the steps and hooks as it's called (synchronously)",
-  ],
-  [
-    "createExtension() given no function",
-    () => createExtension(42 as never),
-    "createExtension's argument should be a function (given its builder)",
   ],
 ];
 

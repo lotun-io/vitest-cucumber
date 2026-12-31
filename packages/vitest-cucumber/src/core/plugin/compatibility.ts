@@ -10,9 +10,8 @@
 // - a setup file of its own, first in the project's `setupFiles`
 //   (`../../worker/node/compatibilitySetup.ts`), which writes them on cucumber's exports object, for
 //   `require` and a package Node loads, and sets cucumber's workers' environment variables.
-// The plugin's errors: a library it doesn't run, as it's made; a browser project (Storybook's story
-// tests among them: cucumber's own code needs Node.js), or one without `cucumber()`, as Vitest sets
-// the project up. Main only.
+// The plugin's errors, as Vitest sets the project up: a browser project (Storybook's story tests among
+// them: cucumber's own code needs Node.js), or one without `cucumber()`. Main only.
 import { createRequire } from "node:module";
 import type { Plugin } from "vitest/config";
 import {
@@ -28,10 +27,6 @@ import { isInstance } from "./instances.ts";
 /** The libraries whose support code the plugin runs. */
 export type CompatibleLibrary = "@cucumber/cucumber";
 
-const compatibleLibraries: readonly string[] = [
-  "@cucumber/cucumber",
-] satisfies CompatibleLibrary[];
-
 /**
  * The module's code: cucumber's CommonJS exports (its entry as the worker's `require` finds it, from
  * the plugin's folder: cucumber is its peer), but the plugin's methods, `world` and `context`.
@@ -43,17 +38,8 @@ const cucumberModuleCode = () =>
     "",
   ].join("\n");
 
-/**
- * The plugin running `library`'s support code too, in node mode (as a config gives it, whatever its
- * type says: a library the plugin doesn't run throws here).
- */
+/** The plugin running `library`'s support code too, in node mode. */
 export const cucumberCompatibility = (library: CompatibleLibrary): Plugin => {
-  if (typeof library !== "string" || !compatibleLibraries.includes(library)) {
-    throw pluginError(
-      `cucumberCompatibility() can't run ${JSON.stringify(library)}, only "@cucumber/cucumber"`,
-      { stack: "" },
-    );
-  }
   return {
     name: compatibilityPlugin,
     config: () => ({

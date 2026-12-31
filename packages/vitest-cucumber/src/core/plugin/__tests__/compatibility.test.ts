@@ -1,10 +1,7 @@
 import { createRequire } from "node:module";
 import { expect, test } from "vitest";
 import { ownModule } from "../../utils/ownModule.ts";
-import {
-  type CompatibleLibrary,
-  cucumberCompatibility,
-} from "../compatibility.ts";
+import { cucumberCompatibility } from "../compatibility.ts";
 import { markedApi } from "../instances.ts";
 
 /** `cucumber()`'s plugin as a project's resolved plugins hold it. */
@@ -71,19 +68,6 @@ test("the plugin's module: cucumber's CommonJS exports, but its methods, `world`
       `export { Given, When, Then, defineStep, Before, After, BeforeStep, AfterStep, BeforeAll, AfterAll, defineParameterType, setDefaultTimeout, setDefinitionFunctionWrapper, setParallelCanAssign, setWorldConstructor, world, context } from ${JSON.stringify(ownModule("worker/node/cucumberMethods"))};\n`,
   );
   expect(call(plugin, "load", "/project/other.ts")).toBeUndefined();
-});
-
-test("a library it doesn't run: the plugin's error as it's made", () => {
-  for (const library of [
-    "@cucumber/cucumber-node",
-    "cucumber",
-    undefined,
-    ["@cucumber/cucumber"],
-  ]) {
-    expect(() => cucumberCompatibility(library as CompatibleLibrary)).toThrow(
-      `[@lotun/vitest-cucumber] cucumberCompatibility() can't run ${JSON.stringify(library)}, only "@cucumber/cucumber"`,
-    );
-  }
 });
 
 test("node mode with cucumber(): its setup file first", () => {
