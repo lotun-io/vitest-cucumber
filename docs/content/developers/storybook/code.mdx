@@ -24,7 +24,7 @@ Where everything is in `packages/storybook-cucumber/src/`, and a good order to r
 |---|---|
 | `worker/index.ts` | What do users import in their support code? |
 | `worker/storybookExtension.ts` | How does the support code get the running story? |
-| `worker/feature.ts` | What does a story's `play` do? |
+| `worker/feature.ts` | What does a feature's stories module take from the stories file: the story, its meta? |
 | `worker/story.ts` | Which story is running, and how does a Gherkin step become a step of it? |
 | `worker/vitest/` | How is a scenario played inside a story test? |
 | `worker/preview/` | How is it played in Storybook's UI, where there is no Vitest? |
