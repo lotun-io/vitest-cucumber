@@ -4,6 +4,57 @@ Feature: The extendingProjects config
   Background:
     Given the config "extendingProjects"
 
+  Scenario: errors: none of the plugin's frames in a project extending the config the plugin is in
+    Given the file "features/steps.ts":
+      """ts
+      import { defineSupport } from "@lotun/vitest-cucumber";
+      
+      const { Given } = defineSupport();
+      
+      Given("a step that fails", () => {
+        throw new Error("the step failed");
+      });
+      """
+    And the file "features/node/a.feature":
+      """gherkin
+      Feature: Node
+      
+        Scenario: In node
+          Given a step that fails
+      """
+    And the file "features/browser/b.feature":
+      """gherkin
+      Feature: Browser
+      
+        Scenario: In the browser
+          Given a step that fails
+      """
+    When I run Vitest in node mode
+    Then the tests are:
+      | TEST                     | STATE  | ERROR           |
+      | Node > In node           | failed | the step failed |
+      | Browser > In the browser | failed | the step failed |
+    And the output has:
+      """
+      ❯ features/node/a.feature:4:5
+      """
+    And the output has:
+      """
+      ❯ features/browser/b.feature:4:5
+      """
+    And the output has:
+      """
+      features/steps.ts:6:
+      """
+    And the output doesn't have:
+      """
+      cucumber-runtime/
+      """
+    And the output doesn't have:
+      """
+      src/worker/
+      """
+
   Scenario: running: one plugin in the root config serves the projects extending it, one in node, one in the browser
     Given the file "features/steps.ts":
       """ts

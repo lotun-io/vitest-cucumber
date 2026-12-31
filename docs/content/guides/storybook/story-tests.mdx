@@ -112,6 +112,7 @@ features run on `Cart.stories.tsx`, each naming it with a
 />
 
 A failed scenario's error, a hook's too, is in the Interactions panel and the browser's console.
+If a `BeforeAll` hook fails, every scenario fails with a row named `BeforeAll` in the panel.
 In the console it's in a group named after the scenario, with every error if there are several.
 Storybook logs it once more after the group.
 

@@ -706,7 +706,7 @@ export default defineConfig(() => ({
  * code: were it the one running, every step would be undefined.
  */
 export const plainCucumber = config("plainCucumber", {
-  plugins: cucumber({ import: ["nothing/**/*.ts"] }),
+  plugins: [cucumber({ import: ["nothing/**/*.ts"] })],
   files: {
     "vite.config.ts": `
 import { cucumber } from "@lotun/vitest-cucumber/config";

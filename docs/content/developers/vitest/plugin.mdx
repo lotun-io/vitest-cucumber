@@ -36,6 +36,11 @@ Vitest as it reads the config.
 
 Nothing else of the user's config is touched.
 
+`onStackTrace` is set twice: on the final config, and on each project in `configureVitest`. A node
+project with `extends: true` can share the root's Vite server, and Vitest then builds its options from
+a copy it made before any plugin's hook. What a hook adds to `test` isn't in that copy.
+`includeTaskLocation` needs no second time: a project without it takes the root's.
+
 ## One plugin, many projects
 
 One Vitest can run many projects. This is allowed too, the same plugin in two of them:

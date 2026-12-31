@@ -58,7 +58,7 @@ The kit never runs the plugin, so it can't notice any of these.
 | Ours | Cucumber's | What it is |
 |---|---|---|
 | `options.ts` | `configuration/default_configuration.ts` | the defaults of `strict`, `language` and the rest |
-| `plan.ts` | `@cucumber/gherkin-streams` | how a feature file is parsed |
+| `gherkinMessages.ts` | `@cucumber/gherkin-streams` | how a feature file is parsed |
 | `cucumberMethods.ts` in `utils/` | `methods` in `support_code_library_builder/index.ts` | the names of its 15 methods |
 | `cucumberMethods.ts` in `worker/node/` | `runtime/scope/make_proxy.ts` | how `world` and `context` work |
 | the same file, `stepData` | our `presets/cucumber.ts`, which follows `runtime/step_runner.ts` | how a step gets its table and doc string. The kit checks only the runtime's |

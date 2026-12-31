@@ -58,13 +58,6 @@ undefined.
 - When a parameter type's transformer fails, the time of the host's `beforeFailure` counts in the
   step's duration. It counts in no limit.
 
-**Could be shorter**, each only read:
-
-- `Query` in the runtime's `types/query.ts` repeats four members of `SupportQuery`.
-- The plugin's `browser/locate.ts` and `browser/devServerLocate.ts` both make a path from the root,
-  `featureTags.ts` and `plan.ts` both set up the parser.
-- `onFeaturesChange` and `featuresIn` in the addon's `preview/features.ts` do little of their own.
-
 **Speed**
 
 - A new support file: the list is read again for each file added in watch mode.

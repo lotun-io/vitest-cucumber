@@ -78,6 +78,8 @@ for (const pickle of pickles) {
   for (const { failures } of run.query.testStepResults()) {
     for (const { value } of failures) console.log(" ", String(value));
   }
+  // What failed before the first step: a World that can't be made.
+  for (const { value } of run.query.testRunFailures()) console.log(" ", String(value));
 }
 await runtime.afterAll();
 ```
@@ -194,7 +196,8 @@ runScenario(scenario: {
   and is waited for within its limit. However it ends, its result is `SKIPPED`: its
   [failures](#failures) are that reason, then what it threw or its timeout, each `stopped` as
   `"cancelled"`. The rest is skipped, and `success` is `false`. The `AfterStep` hooks of a step that
-  began and the `After` hooks still run, their `signal` never aborted for the cancel.
+  began and the `After` hooks still run, their `signal` never aborted for the cancel. If only they
+  were left, the scenario keeps its result.
 - **`around`**: runs each step's and hook's code [inside the host's own](#around).
 - **`timeouts`**, **`beforeDefinitionStart`**, **`beforeFailure`**, **`transformError`**:
   [every run's](#every-runs-options).
@@ -305,6 +308,10 @@ A function's own timeout, its call's, replaces its kind's. When a limit passes, 
 a [`RuntimeError`](#errors) of kind `"timeout"`, its signal aborts and the run goes on as after any
 failure. Its code is left running: whatever it does then is ignored.
 
+If a function of your host's own takes a `timeout`, read it with `readTimeout(timeout, refuse)`, as the
+runtime's preset does: see `timeoutOf` in
+[a host's conventions](/packages/runtime/conventions#a-hosts-conventions).
+
 ### `around`
 
 An around runs the code of each step and hook inside the host's own, for one run: a step of the
@@ -384,7 +391,8 @@ interface ScenarioRun extends Run {
 ```
 
 `success` is Cucumber's: a dry run never fails, a pending step fails only with `strict`. A cancelled
-run is no success, though nothing in it failed. A scenario
+run is no success, though nothing in it failed, unless only clean-up was left
+([`signal`](#runscenario)). A scenario
 that can't be planned (two parameter types take the same text) is a failed run without a `testCase`.
 
 ## `SupportCall`
@@ -430,8 +438,8 @@ the runtime keeps each one's objects apart.
 ```ts
 const http = {}; // The extension: any object.
 const calls: SupportCall[] = [
-  { method: "makeContext", convention, builder: http, args: [({ parameters }) => ({ parameters })] },
-  { method: "makeWorld", convention, builder: http, args: [({ context }) => ({ calls: 0 })] },
+  { method: "makeContext", convention, builder: http, args: [({ parameters }: { parameters: unknown }) => ({ parameters })] },
+  { method: "makeWorld", convention, builder: http, args: [({ context }: { context: unknown }) => ({ calls: 0 })] },
   {
     method: "Given",
     convention,
@@ -453,12 +461,13 @@ const calls: SupportCall[] = [
   extension's own. In the plugin's convention it's called as `make({ context, extensions, signal })`.
 
 The extensions' makers run first, in the calls' order, then the project's, each with its own limit
-and signal; a dry run makes none.
+and signal; a dry run makes none. So make an extension's calls before those of what extends it: a
+maker gets only what's already made.
 
 A builder's makers get what it extends, `extensions` (`ExtensionObjects`): a plain object, each
 name its `extend` calls gave, its value that extension's World (a World maker's) or context (a
-context maker's), `undefined` for an extension without that maker. An extension's own names are
-never its extender's.
+context maker's), `undefined` for an extension without that maker, or whose maker runs later. An
+extension's own names are never its extender's.
 
 A step's or hook's code gets its builder's own objects, and nothing of what it extends: an
 extension's code its World and context, the project's code the project's. A
@@ -499,8 +508,8 @@ A run's messages, read as they arrive: `run.query`.
 | `undefinedStepTexts()` | Its undefined steps' texts |
 | `firstUnexplained()` | The first undefined, pending or ambiguous result |
 | `testStepOf(testStepId)` | A step's text as the feature file reads and its Gherkin location; a hook's title and where it was defined |
-| `testRunFinished()` | The run's `testRunFinished` message |
-| `testRunFailures()` | The [failures](#failures) behind `testRunFinished`'s `exception`, when the run crashed |
+| `testRunFinished()` | The `testRunFinished` message of a run that crashed, else `undefined` |
+| `testRunFailures()` | The [failures](#failures) a run crashed with, else empty |
 
 It also has `parameterTypes()`, `undefinedParameterTypes()`, `testStep()`, `stepOf()`,
 `stepDefinition()`, `hook()` and `pickleStepOf()`. It's read-only: only the runtime writes a
@@ -509,8 +518,9 @@ run's messages into it.
 ### Failures
 
 Cucumber's messages carry only an error's text. The query keeps the real errors beside each result, in
-`failures` (empty for a result that passed), and a crashed run's in `testRunFailures()`, each a
-`RunFailure`:
+`failures` (empty for a result that passed). A run crashes when it can't go on: a World or a context
+can't be made, or a scenario can't be planned. No step has that failure, so read `testRunFailures()`
+too. Each is a `RunFailure`:
 
 ```ts
 interface RunFailure {
@@ -521,7 +531,9 @@ interface RunFailure {
 ```
 
 - **`value`**: what the user's code threw, rejected with or passed its callback, or the runtime's own
-  error (a timeout, a wrong arity); or what `transformError` gave for it.
+  error (a timeout, a wrong arity); or what `transformError` gave for it. For a value that can't be
+  read, such as an error whose `message` throws, it's the error `thrown value can't be shown`, with
+  what reading it threw as its `cause`.
 - **`stopped`**: what stopped the function before it could fail: its code called `scenario.skip()` or
   `scenario.pending()`, or the run was cancelled. The function's first one has the call's error or the
   cancel's reason, one after it what its code threw then. None of them failed anything: a test fails
